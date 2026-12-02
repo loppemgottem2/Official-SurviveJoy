@@ -1,0 +1,195 @@
+import * as THREE from 'three';
+import { Avatar } from '../avatar';
+import { ATLAS, FACE_LABELS, N, PALETTE, PART_LABELS, PRESETS, Skin, fillFace, fillPart, idx, makeSkin, randomSkin } from '../skin';
+import { ICONS } from './icons';
+import { el, $ } from './hud';
+import type { Audio } from '../audio';
+
+type Tool = 'pencil' | 'fill' | 'dropper';
+const MIRROR_PART = [0, 1, 3, 2, 5, 4];
+const MIRROR_FACE = [1, 0, 2, 3, 4, 5]; // right<->left
+
+export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) => void) {
+  let skin = initial.slice();
+  const history: Uint8Array[] = [];
+  let part = 0, face = 4, color = 12, tool: Tool = 'pencil', mirror = true;
+
+  const root = el('div', 'editor');
+  root.innerHTML = `
+    <div class="ed-top"><h2>WARDROBE</h2><div class="ed-actions">
+      <button class="hb pill-btn ghost" data-a="cancel">Cancel</button>
+      <button class="hb pill-btn" data-a="save">Save</button></div></div>
+    <div class="ed-main">
+      <div class="ed-preview"><canvas></canvas><div class="ed-hint">Drag to spin · Paint on the model</div>
+        <div class="ed-presets"></div></div>
+      <div class="ed-panel">
+        <div class="tabs parts"></div>
+        <div class="tabs faces"></div>
+        <div class="ed-work">
+          <div class="grid-wrap"><canvas class="grid"></canvas></div>
+          <div class="tools"></div>
+        </div>
+        <div class="palette"></div>
+      </div>
+    </div>`;
+  document.getElementById('ui')!.append(root);
+  requestAnimationFrame(() => root.classList.add('open'));
+
+  // ---------- 3D preview ----------
+  const pcan = $<HTMLCanvasElement>('.ed-preview canvas', root);
+  const renderer = new THREE.WebGLRenderer({ canvas: pcan, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 2.2));
+  const dl = new THREE.DirectionalLight('#ffffff', 1.4); dl.position.set(2, 4, 5); scene.add(dl);
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+  cam.position.set(0, 1.4, 6.2); cam.lookAt(0, 1.2, 0);
+  const av = new Avatar(skin);
+  av.shadow.visible = false;
+  scene.add(av.root);
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 0.2, 32), new THREE.MeshLambertMaterial({ color: '#ffd23c' }));
+  pedestal.position.y = -0.1; scene.add(pedestal);
+  let spin = 0.35, spinVel = 0, alive = true, last = performance.now();
+
+  const resize = () => {
+    const r = pcan.parentElement!.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false);
+    cam.aspect = r.width / Math.max(1, r.height); cam.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(resize); ro.observe(pcan.parentElement!);
+
+  const loop = () => {
+    if (!alive) return;
+    const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    spin += spinVel; spinVel *= 0.9;
+    av.root.rotation.y = spin; pedestal.rotation.y = spin;
+    av.update(dt, 0, true, 0);
+    renderer.render(scene, cam);
+    requestAnimationFrame(loop);
+  };
+  loop();
+
+  // paint on model / drag to rotate
+  const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
+  let dragging: 'spin' | 'paint' | null = null; let lastX = 0; let strokeStarted = false;
+  const hitModel = (e: PointerEvent) => {
+    const r = pcan.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, cam);
+    const h = ray.intersectObjects(av.meshes, false)[0];
+    if (!h || !h.uv) return null;
+    const ax = Math.min(ATLAS - 1, Math.floor(h.uv.x * ATLAS)), ay = Math.min(ATLAS - 1, Math.floor((1 - h.uv.y) * ATLAS));
+    return { p: Math.floor(ay / N), f: Math.floor(ax / N), x: ax % N, y: ay % N };
+  };
+  pcan.addEventListener('pointerdown', (e) => {
+    pcan.setPointerCapture(e.pointerId);
+    const hit = hitModel(e);
+    if (hit) { dragging = 'paint'; strokeStarted = false; part = hit.p; face = hit.f; refreshTabs(); applyAt(hit.p, hit.f, hit.x, hit.y, !strokeStarted); strokeStarted = true; }
+    else { dragging = 'spin'; lastX = e.clientX; }
+  });
+  pcan.addEventListener('pointermove', (e) => {
+    if (dragging === 'spin') { spinVel = (e.clientX - lastX) * 0.004; spin += (e.clientX - lastX) * 0.012; lastX = e.clientX; }
+    else if (dragging === 'paint' && tool === 'pencil') { const h = hitModel(e); if (h) applyAt(h.p, h.f, h.x, h.y, false); }
+  });
+  pcan.addEventListener('pointerup', () => { dragging = null; });
+
+  // ---------- 2D grid ----------
+  const grid = $<HTMLCanvasElement>('.grid', root);
+  grid.width = grid.height = N * 32;
+  const gctx = grid.getContext('2d')!;
+  const drawGrid = () => {
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      gctx.fillStyle = PALETTE[skin[idx(part, face, x, y)]];
+      gctx.fillRect(x * 32, y * 32, 32, 32);
+    }
+    gctx.strokeStyle = 'rgba(0,0,0,0.18)'; gctx.lineWidth = 1;
+    for (let i = 0; i <= N; i++) { gctx.beginPath(); gctx.moveTo(i * 32 + 0.5, 0); gctx.lineTo(i * 32 + 0.5, 256); gctx.stroke(); gctx.beginPath(); gctx.moveTo(0, i * 32 + 0.5); gctx.lineTo(256, i * 32 + 0.5); gctx.stroke(); }
+  };
+  const gridCell = (e: PointerEvent) => {
+    const r = grid.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - r.left) / r.width) * N), y = Math.floor(((e.clientY - r.top) / r.height) * N);
+    return x >= 0 && y >= 0 && x < N && y < N ? { x, y } : null;
+  };
+  let gridDown = false;
+  grid.addEventListener('pointerdown', (e) => { grid.setPointerCapture(e.pointerId); gridDown = true; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, true); });
+  grid.addEventListener('pointermove', (e) => { if (!gridDown || tool !== 'pencil') return; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, false); });
+  grid.addEventListener('pointerup', () => { gridDown = false; });
+
+  const pushHistory = () => { history.push(skin.slice()); if (history.length > 40) history.shift(); };
+  const commit = () => { av.setSkin(skin); drawGrid(); };
+
+  function applyAt(p: number, f: number, x: number, y: number, newStroke: boolean) {
+    if (tool === 'dropper') { color = skin[idx(p, f, x, y)]; refreshPalette(); setTool('pencil'); audio.play('click'); return; }
+    if (newStroke) pushHistory();
+    const mp = MIRROR_PART[p];
+    if (tool === 'fill') {
+      fillFace(skin, p, f, color);
+      if (mirror && mp !== p) fillFace(skin, mp, MIRROR_FACE[f], color);
+    } else {
+      if (skin[idx(p, f, x, y)] === color) return;
+      skin[idx(p, f, x, y)] = color;
+      if (mirror && mp !== p) {
+        const mf = MIRROR_FACE[f];
+        const flip = f === 4 || f === 5 || f === 2 || f === 3; // front/back/top/bottom mirror horizontally
+        skin[idx(mp, mf, flip ? N - 1 - x : x, y)] = color;
+      }
+    }
+    audio.play('paint');
+    commit();
+  }
+
+  // ---------- tabs ----------
+  const partTabs = $('.parts', root), faceTabs = $('.faces', root);
+  PART_LABELS.forEach((l, i) => { const b = el('button', 'tab', l); b.onclick = () => { part = i; audio.play('click'); refreshTabs(); }; partTabs.append(b); });
+  FACE_LABELS.forEach((l, i) => { const b = el('button', 'tab small', l); b.onclick = () => { face = i; audio.play('click'); refreshTabs(); }; faceTabs.append(b); });
+  function refreshTabs() {
+    [...partTabs.children].forEach((c, i) => c.classList.toggle('on', i === part));
+    [...faceTabs.children].forEach((c, i) => c.classList.toggle('on', i === face));
+    drawGrid();
+  }
+
+  // ---------- tools ----------
+  const tools = $('.tools', root);
+  const toolBtns: Record<string, HTMLElement> = {};
+  const mk = (id: string, icon: string, title: string, fn: () => void) => {
+    const b = el('button', 'hb tool', icon); b.title = title; b.onclick = () => { audio.play('click'); fn(); }; tools.append(b); toolBtns[id] = b; return b;
+  };
+  function setTool(t: Tool) { tool = t; for (const k of ['pencil', 'fill', 'dropper']) toolBtns[k].classList.toggle('on', k === t); }
+  mk('pencil', ICONS.pencil, 'Pencil', () => setTool('pencil'));
+  mk('fill', ICONS.bucket, 'Fill face', () => setTool('fill'));
+  mk('dropper', ICONS.dropper, 'Pick color', () => setTool('dropper'));
+  mk('mirror', ICONS.mirror, 'Mirror left/right limbs', () => { mirror = !mirror; toolBtns.mirror.classList.toggle('on', mirror); });
+  mk('part', '<b>ALL</b>', 'Fill whole part', () => { pushHistory(); fillPart(skin, part, color); if (mirror && MIRROR_PART[part] !== part) fillPart(skin, MIRROR_PART[part], color); commit(); });
+  mk('undo', ICONS.undo, 'Undo', () => { const h = history.pop(); if (h) { skin = h; commit(); } else audio.play('error'); });
+  mk('rand', ICONS.dice, 'Random outfit', () => { pushHistory(); skin = randomSkin(); commit(); audio.play('pop'); });
+  toolBtns.mirror.classList.toggle('on', mirror);
+  setTool('pencil');
+
+  // presets
+  const presets = $('.ed-presets', root);
+  PRESETS.forEach((p, i) => {
+    const b = el('button', 'preset', `${i + 1}`);
+    b.style.background = `linear-gradient(${PALETTE[p.hair]} 0 30%, ${PALETTE[p.skin]} 30% 50%, ${PALETTE[p.shirt]} 50% 78%, ${PALETTE[p.pants]} 78%)`;
+    b.onclick = () => { pushHistory(); skin = makeSkin(p); commit(); audio.play('pop'); };
+    presets.append(b);
+  });
+
+  // palette
+  const pal = $('.palette', root);
+  PALETTE.forEach((c, i) => {
+    const b = el('button', 'sw'); b.style.background = c;
+    b.onclick = () => { color = i; if (tool === 'dropper') setTool('pencil'); refreshPalette(); audio.play('click'); };
+    pal.append(b);
+  });
+  function refreshPalette() { [...pal.children].forEach((c, i) => c.classList.toggle('on', i === color)); }
+  refreshPalette(); refreshTabs();
+
+  const close = (save: boolean) => {
+    if (save) onSave(skin); audio.play(save ? 'coin' : 'close');
+    alive = false; ro.disconnect();
+    root.classList.remove('open');
+    setTimeout(() => { root.remove(); av.dispose(); renderer.dispose(); }, 250);
+  };
+  $('[data-a=save]', root).onclick = () => close(true);
+  $('[data-a=cancel]', root).onclick = () => close(false);
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SurviveJoy</string>
+    <string name="title_activity_main">SurviveJoy</string>
+    <string name="package_name">com.survivejoy.app</string>
+    <string name="custom_url_scheme">com.survivejoy.app</string>
+</resources>

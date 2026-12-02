@@ -1,0 +1,102 @@
+import * as THREE from 'three';
+import type { AABB } from './world';
+
+export const RADIUS = 0.4, HEIGHT = 2.3, SPEED = 6.5, JUMP = 9, GRAVITY = 26, STEP = 0.55;
+
+export class PlayerBody {
+  pos = new THREE.Vector3(0, 0, 8);
+  vel = new THREE.Vector3();
+  yaw = Math.PI;          // facing direction (radians, 0 = +z)
+  grounded = true;
+  speed01 = 0;
+  target: THREE.Vector3 | null = null;
+  private stuck = 0;
+  onJump?: () => void;
+  onLand?: () => void;
+
+  constructor(private colliders: AABB[]) {}
+
+  /** wish: world-space horizontal direction with magnitude 0..1 */
+  update(dt: number, wish: THREE.Vector2, jump: boolean) {
+    if (wish.lengthSq() > 0.01) this.target = null;
+    if (this.target) {
+      const dx = this.target.x - this.pos.x, dz = this.target.z - this.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.25) { this.target = null; }
+      else wish.set(dx / d, dz / d).multiplyScalar(Math.min(1, d / 0.6));
+    }
+
+    const accel = this.grounded ? 14 : 5;
+    const tx = wish.x * SPEED, tz = wish.y * SPEED;
+    this.vel.x += (tx - this.vel.x) * Math.min(1, accel * dt);
+    this.vel.z += (tz - this.vel.z) * Math.min(1, accel * dt);
+
+    if (jump && this.grounded) { this.vel.y = JUMP; this.grounded = false; this.onJump?.(); }
+    this.vel.y -= GRAVITY * dt;
+
+    const before = this.pos.clone();
+    this.moveAxis('x', this.vel.x * dt);
+    this.moveAxis('z', this.vel.z * dt);
+    this.moveY(this.vel.y * dt);
+
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    if (hs > 0.3) {
+      const want = Math.atan2(this.vel.x, this.vel.z);
+      let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.yaw += d * Math.min(1, dt * 14);
+    }
+    const moved = Math.hypot(this.pos.x - before.x, this.pos.z - before.z) / Math.max(dt, 1e-4);
+    this.speed01 = Math.min(1, moved / SPEED);
+
+    if (this.target) {
+      this.stuck = moved < 0.6 ? this.stuck + dt : 0;
+      if (this.stuck > 0.6) { this.target = null; this.stuck = 0; }
+    }
+    // world bounds
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -60, 60);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -60, 60);
+  }
+
+  private overlaps(b: AABB, p: THREE.Vector3) {
+    return p.x + RADIUS > b.min.x && p.x - RADIUS < b.max.x &&
+      p.z + RADIUS > b.min.z && p.z - RADIUS < b.max.z &&
+      p.y + HEIGHT > b.min.y && p.y < b.max.y - 0.001;
+  }
+
+  private moveAxis(axis: 'x' | 'z', d: number) {
+    if (d === 0) return;
+    this.pos[axis] += d;
+    for (const b of this.colliders) {
+      if (!this.overlaps(b, this.pos)) continue;
+      const rise = b.max.y - this.pos.y;
+      if (rise <= STEP && this.grounded) {
+        // step up if space above is clear
+        const up = this.pos.clone(); up.y = b.max.y;
+        if (!this.colliders.some((o) => o !== b && this.overlaps(o, up))) { this.pos.y = b.max.y; continue; }
+      }
+      if (d > 0) this.pos[axis] = (axis === 'x' ? b.min.x : b.min.z) - RADIUS - 1e-4;
+      else this.pos[axis] = (axis === 'x' ? b.max.x : b.max.z) + RADIUS + 1e-4;
+      this.vel[axis] = 0;
+    }
+  }
+
+  private moveY(d: number) {
+    const wasGrounded = this.grounded;
+    this.pos.y += d;
+    this.grounded = false;
+    if (this.pos.y <= 0) { this.pos.y = 0; this.vel.y = 0; this.grounded = true; }
+    for (const b of this.colliders) {
+      if (!this.overlaps(b, this.pos)) continue;
+      if (d <= 0) { this.pos.y = b.max.y; this.vel.y = 0; this.grounded = true; }
+      else { this.pos.y = b.min.y - HEIGHT - 1e-4; this.vel.y = 0; }
+    }
+    // stay glued when walking down small steps
+    if (!this.grounded && wasGrounded && this.vel.y <= 0) {
+      const probe = this.pos.clone(); probe.y -= STEP;
+      let top = 0;
+      for (const b of this.colliders) if (this.overlaps(b, probe)) top = Math.max(top, b.max.y);
+      if (this.pos.y - top <= STEP) { this.pos.y = top; this.vel.y = 0; this.grounded = true; }
+    }
+    if (this.grounded && !wasGrounded) this.onLand?.();
+  }
+}

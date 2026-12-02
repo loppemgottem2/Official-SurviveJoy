@@ -1,0 +1,117 @@
+import { ICONS, IconName } from './icons';
+
+export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') {
+  const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e;
+}
+
+export interface HudHandlers {
+  click(): void;
+  menu(id: string): void;
+  jump(): void;
+}
+
+const MENU: [string, IconName, string][] = [
+  ['friends', 'friends', 'FRIENDS'], ['wardrobe', 'shirt', 'WARDROBE'], ['emotes', 'smile', 'EMOTES'],
+  ['chat', 'chat', 'CHAT'], ['bag', 'bag', 'BAG'], ['shop', 'shop', 'SHOP'],
+];
+
+export class Hud {
+  root = $('#hud');
+  private toastEl: HTMLElement;
+  private coinsEl!: HTMLElement; private onlineEl!: HTMLElement; private nameEl!: HTMLElement;
+
+  constructor(private h: HudHandlers, name: string) {
+    const r = this.root;
+    const btn = (id: string, icon: IconName, cls: string, label = '') => {
+      const b = el('button', 'hb ' + cls, ICONS[icon] + (label ? `<span>${label}</span>` : ''));
+      b.dataset.id = id;
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('click', () => { this.h.click(); if (id === 'jump') return; this.h.menu(id); });
+      return b;
+    };
+
+    // top-left profile
+    const prof = el('div', 'profile', `<div class="pf-ava">★</div><div class="pf-info"><div class="pf-name"></div><div class="pf-lvl"><b>Lv 1</b><i><s style="width:35%"></s></i></div></div>`);
+    prof.addEventListener('click', () => { this.h.click(); this.h.menu('settings'); });
+    this.nameEl = $('.pf-name', prof); this.setName(name);
+    r.append(prof);
+
+    // top-center online counter
+    this.onlineEl = el('div', 'online off', '<i></i><span>Offline</span>');
+    r.append(this.onlineEl);
+
+    // top-right currency
+    const cur = el('div', 'currency');
+    cur.innerHTML = `<div class="pill"><span class="coin"></span><b class="coins">1,200</b></div><div class="pill"><span class="gem"></span><b>15</b></div>`;
+    const plus = btn('shop', 'plus', 'plus'); cur.append(plus);
+    this.coinsEl = $('.coins', cur);
+    r.append(cur);
+
+    const right = el('div', 'col right');
+    right.append(btn('settings', 'gear', 'sq teal'), btn('mail', 'mail', 'sq teal'), btn('daily', 'gift', 'sq pink'));
+    r.append(right);
+    const left = el('div', 'col left');
+    left.append(btn('ranks', 'trophy', 'sq violet'), btn('events', 'calendar', 'sq violet'), btn('quests', 'star', 'sq violet'));
+    r.append(left);
+
+    const bar = el('div', 'menubar');
+    for (const [id, ic, label] of MENU) bar.append(btn(id, ic, 'tile', label));
+    r.append(bar);
+
+    const play = btn('play', 'play', 'play', 'PLAY');
+    r.append(play);
+    const jump = el('button', 'hb jump', ICONS.up);
+    jump.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.h.jump(); jump.classList.add('down'); });
+    const release = () => jump.classList.remove('down');
+    jump.addEventListener('pointerup', release); jump.addEventListener('pointerleave', release);
+    r.append(jump);
+
+    this.toastEl = el('div', 'toast'); r.append(this.toastEl);
+  }
+
+  setName(n: string) { this.nameEl.textContent = n; }
+
+  setOnline(on: boolean, count: number) {
+    this.onlineEl.classList.toggle('off', !on);
+    $('span', this.onlineEl).textContent = on ? `${count} online` : 'Offline · NPC mode';
+  }
+
+  bumpCoins(v: number) {
+    this.coinsEl.textContent = v.toLocaleString();
+    this.coinsEl.parentElement!.classList.remove('bump'); void this.coinsEl.offsetWidth;
+    this.coinsEl.parentElement!.classList.add('bump');
+  }
+
+  private toastTimer = 0;
+  toast(msg: string) {
+    this.toastEl.textContent = msg;
+    this.toastEl.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 2200);
+  }
+
+  setVisible(v: boolean) { this.root.classList.toggle('hidden', !v); }
+}
+
+/** Generic animated modal. Returns body element and close fn. */
+export function modal(title: string, onClose?: () => void, cls = '') {
+  const back = el('div', 'modal-back');
+  const card = el('div', 'modal ' + cls);
+  const head = el('div', 'modal-head', `<h2>${title}</h2>`);
+  const x = el('button', 'hb close', ICONS.close);
+  head.append(x);
+  const body = el('div', 'modal-body');
+  card.append(head, body); back.append(card);
+  document.getElementById('ui')!.append(back);
+  requestAnimationFrame(() => back.classList.add('open'));
+  const close = () => {
+    back.classList.remove('open');
+    setTimeout(() => back.remove(), 220);
+    onClose?.();
+  };
+  x.addEventListener('click', close);
+  back.addEventListener('pointerdown', (e) => { if (e.target === back) close(); });
+  return { body, close, card };
+}
