@@ -266,7 +266,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .sd-view.crate-mode canvas { visibility: hidden; }
 .sd-view.crate-mode .sd-crate { display: grid; }
 .sd-crate .crate3d { width: 62%; }
-.sd-crate .cube { animation: turn 7s linear infinite; }
+.sd-crate .cube { animation: turn 4.5s linear infinite; }
 @keyframes turn { from { transform: rotateX(-20deg) rotateY(0deg); } to { transform: rotateX(-20deg) rotateY(360deg); } }
 @keyframes bob { 50% { transform: translateY(-6%) rotate(-2deg); } }
 /* combiner */
