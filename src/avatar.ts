@@ -231,17 +231,17 @@ export class Avatar {
     } else if (this.emote) {
       const et = this.t * 1;
       if (this.emote === 'wave') {
-        aRz = -2.7 + Math.sin(et * 14) * 0.35; aRx = 0; headRy = Math.sin(et * 2) * 0.2;
+        aRz = 2.7 + Math.sin(et * 14) * 0.35; aRx = 0; headRy = Math.sin(et * 2) * 0.2;
       } else if (this.emote === 'cheer') {
         const b = Math.abs(Math.sin(et * 8));
-        aLz = 2.6 + b * 0.3; aRz = -aLz; bodyY = b * 0.25; headRx = -0.25;
+        aLz = -2.6 - b * 0.3; aRz = -aLz; bodyY = b * 0.25; headRx = -0.25;
       } else if (this.emote === 'clap') {
         const c = Math.sin(et * 18);
-        aLx = -1.3; aRx = -1.3; aLz = -0.35 - c * 0.25; aRz = 0.35 + c * 0.25; headRx = 0.1;
+        aLx = -1.3; aRx = -1.3; aLz = 0.35 + c * 0.25; aRz = -0.35 - c * 0.25; headRx = 0.1;
       } else {
         const d = Math.sin(et * 7);
         bodyRy = d * 0.45; bodyRz = d * 0.1; bodyY = Math.abs(Math.cos(et * 7)) * 0.12;
-        aLz = 1.4 + d * 1.0; aRz = -1.4 + d * 1.0; aLx = -0.4; aRx = -0.4;
+        aLz = -1.4 - d * 1.0; aRz = 1.4 - d * 1.0; aLx = -0.4; aRx = -0.4;
         lLx = d * 0.4; lRx = -d * 0.4; headRy = -d * 0.3;
       }
     } else {
