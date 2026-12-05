@@ -26,6 +26,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Keep the files of the version that's live now, so a phone still showing a cached
+      # copy of the old page can load it instead of getting a blank page.
+      - name: Keep previous version's assets
+        continue-on-error: true
+        run: |
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+          curl -fsSL "$base/" -o /tmp/live.html || exit 0
+          for f in $(grep -oE 'assets/[A-Za-z0-9_.-]+' /tmp/live.html | sort -u); do
+            [ -f "dist/$f" ] || curl -fsSL "$base/$f" -o "dist/$f" || true
+          done
+          ls dist/assets
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

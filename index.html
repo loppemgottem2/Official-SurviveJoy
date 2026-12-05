@@ -7,6 +7,16 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>SurviveJoy</title>
+  <script>
+    // Self-heal after an update: a cached copy of this page can point at game files that
+    // were just replaced. If one fails to load, reload once with a fresh copy of the page.
+    addEventListener('error', function (e) {
+      var t = e.target; if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+      var u = String(t.src || t.href || ''); if (u.indexOf('/assets/') < 0) return;
+      try { if (Date.now() - Number(sessionStorage.getItem('sj.reload') || 0) < 15000) return; sessionStorage.setItem('sj.reload', String(Date.now())); } catch (_) {}
+      location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+    }, true);
+  </script>
 </head>
 <body>
   <canvas id="game"></canvas>
