@@ -1,4 +1,4 @@
-import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity } from '../items';
+import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
 import { Inventory, TEAM_SIZE, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { CRATES, Crate, crateUnits, UnitDef, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
 import { encodeSkin } from '../skin';
@@ -262,12 +262,12 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     else if (tab === 'Accessories') accs(); else crates();
   };
 
-  const presets = () => s.fill(PRESET_SKINS.map((p) => {
+  const presets = () => s.fill([...PRESET_SKINS, ...SPECIAL_SKINS].map((p) => {
     const data = encodeSkin(p.make()); const price = p.price ?? 0;
-    return { key: p.id, img: thumbs.skin(data), name: p.name, rarity: price ? p.rarity : undefined, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
+    return { key: p.id, img: thumbs.skin(data), name: p.name, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
       s.preview.showSkin(data);
       const owned = inv.ownsCatalog(p.id);
-      const row = s.detailHtml(p.name, price ? p.rarity : undefined, owned ? 'Owned' : coin(price));
+      const row = s.detailHtml(p.name, undefined, owned ? 'Owned' : coin(price));
       s.action(row, owned ? 'Owned' : `Buy ${coin(price)}`, 'go', () => {
         if (inv.spend(price)) { inv.addSkin(p.name, data, p.id); ctx.audio.play('coin'); ctx.toast(`${p.name} added to your Bag`); presets(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
       }, owned || inv.coins < price, inv.coins < price ? 'Not enough coins' : '');

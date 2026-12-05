@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Look, PRESETS, Skin, makeSkin } from './skin';
+import { Look, PRESETS, Skin, idx, makeSkin, N } from './skin';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
 export type Slot = 'head' | 'face' | 'back';
@@ -113,4 +113,19 @@ export const PRESET_SKINS: CatalogSkin[] = [
   ...NPC_NAMES.map((n, i) => ({ id: 'p_npc' + i, name: n + ' Style', price: 0, rarity: 'common' as Rarity, make: () => makeSkin(seededLook(1000 + i * 77)) })),
 ];
 
-export const SKIN_BY_ID = new Map(PRESET_SKINS.map((s) => [s.id, s]));
+function patterned(base: Look, paint: (s: Skin) => void) { const s = makeSkin(base); paint(s); return s; }
+/** Special skins sold in the Shop (they used to come from crates). */
+export const SPECIAL_SKINS: CatalogSkin[] = [
+  { id: 'c_zebra', name: 'Zebra Suit', price: 500, rarity: 'uncommon', make: () => patterned({ skin: 9, hair: 0, shirt: 5, pants: 5, shoes: 0, eyes: 0, accent: 0 }, (s) => {
+    for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) for (let y = 0; y < N; y += 3) for (let x = 0; x < N; x++) if (p === 1 || y > 2) s[idx(p, f, x, y)] = 0;
+  }) },
+  { id: 'c_robot', name: 'Robo Suit', price: 500, rarity: 'uncommon', make: () => patterned({ skin: 3, hair: 2, shirt: 2, pants: 1, shoes: 1, eyes: 22, accent: 22 }, (s) => {
+    for (let x = 1; x < 7; x++) s[idx(0, 4, x, 4)] = 22; s[idx(0, 4, 3, 6)] = 1; s[idx(0, 4, 4, 6)] = 1;
+    for (let y = 1; y < 7; y++) { s[idx(1, 4, 1, y)] = 3; s[idx(1, 4, 6, y)] = 3; }
+  }) },
+  { id: 'c_galaxy', name: 'Galaxy Walker', price: 1100, rarity: 'rare', make: () => patterned({ skin: 28, hair: 26, shirt: 31, pants: 31, shoes: 26, eyes: 5, accent: 30 }, (s) => {
+    const r = rng(42); for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) for (let i = 0; i < 6; i++) s[idx(p, f, Math.floor(r() * N), Math.floor(r() * N))] = [5, 16, 28, 22][Math.floor(r() * 4)];
+  }) },
+];
+
+export const SKIN_BY_ID = new Map([...PRESET_SKINS, ...SPECIAL_SKINS].map((s) => [s.id, s]));
