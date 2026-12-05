@@ -6,6 +6,8 @@ import { encodeSkin } from '../skin';
 import { thumbs } from '../thumbs';
 import type { Audio } from '../audio';
 import { ICONS } from './icons';
+import * as THREE from 'three';
+import { BattleStage, Theme, Unit3D } from '../battle3d';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
@@ -22,6 +24,8 @@ const LEVELS: Level[] = [
   { id: 4, name: 'Bone Bridge', x: 178, y: 98, enemies: [['skeleton', 0.45], ['goblin', 0.35]], reward: 45 },
   { id: 5, name: 'Zombie Woods', x: 234, y: 70, enemies: [['zombie', 0.35], ['skeleton', 0.35]], reward: 60 },
 ];
+/** The 3D place each level's battle happens in. */
+const THEMES: Theme[] = ['meadow', 'farm', 'goblin', 'bridge', 'woods'];
 const ROADS: [number, number][] = [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5]];
 const node = (id: number) => (id === 0 ? HOME : LEVELS[id - 1]);
 
@@ -108,17 +112,19 @@ function drawMap(cv: HTMLCanvasElement, won: number[]) {
 
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
+let stopBattle: (() => void) | null = null;
 
 export function openRpg(ctx: RpgCtx) {
   if (open) return;
   const ov = el('div', 'rpg');
   open = ov;
   document.getElementById('ui')!.append(ov);
-  const close = () => { ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
+  const close = () => { stopBattle?.(); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
   showMap();
 
   function shell(cls: string) {
+    stopBattle?.();
     ov.innerHTML = '';
     const x = el('button', 'hb rpg-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); close(); };
     const page = el('div', 'rpg-page ' + cls);
@@ -205,7 +211,7 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   // ---- battle ----
-  interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean; img: string; card?: HTMLElement; }
+  interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean; img: string; card?: HTMLElement; u3?: Unit3D; }
   function fighter(u: UnitDef, k: number, side: 'me' | 'foe'): Fighter {
     const max = Math.max(1, Math.round(u.hp * k)), atk = Math.max(1, Math.round(u.atk * k));
     return { u, side, max, hp: max, atk, used: false, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
@@ -215,39 +221,54 @@ export function openRpg(ctx: RpgCtx) {
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
+    const view = el('div', 'rpg-3d');
+    const tags = el('div', 'rpg-tags');
     const banner = el('div', 'rpg-banner');
-    const field = el('div', 'rpg-field');
-    const left = el('div', 'rpg-side me'), right = el('div', 'rpg-side foe');
-    const vs = el('div', 'rpg-vs', 'VS');
-    field.append(left, vs, right);
-    page.append(el('div', 'rpg-title', `Level ${l.id} · ${l.name}`), banner, field);
+    page.append(view, tags, el('div', 'rpg-title', `Level ${l.id} · ${l.name}`), banner);
+    const stage = new BattleStage(view, THEMES[l.id - 1]);
+    stopBattle = () => { stage.dispose(); stopBattle = null; };
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;
+    let busy = false;
 
-    const make = (f: Fighter, side: HTMLElement) => {
-      const c = el('button', 'rpg-card');
-      c.innerHTML = `<img alt="" src="${f.img}"><b>${f.u.name}</b><div class="rpg-hp"><i></i><span></span></div><small>⚔ ${f.atk}</small>`;
-      f.card = c; side.append(c);
-      c.onclick = () => tap(f);
+    const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
+      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length);
+      const tag = el('button', 'rpg-tag ' + f.side, '<div class="rpg-hp"><i></i></div>');
+      tag.onclick = () => tap(f);
+      f.card = tag; tags.append(tag);
+    });
+    place(mine, -1); place(foes, 1);
+    // name + health tags float above each unit
+    stage.onFrame = () => {
+      for (const f of [...mine, ...foes]) {
+        const p = stage.screen(f.u3!);
+        f.card!.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
+        f.card!.style.zIndex = String(100 + Math.round(f.u3!.home.z * 10)); // nearer units' tags on top
+      }
     };
-    mine.forEach((f) => make(f, left)); foes.forEach((f) => make(f, right));
-    // fewer units = bigger cards (up to 3 per row, 2 rows)
-    for (const [side, n] of [[left, mine.length], [right, foes.length]] as const) {
-      const cols = Math.min(3, n), rows = Math.ceil(n / 3);
-      side.style.gridTemplateColumns = `repeat(${cols}, auto)`;
-      side.style.setProperty('--cw', `min(${rows > 1 ? 23 : 40}vh, ${rows > 1 ? 13 : 15}vw, calc((44vw - 70px) / ${cols}), 200px)`);
-    }
+    // tap a unit in the 3D view
+    let down = { x: 0, y: 0 };
+    view.onpointerdown = (e) => { down = { x: e.clientX, y: e.clientY }; };
+    view.onpointerup = (e) => {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+      const u = stage.pick(e.clientX, e.clientY);
+      const f = [...mine, ...foes].find((x) => x.u3 === u);
+      if (f) tap(f);
+    };
 
+    const RING = { ready: '#ffd84a', picked: '#ffffff', used: '#6a6a7a', target: '#ff4d5e', idle: '#ff4d5e' };
     function paint() {
       for (const f of [...mine, ...foes]) {
         const c = f.card!;
         ($('i', c) as HTMLElement).style.width = `${(f.hp / f.max) * 100}%`;
-        $('span', c).textContent = `${f.hp}/${f.max}`;
+        const ready = turn === 'me' && f.side === 'me' && f.hp > 0 && !f.used && !busy;
         c.classList.toggle('dead', f.hp <= 0);
-        c.classList.toggle('ready', turn === 'me' && f.side === 'me' && f.hp > 0 && !f.used);
+        c.classList.toggle('ready', ready);
         c.classList.toggle('used', f.side === 'me' && f.used && f.hp > 0);
         c.classList.toggle('picked', f === picked);
-        c.classList.toggle('target', turn === 'me' && f.side === 'foe' && f.hp > 0);
+        const ring = f.u3!.ring, m = ring.material as THREE.MeshBasicMaterial;
+        m.color.set(f === picked ? RING.picked : f.side === 'foe' ? RING.target : ready ? RING.ready : RING.used);
+        ring.visible = f.hp > 0 && (f.side === 'foe' ? turn === 'me' : true);
       }
       banner.className = 'rpg-banner ' + turn;
       banner.textContent = turn === 'me' ? (picked ? `${picked.u.name}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
@@ -256,25 +277,28 @@ export function openRpg(ctx: RpgCtx) {
 
     const alive = (list: Fighter[]) => list.filter((f) => f.hp > 0);
     function tap(f: Fighter) {
-      if (turn !== 'me' || f.hp <= 0) return;
+      if (turn !== 'me' || busy || f.hp <= 0) return;
       if (f.side === 'me') { if (!f.used) { picked = picked === f ? null : f; ctx.audio.play('click'); paint(); } return; }
       const who = picked ?? alive(mine).find((m) => !m.used);
       if (!who) return;
-      picked = null;
-      hit(who, f);
-      who.used = true;
-      if (!alive(foes).length) return end(true);
-      if (alive(mine).every((m) => m.used)) { turn = 'foe'; paint(); setTimeout(enemyTurn, 700); } else paint();
+      picked = null; who.used = true; busy = true; paint();
+      hit(who, f, () => {
+        busy = false;
+        if (!alive(foes).length) return end(true);
+        if (alive(mine).every((m) => m.used)) { turn = 'foe'; paint(); setTimeout(enemyTurn, 500); } else paint();
+      });
     }
 
-    function hit(a: Fighter, t: Fighter) {
-      t.hp = Math.max(0, t.hp - a.atk);
-      ctx.audio.play('land');
-      const ac = a.card!, tc = t.card!;
-      ac.classList.remove('lunge-r', 'lunge-l'); void ac.offsetWidth; ac.classList.add(a.side === 'me' ? 'lunge-r' : 'lunge-l');
-      tc.classList.remove('hurt'); void tc.offsetWidth; tc.classList.add('hurt');
-      const pop = el('div', 'rpg-dmg', `-${a.atk}`); tc.append(pop); setTimeout(() => pop.remove(), 900);
-      paint();
+    function hit(a: Fighter, t: Fighter, then: () => void) {
+      stage.attack(a.u3!, t.u3!, () => {
+        t.hp = Math.max(0, t.hp - a.atk);
+        ctx.audio.play('land');
+        const p = stage.screen(t.u3!, 1.8);
+        const pop = el('div', 'rpg-dmg', `-${a.atk}`); pop.style.left = `${p.x}px`; pop.style.top = `${p.y}px`;
+        tags.append(pop); setTimeout(() => pop.remove(), 1000);
+        if (t.hp <= 0) stage.die(t.u3!);
+        paint();
+      }, then);
     }
 
     function enemyTurn() {
@@ -283,12 +307,12 @@ export function openRpg(ctx: RpgCtx) {
         if (turn === 'over') return;
         const f = queue.shift();
         if (!f) { turn = 'me'; for (const m of mine) m.used = false; paint(); return; }
-        if (f.hp > 0) {
-          const targets = alive(mine);
-          hit(f, targets[Math.floor(Math.random() * targets.length)]); // enemies pick who to hit at random
+        if (f.hp <= 0) return step();
+        const targets = alive(mine);
+        hit(f, targets[Math.floor(Math.random() * targets.length)], () => { // enemies pick who to hit at random
           if (!alive(mine).length) return end(false);
-        }
-        setTimeout(step, 650);
+          setTimeout(step, 250);
+        });
       };
       step();
     }
