@@ -1,0 +1,143 @@
+// Team units: collectible characters for the future RPG mode. Each has its own pixel skin,
+// sometimes gear, and simple stats (health and attack).
+import { Rarity, RARITIES } from './items';
+import { Look, Skin, makeSkin, idx, fillPart, fillFace, N } from './skin';
+
+export interface UnitDef { id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
+
+// Palette keys for the pixel maps below ('.' keeps what is already there).
+const K: Record<string, number> = {
+  k: 0, d: 1, g: 2, l: 3, W: 4, w: 5, B: 6, b: 7, t: 8, s: 9, p: 10, R: 11, r: 12, n: 13, o: 14, y: 15, Y: 16,
+  G: 17, e: 18, E: 19, T: 20, c: 21, C: 22, N: 23, u: 24, U: 25, V: 26, v: 27, L: 28, m: 29, h: 30, x: 31,
+};
+const FRONT = 4, BACK = 5, RIGHT = 0, LEFT = 1, TOP = 2;
+function px(s: Skin, part: number, face: number, rows: string[]) {
+  rows.forEach((row, y) => { for (let x = 0; x < N; x++) { const ch = row[x]; if (ch && ch !== '.') s[idx(part, face, x, y)] = K[ch]; } });
+}
+function rows(s: Skin, part: number, faces: number[], y0: number, y1: number, c: string) {
+  for (const f of faces) for (let y = y0; y <= y1; y++) for (let x = 0; x < N; x++) s[idx(part, f, x, y)] = K[c];
+}
+const SIDES = [RIGHT, LEFT, FRONT, BACK];
+const base = (l: Partial<Look>) => makeSkin({ skin: 9, hair: 7, shirt: 7, pants: 6, shoes: 6, eyes: 0, accent: 7, ...l });
+
+export const UNITS: UnitDef[] = [
+  // ---------- yellow crate: the kingdom ----------
+  { id: 'peasant', name: 'Peasant', rarity: 'common', crate: 'yellow', hp: 60, atk: 8, acc: [], make() {
+    const s = base({ hair: 7, shirt: 7, pants: 6, shoes: 6, accent: 7 });
+    px(s, 0, FRONT, ['bbbbbbbb', 'bbbbbbbb', 'b.bb.b.b', '........', '.w....w.', '.k....k.', '..t..t..', '...BB...']);
+    rows(s, 1, SIDES, 5, 5, 't');
+    px(s, 1, FRONT, ['........', '........', '.....t..', '..B.....', '........', '........', '........', '........']);
+    px(s, 4, FRONT, ['........', '...t....', '........', '........', '........', '........', '........', '........']);
+    return s; } },
+  { id: 'farmer', name: 'Farmer', rarity: 'common', crate: 'yellow', hp: 70, atk: 7, acc: ['straw_hat'], make() {
+    const s = base({ hair: 15, shirt: 24, pants: 24, shoes: 6, accent: 24 });
+    px(s, 0, FRONT, ['yyyyyyyy', 'yyyyyyyy', 'y......y', '........', '.w....w.', '.k....k.', '..rrrr..', '........']);
+    px(s, 1, FRONT, ['rrrrrrrr', 'ru....ur', 'ru....ur', 'uuuuuuuu', 'uu.yy.uu', 'uuuuuuuu', 'uuuuuuuu', 'NNNNNNNN']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'r'); px(s, p, FRONT, ['........', '.R..R...', '........', 'R..R....', '........', '........', '........', '........']); }
+    return s; } },
+  { id: 'guard', name: 'Castle Guard', rarity: 'uncommon', crate: 'yellow', hp: 110, atk: 12, acc: ['guard_helm'], make() {
+    const s = base({ hair: 6, shirt: 12, pants: 1, shoes: 0, accent: 15 });
+    px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', '.u....u.', '..BBBB..', '..B..B..']);
+    px(s, 1, FRONT, ['llllllll', 'lrrrrrrl', '.rryyrr.', '.ryyyyr.', '.rryyrr.', 'ddddoddd', '.rrrrrr.', 'dddddddd']);
+    for (const p of [2, 3]) rows(s, p, SIDES, 0, 2, 'l');
+    for (const p of [4, 5]) rows(s, p, SIDES, 5, 7, 'g');
+    return s; } },
+  { id: 'archer', name: 'Archer', rarity: 'uncommon', crate: 'yellow', hp: 80, atk: 18, acc: ['hood', 'quiver'], make() {
+    const s = base({ hair: 15, shirt: 17, pants: 6, shoes: 6, accent: 17 });
+    px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', '.e....e.', '...BB...', '........']);
+    px(s, 1, FRONT, ['GGGGGGGG', 'G.GGGGBG', 'GG.GGBGG', 'GGG.BGGG', 'GGGBGGGG', 'bbbbybbb', 'GGGGGGGG', 'BBBBBBBB']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'G'); rows(s, p, SIDES, 5, 6, 'b'); }
+    for (const p of [4, 5]) rows(s, p, SIDES, 4, 7, 'b');
+    return s; } },
+  { id: 'knight', name: 'Knight', rarity: 'rare', crate: 'yellow', hp: 160, atk: 24, acc: ['knight_helm', 'cape'], make() {
+    const s = base({ skin: 3, hair: 3, shirt: 3, pants: 2, shoes: 1, accent: 12 });
+    px(s, 1, FRONT, ['dddddddd', 'llllllll', 'lllrrlll', 'lrrrrrrl', 'lllrrlll', 'lllrrlll', 'dddyyddd', 'gggggggg']);
+    for (const p of [2, 3]) { fillPart(s, p, K.l); rows(s, p, SIDES, 0, 1, 'g'); rows(s, p, SIDES, 6, 7, 'd'); }
+    for (const p of [4, 5]) { fillPart(s, p, K.g); rows(s, p, SIDES, 3, 3, 'l'); rows(s, p, SIDES, 6, 7, 'd'); }
+    return s; } },
+  { id: 'king', name: 'King', rarity: 'legendary', crate: 'yellow', hp: 260, atk: 40, acc: ['crown', 'cape'], make() {
+    const s = base({ skin: 9, hair: 4, shirt: 11, pants: 11, shoes: 15, accent: 15 });
+    px(s, 0, FRONT, ['WWWWWWWW', 'WWWWWWWW', 'W......W', '........', '.w....w.', '.u....u.', 'WWWnnWWW', '.WWWWWW.']);
+    px(s, 0, LEFT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWW....', 'WWW.....', 'WWW.....', 'WW......']);
+    px(s, 0, RIGHT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', '....WWWW', '.....WWW', '.....WWW', '......WW']);
+    px(s, 1, FRONT, ['wwwwwwww', 'wRRRRRRw', 'wRRyyRRw', 'wRyRRyRw', 'wRRyyRRw', 'yyyyyyyy', 'wRRRRRRw', 'wwwwwwww']);
+    for (const p of [2, 3]) { fillPart(s, p, K.R); rows(s, p, SIDES, 5, 5, 'w'); rows(s, p, SIDES, 6, 7, 's'); fillFace(s, p, 3, K.s); }
+    return s; } },
+  // ---------- blue crate: mystic creatures ----------
+  { id: 'goblin', name: 'Goblin', rarity: 'common', crate: 'blue', hp: 55, atk: 10, acc: ['goblin_ears'], make() {
+    const s = base({ skin: 18, hair: 17, shirt: 6, pants: 7, shoes: 6, accent: 6 });
+    fillFace(s, 0, TOP, K.G);
+    px(s, 0, FRONT, ['GGGGGGGG', 'G.GG.GGG', '........', '.kk..kk.', '.Yr..Yr.', '...ee...', '.wkkkkw.', '........']);
+    px(s, 1, FRONT, ['BBBBBBBB', 'B.BBBB.B', 'BBBbBBBB', 'BBBBBBbB', 'B.BBBBBB', 'tttttttt', 'BBBB.BBB', 'B.B.B.B.']);
+    return s; } },
+  { id: 'skeleton', name: 'Skeleton', rarity: 'common', crate: 'blue', hp: 50, atk: 11, acc: [], make() {
+    const s = base({ skin: 4, hair: 4, shirt: 0, pants: 0, shoes: 3, eyes: 0, accent: 0 });
+    for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (s[idx(p, f, x, y)] === K.s) s[idx(p, f, x, y)] = K.W;
+    px(s, 0, FRONT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', '.kkWWkk.', '.kkWWkk.', 'WWWkkWWW', 'WkWkWkWW', '.WWWWWW.']);
+    px(s, 1, FRONT, ['kkkkkkkk', 'kWWWWWWk', 'kkkWWkkk', 'kWWWWWWk', 'kkkWWkkk', 'kWWWWWWk', 'kkkWWkkk', 'kkkWWkkk']);
+    for (const p of [2, 3, 4, 5]) { fillPart(s, p, K.W); for (const f of SIDES) for (let y = 0; y < N; y += 3) for (let x = 0; x < N; x++) s[idx(p, f, x, y)] = K.l; }
+    return s; } },
+  { id: 'zombie', name: 'Zombie', rarity: 'uncommon', crate: 'blue', hp: 120, atk: 12, acc: [], make() {
+    const s = base({ skin: 19, hair: 17, shirt: 21, pants: 23, shoes: 1, eyes: 0, accent: 21 });
+    for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (s[idx(p, f, x, y)] === K.s) s[idx(p, f, x, y)] = K.e;
+    px(s, 0, FRONT, ['GGGGGGGG', 'GG.GGG.G', 'e.......', '........', '.kk..kk.', '.kr..kr.', '..kkkk..', '..k..k..']);
+    px(s, 1, FRONT, ['cccccccc', 'cc.cccce', 'ccccc.ee', 'c.ccccce', 'ccccc.cc', 'NNNNNNNN', 'N.NNNNN.', 'NN.N.NNN']);
+    for (const p of [2, 3]) rows(s, p, SIDES, 0, 1, 'c');
+    return s; } },
+  { id: 'apprentice', name: 'Apprentice', rarity: 'uncommon', crate: 'blue', hp: 75, atk: 20, acc: ['apprentice_hat'], make() {
+    const s = base({ skin: 10, hair: 14, shirt: 27, pants: 27, shoes: 26, accent: 28 });
+    px(s, 0, FRONT, ['oooooooo', 'oooooooo', 'o......o', '........', '.w....w.', '.v....v.', '...nn...', '........']);
+    px(s, 1, FRONT, ['vvvLLvvv', 'vvvLLvvv', 'vvvyyvvv', 'vvvLLvvv', 'vvvLLvvv', 'yyyyyyyy', 'vvvLLvvv', 'vvvLLvvv']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'v'); rows(s, p, SIDES, 5, 5, 'L'); }
+    for (const p of [4, 5]) rows(s, p, SIDES, 0, 5, 'v');
+    return s; } },
+  { id: 'werewolf', name: 'Werewolf', rarity: 'rare', crate: 'blue', hp: 170, atk: 30, acc: ['wolf_ears'], make() {
+    const s = base({ skin: 6, hair: 6, shirt: 6, pants: 23, shoes: 6, eyes: 15, accent: 6 });
+    for (const p of [0, 1, 2, 3]) fillPart(s, p, K.B);
+    px(s, 0, FRONT, ['BBBBBBBB', 'BbBBBBbB', 'BBBBBBBB', 'ByyBByyB', 'BykBBkyB', 'BBttttBB', 'BBtkktBB', 'BwBttBwB']);
+    px(s, 1, FRONT, ['BBBBBBBB', 'BbbbbbbB', 'BbbbbbbB', 'BBbbbbBB', 'BBBbbBBB', 'BBBBBBBB', 'NNNNNNNN', 'N.NNN.NN']);
+    for (const p of [2, 3]) { px(s, p, FRONT, ['........', '........', '........', '........', '........', '........', '........', 'w.w.w...']); fillFace(s, p, 3, K.k); }
+    for (const p of [4, 5]) { rows(s, p, SIDES, 0, 3, 'N'); rows(s, p, SIDES, 4, 5, 'B'); rows(s, p, SIDES, 6, 7, 'B'); px(s, p, FRONT, ['........', '........', '........', '........', 'N.N.N.N.', '........', '........', 'w.w.w...']); }
+    return s; } },
+  { id: 'wizard', name: 'Wizard', rarity: 'rare', crate: 'blue', hp: 120, atk: 34, acc: ['wizard_hat'], make() {
+    const s = base({ skin: 10, hair: 4, shirt: 23, pants: 23, shoes: 26, accent: 15 });
+    px(s, 0, FRONT, ['WWWWWWWW', 'W......W', 'W......W', '.dd..dd.', '.w....w.', '.u....u.', 'WWWWWWWW', '.WWWWWW.']);
+    px(s, 1, FRONT, ['.WWWWWW.', 'NWWWWWWN', 'NNWWWWNN', 'NyNWWNNN', 'NNNWWNyN', 'yyyyyyyy', 'NNyNNNNN', 'NNNNNyNN']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'N'); rows(s, p, SIDES, 5, 5, 'y'); }
+    for (const p of [4, 5]) { rows(s, p, SIDES, 0, 5, 'N'); px(s, p, FRONT, ['........', '..y.....', '........', '.....y..', '........', '........', '........', '........']); }
+    return s; } },
+  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 240, atk: 45, acc: ['halo', 'wings'], make() {
+    const s = base({ skin: 10, hair: 15, shirt: 5, pants: 5, shoes: 15, eyes: 24, accent: 15 });
+    px(s, 0, FRONT, ['yyyyyyyy', 'yYyyyyYy', 'y......y', '........', '.w....w.', '.u....u.', '...nn...', '........']);
+    rows(s, 0, [LEFT, RIGHT, BACK], 4, 6, 'y');
+    px(s, 1, FRONT, ['yyyyyyyy', 'wwwwwwww', 'wwwYYwww', 'wwYyyYww', 'wwwYYwww', 'yyyyyyyy', 'wwwwwwww', 'wwwwwwww']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 4, 'w'); rows(s, p, SIDES, 4, 4, 'y'); }
+    for (const p of [4, 5]) rows(s, p, SIDES, 0, 5, 'w');
+    return s; } },
+];
+export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
+
+// ---------- crates ----------
+export interface Crate { id: 'yellow' | 'blue'; name: string; price: number; color: string; dark: string; }
+export const CRATES: Crate[] = [
+  { id: 'yellow', name: 'Kingdom Crate', price: 300, color: '#ffc21c', dark: '#b57a00' },
+  { id: 'blue', name: 'Mystic Crate', price: 300, color: '#3a8dff', dark: '#1b3a8f' },
+];
+/** Chances as shown to players. */
+export const CRATE_ODDS: Record<Rarity, number> = { common: 70, uncommon: 30, rare: 8, legendary: 1 };
+
+export function rollCrate(c: Crate): UnitDef {
+  const total = RARITIES.reduce((a, r) => a + CRATE_ODDS[r], 0);
+  let x = Math.random() * total; let rar: Rarity = 'common';
+  for (const r of RARITIES) { x -= CRATE_ODDS[r]; if (x < 0) { rar = r; break; } }
+  const pool = UNITS.filter((u) => u.crate === c.id && u.rarity === rar);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** Combining 4 units of one rarity gives a random unit of the next rarity. */
+export function nextRarity(r: Rarity): Rarity | null { const i = RARITIES.indexOf(r); return i >= 0 && i < RARITIES.length - 1 ? RARITIES[i + 1] : null; }
+export function rollCombine(r: Rarity): UnitDef | null {
+  const n = nextRarity(r); if (!n) return null;
+  const pool = UNITS.filter((u) => u.rarity === n);
+  return pool[Math.floor(Math.random() * pool.length)];
+}

@@ -8,7 +8,7 @@ import Peer, { DataConnection, PeerOptions } from 'peerjs';
 import { myPlace } from './place';
 
 export interface Listing { lid: string; name: string; skin: string; price: number; likes: number; }
-export interface PlayerInfo { id: string; pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; team: string; market: Listing[]; }
+export interface PlayerInfo { id: string; pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; }
 export type Snap = [id: string, x: number, y: number, z: number, ry: number, spd: number, g: number];
 export interface ServerInfo { code: string; players: number; place: string; }
 export type NetState = 'offline' | 'connecting' | 'online';
@@ -23,12 +23,11 @@ export interface NetEvents {
   skin(id: string, skin: string): void;
   name(id: string, name: string): void;
   acc(id: string, acc: string[]): void;
-  team(id: string, team: string): void;
   market(id: string, items: Listing[]): void;
   dm(from: string, d: Record<string, unknown>): void;
   status(s: NetState): void;
 }
-export interface Hello { pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; team: string; market: Listing[]; }
+export interface Hello { pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; }
 
 const PREFIX = 'survivejoy-v1-';
 const DIR_ID = PREFIX + 'directory';
@@ -139,7 +138,7 @@ class HostRoom {
     if (!m || typeof m.t !== 'string' || ++c.msgs > 80) return;
     if (m.t === 'hello' && !c.info) {
       c.info = { id: c.id, pid: clean(m.pid, 24), name: clean(m.name, 16) || 'Guest' + c.id, skin: SKIN_RE.test(String(m.skin)) ? String(m.skin) : '',
-        x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: num(m.ry, 10), acc: accList(m.acc), team: clean(m.team, 6).toUpperCase(), market: market(m.market) };
+        x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: num(m.ry, 10), acc: accList(m.acc), market: market(m.market) };
       this.sendTo(c, { t: 'welcome', id: c.id, code: this.code });
       for (const o of this.clients.values()) if (o !== c && o.info) this.sendTo(c, { t: 'join', p: o.info });
       this.broadcast({ t: 'join', p: c.info }, c);
@@ -153,7 +152,6 @@ class HostRoom {
       case 'skin': if (SKIN_RE.test(String(m.skin))) { i.skin = String(m.skin); this.broadcast({ t: 'skin', id: c.id, skin: i.skin }, c); } break;
       case 'name': { const n = clean(m.name, 16); if (n) { i.name = n; this.broadcast({ t: 'name', id: c.id, name: n }, c); } break; }
       case 'acc': i.acc = accList(m.acc); this.broadcast({ t: 'acc', id: c.id, acc: i.acc }, c); break;
-      case 'team': i.team = clean(m.team, 6).toUpperCase(); this.broadcast({ t: 'team', id: c.id, team: i.team }); break;
       case 'market': i.market = market(m.items); this.broadcast({ t: 'market', id: c.id, items: i.market }); break;
       case 'dm': { const to = this.clients.get(String(m.to)); if (to?.info && m.d && typeof m.d === 'object' && JSON.stringify(m.d).length < 4000) this.sendTo(to, { t: 'dm', from: c.id, d: m.d }); break; }
     }
@@ -346,7 +344,6 @@ export class Net {
       case 'skin': this.ev.skin(String(m.id), String(m.skin)); break;
       case 'name': this.ev.name(String(m.id), String(m.name)); break;
       case 'acc': this.ev.acc(String(m.id), m.acc as string[]); break;
-      case 'team': this.ev.team(String(m.id), String(m.team)); break;
       case 'market': this.ev.market(String(m.id), m.items as Listing[]); break;
       case 'dm': this.ev.dm(String(m.from), m.d as Record<string, unknown>); break;
     }

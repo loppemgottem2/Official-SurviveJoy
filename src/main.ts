@@ -22,7 +22,6 @@ const store = {
 };
 let myName = store.get('sj.name', 'Player' + Math.floor(100 + Math.random() * 900));
 const inv = new Inventory();
-const label = (name: string, team: string) => (team ? `[${team}] ${name}` : name);
 let shadows = store.get('sj.shadows', '1') === '1';
 
 // ---------- renderer / scene ----------
@@ -46,7 +45,7 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 
 // ---------- local player ----------
-const me = new Avatar(inv.currentSkin(), label(myName, inv.team), '#ffe066');
+const me = new Avatar(inv.currentSkin(), myName, '#ffe066');
 me.setAccessories(inv.accIds());
 scene.add(me.root);
 const body = new PlayerBody(world.colliders);
@@ -79,11 +78,11 @@ interface Remote { av: Avatar; info: PlayerInfo; target: THREE.Vector3; ry: numb
 const remotes = new Map<string, Remote>();
 function addRemote(p: PlayerInfo) {
   removeRemote(p.id);
-  const av = new Avatar(decodeSkin(p.skin) ?? randomSkin(), label(p.name, p.team));
+  const av = new Avatar(decodeSkin(p.skin) ?? randomSkin(), p.name);
   av.setAccessories(p.acc || []);
   av.root.position.set(p.x, p.y, p.z); av.root.rotation.y = p.ry;
   scene.add(av.root);
-  remotes.set(p.id, { av, info: { ...p, acc: p.acc || [], market: p.market || [], team: p.team || '' }, target: new THREE.Vector3(p.x, p.y, p.z), ry: p.ry, spd: 0, g: true, vy: 0, lastY: p.y });
+  remotes.set(p.id, { av, info: { ...p, acc: p.acc || [], market: p.market || [] }, target: new THREE.Vector3(p.x, p.y, p.z), ry: p.ry, spd: 0, g: true, vy: 0, lastY: p.y });
 }
 function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } }
 function clearRemotes() { [...remotes.keys()].forEach(removeRemote); }
@@ -93,7 +92,7 @@ interface Npc { av: Avatar; body: PlayerBody; wait: number; name: string; }
 const npcs: Npc[] = [];
 function spawnNpcs() {
   if (npcs.length) return;
-  const shopAcc = ACCESSORIES.filter((a) => !a.crateOnly);
+  const shopAcc = ACCESSORIES.filter((a) => !a.unitOnly && a.rarity === 'common');
   NPC_NAMES.forEach((n, i) => {
     const av = new Avatar(PRESET_SKINS.find((p) => p.id === 'p_npc' + i)!.make(), n, '#bde0ff');
     if (i % 2 === 0) av.setAccessories([shopAcc[(i * 3) % shopAcc.length].id]);
@@ -223,8 +222,6 @@ const storeCtx: StoreCtx = {
   },
   liked: (seller, l) => liked.has(likedKey(seller.pid, l.lid)),
   publishMarket: () => net.send({ t: 'market', items: inv.listings() }),
-  teamMembers: () => (inv.team ? [...remotes.values()].filter((r) => r.info.team === inv.team).map((r) => r.info.name) : []),
-  setTeam(t) { inv.setTeam(t); me.setName(label(myName, inv.team), '#ffe066'); net.send({ t: 'team', team: inv.team }); },
 };
 
 function handleDm(from: string, d: Record<string, unknown>) {
@@ -262,7 +259,7 @@ function openSettings() {
   fn.value = myName;
   fn.onchange = () => {
     const n = fn.value.replace(/[<>]/g, '').trim().slice(0, 16); if (!n) return;
-    myName = n; store.set('sj.name', n); me.setName(label(n, inv.team), '#ffe066'); hud.setName(n); net.send({ t: 'name', name: n });
+    myName = n; store.set('sj.name', n); me.setName(n, '#ffe066'); hud.setName(n); net.send({ t: 'name', name: n });
   };
   const info = $('.srv-info', b), stateEl = $('.srv-state', b), listEl = $('.srv-list', b);
   const showInfo = () => {
@@ -337,13 +334,12 @@ const net = new Net({
   },
   emote(id, e) { remotes.get(id)?.av.playEmote(e as Emote); },
   skin(id, s) { const r = remotes.get(id); const sk = decodeSkin(s); if (r && sk) { r.info.skin = s; r.av.setSkin(sk); } },
-  name(id, n) { const r = remotes.get(id); if (r) { r.info.name = n; r.av.setName(label(n, r.info.team)); } },
+  name(id, n) { const r = remotes.get(id); if (r) { r.info.name = n; r.av.setName(n); } },
   acc(id, a) { const r = remotes.get(id); if (r) { r.info.acc = a; r.av.setAccessories(a); } },
-  team(id, t) { const r = remotes.get(id); if (r) { r.info.team = t; r.av.setName(label(r.info.name, t)); } },
   market(id, items) { const r = remotes.get(id); if (r) r.info.market = items; },
   dm: handleDm,
   status(st) { if (st !== 'online') { clearRemotes(); spawnNpcs(); } },
-}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), team: inv.team, market: inv.listings() }));
+}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), market: inv.listings() }));
 
 // ---------- input ----------
 const input = new Input(canvas);

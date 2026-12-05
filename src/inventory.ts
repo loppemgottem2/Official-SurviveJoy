@@ -1,6 +1,8 @@
 import { ACC_BY_ID, Slot, PRESET_SKINS } from './items';
+import { UNIT_BY_ID } from './units';
 import { decodeSkin, encodeSkin, Skin } from './skin';
 
+export interface OwnedUnit { uid: string; type: string; }
 export interface OwnedSkin { uid: string; name: string; data: string; from?: string; price?: number; likes?: string[]; }
 export const SELL_FEE = 0.1; // 10% of every sale is removed as a market fee
 export const MIN_PRICE = 10, MAX_PRICE = 99999;
@@ -17,7 +19,7 @@ export class Inventory {
   equipped = '';
   acc: string[] = [];
   accOn: Partial<Record<Slot, string>> = {};
-  team = '';
+  units: OwnedUnit[] = [];
   onChange?: () => void;
 
   constructor() {
@@ -31,7 +33,8 @@ export class Inventory {
       this.equipped = data.equipped || '';
       this.acc = (data.acc || []).filter((id) => ACC_BY_ID.has(id));
       this.accOn = data.accOn || {};
-      this.team = data.team || '';
+      this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
+      if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
     }
     if (!this.skins.length) {
       // first run: everyone starts with the free Red Classic skin
@@ -41,13 +44,14 @@ export class Inventory {
       if (old && decodeSkin(old) && old !== this.skins[0].data) this.skins.push({ uid: newId(), name: 'My Outfit', data: old });
       this.equipped = this.skins[this.skins.length - 1].uid;
       this.coins = Number(get('sj.coins')) || 1200;
+      this.units = [{ uid: newId(), type: 'peasant' }]; // everyone starts with one Peasant
     }
     if (!this.skins.some((s) => s.uid === this.equipped)) this.equipped = this.skins[0].uid;
     this.save();
   }
 
   save() {
-    set(KEY, JSON.stringify({ coins: this.coins, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, team: this.team }));
+    set(KEY, JSON.stringify({ coins: this.coins, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, units: this.units }));
     this.onChange?.();
   }
 
@@ -106,5 +110,7 @@ export class Inventory {
     const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;
     this.accOn[a.slot] = this.accOn[a.slot] === id ? undefined : id; this.save();
   }
-  setTeam(t: string) { this.team = t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); this.save(); }
+  // ---- team units ----
+  addUnit(type: string) { const u = { uid: newId(), type }; this.units.push(u); this.save(); return u; }
+  removeUnits(uids: string[]) { this.units = this.units.filter((u) => !uids.includes(u.uid)); this.save(); }
 }
