@@ -50,11 +50,11 @@ export class World {
 
   constructor() {
     const s = this.scene;
-    s.background = new THREE.Color('#8fd3ff');
-    s.fog = new THREE.Fog('#bfe6ff', 55, 120);
+    s.background = new THREE.Color('#7fc2ea');
+    s.fog = new THREE.Fog('#a8d4ee', 55, 120);
 
-    s.add(new THREE.HemisphereLight('#dff3ff', '#7a6a4a', 1.4));
-    this.sun = new THREE.DirectionalLight('#fff3dc', 2.2);
+    s.add(new THREE.HemisphereLight('#dff3ff', '#7a6a4a', 1.15));
+    this.sun = new THREE.DirectionalLight('#fff3dc', 1.55); // softer sun
     this.sun.position.set(18, 30, 12);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);

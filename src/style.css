@@ -505,3 +505,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   text-shadow: 3px 0 0 #3a0008, -3px 0 0 #3a0008, 0 3px 0 #3a0008, 0 -3px 0 #3a0008, 3px 3px 0 #3a0008, -3px 3px 0 #3a0008, 3px -3px 0 #3a0008, -3px -3px 0 #3a0008, 0 6px 0 rgba(0,0,0,.35);
   animation: dmgBig 1s steps(10) forwards; }
 @keyframes dmgBig { 0% { transform: translate(-50%, -50%) scale(.4) } 15% { transform: translate(-50%, -60%) scale(1.25) } 30% { transform: translate(-50%, -70%) scale(1) } 100% { transform: translate(-50%, -150%) scale(1); opacity: 0 } }
+
+/* brightness setting: dims the 3D world, 3D battles and the RPG map */
+.dimmed #game, .dimmed #loader, .dimmed .rpg-3d canvas, .dimmed .rpg-world canvas { filter: brightness(var(--bright)); }
+.field.bright { display: flex; align-items: center; gap: 10px; }
+.field.bright input { flex: 1; accent-color: #7b4dff; }
+.field.bright b { min-width: 3.2em; text-align: right; }

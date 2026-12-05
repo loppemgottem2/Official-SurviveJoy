@@ -1,3 +1,4 @@
+import { getBrightness, setBrightness } from './brightness';
 import { openRpg, rpgOpen } from './ui/rpg';
 import * as THREE from 'three';
 import { findPath } from './path';
@@ -255,6 +256,7 @@ function openSettings() {
       <div class="row"><button class="hb pill-btn f-new">New server</button><button class="hb pill-btn ghost f-list">Server list</button><button class="hb pill-btn ghost f-off">Offline</button></div>
       <ul class="srv-list"></ul></div>
     <div class="toggles"><label><input type="checkbox" class="f-music" id="f-music"> Music</label><label><input type="checkbox" class="f-sfx" id="f-sfx"> Sound FX</label><label><input type="checkbox" class="f-shadow" id="f-shadow"> Shadows</label></div>
+    <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
     <p class="muted">Controls: left thumb = joystick · swipe right side = look · pinch = zoom · Play = walk to the portal.</p>`;
   const fn = $<HTMLInputElement>('.f-name', b);
   fn.value = myName;
@@ -297,6 +299,9 @@ function openSettings() {
       listEl.append(li);
     }
   };
+  const fb = $<HTMLInputElement>('.f-bright', b), fbv = $('.f-bright-v', b);
+  fb.value = String(Math.round(getBrightness() * 100)); fbv.textContent = fb.value + '%';
+  fb.oninput = () => { setBrightness(Number(fb.value) / 100); fbv.textContent = fb.value + '%'; };
   const fm = $<HTMLInputElement>('.f-music', b), fx = $<HTMLInputElement>('.f-sfx', b), fsh = $<HTMLInputElement>('.f-shadow', b);
   fm.checked = audio.musicOn; fx.checked = audio.sfxOn; fsh.checked = shadows;
   fm.onchange = () => audio.setMusic(fm.checked);
