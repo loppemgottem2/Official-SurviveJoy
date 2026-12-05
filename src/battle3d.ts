@@ -202,8 +202,8 @@ export class BattleStage {
 
   private build(theme: Theme) {
     seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99 }[theme];
-    const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.1 : 1.6);
-    const sun = new THREE.DirectionalLight(theme === 'woods' ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.8 : 1.1); sun.position.set(-6, 12, 8);
+    const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.2 : 1.85);
+    const sun = new THREE.DirectionalLight(theme === 'woods' ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.85 : 1.3); sun.position.set(-6, 12, 8);
     this.scene.add(hemi, sun);
 
     if (theme === 'meadow') {
