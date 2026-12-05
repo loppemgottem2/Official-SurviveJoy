@@ -181,8 +181,8 @@ export class Avatar {
 
     if (!grounded) {
       const up = THREE.MathUtils.clamp(vy / 8, -1, 1);
-      // arms keep swinging with your running momentum in the air (no special jump pose)
-      aLx = -s * 0.9 * speed; aRx = -aLx;
+      // arms freeze in whatever position they were in when you left the ground
+      aLx = this.armL.rotation.x; aRx = this.armR.rotation.x; aLz = this.armL.rotation.z; aRz = this.armR.rotation.z;
       lLx = -0.6; lRx = 0.25; headRx = -up * 0.15;
     } else if (speed > 0.05) {
       lLx = s * 0.85 * speed; lRx = -lLx;
