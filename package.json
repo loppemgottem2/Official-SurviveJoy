@@ -12,6 +12,7 @@
   "dependencies": {
     "@capacitor/android": "6.1.2",
     "@capacitor/core": "6.1.2",
+    "@fontsource/pixelify-sans": "^5.3.0",
     "peerjs": "^1.5.4",
     "three": "0.169.0"
   },

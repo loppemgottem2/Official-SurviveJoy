@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { findPath } from './path';
 import './style.css';
+import '@fontsource/pixelify-sans/600.css';
+import { Social, Online } from './social';
+import { openFriends, openMail, showPlayerCard, socialChanged, closePlayerCard, SocialCtx } from './ui/social';
 import { World } from './world';
-import { Avatar, Emote } from './avatar';
+import { Avatar, Emote, WORLD_FONT } from './avatar';
 import { PlayerBody } from './player';
 import { Input } from './input';
 import { Audio } from './audio';
@@ -85,6 +88,12 @@ function addRemote(p: PlayerInfo) {
 function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } }
 function clearRemotes() { [...remotes.keys()].forEach(removeRemote); }
 
+// ---------- friends + private messages ----------
+const onlinePlayers = (): Online[] => [...remotes.entries()].map(([id, r]) => ({ id, pid: r.info.pid, name: r.info.name }));
+const social = new Social(() => ({ pid: inv.playerId, name: myName }), onlinePlayers, (id, d) => net.dm(id, d), (m) => { hud.toast(m); audio.play('pop'); });
+social.onChange = socialChanged;
+const socialCtx: SocialCtx = { social, online: onlinePlayers, audio, toast: (m) => hud.toast(m) };
+
 const NPC_LINES = ['Nice outfit!', 'Anyone wanna race to the fountain?', 'The portal looks so cool', 'hi hi!', 'Ferris wheel is huge', 'gg', 'Check out my skin :)', 'Let\'s dance!'];
 interface Npc { av: Avatar; body: PlayerBody; wait: number; name: string; }
 const npcs: Npc[] = [];
@@ -108,7 +117,7 @@ function updateNpcs(dt: number) {
       if (n.wait <= 0) {
         const r = Math.random();
         if (r < 0.2) { n.av.playEmote((['wave', 'dance', 'cheer', 'clap'] as Emote[])[(Math.random() * 4) | 0]); n.wait = 3; }
-        else if (r < 0.3) { const line = NPC_LINES[(Math.random() * NPC_LINES.length) | 0]; n.av.say(line); addChat(n.name, line); n.wait = 2; }
+        else if (r < 0.3) { const line = NPC_LINES[(Math.random() * NPC_LINES.length) | 0]; n.av.say(line); n.wait = 2; } // bots only talk in bubbles, never in the chat
         else { n.body.target = new THREE.Vector3(-22 + Math.random() * 44, 0, -20 + Math.random() * 40); n.wait = 1 + Math.random() * 4; }
       }
     }
@@ -154,6 +163,8 @@ function openMenu(id: string) {
       path = findPath(world.colliders, body.pos, new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z));
       body.target = path.shift() ?? null;
       break;
+    case 'friends': openFriends(socialCtx); break;
+    case 'mail': openMail(socialCtx); break;
     default: {
       const titles: Record<string, string> = { friends: 'FRIENDS', mail: 'MAIL', daily: 'DAILY GIFT' };
       const { body: b } = modal(titles[id] ?? id.toUpperCase(), undefined, 'small');
@@ -165,10 +176,6 @@ function openMenu(id: string) {
           c.onclick = () => { if (dailyLeft() > 0) return; store.set('sj.dailyAt', String(Date.now())); addCoins(100); c.remove(); $('p', b).textContent = 'Claimed! Your next gift is in 24 hours.'; refreshDaily(); };
           b.append(c);
         }
-      } else if (id === 'friends') {
-        const names = [...remotes.values()].map((r) => r.info.name);
-        b.innerHTML = `<div class="soon"><div class="big">🤝</div><p></p></div>`;
-        $('p', b).textContent = net.online ? (names.length ? `In this lobby: ${names.join(', ')}` : `Nobody else here yet. Share your server code ${net.code} with a friend!`) : 'Open Settings to join a server and play with friends.';
       } else {
         b.innerHTML = `<div class="soon"><div class="big">🚧</div><p>Coming soon!</p></div>`;
       }
@@ -231,6 +238,7 @@ const storeCtx: StoreCtx = {
 };
 
 function handleDm(from: string, d: Record<string, unknown>) {
+  if (social.handle(from, d)) return;
   const r = remotes.get(from);
   if (d.k === 'buy' && typeof d.lid === 'string') {
     const sold = inv.sell(d.lid, Number(d.price));
@@ -322,10 +330,11 @@ async function refreshServerPlace() {
 
 // ---------- networking ----------
 const nameOf = (id: string) => remotes.get(id)?.info.name ?? 'Player';
-function syncNpcs() { if (net.online && remotes.size > 0) clearNpcs(); else spawnNpcs(); }
+/** Bots only show up when you're the only real player around. */
+function syncNpcs() { if (remotes.size > 0) clearNpcs(); else spawnNpcs(); }
 const net = new Net({
   welcome() { clearRemotes(); audio.play('join'); hud.toast(`Joined server ${net.code}`); refreshServerPlace(); syncNpcs(); },
-  join(p) { addRemote(p); addChat('★', `${p.name} joined`); audio.play('pop'); syncNpcs(); },
+  join(p) { addRemote(p); social.met({ id: p.id, pid: p.pid, name: p.name }); addChat('★', `${p.name} joined`); audio.play('pop'); syncNpcs(); },
   leave(id) { if (remotes.has(id)) addChat('★', `${nameOf(id)} left`); removeRemote(id); syncNpcs(); },
   snap(s: Snap[]) {
     for (const [id, x, y, z, ry, spd, g] of s) {
@@ -349,6 +358,27 @@ const net = new Net({
 
 // ---------- input ----------
 const input = new Input(canvas);
+
+// tap another player to add them as a friend or message them
+const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
+input.onTap = (x, y) => {
+  closePlayerCard();
+  if (!remotes.size) return;
+  ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects([...remotes.values()].map((r) => r.av.inner), true);
+  if (!hits.length) return;
+  for (const [id, r] of remotes) {
+    let o: THREE.Object3D | null = hits[0].object;
+    while (o && o !== r.av.root) o = o.parent;
+    if (o) { audio.play('click'); showPlayerCard(socialCtx, { id, pid: r.info.pid, name: r.info.name }, x, y); return; }
+  }
+};
+
+// redraw name tags once the pixel font is ready
+document.fonts?.load(`600 44px ${WORLD_FONT}`).then(() => {
+  me.refreshName(); remotes.forEach((r) => r.av.refreshName()); npcs.forEach((n) => n.av.refreshName());
+}).catch(() => { /* keep the fallback font */ });
 
 // ---------- loading / start ----------
 const loader = $('#loader');

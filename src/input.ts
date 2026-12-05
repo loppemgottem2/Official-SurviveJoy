@@ -1,6 +1,8 @@
 // Touch + mouse + keyboard input: fixed joystick (bottom left), drag to look,
 // pinch / wheel to zoom.
 export class Input {
+  /** Quick tap (not a drag) outside the joystick. */
+  onTap?: (clientX: number, clientY: number) => void;
   move = { x: 0, y: 0 };          // joystick, -1..1 (y = forward)
   lookDX = 0; lookDY = 0;         // accumulated pixels this frame
   zoomDelta = 0;
@@ -89,6 +91,8 @@ export class Input {
       this.joyId = null; this.move.x = this.move.y = 0; this.showJoy(false);
       return;
     }
+    const l = this.looks.get(e.pointerId);
+    if (l && this.looks.size === 1 && performance.now() - l.t < 300 && Math.hypot(e.clientX - l.sx, e.clientY - l.sy) < 10) this.onTap?.(e.clientX, e.clientY);
     this.looks.delete(e.pointerId);
   };
 

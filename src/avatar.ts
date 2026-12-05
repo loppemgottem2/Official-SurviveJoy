@@ -18,12 +18,15 @@ function partGeo(w: number, h: number, d: number, part: number) {
   return g;
 }
 
+/** Pixel font for text in the 3D world (name tags and speech bubbles). */
+export const WORLD_FONT = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
+
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 function makeLabel(text: string, color = '#ffffff') {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d')!;
-  const font = 'bold 44px "Trebuchet MS", system-ui, sans-serif';
+  const font = `600 44px ${WORLD_FONT}`;
   ctx.font = font;
   const w = Math.ceil(ctx.measureText(text).width) + 40;
   c.width = w; c.height = 72;
@@ -43,7 +46,7 @@ function makeLabel(text: string, color = '#ffffff') {
 function makeBubble(text: string) {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d')!;
-  const font = '600 38px system-ui, sans-serif';
+  const font = `600 38px ${WORLD_FONT}`;
   ctx.font = font;
   const words = text.split(' '); const lines: string[] = []; let cur = '';
   for (const wd of words) { const t = cur ? cur + ' ' + wd : wd; if (ctx.measureText(t).width > 420 && cur) { lines.push(cur); cur = wd; } else cur = t; }
@@ -140,7 +143,11 @@ export class Avatar {
     }
   }
 
+  private nameText = ''; private nameColor?: string;
+  /** Redraw the name tag (e.g. once the pixel font has loaded). */
+  refreshName() { if (this.nameText) this.setName(this.nameText, this.nameColor); }
   setName(name: string, color?: string) {
+    this.nameText = name; this.nameColor = color;
     if (this.label) { this.root.remove(this.label); this.label.material.map?.dispose(); this.label.material.dispose(); }
     this.label = makeLabel(name, color);
     this.label.position.y = 2.75;
