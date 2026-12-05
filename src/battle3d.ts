@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Avatar } from './avatar';
 import type { Skin } from './skin';
+import { lightBoost, onBrightness } from './brightness';
 
 export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle';
 
@@ -205,6 +206,9 @@ export class BattleStage {
     const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.3 : 2.1);
     const sun = new THREE.DirectionalLight(theme === 'woods' ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.9 : 1.5); sun.position.set(-6, 12, 8);
     this.scene.add(hemi, sun);
+    const h0 = hemi.intensity, s0 = sun.intensity;
+    const boost = () => { hemi.intensity = h0 * lightBoost(); sun.intensity = s0 * lightBoost(); };
+    boost(); onBrightness(boost);
 
     if (theme === 'meadow') {
       this.sky('#5fb6ff', '#cdeeff', '#cdeeff', 30, 80);
