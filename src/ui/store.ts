@@ -118,8 +118,8 @@ function shell(title: string, ctx: StoreCtx) {
 function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, after: () => void) {
   const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate'));
   ov.innerHTML = `${crate ? `<div class="co-crate">${crateHtml(crate)}</div>` : '<div class="co-crate co-merge"><i></i><i></i><i></i><i></i></div>'}
-    <div class="co-reward" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt="" src="${unitImg(u)}"></div>${rarTag(u.rarity)}
-    <h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div><p>${line}</p><button class="hb pill-btn">Awesome!</button></div>`;
+    <div class="co-reward" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 640)}"></div>
+    <div class="co-info">${rarTag(u.rarity)}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div><p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`;
   document.getElementById('ui')!.append(ov);
   let shakes = 0;
   const rattle = setInterval(() => { ctx.audio.play('click'); if (++shakes > 6) clearInterval(rattle); }, 180);

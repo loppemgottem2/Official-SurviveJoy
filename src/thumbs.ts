@@ -25,8 +25,8 @@ class Thumbs {
     return this.r;
   }
 
-  skin(data: string | Skin, acc: string[] = []) {
-    const key = (typeof data === 'string' ? data : encodeSkin(data)) + '|' + acc.join(',');
+  skin(data: string | Skin, acc: string[] = [], size = 160) {
+    const key = (typeof data === 'string' ? data : encodeSkin(data)) + '|' + acc.join(',') + (size !== 160 ? '|' + size : '');
     const hit = this.cache.get(key); if (hit) return hit;
     const r = this.ensure();
     const sk = typeof data === 'string' ? decodeSkin(data) : data;
@@ -38,8 +38,10 @@ class Thumbs {
     this.av.update(0.016, 0, true, 0);
     const tall = acc.some((a) => ACC_BY_ID.get(a)?.slot === 'head');
     this.cam.position.set(0, 1.4, tall ? 7.4 : 6.6); this.cam.lookAt(0, tall ? 1.35 : 1.2, 0);
+    if (size !== 160) r.setSize(size, size, false);
     r.render(this.scene, this.cam);
     const url = r.domElement.toDataURL('image/png');
+    if (size !== 160) r.setSize(160, 160, false);
     this.cache.set(key, url); return url;
   }
 
