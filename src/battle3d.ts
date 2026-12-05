@@ -73,7 +73,8 @@ export class BattleStage {
     const face = side < 0 ? Math.PI / 2 : -Math.PI / 2;
     av.root.rotation.y = face;
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 32), new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.95, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(home.x, this.groundY + 0.03, home.z);
+    ring.rotation.x = -Math.PI / 2; ring.position.set(home.x, this.groundY + 0.09, home.z); ring.renderOrder = 2;
+    av.shadow.position.y = 0.07; // flat layers, bottom to top: ground 0, grass patches 0.02, paths/carpet 0.05, shadow 0.07, ring 0.09
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 1.4), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = 1.3; av.root.add(hit);
     this.scene.add(av.root, ring);
@@ -196,7 +197,7 @@ export class BattleStage {
   }
   private ground(c: string, spots: string) {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat(c)); g.rotation.x = -Math.PI / 2; this.scene.add(g);
-    for (let i = 0; i < 160; i++) this.box((rnd() - 0.5) * 60, 0.02, (rnd() - 0.5) * 40, 0.6 + rnd() * 1.2, 0.04, 0.6 + rnd(), spots);
+    for (let i = 0; i < 160; i++) this.box((rnd() - 0.5) * 60, 0.01, (rnd() - 0.5) * 40, 0.6 + rnd() * 1.2, 0.02, 0.6 + rnd(), spots);
   }
 
   private build(theme: Theme) {
@@ -227,7 +228,7 @@ export class BattleStage {
     } else if (theme === 'goblin') {
       this.sky('#7fb0e0', '#e0e8d0', '#d8dcc0', 24, 70);
       this.ground('#6f8a3a', '#5e7a30');
-      this.box(0, 0.015, 0, 60, 0.03, 5.5, '#a07a4a'); // dirt path
+      this.box(0, 0.025, 0, 60, 0.05, 5.5, '#a07a4a'); // dirt path
       for (const [x, z, c] of [[-8, -9, '#5e7a30'], [6, -10, '#8a5a2a'], [15, -6, '#5e7a30']] as const) {
         const tent = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3.2, 4), mat(c)); tent.position.set(x, 1.6, z); tent.rotation.y = Math.PI / 4; this.scene.add(tent);
         this.box(x, 0.8, z + 1.75, 0.9, 1.4, 0.05, '#2a1a10');
@@ -263,7 +264,7 @@ export class BattleStage {
     } else if (theme === 'church') {
       this.sky('#78c4ff', '#f0f8ff', '#eaf4ff', 30, 80);
       this.ground('#7ccc68', '#70c05c');
-      this.box(0, 0.02, -2, 4, 0.04, 30, '#d8ccb4'); // stone path to the door
+      this.box(0, 0.025, -2, 4, 0.05, 30, '#d8ccb4'); // stone path to the door
       // the church: white walls, red roof, steeple with a golden cross, coloured windows
       this.box(0, 3, -13, 9, 6, 8, '#efe6d6');
       const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 6.6, 3.4, 4, 1), mat('#b8323e')); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 1.25); roof.position.set(0, 7.7, -13); this.scene.add(roof);
@@ -278,7 +279,7 @@ export class BattleStage {
     } else if (theme === 'beach') {
       this.sky('#4ab0ff', '#d8f4ff', '#d8f4ff', 30, 90);
       const sand = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#ecd79a')); sand.rotation.x = -Math.PI / 2; this.scene.add(sand);
-      for (let i = 0; i < 90; i++) this.box((rnd() - 0.5) * 50, 0.02, (rnd() - 0.5) * 30, 0.5 + rnd(), 0.04, 0.5 + rnd(), '#e2cb8a');
+      for (let i = 0; i < 90; i++) this.box((rnd() - 0.5) * 50, 0.01, (rnd() - 0.5) * 30, 0.5 + rnd(), 0.02, 0.5 + rnd(), '#e2cb8a');
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 80), new THREE.MeshLambertMaterial({ color: '#2f9ae0', emissive: '#0a3a70', emissiveIntensity: 0.3 }));
       sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.06, -48); this.scene.add(sea);
       const foam = this.box(0, 0.08, -8.2, 200, 0.05, 0.8, '#ffffff');
@@ -297,8 +298,8 @@ export class BattleStage {
     } else if (theme === 'castle') {
       this.sky('#6aa8e8', '#e0ecff', '#dfe8f4', 30, 80);
       const yard = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#8c8c98')); yard.rotation.x = -Math.PI / 2; this.scene.add(yard);
-      for (let x = -20; x < 20; x += 1.5) for (let z = -12; z < 10; z += 1.5) if (rnd() > 0.45) this.box(x + rnd() * 0.3, 0.015, z + rnd() * 0.3, 1.3, 0.03, 1.3, rnd() > 0.5 ? '#9a9aa6' : '#80808c');
-      this.box(0, 0.02, 0, 3.2, 0.04, 24, '#a82a3a'); // royal carpet
+      for (let x = -20; x < 20; x += 1.5) for (let z = -12; z < 10; z += 1.5) if (rnd() > 0.45) this.box(x + rnd() * 0.15, 0.01, z + rnd() * 0.15, 1.3, 0.02, 1.3, rnd() > 0.5 ? '#9a9aa6' : '#80808c');
+      this.box(0, 0.025, 0, 3.2, 0.05, 24, '#a82a3a'); // royal carpet
       // walls with battlements, towers, banners, a throne
       this.box(0, 3, -12, 40, 6, 1.5, '#9a9aaa');
       for (let x = -19; x <= 19; x += 2) this.box(x, 6.4, -12, 1, 0.8, 1.5, '#9a9aaa');
