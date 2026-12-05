@@ -56,7 +56,7 @@ function tube(x: number, y: number, len: number, thick: number, rot: number) {
 }
 /** Padlock: a gold body with a keyhole and a round tube shackle (two legs and a bent arc). */
 const LOCK = (() => {
-  const t = 2.8, r = 4.9, cx = 9, cy = -2.4, n = 14, seg = 2 * r * Math.sin(Math.PI / n / 2) + t * 0.5;
+  const t = 2.8, r = 4.9, cx = 9, cy = -2.4, n = 12, seg = 2 * r * Math.sin(Math.PI / n / 2) + t * 0.5;
   let shackle = tube(cx - r, cy + 1.8, 3.8, t, 90) + tube(cx + r, cy + 1.8, 3.8, t, 90);
   for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI; shackle += tube(cx + r * Math.cos(a), cy - r * Math.sin(a), seg, t, 90 - (a * 180) / Math.PI); }
   return `<i class="lock3d">${shackle}${box('lkb', 9, 7.5, 18, 15, 7, 0, '<b></b>')}</i>`;
@@ -110,7 +110,7 @@ function shell(title: string, ctx: StoreCtx) {
     b.onclick = () => { if (!b.disabled) { ctx.audio.play('click'); fn(); } }; row.append(b); return b;
   };
   /** Show a crate in the detail view instead of the 3D preview. */
-  const showCrate = (c: Crate | null) => { view.classList.toggle('crate-mode', !!c); crateView.innerHTML = c ? crateHtml(c) : ''; };
+  const showCrate = (c: Crate | null) => { view.classList.toggle('crate-mode', !!c); preview.paused = !!c; crateView.innerHTML = c ? crateHtml(c) : ''; };
   return { body, close, preview, tabs, fill, detailHtml, action, showCrate, top: tabsRow, sub: $('.store-sub', body), extra: $('.store-extra', body), setSel: (k: string) => { selected = k; } };
 }
 

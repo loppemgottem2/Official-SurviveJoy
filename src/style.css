@@ -336,11 +336,15 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .cube .crate { position: absolute; inset: -0.35cqw; width: auto; border-radius: 0; box-shadow: inset 0 0 0 4px var(--cd); backface-visibility: hidden; }
 .cube .cr-band { left: 0; right: 0; border-radius: 0; }
 .cube .f-front { transform: translateZ(30cqw); transform-style: preserve-3d; }
-.cube .f-back { transform: rotateY(180deg) translateZ(30cqw); filter: brightness(.75); }
-.cube .f-right { transform: rotateY(90deg) translateZ(30cqw); filter: brightness(.8); }
-.cube .f-left { transform: rotateY(-90deg) translateZ(30cqw); filter: brightness(.8); }
-.cube .f-top { transform: rotateX(90deg) translateZ(30cqw); filter: brightness(1.12); }
-.cube .f-bottom { transform: rotateX(-90deg) translateZ(30cqw); filter: brightness(.6); }
+.cube .f-back { transform: rotateY(180deg) translateZ(30cqw); --shade: rgba(0,0,0,.25); }
+.cube .f-right { transform: rotateY(90deg) translateZ(30cqw); --shade: rgba(0,0,0,.2); }
+.cube .f-left { transform: rotateY(-90deg) translateZ(30cqw); --shade: rgba(0,0,0,.2); }
+.cube .f-top { transform: rotateX(90deg) translateZ(30cqw); --shade: rgba(255,255,255,.12); }
+.cube .f-bottom { transform: rotateX(-90deg) translateZ(30cqw); --shade: rgba(0,0,0,.4); }
+/* flat shading overlay instead of filter: filters force a repaint every frame while spinning */
+.cube .crate::after { content: ""; position: absolute; inset: 0; background: var(--shade, transparent); pointer-events: none; }
+.sd-crate .cube { will-change: transform; }
+
 .crate3d::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 4%; height: 9%; border-radius: 50%; background: rgba(0,0,0,.18); filter: blur(3px); z-index: -1; }
 
 /* 3D padlock */

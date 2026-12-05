@@ -450,7 +450,8 @@ function frame() {
   );
   camera.lookAt(camTarget);
 
-  renderer.render(scene, camera);
+  // the Bag/Shop covers the whole screen: skip drawing the world behind it so its 3D previews stay smooth
+  if (!document.querySelector(".modal.store")) renderer.render(scene, camera);
   input.endFrame();
   requestAnimationFrame(frame);
 }

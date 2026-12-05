@@ -67,12 +67,14 @@ export class Preview {
   private cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   private av: Avatar | null = null;
   private acc: THREE.Group | null = null;
+  paused = false; // skip rendering while hidden (e.g. a crate is shown instead)
   private alive = true; private last = performance.now(); private spin = -0.4;
 
   constructor() {
     this.r.setPixelRatio(Math.min(2, devicePixelRatio));
     const loop = () => {
       if (!this.alive) return;
+      if (this.paused) { this.last = performance.now(); requestAnimationFrame(loop); return; }
       const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
       const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
       if (w && h && (this.canvas.width !== Math.round(w * this.r.getPixelRatio()))) { this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
