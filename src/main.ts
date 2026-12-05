@@ -204,7 +204,7 @@ function openMenu(id: string) {
       showMarker(body.target);
       break;
     default: {
-      const titles: Record<string, string> = { friends: 'FRIENDS', bag: 'BAG', shop: 'SHOP', mail: 'MAIL', daily: 'DAILY GIFT', ranks: 'RANKINGS', events: 'EVENTS', quests: 'QUESTS' };
+      const titles: Record<string, string> = { friends: 'FRIENDS', bag: 'BAG', shop: 'SHOP', mail: 'MAIL', daily: 'DAILY GIFT' };
       const { body: b } = modal(titles[id] ?? id.toUpperCase(), undefined, 'small');
       if (id === 'daily') {
         const claimed = store.get('sj.daily', '') === new Date().toDateString();

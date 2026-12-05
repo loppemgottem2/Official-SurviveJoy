@@ -25,8 +25,8 @@ export class Net {
   constructor(private ev: NetEvents, private hello: () => { name: string; skin: string; x: number; y: number; z: number; ry: number }) {}
 
   static defaultUrl() {
-    if (import.meta.env.VITE_OFFLINE) return '';
     try { const s = localStorage.getItem('sj.server'); if (s !== null) return s; } catch { /* */ }
+    if (import.meta.env.VITE_OFFLINE) return '';
     const { protocol, host } = location;
     if ((protocol === 'http:' || protocol === 'https:') && host && !/^localhost$|capacitor|^$/.test(location.hostname)) {
       return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws`;

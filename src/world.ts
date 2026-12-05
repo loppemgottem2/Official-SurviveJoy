@@ -318,6 +318,7 @@ export class World {
     let n = 0;
     const lamps = [[-7, -14], [7, -14], [7, 14], [-7, 14], [-7, -14]];
     for (let k = 0; k < 4; k++) {
+      if (k === 2) continue; // skip the line behind the spawn point so it never blocks the camera
       const [ax, az] = lamps[k], [bx, bz] = lamps[k + 1];
       for (let i = 1; i < 40 && n < 160; i++) {
         const p = i / 40;
