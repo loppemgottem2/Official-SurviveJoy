@@ -1,4 +1,4 @@
-// Brightness setting (30%..100%): darkens everything drawn in 3D or on the RPG map, not the buttons.
+// Brightness setting (30%..100%): darkens everything on screen, buttons and windows included.
 const KEY = 'sj.bright';
 let value = 1;
 try { const v = Number(localStorage.getItem(KEY)); if (v >= 0.3 && v <= 1) value = v; } catch { /* storage unavailable */ }
