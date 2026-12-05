@@ -1,0 +1,110 @@
+import { ACC_BY_ID, Slot, PRESET_SKINS } from './items';
+import { decodeSkin, encodeSkin, Skin } from './skin';
+
+export interface OwnedSkin { uid: string; name: string; data: string; from?: string; price?: number; likes?: string[]; }
+export const SELL_FEE = 0.1; // 10% of every sale is removed as a market fee
+export const MIN_PRICE = 10, MAX_PRICE = 99999;
+
+const KEY = 'sj.inv2';
+const newId = () => Math.random().toString(36).slice(2, 10);
+const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
+
+export class Inventory {
+  playerId: string;
+  coins = 1200;
+  skins: OwnedSkin[] = [];
+  equipped = '';
+  acc: string[] = [];
+  accOn: Partial<Record<Slot, string>> = {};
+  team = '';
+  onChange?: () => void;
+
+  constructor() {
+    this.playerId = get('sj.uid') || newId() + newId();
+    set('sj.uid', this.playerId);
+    let data: Partial<Inventory> | null = null;
+    try { data = JSON.parse(get(KEY) || 'null'); } catch { data = null; }
+    if (data && Array.isArray(data.skins) && data.skins.length) {
+      this.coins = Number(data.coins) || 0;
+      this.skins = data.skins.filter((s) => decodeSkin(s.data));
+      this.equipped = data.equipped || '';
+      this.acc = (data.acc || []).filter((id) => ACC_BY_ID.has(id));
+      this.accOn = data.accOn || {};
+      this.team = data.team || '';
+    }
+    if (!this.skins.length) {
+      // first run: everyone starts with the free Red Classic skin
+      const red = PRESET_SKINS[0];
+      this.skins.push({ uid: newId(), name: red.name, data: encodeSkin(red.make()), from: red.id });
+      const old = get('sj.skin'); // keep a custom skin made before the Bag existed
+      if (old && decodeSkin(old) && old !== this.skins[0].data) this.skins.push({ uid: newId(), name: 'My Outfit', data: old });
+      this.equipped = this.skins[this.skins.length - 1].uid;
+      this.coins = Number(get('sj.coins')) || 1200;
+    }
+    if (!this.skins.some((s) => s.uid === this.equipped)) this.equipped = this.skins[0].uid;
+    this.save();
+  }
+
+  save() {
+    set(KEY, JSON.stringify({ coins: this.coins, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, team: this.team }));
+    this.onChange?.();
+  }
+
+  get current(): OwnedSkin { return this.skins.find((s) => s.uid === this.equipped)!; }
+  currentSkin(): Skin { return decodeSkin(this.current.data)!; }
+  accIds(): string[] { return Object.values(this.accOn).filter((id): id is string => !!id && this.acc.includes(id)); }
+  ownsCatalog(id: string) { return this.skins.some((s) => s.from === id); }
+
+  spend(n: number) { if (this.coins < n) return false; this.coins -= n; this.save(); return true; }
+  earn(n: number) { this.coins += n; this.save(); }
+
+  addSkin(name: string, data: string, from?: string) {
+    const s: OwnedSkin = { uid: newId(), name: name.slice(0, 24), data, from };
+    this.skins.push(s); this.save(); return s;
+  }
+  canDelete(uid: string) { return this.skins.length > 1 && !this.find(uid)?.price; }
+  deleteSkin(uid: string) {
+    if (!this.canDelete(uid)) return false;
+    this.skins = this.skins.filter((s) => s.uid !== uid);
+    if (this.equipped === uid) this.equipped = this.skins[0].uid;
+    this.save(); return true;
+  }
+  find(uid: string) { return this.skins.find((s) => s.uid === uid); }
+  equip(uid: string) { const s = this.find(uid); if (!s || s.price) return false; this.equipped = uid; this.save(); return true; }
+  updateSkin(uid: string, skin: Skin) { const s = this.find(uid); if (s) { s.data = encodeSkin(skin); this.save(); } }
+
+  // ---- selling ----
+  canList(uid: string) { return this.skins.length > 1 && this.equipped !== uid; }
+  list(uid: string, price: number) {
+    const s = this.find(uid); if (!s || !this.canList(uid)) return false;
+    s.price = Math.round(Math.min(MAX_PRICE, Math.max(MIN_PRICE, price))); s.likes = s.likes || []; this.save(); return true;
+  }
+  unlist(uid: string) { const s = this.find(uid); if (s) { delete s.price; this.save(); } }
+  listings() { return this.skins.filter((s) => s.price).map((s) => ({ lid: s.uid, name: s.name, skin: s.data, price: s.price!, likes: s.likes?.length ?? 0 })); }
+  /** toggles a like from another player; returns true if it changed */
+  like(uid: string, fromPlayer: string, on: boolean) {
+    const s = this.find(uid); if (!s || !s.price) return false;
+    const l = s.likes || (s.likes = []); const i = l.indexOf(fromPlayer);
+    if (on && i < 0) l.push(fromPlayer); else if (!on && i >= 0) l.splice(i, 1); else return false;
+    this.save(); return true;
+  }
+  /** completes a sale; returns the sold skin or null */
+  sell(uid: string, price: number) {
+    const s = this.find(uid);
+    if (!s || !s.price || s.price !== price || this.skins.length < 2) return null;
+    this.skins = this.skins.filter((x) => x.uid !== uid);
+    if (this.equipped === uid) this.equipped = this.skins[0].uid;
+    this.coins += Math.floor(price * (1 - SELL_FEE));
+    this.save(); return s;
+  }
+
+  // ---- accessories ----
+  buyAcc(id: string, price: number) { if (this.acc.includes(id) || !this.spend(price)) return false; this.acc.push(id); this.save(); return true; }
+  grantAcc(id: string) { if (this.acc.includes(id)) return false; this.acc.push(id); this.save(); return true; }
+  toggleAcc(id: string) {
+    const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;
+    this.accOn[a.slot] = this.accOn[a.slot] === id ? undefined : id; this.save();
+  }
+  setTeam(t: string) { this.team = t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); this.save(); }
+}

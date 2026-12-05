@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ATLAS, N, Skin, paintAtlas } from './skin';
+import { ACC_BY_ID, Accessory } from './items';
 
 export type Emote = 'wave' | 'dance' | 'cheer' | 'clap';
 
@@ -82,6 +83,8 @@ export class Avatar {
   emote: Emote | null = null; emoteT = 0;
   squash = 0; wasGrounded = true;
   shadow: THREE.Mesh;
+  private accs: { a: Accessory; g: THREE.Group }[] = [];
+  accIds: string[] = [];
 
   constructor(skin: Skin, name?: string, nameColor?: string) {
     this.canvas.width = this.canvas.height = ATLAS;
@@ -126,6 +129,17 @@ export class Avatar {
     this.texture.needsUpdate = true;
   }
 
+  setAccessories(ids: string[]) {
+    for (const { g } of this.accs) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
+    this.accs = []; this.accIds = [];
+    for (const id of ids) {
+      const a = ACC_BY_ID.get(id); if (!a) continue;
+      const g = a.build();
+      (a.slot === 'back' ? this.body : this.head).add(g);
+      this.accs.push({ a, g }); this.accIds.push(id);
+    }
+  }
+
   setName(name: string, color?: string) {
     if (this.label) { this.root.remove(this.label); this.label.material.map?.dispose(); this.label.material.dispose(); }
     this.label = makeLabel(name, color);
@@ -146,6 +160,7 @@ export class Avatar {
   /** speed: 0..1 normalized, grounded, vy vertical velocity, groundY: world y of ground beneath */
   update(dt: number, speed: number, grounded: boolean, vy: number) {
     this.t += dt;
+    for (const { a, g } of this.accs) a.animate?.(g, this.t);
     if (speed > 0.15 || !grounded) this.emote = null;
     if (this.emote) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
 

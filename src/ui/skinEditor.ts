@@ -9,14 +9,14 @@ type Tool = 'pencil' | 'fill' | 'dropper';
 const MIRROR_PART = [0, 1, 3, 2, 5, 4];
 const MIRROR_FACE = [1, 0, 2, 3, 4, 5]; // right<->left
 
-export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) => void) {
+export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) => void, onClose?: () => void) {
   let skin = initial.slice();
   const history: Uint8Array[] = [];
   let part = 0, face = 4, color = 12, tool: Tool = 'pencil', mirror = true;
 
   const root = el('div', 'editor');
   root.innerHTML = `
-    <div class="ed-top"><h2>WARDROBE</h2><div class="ed-actions">
+    <div class="ed-top"><h2>EDITOR</h2><div class="ed-actions">
       <button class="hb pill-btn ghost" data-a="cancel">Cancel</button>
       <button class="hb pill-btn" data-a="save">Save</button></div></div>
     <div class="ed-main">
@@ -188,7 +188,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     if (save) onSave(skin); audio.play(save ? 'coin' : 'close');
     alive = false; ro.disconnect();
     root.classList.remove('open');
-    setTimeout(() => { root.remove(); av.dispose(); renderer.dispose(); }, 250);
+    setTimeout(() => { root.remove(); av.dispose(); renderer.dispose(); onClose?.(); }, 250);
   };
   $('[data-a=save]', root).onclick = () => close(true);
   $('[data-a=cancel]', root).onclick = () => close(false);

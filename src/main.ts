@@ -5,11 +5,15 @@ import { Avatar, Emote } from './avatar';
 import { PlayerBody } from './player';
 import { Input } from './input';
 import { Audio } from './audio';
-import { Net, PlayerInfo, Snap } from './net';
+import { Net, PlayerInfo, Snap, Listing, ServerInfo } from './net';
 import { Hud, modal, el, $ } from './ui/hud';
 import { openSkinEditor } from './ui/skinEditor';
 import { ChatBox } from './ui/chat';
-import { Skin, decodeSkin, encodeSkin, loadSkin, randomSkin, saveSkin } from './skin';
+import { openBag, openShop, Seller, StoreCtx } from './ui/store';
+import { Inventory } from './inventory';
+import { ACCESSORIES, NPC_NAMES, PRESET_SKINS } from './items';
+import { decodeSkin, randomSkin } from './skin';
+import { myPlace } from './place';
 
 // ---------- persistent profile ----------
 const store = {
@@ -17,8 +21,8 @@ const store = {
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* */ } },
 };
 let myName = store.get('sj.name', 'Player' + Math.floor(100 + Math.random() * 900));
-let mySkin: Skin = loadSkin();
-let coins = Number(store.get('sj.coins', '1200')) || 1200;
+const inv = new Inventory();
+const label = (name: string, team: string) => (team ? `[${team}] ${name}` : name);
 let shadows = store.get('sj.shadows', '1') === '1';
 
 // ---------- renderer / scene ----------
@@ -42,7 +46,8 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 
 // ---------- local player ----------
-const me = new Avatar(mySkin, myName, '#ffe066');
+const me = new Avatar(inv.currentSkin(), label(myName, inv.team), '#ffe066');
+me.setAccessories(inv.accIds());
 scene.add(me.root);
 const body = new PlayerBody(world.colliders);
 body.onJump = () => audio.play('jump');
@@ -70,27 +75,28 @@ for (let i = 0; i < 14; i++) {
 }
 
 // ---------- remote players & NPCs ----------
-interface Remote { av: Avatar; target: THREE.Vector3; ry: number; spd: number; g: boolean; vy: number; lastY: number; }
+interface Remote { av: Avatar; info: PlayerInfo; target: THREE.Vector3; ry: number; spd: number; g: boolean; vy: number; lastY: number; }
 const remotes = new Map<string, Remote>();
-const remoteNames = new Map<string, string>();
 function addRemote(p: PlayerInfo) {
   removeRemote(p.id);
-  remoteNames.set(p.id, p.name);
-  const av = new Avatar(decodeSkin(p.skin) ?? randomSkin(), p.name);
+  const av = new Avatar(decodeSkin(p.skin) ?? randomSkin(), label(p.name, p.team));
+  av.setAccessories(p.acc || []);
   av.root.position.set(p.x, p.y, p.z); av.root.rotation.y = p.ry;
   scene.add(av.root);
-  remotes.set(p.id, { av, target: new THREE.Vector3(p.x, p.y, p.z), ry: p.ry, spd: 0, g: true, vy: 0, lastY: p.y });
+  remotes.set(p.id, { av, info: { ...p, acc: p.acc || [], market: p.market || [], team: p.team || '' }, target: new THREE.Vector3(p.x, p.y, p.z), ry: p.ry, spd: 0, g: true, vy: 0, lastY: p.y });
 }
 function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } }
+function clearRemotes() { [...remotes.keys()].forEach(removeRemote); }
 
-const NPC_NAMES = ['Pixel', 'Bloop', 'Taffy', 'Jinx', 'Mochi', 'Rocket'];
 const NPC_LINES = ['Nice outfit!', 'Anyone wanna race to the fountain?', 'The portal looks so cool', 'hi hi!', 'Ferris wheel is huge', 'gg', 'Check out my skin :)', 'Let\'s dance!'];
 interface Npc { av: Avatar; body: PlayerBody; wait: number; name: string; }
 const npcs: Npc[] = [];
 function spawnNpcs() {
   if (npcs.length) return;
+  const shopAcc = ACCESSORIES.filter((a) => !a.crateOnly);
   NPC_NAMES.forEach((n, i) => {
-    const av = new Avatar(randomSkin(), n, '#bde0ff');
+    const av = new Avatar(PRESET_SKINS.find((p) => p.id === 'p_npc' + i)!.make(), n, '#bde0ff');
+    if (i % 2 === 0) av.setAccessories([shopAcc[(i * 3) % shopAcc.length].id]);
     const b = new PlayerBody(world.colliders);
     b.pos.set(Math.cos(i) * 12, 0, Math.sin(i) * 12);
     scene.add(av.root);
@@ -118,6 +124,7 @@ function updateNpcs(dt: number) {
 
 // ---------- HUD ----------
 const hud = new Hud({ click: () => audio.play('click'), menu: (id) => openMenu(id), jump: () => { jumpQueued = true; } }, myName);
+inv.onChange = () => hud.bumpCoins(inv.coins);
 let jumpQueued = false;
 const chat = new ChatBox(hud.root, (t) => sendChat(t));
 function addChat(name: string, m: string, mine = false) { chat.add(name, m, mine, name === '★'); }
@@ -127,16 +134,8 @@ function doEmote(e: Emote) { me.playEmote(e); net.send({ t: 'emote', e }); }
 function openMenu(id: string) {
   audio.play('open');
   switch (id) {
-    case 'wardrobe':
-      hud.setVisible(false);
-      openSkinEditor(mySkin, audio, (s) => {
-        mySkin = s; saveSkin(s); me.setSkin(s); net.send({ t: 'skin', skin: encodeSkin(s) });
-        hud.toast('Outfit saved!'); me.playEmote('cheer');
-      });
-      // HUD returns when editor closes
-      const obs = new MutationObserver(() => { if (!document.querySelector('.editor')) { hud.setVisible(true); obs.disconnect(); } });
-      obs.observe(document.getElementById('ui')!, { childList: true });
-      break;
+    case 'bag': openBag(storeCtx); break;
+    case 'shop': openShop(storeCtx); break;
     case 'emotes': {
       const { body: b, close } = modal('EMOTES', undefined, 'small');
       const grid = el('div', 'emote-grid');
@@ -151,40 +150,14 @@ function openMenu(id: string) {
     case 'chat':
       chat.toggle();
       break;
-    case 'settings': {
-      const { body: b } = modal('SETTINGS', undefined, 'small');
-      b.innerHTML = `
-        <label class="field"><span>Name</span><input class="f-name" maxlength="16"></label>
-        <label class="field"><span>Server</span><input class="f-srv" placeholder="ws://192.168.1.10:8080/ws" autocapitalize="off" spellcheck="false"></label>
-        <div class="row"><button class="hb pill-btn f-connect">Connect</button><button class="hb pill-btn ghost f-off">Go offline</button></div>
-        <div class="toggles"><label><input type="checkbox" class="f-music"> Music</label><label><input type="checkbox" class="f-sfx"> Sound FX</label><label><input type="checkbox" class="f-shadow"> Shadows</label></div>
-        <p class="muted">Controls: left thumb = joystick · swipe right side = look · pinch = zoom · tap the ground = walk there.</p>`;
-      const fn = $<HTMLInputElement>('.f-name', b), fs = $<HTMLInputElement>('.f-srv', b);
-      fn.value = myName; fs.value = Net.defaultUrl();
-      fn.onchange = () => {
-        const n = fn.value.replace(/[<>]/g, '').trim().slice(0, 16); if (!n) return;
-        myName = n; store.set('sj.name', n); me.setName(n, '#ffe066'); hud.setName(n); net.send({ t: 'name', name: n });
-      };
-      $('.f-connect', b).onclick = () => { store.set('sj.server', fs.value.trim()); net.connect(fs.value.trim()); hud.toast('Connecting…'); };
-      $('.f-off', b).onclick = () => { store.set('sj.server', ''); fs.value = ''; net.connect(''); };
-      const fm = $<HTMLInputElement>('.f-music', b), fx = $<HTMLInputElement>('.f-sfx', b), fsh = $<HTMLInputElement>('.f-shadow', b);
-      fm.checked = audio.musicOn; fx.checked = audio.sfxOn; fsh.checked = shadows;
-      fm.onchange = () => audio.setMusic(fm.checked);
-      fx.onchange = () => audio.setSfx(fx.checked);
-      fsh.onchange = () => {
-        shadows = fsh.checked; store.set('sj.shadows', shadows ? '1' : '0');
-        renderer.shadowMap.enabled = shadows;
-        scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
-      };
-      break;
-    }
+    case 'settings': openSettings(); break;
     case 'play':
       hud.toast('Head through the portal! Mini-games are coming soon.');
       body.target = new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z + 3);
       showMarker(body.target);
       break;
     default: {
-      const titles: Record<string, string> = { friends: 'FRIENDS', bag: 'BAG', shop: 'SHOP', mail: 'MAIL', daily: 'DAILY GIFT' };
+      const titles: Record<string, string> = { friends: 'FRIENDS', mail: 'MAIL', daily: 'DAILY GIFT' };
       const { body: b } = modal(titles[id] ?? id.toUpperCase(), undefined, 'small');
       if (id === 'daily') {
         const claimed = store.get('sj.daily', '') === new Date().toDateString();
@@ -195,9 +168,9 @@ function openMenu(id: string) {
           b.append(c);
         }
       } else if (id === 'friends') {
-        const names = [...remotes.keys()].map((k) => remoteNames.get(k) ?? 'Player');
+        const names = [...remotes.values()].map((r) => r.info.name);
         b.innerHTML = `<div class="soon"><div class="big">🤝</div><p></p></div>`;
-        $('p', b).textContent = net.online ? (names.length ? `In this lobby: ${names.join(', ')}` : 'Nobody else here yet — invite a friend!') : 'Connect to a server in Settings to play with friends.';
+        $('p', b).textContent = net.online ? (names.length ? `In this lobby: ${names.join(', ')}` : `Nobody else here yet. Share your server code ${net.code} with a friend!`) : 'Open Settings to join a server and play with friends.';
       } else {
         b.innerHTML = `<div class="soon"><div class="big">🚧</div><p>Coming soon!</p></div>`;
       }
@@ -212,14 +185,145 @@ function sendChat(text: string) {
   audio.play('pop');
 }
 
-function addCoins(n: number) { coins += n; store.set('sj.coins', String(coins)); hud.bumpCoins(coins); audio.play('coin'); }
-hud.bumpCoins(coins);
+function addCoins(n: number) { inv.earn(n); audio.play('coin'); }
+hud.bumpCoins(inv.coins);
+
+// ---------- look, editor, bag & shop ----------
+function applyLook() {
+  me.setSkin(inv.currentSkin()); me.setAccessories(inv.accIds());
+  net.send({ t: 'skin', skin: inv.current.data }); net.send({ t: 'acc', acc: inv.accIds() });
+}
+function editSkin(uid: string) {
+  const k = inv.find(uid); if (!k) return;
+  hud.setVisible(false);
+  openSkinEditor(decodeSkin(k.data)!, audio, (sk) => {
+    inv.updateSkin(uid, sk);
+    if (inv.equipped === uid) { applyLook(); me.playEmote('cheer'); }
+    hud.toast('Skin saved!');
+  }, () => { hud.setVisible(true); openBag(storeCtx); });
+}
+const likedKey = (pid: string, lid: string) => pid + ':' + lid;
+const liked = new Set<string>(JSON.parse(store.get('sj.liked', '[]')) as string[]);
+const pendingBuys = new Map<string, Listing>();
+const storeCtx: StoreCtx = {
+  inv, audio, toast: (m) => hud.toast(m), applyLook, editSkin,
+  online: () => net.online,
+  sellers: (): Seller[] => [...remotes.values()].filter((r) => r.info.market.length).map((r) => ({ id: r.info.id, pid: r.info.pid, name: r.info.name, items: r.info.market })),
+  buy(seller, l) {
+    if (inv.coins < l.price) { audio.play('error'); hud.toast('Not enough coins'); return; }
+    pendingBuys.set(seller.id + ':' + l.lid, l);
+    net.dm(seller.id, { k: 'buy', lid: l.lid, price: l.price });
+    hud.toast('Buying…');
+  },
+  like(seller, l, on) {
+    const key = likedKey(seller.pid, l.lid);
+    if (on) liked.add(key); else liked.delete(key);
+    store.set('sj.liked', JSON.stringify([...liked].slice(-500)));
+    net.dm(seller.id, { k: 'like', lid: l.lid, on, pid: inv.playerId });
+  },
+  liked: (seller, l) => liked.has(likedKey(seller.pid, l.lid)),
+  publishMarket: () => net.send({ t: 'market', items: inv.listings() }),
+  teamMembers: () => (inv.team ? [...remotes.values()].filter((r) => r.info.team === inv.team).map((r) => r.info.name) : []),
+  setTeam(t) { inv.setTeam(t); me.setName(label(myName, inv.team), '#ffe066'); net.send({ t: 'team', team: inv.team }); },
+};
+
+function handleDm(from: string, d: Record<string, unknown>) {
+  const r = remotes.get(from);
+  if (d.k === 'buy' && typeof d.lid === 'string') {
+    const sold = inv.sell(d.lid, Number(d.price));
+    if (sold) {
+      net.dm(from, { k: 'sold', lid: d.lid, price: sold.price, name: sold.name, skin: sold.data });
+      net.send({ t: 'market', items: inv.listings() }); applyLook();
+      audio.play('coin'); hud.toast(`${r?.info.name ?? 'Someone'} bought ${sold.name}! +${Math.floor((sold.price ?? 0) * 0.9)} coins`);
+    } else net.dm(from, { k: 'fail', lid: d.lid });
+  } else if (d.k === 'sold' && typeof d.lid === 'string') {
+    const key = from + ':' + d.lid; const l = pendingBuys.get(key); pendingBuys.delete(key);
+    const skin = String(d.skin);
+    if (l && decodeSkin(skin) && inv.spend(Number(d.price))) { inv.addSkin(String(d.name), skin); audio.play('join'); hud.toast(`You bought ${String(d.name)}! It's in your Bag.`); }
+  } else if (d.k === 'fail') { audio.play('error'); hud.toast('That skin is no longer for sale'); }
+  else if (d.k === 'like' && typeof d.lid === 'string' && typeof d.pid === 'string') {
+    if (inv.like(d.lid, d.pid.slice(0, 24), !!d.on)) net.send({ t: 'market', items: inv.listings() });
+  }
+}
+
+// ---------- settings (incl. servers) ----------
+function openSettings() {
+  const { body: b } = modal('SETTINGS', undefined, 'small');
+  b.innerHTML = `
+    <label class="field"><span>Name</span><input class="f-name" id="f-name" maxlength="16"></label>
+    <div class="srv-card"><div class="srv-head"><b>Server</b><span class="srv-state"></span></div>
+      <div class="srv-info"></div>
+      <div class="row"><input class="f-code" id="f-code" maxlength="5" placeholder="CODE" autocapitalize="characters" spellcheck="false"><button class="hb pill-btn f-join">Join code</button></div>
+      <div class="row"><button class="hb pill-btn f-new">New server</button><button class="hb pill-btn ghost f-list">Server list</button><button class="hb pill-btn ghost f-off">Offline</button></div>
+      <ul class="srv-list"></ul></div>
+    <div class="toggles"><label><input type="checkbox" class="f-music" id="f-music"> Music</label><label><input type="checkbox" class="f-sfx" id="f-sfx"> Sound FX</label><label><input type="checkbox" class="f-shadow" id="f-shadow"> Shadows</label></div>
+    <p class="muted">Controls: left thumb = joystick · swipe right side = look · pinch = zoom · tap the ground = walk there.</p>`;
+  const fn = $<HTMLInputElement>('.f-name', b);
+  fn.value = myName;
+  fn.onchange = () => {
+    const n = fn.value.replace(/[<>]/g, '').trim().slice(0, 16); if (!n) return;
+    myName = n; store.set('sj.name', n); me.setName(label(n, inv.team), '#ffe066'); hud.setName(n); net.send({ t: 'name', name: n });
+  };
+  const info = $('.srv-info', b), stateEl = $('.srv-state', b), listEl = $('.srv-list', b);
+  const showInfo = () => {
+    if (!b.isConnected) return;
+    stateEl.textContent = net.state === 'online' ? 'Online' : net.state === 'connecting' ? 'Connecting…' : 'Offline';
+    stateEl.className = 'srv-state ' + net.state;
+    info.innerHTML = net.online
+      ? `<div><span>Code</span><b class="code">${net.code}</b></div><div><span>Location</span><b>${net.isHost ? myPlace() : (serverPlace || 'Checking…')}</b></div><div><span>Players</span><b>${remotes.size + 1}</b></div><div><span>Host</span><b>${net.isHost ? 'You' : 'Another player'}</b></div>`
+      : `<p class="muted">${net.state === 'connecting' ? 'Finding the busiest server…' : 'Playing offline with visitors. Join a server to play online.'}</p>`;
+  };
+  showInfo(); const iv = setInterval(() => { if (!b.isConnected) clearInterval(iv); else showInfo(); }, 1000);
+  const fc = $<HTMLInputElement>('.f-code', b);
+  $('.f-join', b).onclick = async () => {
+    const code = fc.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 5) { hud.toast('Server codes are 5 letters or digits'); return; }
+    hud.toast('Joining ' + code + '…');
+    store.set('sj.offline', '');
+    if (!(await net.joinCode(code))) { hud.toast(`Couldn't join ${code}. Check the code or try another server.`); if (!net.online) net.start(); }
+  };
+  $('.f-new', b).onclick = () => { store.set('sj.offline', ''); hud.toast('Starting a new server…'); net.hostNew(); };
+  $('.f-off', b).onclick = () => { net.offline(); store.set('sj.offline', '1'); };
+  $('.f-list', b).onclick = async () => {
+    listEl.innerHTML = '<li class="muted">Looking for servers…</li>';
+    const list = await net.listServers();
+    listEl.innerHTML = '';
+    if (!list.length) { listEl.innerHTML = '<li class="muted">No servers found. Start one with New server!</li>'; return; }
+    for (const sv of list.sort((x, y) => y.players - x.players)) {
+      const li = el('li');
+      li.innerHTML = `<b class="code"></b><span></span><button class="hb pill-btn">Join</button>`;
+      $('b', li).textContent = sv.code; $('span', li).textContent = `${sv.players} player${sv.players === 1 ? '' : 's'} · ${sv.place || 'Unknown'}`;
+      const btn = $('button', li);
+      if (sv.code === net.code) { btn.textContent = 'Here'; (btn as HTMLButtonElement).disabled = true; }
+      btn.onclick = async () => { store.set('sj.offline', ''); hud.toast('Joining ' + sv.code + '…'); if (!(await net.joinCode(sv.code))) { hud.toast('That server is full or gone'); if (!net.online) net.start(); } };
+      listEl.append(li);
+    }
+  };
+  const fm = $<HTMLInputElement>('.f-music', b), fx = $<HTMLInputElement>('.f-sfx', b), fsh = $<HTMLInputElement>('.f-shadow', b);
+  fm.checked = audio.musicOn; fx.checked = audio.sfxOn; fsh.checked = shadows;
+  fm.onchange = () => audio.setMusic(fm.checked);
+  fx.onchange = () => audio.setSfx(fx.checked);
+  fsh.onchange = () => {
+    shadows = fsh.checked; store.set('sj.shadows', shadows ? '1' : '0');
+    renderer.shadowMap.enabled = shadows;
+    scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
+  };
+}
+let serverPlace = '';
+async function refreshServerPlace() {
+  serverPlace = '';
+  if (!net.online || net.isHost) return;
+  const sv = (await net.listServers()).find((x: ServerInfo) => x.code === net.code);
+  serverPlace = sv?.place || 'Unknown';
+}
 
 // ---------- networking ----------
+const nameOf = (id: string) => remotes.get(id)?.info.name ?? 'Player';
+function syncNpcs() { if (net.online && remotes.size > 0) clearNpcs(); else spawnNpcs(); }
 const net = new Net({
-  welcome(_id, players) { remotes.forEach((_, id) => removeRemote(id)); players.forEach(addRemote); clearNpcs(); audio.play('join'); hud.toast('Connected to lobby!'); },
-  join(p) { addRemote(p); addChat('★', `${p.name} joined`); audio.play('pop'); },
-  leave(id) { if (remotes.has(id)) addChat('★', `${remoteNames.get(id) ?? 'A player'} left`); removeRemote(id); remoteNames.delete(id); },
+  welcome() { clearRemotes(); audio.play('join'); hud.toast(`Joined server ${net.code}`); refreshServerPlace(); syncNpcs(); },
+  join(p) { addRemote(p); addChat('★', `${p.name} joined`); audio.play('pop'); syncNpcs(); },
+  leave(id) { if (remotes.has(id)) addChat('★', `${nameOf(id)} left`); removeRemote(id); syncNpcs(); },
   snap(s: Snap[]) {
     for (const [id, x, y, z, ry, spd, g] of s) {
       if (id === net.myId) continue;
@@ -229,13 +333,17 @@ const net = new Net({
   },
   chat(id, m) {
     if (id === net.myId) { me.say(m); addChat(myName, m, true); return; }
-    const r = remotes.get(id); if (r) { r.av.say(m); addChat(remoteNames.get(id) ?? 'Player', m); }
+    const r = remotes.get(id); if (r) { r.av.say(m); addChat(r.info.name, m); }
   },
   emote(id, e) { remotes.get(id)?.av.playEmote(e as Emote); },
-  skin(id, s) { const sk = decodeSkin(s); if (sk) remotes.get(id)?.av.setSkin(sk); },
-  name(id, n) { remoteNames.set(id, n); remotes.get(id)?.av.setName(n); },
-  status(on, count) { hud.setOnline(on, count); if (!on) { remotes.forEach((_, id) => removeRemote(id)); spawnNpcs(); } },
-}, () => ({ name: myName, skin: encodeSkin(mySkin), x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw }));
+  skin(id, s) { const r = remotes.get(id); const sk = decodeSkin(s); if (r && sk) { r.info.skin = s; r.av.setSkin(sk); } },
+  name(id, n) { const r = remotes.get(id); if (r) { r.info.name = n; r.av.setName(label(n, r.info.team)); } },
+  acc(id, a) { const r = remotes.get(id); if (r) { r.info.acc = a; r.av.setAccessories(a); } },
+  team(id, t) { const r = remotes.get(id); if (r) { r.info.team = t; r.av.setName(label(r.info.name, t)); } },
+  market(id, items) { const r = remotes.get(id); if (r) r.info.market = items; },
+  dm: handleDm,
+  status(st) { if (st !== 'online') { clearRemotes(); spawnNpcs(); } },
+}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), team: inv.team, market: inv.listings() }));
 
 // ---------- input ----------
 const input = new Input(canvas);
@@ -260,8 +368,8 @@ function start() {
   loader.classList.add('gone');
   setTimeout(() => loader.remove(), 600);
   hud.setVisible(true);
-  net.connect(Net.defaultUrl());
-  if (!net.ws) spawnNpcs();
+  spawnNpcs();
+  if (store.get('sj.offline', '') !== '1') net.start();
   setTimeout(() => hud.toast('Welcome to the plaza! Tap the ground to walk.'), 700);
 }
 setTimeout(() => {
@@ -297,7 +405,7 @@ function frame() {
   me.root.position.copy(body.pos);
   me.root.rotation.y = body.yaw;
   me.update(dt, body.speed01, body.grounded, body.vel.y);
-  net.state(body.pos.x, body.pos.y, body.pos.z, body.yaw, body.speed01, body.grounded);
+  net.pose(body.pos.x, body.pos.y, body.pos.z, body.yaw, body.speed01, body.grounded);
 
   // remotes: smooth interpolation toward latest snapshot
   for (const r of remotes.values()) {

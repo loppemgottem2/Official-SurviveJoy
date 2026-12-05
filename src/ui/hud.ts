@@ -13,13 +13,13 @@ export interface HudHandlers {
 }
 
 const MENU: [string, IconName, string][] = [
-  ['wardrobe', 'shirt', 'WARDROBE'], ['bag', 'bag', 'BAG'], ['shop', 'shop', 'SHOP'],
+  ['bag', 'bag', 'BAG'], ['shop', 'shop', 'SHOP'],
 ];
 
 export class Hud {
   root = $('#hud');
   private toastEl: HTMLElement;
-  private coinsEl!: HTMLElement; private onlineEl!: HTMLElement; private nameEl!: HTMLElement;
+  private coinsEl!: HTMLElement; private nameEl!: HTMLElement;
 
   constructor(private h: HudHandlers, name: string) {
     const r = this.root;
@@ -37,9 +37,6 @@ export class Hud {
     this.nameEl = $('.pf-name', prof); this.setName(name);
     r.append(prof);
 
-    // top-center online counter
-    this.onlineEl = el('div', 'online off', '<i></i><span>Offline</span>');
-    r.append(this.onlineEl);
 
     // top-right currency
     const cur = el('div', 'currency');
@@ -71,11 +68,6 @@ export class Hud {
   }
 
   setName(n: string) { this.nameEl.textContent = n; }
-
-  setOnline(on: boolean, count: number) {
-    this.onlineEl.classList.toggle('off', !on);
-    $('span', this.onlineEl).textContent = on ? `${count} online` : 'Offline · NPC mode';
-  }
 
   bumpCoins(v: number) {
     this.coinsEl.textContent = v.toLocaleString();

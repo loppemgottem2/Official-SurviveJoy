@@ -1,57 +1,56 @@
 # SurviveJoy
 
-An original blocky 3D multiplayer lobby game for mobile (Android) and the web.
-It's built with TypeScript, Three.js and Vite, packaged for Android with Capacitor,
-and runs online through a small Node.js WebSocket server.
+An original blocky 3D multiplayer lobby game for phones and the web, built with TypeScript, Three.js and Vite.
+Online play is peer-to-peer (WebRTC through PeerJS), so the game needs no server of its own.
+It's packaged for Android with Capacitor.
+
+**Play:** https://loppemgottem2.github.io/Official-SurviveJoy/
 
 ## Features
-- **3D lobby, "Joy Plaza":** an outdoor carnival square with a fountain, a glowing portal, striped prize stalls, a stage, trees, lamps, bunting, floating balloons, drifting clouds and a turning Ferris wheel. There are also coins to collect.
-- **Controls:**
-  - Floating joystick: put your thumb down anywhere on the left side of the screen.
-  - Swipe on the right side to look around, and pinch to zoom.
-  - Tap the ground to walk there. A marker shows where you're going, and the character steers itself around obstacles.
-  - Jump button.
-  - On a computer: WASD, Space, mouse drag and the scroll wheel.
-- **Animations:**
-  - Character: walk cycle, idle breathing and head turns, a jump/fall pose, a squash when you land, and Wave, Dance, Cheer and Clap emotes.
-  - Interface: chat bubbles, button presses, pop-in menus, the loading screen and coin bumps.
-- **Wardrobe (skin editor):** paint each face of each body part on an 8×8 grid, or paint directly on the spinning 3D model. Tools: pencil, fill, fill the whole part, color picker, left/right mirror, undo, random outfit, 4 preset outfits and a 32-color palette. Your skin is saved on the device and sent to other players.
-- **Multiplayer:** players in the same room see each other move smoothly. You also share chat, emotes, skins and names. Rooms hold 40 players, and a new room opens when one fills up. If you're offline, the plaza fills with wandering NPC visitors.
-- **Soundtrack:** an original chiptune theme called "Plaza Bounce" and sound effects. All of it is generated live with WebAudio, so the game ships no audio files. You can turn music and sound effects on or off in Settings.
+- **3D lobby:** a carnival plaza with a fountain, a portal, stalls, a Ferris wheel, balloons and coins to collect.
+- **Controls:** floating joystick, swipe to look, pinch to zoom, tap the ground to walk there, and a jump button. On a computer: WASD, Space, mouse drag and the scroll wheel.
+- **Bag:**
+  - Skins: equip, edit (pencil button), sell (tag button) or delete (trash button). You can't delete your last skin.
+  - Accessories: equip one per slot (head, face, back).
+  - Team: pick a tag that shows before your name, and see who in your server shares it.
+- **Shop:**
+  - Skins → Presets: free outfits, including the visitors' looks.
+  - Skins → Public: skins other players in your server are selling. Like them; the most-liked are shown first and biggest.
+  - Accessories: bought with coins.
+  - Crates: random rewards in common, rare, epic and legendary tiers.
+- **Selling:** pick a price; when someone buys it, you get the price minus a 10% fee. The skin moves to the buyer's Bag.
+- **Editor:** paint every face of every body part on a grid, or paint directly on the 3D model.
+- **Chat:** a see-through chat panel (last 10 messages), emotes, and chat bubbles over players' heads.
+- **Soundtrack:** an original chiptune theme and sound effects, generated live with WebAudio.
+
+## How online play works
+- Every server is one player's game acting as host. It gets a random 5-character code that no other live server can have.
+- A small shared directory (run by whichever player's game claims it first) collects heartbeats from every host. New players join the server with the most players, picking at random on a tie. If there is no server, they start one.
+- Everyone sends heartbeats to their host. If the host leaves, the others find or start a new server automatically, and lone players merge into busier servers.
+- In **Settings**, you can see the server code, the host's country, the player count and the list of servers. You can join by code, start a new server or go offline.
+- Coins, skins and items are saved on each device. Players connect through the free public PeerJS signaling service. A few strict networks (some school or office Wi-Fi) block direct peer-to-peer connections.
+- To use your own signaling server, add `?peer=host:port` to the address.
 
 ## Run it
 ```bash
 npm install
-cd server && npm install && cd ..
-npm run build        # builds the client into dist/
-npm run server       # http://localhost:8080 serves the game, and ws://localhost:8080/ws handles multiplayer
+npm run dev        # http://localhost:5173
+npm run build      # outputs to dist/
 ```
-Open `http://<your-computer-ip>:8080` on several phones or browsers on the same Wi-Fi to play together.
-For development, run `npm run dev` (a hot-reloading client on :5173 that forwards `/ws` to :8080) and `npm run server` side by side.
+Every push to `main` builds and publishes the site through `.github/workflows/pages.yml`.
 
 ## Android app
-You need Android Studio with an SDK installed.
-```bash
-npm run build
-npx cap sync android
-npx cap open android      # then press Run, or use Build > Build APK(s)
-```
-The app opens full-screen in landscape. To play online, open **Settings** (the gear button) in the game and enter your server address, for example `ws://192.168.1.10:8080/ws`, or a `wss://` address if you host the server online. With no server set, the app plays offline with NPC visitors.
-
-## Deploying the server
-`server/index.js` only needs Node 18 or newer and the `ws` package. It reads the `PORT` environment variable, serves `dist/`, and has a `/health` endpoint. Put it behind HTTPS so the game can use `wss://`.
+You need Android Studio. Run `npm run android` (it builds, syncs and opens Android Studio), then press Run.
 
 ## Project layout
 ```
 src/main.ts          game loop, camera, menus and how everything connects
-src/world.ts         lobby scenery, colliders and scenery animations
-src/avatar.ts        blocky character, skin texture, animations, name tags and chat bubbles
-src/player.ts        movement physics, collisions, step-up and tap-to-move
-src/input.ts         joystick, look, pinch, tap and keyboard
-src/skin.ts          skin format, palette, presets and encoding
-src/audio.ts         music and sound effects (WebAudio)
-src/net.ts           WebSocket client
-src/ui/              HUD, icons and skin editor
-server/index.js      multiplayer server
+src/net.ts           peer-to-peer multiplayer (host room, directory, heartbeats)
+src/inventory.ts     coins, skins, accessories, team and listings saved on the device
+src/items.ts         accessories, preset and crate skins, crates
+src/thumbs.ts        3D thumbnails and spinning previews
+src/ui/store.ts      Bag and Shop screens, crate opening
+src/ui/skinEditor.ts skin editor
+src/world.ts, src/avatar.ts, src/player.ts, src/input.ts, src/audio.ts, src/skin.ts
 android/             Capacitor Android project
 ```

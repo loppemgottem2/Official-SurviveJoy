@@ -1,0 +1,107 @@
+import * as THREE from 'three';
+import { Avatar } from './avatar';
+import { ACC_BY_ID } from './items';
+import { decodeSkin, Skin } from './skin';
+
+function stage() {
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 2.3));
+  const d = new THREE.DirectionalLight('#ffffff', 1.3); d.position.set(2, 4, 5); scene.add(d);
+  return scene;
+}
+
+/** Renders small still 3D images of skins and accessories, cached. */
+class Thumbs {
+  private r: THREE.WebGLRenderer | null = null;
+  private scene = stage();
+  private cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  private av: Avatar | null = null;
+  private cache = new Map<string, string>();
+
+  private ensure() {
+    if (this.r) return this.r;
+    this.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.r.setSize(160, 160, false);
+    return this.r;
+  }
+
+  skin(data: string | Skin, acc: string[] = []) {
+    const key = (typeof data === 'string' ? data : Array.from(data).join('')) + '|' + acc.join(',');
+    const hit = this.cache.get(key); if (hit) return hit;
+    const r = this.ensure();
+    const sk = typeof data === 'string' ? decodeSkin(data) : data;
+    if (!sk) return '';
+    if (!this.av) { this.av = new Avatar(sk); this.av.shadow.visible = false; this.scene.add(this.av.root); }
+    this.av.root.visible = true;
+    this.av.setSkin(sk); this.av.setAccessories(acc);
+    this.av.root.rotation.y = -0.45;
+    this.av.update(0.016, 0, true, 0);
+    const tall = acc.some((a) => ACC_BY_ID.get(a)?.slot === 'head');
+    this.cam.position.set(0, 1.4, tall ? 7.4 : 6.6); this.cam.lookAt(0, tall ? 1.35 : 1.2, 0);
+    r.render(this.scene, this.cam);
+    const url = r.domElement.toDataURL('image/png');
+    this.cache.set(key, url); return url;
+  }
+
+  accessory(id: string) {
+    const key = 'acc:' + id; const hit = this.cache.get(key); if (hit) return hit;
+    const a = ACC_BY_ID.get(id); if (!a) return '';
+    const r = this.ensure();
+    if (this.av) this.av.root.visible = false;
+    const g = a.build(); g.rotation.y = -0.5; this.scene.add(g);
+    const box = new THREE.Box3().setFromObject(g); const c = box.getCenter(new THREE.Vector3()); const size = box.getSize(new THREE.Vector3()).length();
+    this.cam.position.set(c.x, c.y + size * 0.35, c.z + size * 2.1); this.cam.lookAt(c);
+    r.render(this.scene, this.cam);
+    const url = r.domElement.toDataURL('image/png');
+    g.removeFromParent();
+    this.cache.set(key, url); return url;
+  }
+}
+export const thumbs = new Thumbs();
+
+/** A live, slowly turning 3D preview drawn into a canvas element. */
+export class Preview {
+  canvas = document.createElement('canvas');
+  private r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
+  private scene = stage();
+  private cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  private av: Avatar | null = null;
+  private acc: THREE.Group | null = null;
+  private alive = true; private last = performance.now(); private spin = -0.4;
+
+  constructor() {
+    this.r.setPixelRatio(Math.min(2, devicePixelRatio));
+    const loop = () => {
+      if (!this.alive) return;
+      const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+      const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+      if (w && h && (this.canvas.width !== Math.round(w * this.r.getPixelRatio()))) { this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+      this.spin += dt * 0.8;
+      if (this.av) { this.av.root.rotation.y = this.spin; this.av.update(dt, 0, true, 0); }
+      if (this.acc) this.acc.rotation.y = this.spin;
+      this.r.render(this.scene, this.cam);
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  showSkin(data: string, acc: string[] = []) {
+    this.clearAcc();
+    const sk = decodeSkin(data); if (!sk) return;
+    if (!this.av) { this.av = new Avatar(sk); this.av.shadow.visible = false; this.scene.add(this.av.root); }
+    this.av.root.visible = true; this.av.setSkin(sk); this.av.setAccessories(acc);
+    this.cam.position.set(0, 1.4, 6.8); this.cam.lookAt(0, 1.25, 0);
+  }
+
+  showAccessory(id: string) {
+    this.clearAcc(); if (this.av) this.av.root.visible = false;
+    const a = ACC_BY_ID.get(id); if (!a) return;
+    const outer = new THREE.Group(); const g = a.build(); outer.add(g); this.scene.add(outer); this.acc = outer;
+    const box = new THREE.Box3().setFromObject(g); const c = box.getCenter(new THREE.Vector3()); g.position.sub(c);
+    const size = box.getSize(new THREE.Vector3()).length();
+    this.cam.position.set(0, size * 0.35, size * 2.1); this.cam.lookAt(0, 0, 0);
+  }
+
+  private clearAcc() { if (this.acc) { this.acc.removeFromParent(); this.acc = null; } }
+  dispose() { this.alive = false; this.r.dispose(); this.av?.dispose(); }
+}
