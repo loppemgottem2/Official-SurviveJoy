@@ -208,7 +208,8 @@ export class Avatar {
       }
     } else {
       const b = Math.sin(this.t * 2.2);
-      aLz = 0.07 + b * 0.04; aRz = -aLz; bodyY = b * 0.015;
+      // arms breathe outward from the resting spot and back, never inward past it
+      aLz = 0.06 + (1 - Math.cos(this.t * 2.2)) * 0.045; aRz = -aLz; bodyY = b * 0.015;
       headRy = Math.sin(this.t * 0.6) * 0.18; headRx = Math.sin(this.t * 0.9) * 0.04;
     }
 
