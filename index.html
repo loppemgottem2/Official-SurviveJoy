@@ -18,6 +18,10 @@
       try { if (Date.now() - Number(sessionStorage.getItem('sj.reload') || 0) < 15000) return; sessionStorage.setItem('sj.reload', String(Date.now())); } catch (_) {}
       location.replace(location.pathname + '?v=' + Date.now() + location.hash);
     }, true);
+    // Apply the saved brightness before anything shows, so the loading screen is dimmed too.
+    try { if (localStorage.getItem('sj.screenReset') !== '2') { localStorage.removeItem('sj.bright'); localStorage.removeItem('sj.blue'); } } catch (_) {}
+    try { var br = localStorage.getItem('sj.bright'), b = br === null ? 0.8 : Number(br); if (b >= 0.3 && b < 0.999) { document.documentElement.style.setProperty('--bright', String(b)); document.documentElement.classList.add('dimmed'); } } catch (_) {}
+    try { var w = localStorage.getItem('sj.blue'); if (w === null) w = '0.7'; if (w !== null && Number(w) >= 0 && Number(w) < 0.999) { document.documentElement.style.setProperty('--warm', String(1 - Number(w))); document.documentElement.classList.add('warmed'); } } catch (_) {}
   </script>
 </head>
 <body>
@@ -30,6 +34,8 @@
     <div class="tap">TAP TO START</div>
     <div class="credit">Blocky lobby · original soundtrack · online play</div>
   </div>
+  <div id="warm"></div>
+  <div id="dim"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

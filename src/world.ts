@@ -47,13 +47,16 @@ export class World {
   private blocks: Block[] = [];
   private updaters: ((t: number, dt: number) => void)[] = [];
   sun: THREE.DirectionalLight;
+  hemi = new THREE.HemisphereLight('#dff3ff', '#7a6a4a', 1.4);
+  /** Brightness setting above 100% turns the lights up. */
+  setLightBoost(k: number) { this.hemi.intensity = 1.4 * k; this.sun.intensity = 2.2 * k; }
 
   constructor() {
     const s = this.scene;
     s.background = new THREE.Color('#8fd3ff');
     s.fog = new THREE.Fog('#bfe6ff', 55, 120);
 
-    s.add(new THREE.HemisphereLight('#dff3ff', '#7a6a4a', 1.4));
+    s.add(this.hemi);
     this.sun = new THREE.DirectionalLight('#fff3dc', 2.2);
     this.sun.position.set(18, 30, 12);
     this.sun.castShadow = true;

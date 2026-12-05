@@ -505,3 +505,15 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   text-shadow: 3px 0 0 #3a0008, -3px 0 0 #3a0008, 0 3px 0 #3a0008, 0 -3px 0 #3a0008, 3px 3px 0 #3a0008, -3px 3px 0 #3a0008, 3px -3px 0 #3a0008, -3px -3px 0 #3a0008, 0 6px 0 rgba(0,0,0,.35);
   animation: dmgBig 1s steps(10) forwards; }
 @keyframes dmgBig { 0% { transform: translate(-50%, -50%) scale(.4) } 15% { transform: translate(-50%, -60%) scale(1.25) } 30% { transform: translate(-50%, -70%) scale(1) } 100% { transform: translate(-50%, -150%) scale(1); opacity: 0 } }
+
+/* brightness setting */
+.boosted .rpg-world canvas { filter: brightness(var(--boost)); }
+/* a see-through dark layer over the whole screen (game, buttons, windows, loading screen); taps go through it */
+#dim { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; background: #000; opacity: 0; display: none; }
+.dimmed #dim { display: block; opacity: calc(1 - var(--bright)); }
+/* warm light: multiplying by orange cuts blue light and warms every colour */
+#warm { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; background: #ff9440; mix-blend-mode: multiply; opacity: 0; display: none; }
+.warmed #warm { display: block; opacity: calc(var(--warm) * .85); }
+.field.bright, .field.warmth { display: flex; align-items: center; gap: 10px; }
+.field.bright input, .field.warmth input { flex: 1; accent-color: #7b4dff; }
+.field.bright b, .field.warmth b { min-width: 3.2em; text-align: right; }
