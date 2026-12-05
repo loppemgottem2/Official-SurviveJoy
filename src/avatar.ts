@@ -181,7 +181,7 @@ export class Avatar {
 
     if (!grounded) {
       const up = THREE.MathUtils.clamp(vy / 8, -1, 1);
-      aLz = 0.5 + up * 0.6; aRz = -aLz; aLx = -0.3; aRx = -0.3;
+      // arms stay relaxed in the air (no jump arm swing)
       lLx = -0.6; lRx = 0.25; headRx = -up * 0.15;
     } else if (speed > 0.05) {
       lLx = s * 0.85 * speed; lRx = -lLx;

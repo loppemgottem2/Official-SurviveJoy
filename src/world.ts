@@ -20,8 +20,8 @@ function tileTexture() {
 function grassTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#6cc24a'; g.fillRect(0, 0, 32, 32);
-  for (let i = 0; i < 90; i++) { g.fillStyle = Math.random() < 0.5 ? '#5db03e' : '#7fd35a'; g.fillRect((Math.random() * 32) | 0, (Math.random() * 32) | 0, 2, 2); }
+  g.fillStyle = '#58a83c'; g.fillRect(0, 0, 32, 32);
+  for (let i = 0; i < 90; i++) { g.fillStyle = Math.random() < 0.5 ? '#4c9733' : '#66b846'; g.fillRect((Math.random() * 32) | 0, (Math.random() * 32) | 0, 2, 2); }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -312,14 +312,20 @@ export class World {
   }
 
   private buildBunting() {
-    const cols = [0xd9304a, 0xffd23c, 0x3a6df0, 0x58c23c, 0xff6ad5];
-    const flags = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.34, 3), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 160);
+    // bright, unshaded flags so they never look dark
+    const cols = [0xff5a72, 0xffe24d, 0x4fb0ff, 0x7aea55, 0xff8ae6, 0xffa94a];
+    const flags = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.34, 3), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 160);
+    const stringMat = new THREE.LineBasicMaterial({ color: 0x111111 });
     const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const e = new THREE.Euler(); const col = new THREE.Color();
     let n = 0;
     const lamps = [[-7, -14], [7, -14], [7, 14], [-7, 14], [-7, -14]];
     for (let k = 0; k < 4; k++) {
       if (k === 2) continue; // skip the line behind the spawn point so it never blocks the camera
       const [ax, az] = lamps[k], [bx, bz] = lamps[k + 1];
+      // thin black string the flags hang from, sagging between the lamps
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 40; i++) { const p = i / 40; pts.push(new THREE.Vector3(ax + (bx - ax) * p, 4.15 + 0.17 - Math.sin(p * Math.PI) * 0.5, az + (bz - az) * p)); }
+      this.scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), stringMat));
       for (let i = 1; i < 40 && n < 160; i++) {
         const p = i / 40;
         const sag = Math.sin(p * Math.PI) * 0.5;
