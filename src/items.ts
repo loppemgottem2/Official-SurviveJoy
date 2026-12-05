@@ -8,7 +8,7 @@ export const RARITY_COLOR: Record<Rarity, string> = { common: '#3fb43a', uncommo
 
 // ---------------- accessories ----------------
 export interface Accessory {
-  id: string; name: string; slot: Slot; price: number; rarity: Rarity; unitOnly?: boolean;
+  id: string; name: string; slot: Slot; price: number; unitOnly?: boolean;
   build(): THREE.Group; animate?(g: THREE.Group, t: number): void;
 }
 const mat = (c: string, e = 0) => new THREE.MeshLambertMaterial({ color: c, emissive: e ? c : '#000000', emissiveIntensity: e });
@@ -18,78 +18,78 @@ function bx(g: THREE.Group, w: number, h: number, d: number, x: number, y: numbe
 // Head group origin sits at the neck; the head cube spans y 0..0.86, x/z -0.43..0.43.
 // Back items attach to the body group (torso spans y 0..0.78, back face at z -0.22).
 export const ACCESSORIES: Accessory[] = [
-  { id: 'party_hat', name: 'Party Hat', slot: 'head', price: 150, rarity: 'common', build() {
+  { id: 'party_hat', name: 'Party Hat', slot: 'head', price: 150, build() {
     const g = new THREE.Group();
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 4), mat('#ff5fa8')); cone.rotation.y = Math.PI / 4; cone.position.y = 1.17; g.add(cone);
     bx(g, 0.5, 0.08, 0.5, 0, 0.92, 0, '#ffd23c'); bx(g, 0.16, 0.16, 0.16, 0, 1.52, 0, '#ffffff'); return g; } },
-  { id: 'beanie', name: 'Cozy Beanie', slot: 'head', price: 120, rarity: 'common', build() {
+  { id: 'beanie', name: 'Cozy Beanie', slot: 'head', price: 120, build() {
     const g = new THREE.Group(); bx(g, 0.94, 0.32, 0.94, 0, 0.78, 0, '#1f9ea8'); bx(g, 0.96, 0.1, 0.96, 0, 0.64, 0, '#0f4c5c'); bx(g, 0.22, 0.22, 0.22, 0, 1.03, 0, '#ffffff'); return g; } },
-  { id: 'cat_ears', name: 'Cat Ears', slot: 'head', price: 180, rarity: 'common', build() {
+  { id: 'cat_ears', name: 'Cat Ears', slot: 'head', price: 180, build() {
     const g = new THREE.Group();
     for (const s of [-1, 1]) { bx(g, 0.24, 0.26, 0.12, s * 0.26, 0.98, 0, '#3b3b46'); bx(g, 0.12, 0.14, 0.13, s * 0.26, 0.97, 0.01, '#ff7a8a'); }
     return g; } },
-  { id: 'top_hat', name: 'Top Hat', slot: 'head', price: 350, rarity: 'uncommon', build() {
+  { id: 'top_hat', name: 'Top Hat', slot: 'head', price: 350, build() {
     const g = new THREE.Group(); bx(g, 1.16, 0.06, 1.16, 0, 0.89, 0, '#2a1e3a'); bx(g, 0.72, 0.62, 0.72, 0, 1.22, 0, '#2a1e3a'); bx(g, 0.74, 0.12, 0.74, 0, 0.98, 0, '#d9304a'); return g; } },
-  { id: 'headphones', name: 'Beat Phones', slot: 'head', price: 300, rarity: 'uncommon', build() {
+  { id: 'headphones', name: 'Beat Phones', slot: 'head', price: 300, build() {
     const g = new THREE.Group(); bx(g, 1.02, 0.1, 0.16, 0, 0.92, 0, '#3b3b46');
     for (const s of [-1, 1]) { bx(g, 0.08, 0.5, 0.12, s * 0.48, 0.68, 0, '#3b3b46'); bx(g, 0.14, 0.32, 0.32, s * 0.5, 0.42, 0, '#ff9e2c'); }
     return g; } },
-  { id: 'crown', name: 'Royal Crown', slot: 'head', price: 900, rarity: 'rare', build() {
+  { id: 'crown', name: 'Royal Crown', slot: 'head', price: 900, build() {
     const g = new THREE.Group(); const c = '#ffd23c';
     bx(g, 0.9, 0.16, 0.08, 0, 0.94, 0.41, c); bx(g, 0.9, 0.16, 0.08, 0, 0.94, -0.41, c); bx(g, 0.08, 0.16, 0.9, 0.41, 0.94, 0, c); bx(g, 0.08, 0.16, 0.9, -0.41, 0.94, 0, c);
     for (const [x, z] of [[-0.41, 0.41], [0.41, 0.41], [-0.41, -0.41], [0.41, -0.41], [0, 0.41], [0, -0.41]]) bx(g, 0.1, 0.18, 0.1, x, 1.1, z, c);
     bx(g, 0.14, 0.12, 0.04, 0, 0.94, 0.46, '#d9304a', 0.4); return g; } },
-  { id: 'sunglasses', name: 'Cool Shades', slot: 'face', price: 140, rarity: 'common', build() {
+  { id: 'sunglasses', name: 'Cool Shades', slot: 'face', price: 140, build() {
     const g = new THREE.Group(); bx(g, 0.88, 0.06, 0.04, 0, 0.47, 0.45, '#111'); for (const s of [-1, 1]) bx(g, 0.3, 0.18, 0.04, s * 0.2, 0.39, 0.46, '#111'); return g; } },
-  { id: 'mustache', name: 'Fancy Mustache', slot: 'face', price: 100, rarity: 'common', build() {
+  { id: 'mustache', name: 'Fancy Mustache', slot: 'face', price: 100, build() {
     const g = new THREE.Group(); bx(g, 0.34, 0.08, 0.04, 0, 0.21, 0.45, '#5a2e1c'); for (const s of [-1, 1]) bx(g, 0.1, 0.08, 0.04, s * 0.2, 0.17, 0.45, '#5a2e1c'); return g; } },
-  { id: 'backpack', name: 'Adventure Pack', slot: 'back', price: 200, rarity: 'common', build() {
+  { id: 'backpack', name: 'Adventure Pack', slot: 'back', price: 200, build() {
     const g = new THREE.Group(); bx(g, 0.58, 0.58, 0.24, 0, 0.42, -0.34, '#c47a4a'); bx(g, 0.5, 0.16, 0.06, 0, 0.32, -0.48, '#8b4a2b'); return g; } },
-  { id: 'cape', name: 'Hero Cape', slot: 'back', price: 400, rarity: 'uncommon', build() {
+  { id: 'cape', name: 'Hero Cape', slot: 'back', price: 400, build() {
     const g = new THREE.Group(); const m = bx(g, 0.74, 1.05, 0.05, 0, 0.22, -0.26, '#d9304a'); m.rotation.x = 0.12; return g; },
     animate(g, t) { g.children[0].rotation.x = 0.12 + Math.sin(t * 3) * 0.05; } },
   // formerly crate items, now sold in the Shop
-  { id: 'bunny_ears', name: 'Bunny Ears', slot: 'head', price: 450, rarity: 'uncommon', build() {
+  { id: 'bunny_ears', name: 'Bunny Ears', slot: 'head', price: 450, build() {
     const g = new THREE.Group(); for (const s of [-1, 1]) { bx(g, 0.18, 0.56, 0.1, s * 0.2, 1.14, 0, '#ffffff'); bx(g, 0.08, 0.42, 0.11, s * 0.2, 1.13, 0.01, '#ffb3d0'); } return g; } },
-  { id: 'star_glasses', name: 'Star Specs', slot: 'face', price: 450, rarity: 'uncommon', build() {
+  { id: 'star_glasses', name: 'Star Specs', slot: 'face', price: 450, build() {
     const g = new THREE.Group(); bx(g, 0.86, 0.05, 0.04, 0, 0.47, 0.45, '#ffd23c');
     for (const s of [-1, 1]) { const m = bx(g, 0.26, 0.26, 0.04, s * 0.21, 0.4, 0.46, '#ff5fa8', 0.3); m.rotation.z = Math.PI / 4; }
     return g; } },
-  { id: 'wings', name: 'Angel Wings', slot: 'back', price: 1000, rarity: 'rare', build() {
+  { id: 'wings', name: 'Angel Wings', slot: 'back', price: 1000, build() {
     const g = new THREE.Group();
     for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.12, 0.55, -0.26); bx(w, 0.7, 0.5, 0.05, s * 0.36, 0.05, 0, '#ffffff', 0.2); bx(w, 0.45, 0.25, 0.05, s * 0.5, -0.3, 0, '#e8f4ff', 0.2); w.userData.side = s; g.add(w); }
     return g; },
     animate(g, t) { for (const w of g.children) w.rotation.y = (w.userData.side as number) * (0.5 + Math.sin(t * 4) * 0.25); } },
-  { id: 'halo', name: 'Golden Halo', slot: 'head', price: 2000, rarity: 'legendary', build() {
+  { id: 'halo', name: 'Golden Halo', slot: 'head', price: 2000, build() {
     const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 6, 20), mat('#ffd23c', 0.8)); m.rotation.x = Math.PI / 2; m.position.y = 1.15; g.add(m); return g; },
     animate(g, t) { g.children[0].position.y = 1.15 + Math.sin(t * 2.5) * 0.05; g.children[0].rotation.z = t; } },
   // gear worn only by team units
-  { id: 'straw_hat', name: 'Straw Hat', slot: 'head', price: 0, rarity: 'common', unitOnly: true, build() {
+  { id: 'straw_hat', name: 'Straw Hat', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 1.3, 0.06, 1.3, 0, 0.88, 0, '#e8c35a'); bx(g, 0.8, 0.3, 0.8, 0, 1.05, 0, '#e8c35a'); bx(g, 0.82, 0.08, 0.82, 0, 0.94, 0, '#c47a4a'); return g; } },
-  { id: 'guard_helm', name: 'Guard Helmet', slot: 'head', price: 0, rarity: 'uncommon', unitOnly: true, build() {
+  { id: 'guard_helm', name: 'Guard Helmet', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 0.96, 0.36, 0.96, 0, 0.74, 0, '#a8a8b4'); bx(g, 1.1, 0.06, 1.1, 0, 0.6, 0, '#6e6e7a'); bx(g, 0.1, 0.22, 0.1, 0, 1.0, 0, '#d9304a'); return g; } },
-  { id: 'hood', name: 'Ranger Hood', slot: 'head', price: 0, rarity: 'uncommon', unitOnly: true, build() {
+  { id: 'hood', name: 'Ranger Hood', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); const c = '#2f7d32';
     bx(g, 0.96, 0.18, 0.96, 0, 0.89, 0, c); bx(g, 0.08, 0.8, 0.96, 0.47, 0.5, 0, c); bx(g, 0.08, 0.8, 0.96, -0.47, 0.5, 0, c); bx(g, 0.96, 0.8, 0.08, 0, 0.5, -0.47, c);
     const tip = bx(g, 0.3, 0.3, 0.3, 0, 0.75, -0.6, c); tip.rotation.x = 0.5; return g; } },
-  { id: 'quiver', name: 'Quiver', slot: 'back', price: 0, rarity: 'uncommon', unitOnly: true, build() {
+  { id: 'quiver', name: 'Quiver', slot: 'back', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); const q = bx(g, 0.24, 0.7, 0.24, 0.15, 0.45, -0.34, '#8b4a2b'); q.rotation.z = -0.35;
     for (const dx of [-0.05, 0.05]) { const a = bx(g, 0.04, 0.3, 0.04, 0.3 + dx, 0.95, -0.34, '#e4e4ec'); a.rotation.z = -0.35; }
     return g; } },
-  { id: 'knight_helm', name: 'Knight Helm', slot: 'head', price: 0, rarity: 'rare', unitOnly: true, build() {
+  { id: 'knight_helm', name: 'Knight Helm', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); const c = '#c8ccd8';
     bx(g, 0.96, 0.96, 0.96, 0, 0.43, 0, c); bx(g, 0.7, 0.08, 0.02, 0, 0.45, 0.49, '#2a1e3a'); bx(g, 0.06, 0.4, 0.02, 0, 0.25, 0.49, '#2a1e3a');
     bx(g, 0.12, 0.3, 0.6, 0, 1.05, -0.05, '#3a6df0'); return g; } },
-  { id: 'wizard_hat', name: 'Wizard Hat', slot: 'head', price: 0, rarity: 'rare', unitOnly: true, build() {
+  { id: 'wizard_hat', name: 'Wizard Hat', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 1.2, 0.06, 1.2, 0, 0.88, 0, '#1b3a8f');
     const c = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.0, 4), mat('#1b3a8f')); c.rotation.y = Math.PI / 4; c.position.set(0, 1.4, -0.05); c.rotation.x = -0.15; g.add(c);
     bx(g, 0.12, 0.12, 0.04, 0.15, 1.15, 0.3, '#ffd23c', 0.5); bx(g, 0.08, 0.08, 0.04, -0.12, 1.4, 0.2, '#ffd23c', 0.5); return g; } },
-  { id: 'apprentice_hat', name: 'Apprentice Hat', slot: 'head', price: 0, rarity: 'uncommon', unitOnly: true, build() {
+  { id: 'apprentice_hat', name: 'Apprentice Hat', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 1.0, 0.05, 1.0, 0, 0.88, 0, '#8a52e0');
     const c = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.7, 4), mat('#8a52e0')); c.rotation.y = Math.PI / 4; c.position.y = 1.24; g.add(c); return g; } },
-  { id: 'wolf_ears', name: 'Wolf Ears', slot: 'head', price: 0, rarity: 'rare', unitOnly: true, build() {
+  { id: 'wolf_ears', name: 'Wolf Ears', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); for (const s of [-1, 1]) { bx(g, 0.22, 0.3, 0.14, s * 0.27, 1.0, -0.1, '#5a2e1c'); bx(g, 0.1, 0.16, 0.15, s * 0.27, 0.98, -0.09, '#c47a4a'); } return g; } },
-  { id: 'goblin_ears', name: 'Goblin Ears', slot: 'head', price: 0, rarity: 'common', unitOnly: true, build() {
+  { id: 'goblin_ears', name: 'Goblin Ears', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); for (const s of [-1, 1]) { const e = bx(g, 0.34, 0.14, 0.08, s * 0.58, 0.55, 0, '#58c23c'); e.rotation.z = s * 0.35; } return g; } },
 ];
 export const ACC_BY_ID = new Map(ACCESSORIES.map((a) => [a.id, a]));

@@ -170,12 +170,12 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     }, !inv.canDelete(uid), inv.canDelete(uid) ? 'Delete' : 'You can’t delete your last skin');
   };
 
-  const accs = () => s.fill(inv.acc.filter((id) => ACC_BY_ID.has(id)).map((id) => {
+  const accs = () => s.fill(inv.acc.filter((id) => ACC_BY_ID.has(id)).sort((x, y) => ACC_BY_ID.get(x)!.price - ACC_BY_ID.get(y)!.price).map((id) => {
     const a = ACC_BY_ID.get(id)!;
-    return { key: id, img: thumbs.accessory(id), name: a.name, rarity: a.rarity, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
+    return { key: id, img: thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
       const on = inv.accOn[a.slot] === id;
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
-      const row = s.detailHtml(a.name, a.rarity, `${on ? 'Equipped' : 'Owned'} · ${a.slot} slot`);
+      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${a.slot} slot`);
       s.action(row, on ? 'Take off' : 'Equip', on ? 'ghost' : 'go', () => { inv.toggleAcc(id); ctx.applyLook(); ctx.audio.play('pop'); accs(); });
     } };
   }), 'No accessories yet.<br>Buy some in the Shop!');
@@ -296,11 +296,11 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
   };
 
   const accs = () => s.fill(ACCESSORIES.filter((a) => !a.unitOnly).sort((a, b) => a.price - b.price).map((a) => ({
-    key: a.id, img: thumbs.accessory(a.id), name: a.name, rarity: a.rarity, badge: inv.acc.includes(a.id) ? 'Owned' : coin(a.price),
+    key: a.id, img: thumbs.accessory(a.id), name: a.name, badge: inv.acc.includes(a.id) ? 'Owned' : coin(a.price),
     select: () => {
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), a.id]);
       const owned = inv.acc.includes(a.id);
-      const row = s.detailHtml(a.name, a.rarity, owned ? 'Owned' : `${coin(a.price)} · ${a.slot} slot`);
+      const row = s.detailHtml(a.name, undefined, owned ? 'Owned' : `${coin(a.price)} · ${a.slot} slot`);
       s.action(row, owned ? 'Owned' : `Buy ${coin(a.price)}`, 'go', () => {
         if (inv.buyAcc(a.id, a.price)) { ctx.audio.play('coin'); ctx.toast(`${a.name} added to your Bag`); accs(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
       }, owned || inv.coins < a.price);

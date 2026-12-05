@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { findPath } from './path';
 import './style.css';
 import { World } from './world';
 import { Avatar, Emote } from './avatar';
@@ -56,10 +57,7 @@ body.onLand = () => audio.play('land');
 let camYaw = 0, camPitch = 0.38, camDist = 8.5;
 const camTarget = new THREE.Vector3();
 
-// ---------- tap-to-move marker ----------
-const marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
-marker.rotation.x = -Math.PI / 2; marker.visible = false; scene.add(marker);
-let markerT = 0;
+let path: THREE.Vector3[] = []; // waypoints left on the walk to the portal
 
 // ---------- coins (little collectibles around the plaza) ----------
 const coinGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.1, 16);
@@ -92,7 +90,7 @@ interface Npc { av: Avatar; body: PlayerBody; wait: number; name: string; }
 const npcs: Npc[] = [];
 function spawnNpcs() {
   if (npcs.length) return;
-  const shopAcc = ACCESSORIES.filter((a) => !a.unitOnly && a.rarity === 'common');
+  const shopAcc = ACCESSORIES.filter((a) => !a.unitOnly && a.price <= 200);
   NPC_NAMES.forEach((n, i) => {
     const av = new Avatar(PRESET_SKINS.find((p) => p.id === 'p_npc' + i)!.make(), n, '#bde0ff');
     if (i % 2 === 0) av.setAccessories([shopAcc[(i * 3) % shopAcc.length].id]);
@@ -152,18 +150,19 @@ function openMenu(id: string) {
     case 'settings': openSettings(); break;
     case 'play':
       hud.toast('Head through the portal! Mini-games are coming soon.');
-      body.target = new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z + 3);
-      showMarker(body.target);
+      // walk on our own to the middle of the portal, around the fountain and anything else in the way
+      path = findPath(world.colliders, body.pos, new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z));
+      body.target = path.shift() ?? null;
       break;
     default: {
       const titles: Record<string, string> = { friends: 'FRIENDS', mail: 'MAIL', daily: 'DAILY GIFT' };
       const { body: b } = modal(titles[id] ?? id.toUpperCase(), undefined, 'small');
       if (id === 'daily') {
-        const claimed = store.get('sj.daily', '') === new Date().toDateString();
-        b.innerHTML = `<div class="soon"><div class="big">🎁</div><p>${claimed ? 'Come back tomorrow for another gift!' : 'Your daily gift is ready!'}</p></div>`;
-        if (!claimed) {
+        const ready = dailyLeft() <= 0;
+        b.innerHTML = `<div class="soon"><div class="big">🎁</div><p>${ready ? 'Your daily gift is ready!' : `Next gift in ${fmtLeft(dailyLeft())}`}</p></div>`;
+        if (ready) {
           const c = el('button', 'hb pill-btn', 'Claim 100 coins');
-          c.onclick = () => { store.set('sj.daily', new Date().toDateString()); addCoins(100); c.remove(); $('p', b).textContent = 'Claimed! See you tomorrow.'; };
+          c.onclick = () => { if (dailyLeft() > 0) return; store.set('sj.dailyAt', String(Date.now())); addCoins(100); c.remove(); $('p', b).textContent = 'Claimed! Your next gift is in 24 hours.'; refreshDaily(); };
           b.append(c);
         }
       } else if (id === 'friends') {
@@ -183,6 +182,13 @@ function sendChat(text: string) {
   else { me.say(m); addChat(myName, m, true); }
   audio.play('pop');
 }
+
+// ---------- daily gift: once every 24 hours; the gift button hides until it's ready again ----------
+const DAY = 24 * 60 * 60 * 1000;
+function dailyLeft() { const at = Number(store.get('sj.dailyAt', '0')) || 0; return Math.max(0, at + DAY - Date.now()); }
+function fmtLeft(ms: number) { const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? `${h}h ${m}m` : `${m}m`; }
+function refreshDaily() { const b = document.querySelector<HTMLElement>('[data-id=daily]'); if (b) b.style.display = dailyLeft() > 0 ? 'none' : ''; }
+refreshDaily(); setInterval(refreshDaily, 30000);
 
 function addCoins(n: number) { inv.earn(n); audio.play('coin'); }
 hud.bumpCoins(inv.coins);
@@ -254,7 +260,7 @@ function openSettings() {
       <div class="row"><button class="hb pill-btn f-new">New server</button><button class="hb pill-btn ghost f-list">Server list</button><button class="hb pill-btn ghost f-off">Offline</button></div>
       <ul class="srv-list"></ul></div>
     <div class="toggles"><label><input type="checkbox" class="f-music" id="f-music"> Music</label><label><input type="checkbox" class="f-sfx" id="f-sfx"> Sound FX</label><label><input type="checkbox" class="f-shadow" id="f-shadow"> Shadows</label></div>
-    <p class="muted">Controls: left thumb = joystick · swipe right side = look · pinch = zoom · tap the ground = walk there.</p>`;
+    <p class="muted">Controls: left thumb = joystick · swipe right side = look · pinch = zoom · Play = walk to the portal.</p>`;
   const fn = $<HTMLInputElement>('.f-name', b);
   fn.value = myName;
   fn.onchange = () => {
@@ -343,19 +349,6 @@ const net = new Net({
 
 // ---------- input ----------
 const input = new Input(canvas);
-const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
-function showMarker(p: THREE.Vector3) { marker.position.set(p.x, p.y + 0.05, p.z); marker.visible = true; markerT = 0; }
-input.onTap = (x, y) => {
-  ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(world.ground, false)[0];
-  if (!hit || hit.point.distanceTo(body.pos) > 45) return;
-  // only walk to roughly horizontal surfaces
-  if (hit.face && hit.face.normal.y < 0.5) return;
-  body.target = hit.point.clone();
-  showMarker(hit.point);
-  audio.play('click');
-};
 
 // ---------- loading / start ----------
 const loader = $('#loader');
@@ -366,7 +359,7 @@ function start() {
   hud.setVisible(true);
   spawnNpcs();
   if (store.get('sj.offline', '') !== '1') net.start();
-  setTimeout(() => hud.toast('Welcome to the plaza! Tap the ground to walk.'), 700);
+  setTimeout(() => hud.toast('Welcome to the plaza!'), 700);
 }
 setTimeout(() => {
   loader.classList.add('ready');
@@ -394,9 +387,9 @@ function frame() {
   right.set(-fwd.z, 0, fwd.x);
   wish.set(fwd.x * ax.y + right.x * ax.x, fwd.z * ax.y + right.z * ax.x);
   const jump = input.jumpPressed || jumpQueued; jumpQueued = false;
-  const hadTarget = !!body.target;
+  if (wish.lengthSq() > 0.01) path = []; // moving yourself cancels the walk to the portal
+  else if (!body.target && path.length) body.target = path.shift()!;
   body.update(dt, wish, jump);
-  if (hadTarget && !body.target) marker.visible = false;
 
   me.root.position.copy(body.pos);
   me.root.rotation.y = body.yaw;
@@ -414,14 +407,6 @@ function frame() {
     r.av.update(dt, r.spd, r.g, r.vy);
   }
   updateNpcs(dt);
-
-  // marker anim
-  if (marker.visible) {
-    markerT += dt;
-    const s = 1 + Math.sin(markerT * 8) * 0.15;
-    marker.scale.set(s, s, s);
-    (marker.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.sin(markerT * 8) * 0.3;
-  }
 
   // coins
   for (const c of coinsObjs) {

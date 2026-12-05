@@ -1,11 +1,10 @@
 // Touch + mouse + keyboard input: fixed joystick (bottom left), drag to look,
-// pinch / wheel to zoom, quick tap anywhere to walk to that point.
+// pinch / wheel to zoom.
 export class Input {
   move = { x: 0, y: 0 };          // joystick, -1..1 (y = forward)
   lookDX = 0; lookDY = 0;         // accumulated pixels this frame
   zoomDelta = 0;
   jumpPressed = false;
-  onTap?: (clientX: number, clientY: number) => void;
 
   private keys = new Set<string>();
   private joyId: number | null = null;
@@ -86,16 +85,11 @@ export class Input {
   };
 
   private up = (e: PointerEvent) => {
-    const now = performance.now();
     if (e.pointerId === this.joyId) {
       this.joyId = null; this.move.x = this.move.y = 0; this.showJoy(false);
       return;
     }
-    const l = this.looks.get(e.pointerId);
-    if (!l) return;
-    const wasSingle = this.looks.size === 1;
     this.looks.delete(e.pointerId);
-    if (wasSingle && now - l.t < 300 && Math.hypot(e.clientX - l.sx, e.clientY - l.sy) < 10) this.onTap?.(e.clientX, e.clientY);
   };
 
   /** Keyboard + joystick combined vector */
