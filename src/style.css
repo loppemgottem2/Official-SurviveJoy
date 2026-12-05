@@ -1,4 +1,5 @@
 :root {
+  --col-top: calc(var(--u) * 6.6);
   --u: clamp(9px, min(1.55vw, 2.6vh), 15px);
   --ink: #2a1e3a;
   --violet: #6a3be0; --violet-d: #3f1d9e;
@@ -30,7 +31,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .sq.pink { background: linear-gradient(#ff8cc4, var(--pink) 55%, var(--pink-d)); animation: wiggle 3s infinite; }
 @keyframes wiggle { 0%, 86%, 100% { transform: rotate(0) } 89% { transform: rotate(-12deg) } 93% { transform: rotate(10deg) } 97% { transform: rotate(-6deg) } }
 
-.col { position: absolute; display: flex; flex-direction: column; gap: calc(var(--u) * 1); top: calc(var(--u) * 6.6 + var(--safe-t)); }
+.col { position: absolute; display: flex; flex-direction: column; gap: calc(var(--u) * 1); top: calc(var(--col-top) + var(--safe-t)); }
 .col.left { left: calc(var(--u) * 1.2 + var(--safe-l)); }
 .col.right { right: calc(var(--u) * 1.2 + var(--safe-r)); }
 
@@ -157,7 +158,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   .ed-main { flex-direction: column; } .ed-panel { width: 100%; flex: 1.3; } .grid-wrap { max-width: 60%; }
   .menubar { gap: calc(var(--u) * .5); } .tile { width: calc(var(--u) * 4.3); } .tile svg { width: calc(var(--u) * 4.3); height: calc(var(--u) * 4.3); }
   .menubar { bottom: calc(var(--u) * 10 + var(--safe-b)); }
-  .col { top: calc(var(--u) * 9 + var(--safe-t)); }
+  :root { --col-top: calc(var(--u) * 9); }
   .online { top: calc(var(--u) * 5.2 + var(--safe-t)); } .toast { top: calc(var(--u) * 8 + var(--safe-t)); }
 }
 
@@ -175,3 +176,22 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 #loader.ready .tap { opacity: 1; animation: pulse 1.2s infinite; }
 #loader.ready { cursor: pointer; }
 .credit { position: absolute; bottom: 3vh; opacity: .7; font-size: clamp(11px, 2vmin, 16px); }
+
+/* ---------- chat panel (under the left buttons) ---------- */
+.chatbox { position: absolute; left: calc(var(--u) * 1.2 + var(--safe-l)); top: calc(var(--col-top) + var(--u) * 16.2 + var(--safe-t)); bottom: calc(var(--u) * 1 + var(--safe-b));
+  width: min(calc(var(--u) * 26), 34vw); max-height: calc(var(--u) * 18); display: flex; flex-direction: column; gap: calc(var(--u) * .4);
+  background: rgba(20, 10, 40, .38); border: 1px solid rgba(255,255,255,.25); border-radius: calc(var(--u) * 1); padding: calc(var(--u) * .5);
+  opacity: 0; transform: translateX(-12px) scale(.97); transform-origin: top left; visibility: hidden; transition: opacity .18s, transform .18s, visibility 0s .18s; }
+.chatbox.open { opacity: 1; transform: none; visibility: visible; transition: opacity .18s, transform .18s; }
+.chat-msgs { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px;
+  font-size: calc(var(--u) * .95); line-height: 1.3; text-shadow: 0 1px 2px rgba(0,0,0,.8); scrollbar-width: thin; user-select: text; -webkit-user-select: text; }
+.chat-msgs::-webkit-scrollbar { width: 4px; } .chat-msgs::-webkit-scrollbar-thumb { background: rgba(255,255,255,.4); border-radius: 4px; }
+.chat-line { overflow-wrap: anywhere; } .chat-line b { color: #9fd8ff; } .chat-line.mine b { color: #ffe066; } .chat-line.sys { color: #c9b8ff; font-style: italic; }
+.chat-empty { opacity: .6; font-style: italic; margin: auto 0; text-align: center; }
+.chat-row { display: flex; gap: calc(var(--u) * .4); flex: none; }
+.chat-row input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: calc(var(--u) * .4) calc(var(--u) * .7); border-radius: calc(var(--u) * .6);
+  border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.15); color: #fff; user-select: text; -webkit-user-select: text; outline: none; }
+.chat-row input::placeholder { color: rgba(255,255,255,.7); }
+.chat-row input:focus { background: rgba(255,255,255,.28); border-color: #fff; }
+.chat-send { width: calc(var(--u) * 2.8); flex: none; padding: calc(var(--u) * .5); border-radius: calc(var(--u) * .6); background: linear-gradient(#35d4e2, var(--teal-d)); border: 1px solid #fff; }
+@media (orientation: portrait) { .chatbox { width: min(calc(var(--u) * 26), 62vw); bottom: calc(var(--u) * 18 + var(--safe-b)); } }

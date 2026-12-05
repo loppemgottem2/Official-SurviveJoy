@@ -7,8 +7,8 @@ import { Input } from './input';
 import { Audio } from './audio';
 import { Net, PlayerInfo, Snap } from './net';
 import { Hud, modal, el, $ } from './ui/hud';
-import { ICONS } from './ui/icons';
 import { openSkinEditor } from './ui/skinEditor';
+import { ChatBox } from './ui/chat';
 import { Skin, decodeSkin, encodeSkin, loadSkin, randomSkin, saveSkin } from './skin';
 
 // ---------- persistent profile ----------
@@ -85,7 +85,7 @@ function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dis
 
 const NPC_NAMES = ['Pixel', 'Bloop', 'Taffy', 'Jinx', 'Mochi', 'Rocket'];
 const NPC_LINES = ['Nice outfit!', 'Anyone wanna race to the fountain?', 'The portal looks so cool', 'hi hi!', 'Ferris wheel is huge', 'gg', 'Check out my skin :)', 'Let\'s dance!'];
-interface Npc { av: Avatar; body: PlayerBody; wait: number; }
+interface Npc { av: Avatar; body: PlayerBody; wait: number; name: string; }
 const npcs: Npc[] = [];
 function spawnNpcs() {
   if (npcs.length) return;
@@ -94,7 +94,7 @@ function spawnNpcs() {
     const b = new PlayerBody(world.colliders);
     b.pos.set(Math.cos(i) * 12, 0, Math.sin(i) * 12);
     scene.add(av.root);
-    npcs.push({ av, body: b, wait: Math.random() * 3 });
+    npcs.push({ av, body: b, wait: Math.random() * 3, name: n });
   });
 }
 function clearNpcs() { npcs.forEach((n) => n.av.dispose()); npcs.length = 0; }
@@ -105,7 +105,7 @@ function updateNpcs(dt: number) {
       if (n.wait <= 0) {
         const r = Math.random();
         if (r < 0.2) { n.av.playEmote((['wave', 'dance', 'cheer', 'clap'] as Emote[])[(Math.random() * 4) | 0]); n.wait = 3; }
-        else if (r < 0.3) { n.av.say(NPC_LINES[(Math.random() * NPC_LINES.length) | 0]); n.wait = 2; }
+        else if (r < 0.3) { const line = NPC_LINES[(Math.random() * NPC_LINES.length) | 0]; n.av.say(line); addChat(n.name, line); n.wait = 2; }
         else { n.body.target = new THREE.Vector3(-22 + Math.random() * 44, 0, -20 + Math.random() * 40); n.wait = 1 + Math.random() * 4; }
       }
     }
@@ -119,19 +119,8 @@ function updateNpcs(dt: number) {
 // ---------- HUD ----------
 const hud = new Hud({ click: () => audio.play('click'), menu: (id) => openMenu(id), jump: () => { jumpQueued = true; } }, myName);
 let jumpQueued = false;
-let chatLog: HTMLElement | null = null;
-const chatHistory: { n: string; m: string; mine: boolean }[] = [];
-
-function addChat(name: string, m: string, mine = false) {
-  chatHistory.push({ n: name, m, mine }); if (chatHistory.length > 50) chatHistory.shift();
-  if (chatLog) renderChatLog();
-}
-function renderChatLog() {
-  if (!chatLog) return;
-  chatLog.innerHTML = '';
-  for (const c of chatHistory) { const row = el('div', 'msg' + (c.mine ? ' mine' : '')); const b = el('b'); b.textContent = c.n + ': '; row.append(b, document.createTextNode(c.m)); chatLog.append(row); }
-  chatLog.scrollTop = chatLog.scrollHeight;
-}
+const chat = new ChatBox(hud.root, (t) => sendChat(t));
+function addChat(name: string, m: string, mine = false) { chat.add(name, m, mine, name === '★'); }
 
 function doEmote(e: Emote) { me.playEmote(e); net.send({ t: 'emote', e }); }
 
@@ -159,18 +148,9 @@ function openMenu(id: string) {
       b.append(grid);
       break;
     }
-    case 'chat': {
-      const { body: b } = modal('CHAT', () => { chatLog = null; }, 'chat');
-      chatLog = el('div', 'chat-log'); b.append(chatLog); renderChatLog();
-      const form = el('form', 'chat-form', `<input maxlength="120" placeholder="Say something…" enterkeyhint="send"><button class="hb send">${ICONS.send}</button>`);
-      const input = $<HTMLInputElement>('input', form);
-      const quick = el('div', 'quick');
-      ['Hi!', 'GG', 'Nice skin!', 'Follow me', 'LOL'].forEach((q) => { const qb = el('button', 'chip', q); qb.type = 'button'; qb.onclick = () => sendChat(q); quick.append(qb); });
-      form.onsubmit = (e) => { e.preventDefault(); sendChat(input.value); input.value = ''; };
-      b.append(quick, form);
-      setTimeout(() => input.focus(), 250);
+    case 'chat':
+      chat.toggle();
       break;
-    }
     case 'settings': {
       const { body: b } = modal('SETTINGS', undefined, 'small');
       b.innerHTML = `
