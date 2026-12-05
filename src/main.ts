@@ -62,17 +62,6 @@ const camTarget = new THREE.Vector3();
 
 let path: THREE.Vector3[] = []; // waypoints left on the walk to the portal
 
-// ---------- coins (little collectibles around the plaza) ----------
-const coinGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.1, 16);
-coinGeo.rotateX(Math.PI / 2);
-const coinMat = new THREE.MeshLambertMaterial({ color: '#ffcc33', emissive: '#a06a00', emissiveIntensity: 0.5 });
-const coinsObjs: { m: THREE.Mesh; respawn: number }[] = [];
-for (let i = 0; i < 14; i++) {
-  const m = new THREE.Mesh(coinGeo, coinMat);
-  const a = (i / 14) * Math.PI * 2, r = 8 + (i % 3) * 4;
-  m.position.set(Math.cos(a) * r, 1, Math.sin(a) * r);
-  m.castShadow = true; scene.add(m); coinsObjs.push({ m, respawn: 0 });
-}
 
 // ---------- remote players & NPCs ----------
 interface Remote { av: Avatar; info: PlayerInfo; target: THREE.Vector3; ry: number; spd: number; g: boolean; vy: number; lastY: number; }
@@ -437,13 +426,6 @@ function frame() {
     r.av.update(dt, r.spd, r.g, r.vy);
   }
   updateNpcs(dt);
-
-  // coins
-  for (const c of coinsObjs) {
-    if (c.respawn > 0) { c.respawn -= dt; c.m.visible = c.respawn <= 0; continue; }
-    c.m.rotation.y = t * 3; c.m.position.y = 1 + Math.sin(t * 2 + c.m.position.x) * 0.15;
-    if (c.m.position.distanceTo(new THREE.Vector3(body.pos.x, body.pos.y + 1, body.pos.z)) < 1.1) { c.m.visible = false; c.respawn = 20; addCoins(5); }
-  }
 
   // portal proximity
   portalCooldown -= dt;
