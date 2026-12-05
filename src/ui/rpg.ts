@@ -146,33 +146,58 @@ export function openRpg(ctx: RpgCtx) {
       b.dataset.id = String(id);
       world.append(b);
     }
-    const hint = el('div', 'rpg-hint', 'Swipe to look around · Tap a blue level to fight');
+    const hint = el('div', 'rpg-hint', 'Swipe to look around · Pinch to zoom · Tap a blue level to fight');
     page.append(world, hint);
 
-    // pan by swiping; a quick tap on a dot opens that level
-    let s = 1, px = 0, py = 0;
-    const clamp = () => {
+    // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
+    // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
+    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8;
+    const apply = () => {
       const W = page.clientWidth, H = page.clientHeight;
+      s = Math.min(sMax, Math.max(sMin, s));
+      world.style.width = `${MW * s}px`; world.style.height = `${MH * s}px`;
       px = Math.min(0, Math.max(W - MW * s, px)); py = Math.min(0, Math.max(H - MH * s, py));
       if (MW * s < W) px = (W - MW * s) / 2; if (MH * s < H) py = (H - MH * s) / 2;
       world.style.transform = `translate(${px}px, ${py}px)`;
     };
+    const zoomAt = (k: number, cx: number, cy: number) => {
+      const r = page.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
+      const ns = Math.min(sMax, Math.max(sMin, s * k)); const f = ns / s;
+      px = x - (x - px) * f; py = y - (y - py) * f; s = ns; apply();
+    };
     fit = () => {
       const H = page.clientHeight, W = page.clientWidth;
+      sMin = Math.min(W / MW, H / MH); sMax = Math.max(W / MW, H / MH) * 4;
       s = Math.max(H / 110, W / MW, 2);
-      world.style.width = `${MW * s}px`; world.style.height = `${MH * s}px`;
       const f = node(focus);
-      px = W / 2 - f.x * s; py = H / 2 - f.y * s; clamp();
+      px = W / 2 - f.x * s; py = H / 2 - f.y * s; apply();
     };
     window.addEventListener('resize', fit); fit();
+    page.onwheel = (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); };
+    const pts = new Map<number, { x: number; y: number }>();
+    let pinch = 0;
     let drag: { id: number; x: number; y: number; moved: number } | null = null;
-    page.onpointerdown = (e) => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; page.setPointerCapture(e.pointerId); };
+    page.onpointerdown = (e) => {
+      page.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); if (drag) drag.moved = 99; }
+      else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+    };
     page.onpointermove = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size >= 2) {
+        const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch > 0) zoomAt(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        pinch = d; return;
+      }
       if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-      drag.moved += Math.abs(dx) + Math.abs(dy); px += dx; py += dy; clamp();
+      drag.moved += Math.abs(dx) + Math.abs(dy); px += dx; py += dy; apply();
     };
+    page.onpointercancel = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; drag = null; };
     page.onpointerup = (e) => {
+      pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
       if (!drag || e.pointerId !== drag.id) return;
       const tap = drag.moved < 10; drag = null;
       if (!tap) return;

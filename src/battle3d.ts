@@ -46,10 +46,12 @@ export class BattleStage {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // keep both teams in view on narrow (portrait) screens too
-    const d = 10.5 * Math.max(1, 1.9 / this.camera.aspect);
-    this.camera.position.set(0, d * 0.3, d);
-    this.camera.lookAt(0, 1.0, -0.4);
+    // close to the action, a little above and looking down; just far enough to keep everyone in view
+    const half = Math.max(3.6, ...this.units.map((u) => Math.abs(u.home.x) + 1.4 + Math.max(0, u.home.z) * 0.6)) * (this.units.length > 4 ? 1.25 : 1);
+    const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), tanH = tanV * this.camera.aspect;
+    const d = Math.max(half / tanH, 3.2 / tanV) * 0.95;
+    this.camera.position.set(0, 1 + d * 0.62, d * 0.8);
+    this.camera.lookAt(0, 0.9, -0.3);
     this.camera.updateProjectionMatrix();
   };
 
@@ -70,6 +72,7 @@ export class BattleStage {
     this.scene.add(av.root, ring);
     const u: Unit3D = { av, home, face, ring, hit, dead: false };
     this.units.push(u);
+    this.resize();
     return u;
   }
 
@@ -113,13 +116,13 @@ export class BattleStage {
 
   private recoil(t: Unit3D, dir: THREE.Vector3) {
     let time = 0;
-    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }));
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
     flash.position.copy(t.home).add(new THREE.Vector3(0, 1.3, 0)); this.scene.add(flash);
     this.anims.push((dt) => {
       time += dt;
       const k = Math.sin(Math.min(1, time / 0.3) * Math.PI);
       if (!t.dead) t.av.root.position.copy(t.home).addScaledVector(dir, k * 0.45).setY(t.home.y + k * 0.25);
-      flash.scale.setScalar(1 + time * 3); (flash.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.8 - time * 3);
+      flash.scale.setScalar(1 + time * 3); (flash.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.3 - time);
       if (time > 0.3) { flash.removeFromParent(); flash.geometry.dispose(); (flash.material as THREE.Material).dispose(); return false; }
       return true;
     });
@@ -141,7 +144,9 @@ export class BattleStage {
 
   private frame() {
     const dt = Math.min(this.clock.getDelta(), 0.05), t = this.clock.elapsedTime;
-    this.anims = this.anims.filter((f) => f(dt));
+    // animations can start new ones (a hit starts the recoil/knockout), so keep those too
+    const running = this.anims; this.anims = [];
+    this.anims = running.filter((f) => f(dt)).concat(this.anims);
     for (const u of this.units) if (!u.dead && u.av.root.position.distanceTo(u.home) < 0.01) u.av.update(dt, 0, true, 0);
     for (const f of this.updaters) f(t);
     this.renderer.render(this.scene, this.camera);
