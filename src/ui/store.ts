@@ -42,11 +42,23 @@ function box(cls: string, x: number, y: number, w: number, h: number, d: number,
     + f('lf', d, h, (w - d) / 2, 0, `rotateY(-90deg) translateZ(${w / 2}cqw)`)
     + f('rt', d, h, (w - d) / 2, 0, `rotateY(90deg) translateZ(${w / 2}cqw)`) + '</i>';
 }
-/** Padlock: a gold body with a keyhole and a round, solid silver shackle (legs plus an arc of short bars). */
+/** A round tube (8-sided prism) of length len along X, centred on x/y, then rotated around Z. */
+function tube(x: number, y: number, len: number, thick: number, rot: number) {
+  const sides = 10, R = thick / 2, w = 2 * R * Math.tan(Math.PI / sides) + 0.08;
+  let faces = '';
+  for (let k = 0; k < sides; k++) {
+    const ang = (k / sides) * 360, rad = (ang * Math.PI) / 180;
+    // light from above and the front: faces pointing up/forward are brighter
+    const lum = Math.round(120 + 105 * Math.max(0, 0.55 * Math.cos(rad) + 0.6 * Math.sin(rad) + 0.25));
+    faces += `<i class="bf" style="left:0;top:${-w / 2}cqw;width:${len}cqw;height:${w}cqw;background:rgb(${lum},${lum},${Math.min(255, lum + 14)});transform:rotateX(${ang}deg) translateZ(${R}cqw)"></i>`;
+  }
+  return `<i class="bx" style="left:${x - len / 2}cqw;top:${y}cqw;width:${len}cqw;height:0;transform:rotateZ(${rot}deg)">${faces}</i>`;
+}
+/** Padlock: a gold body with a keyhole and a round tube shackle (two legs and a bent arc). */
 const LOCK = (() => {
-  const t = 2.8, r = 4.9, cx = 9, cy = -2.4, n = 12, seg = 2 * r * Math.sin(Math.PI / n / 2) + t * 0.55;
-  let shackle = box('shk', cx - r, cy + 1.8, t, 3.8, t) + box('shk', cx + r, cy + 1.8, t, 3.8, t);
-  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI; shackle += box('shk', cx + r * Math.cos(a), cy - r * Math.sin(a), seg, t, t, 90 - (a * 180) / Math.PI); }
+  const t = 2.8, r = 4.9, cx = 9, cy = -2.4, n = 14, seg = 2 * r * Math.sin(Math.PI / n / 2) + t * 0.5;
+  let shackle = tube(cx - r, cy + 1.8, 3.8, t, 90) + tube(cx + r, cy + 1.8, 3.8, t, 90);
+  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI; shackle += tube(cx + r * Math.cos(a), cy - r * Math.sin(a), seg, t, 90 - (a * 180) / Math.PI); }
   return `<i class="lock3d">${shackle}${box('lkb', 9, 7.5, 18, 15, 7, 0, '<b></b>')}</i>`;
 })();
 /** A 3D wooden crate with colored panels, metal bands and a 3D padlock with a keyhole. */
