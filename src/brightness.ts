@@ -8,7 +8,7 @@ const KEY = 'sj.bright', BLUE = 'sj.blue';
 export const DEF_BRIGHT = 0.8, DEF_BLUE = 0.7;
 try { if (localStorage.getItem('sj.screenReset') !== '2') { localStorage.removeItem(KEY); localStorage.removeItem(BLUE); localStorage.setItem('sj.screenReset', '2'); } } catch { /* storage unavailable */ }
 const read = (k: string, min: number, def: number) => { try { const v = localStorage.getItem(k); const n = Number(v); return v !== null && n >= min && n <= 1 ? n : def; } catch { return def; } };
-let value = (() => { try { const r = localStorage.getItem(KEY), v = Number(r); return r !== null && v >= 0.3 && v <= 1.5 ? v : DEF_BRIGHT; } catch { return DEF_BRIGHT; } })();
+let value = (() => { try { const r = localStorage.getItem(KEY), v = Number(r); return r !== null && v >= 0.3 && v <= 1 ? v : DEF_BRIGHT; } catch { return DEF_BRIGHT; } })();
 const listeners: (() => void)[] = [];
 /** How much to turn up the lights (1 = normal, up to 1.5). */
 export const lightBoost = () => Math.max(1, value);
@@ -28,7 +28,7 @@ apply();
 
 export const getBrightness = () => value;
 export function setBrightness(v: number) {
-  value = Math.min(1.5, Math.max(0.3, v));
+  value = Math.min(1, Math.max(0.3, v));
   try { localStorage.setItem(KEY, String(value)); } catch { /* storage unavailable */ }
   apply();
   for (const f of listeners) f();

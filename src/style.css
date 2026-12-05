@@ -517,3 +517,4 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .field.bright, .field.warmth { display: flex; align-items: center; gap: 10px; }
 .field.bright input, .field.warmth input { flex: 1; accent-color: #7b4dff; }
 .field.bright b, .field.warmth b { min-width: 3.2em; text-align: right; }
+.field.bright input[type=range], .field.warmth input[type=range] { padding: 0; margin: 0; border: 0; background: transparent; border-radius: 0; min-width: 0; }

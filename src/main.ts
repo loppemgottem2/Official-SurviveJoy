@@ -257,7 +257,7 @@ function openSettings() {
       <div class="row"><button class="hb pill-btn f-new">New server</button><button class="hb pill-btn ghost f-list">Server list</button><button class="hb pill-btn ghost f-off">Offline</button></div>
       <ul class="srv-list"></ul></div>
     <div class="toggles"><label><input type="checkbox" class="f-music" id="f-music"> Music</label><label><input type="checkbox" class="f-sfx" id="f-sfx"> Sound FX</label><label><input type="checkbox" class="f-shadow" id="f-shadow"> Shadows</label></div>
-    <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="150" step="5"><b class="f-bright-v"></b></label>
+    <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
     <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
     <p class="muted">Controls: left thumb = joystick · swipe right side = look · pinch = zoom · Play = walk to the portal.</p>`;
   const fn = $<HTMLInputElement>('.f-name', b);
