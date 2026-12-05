@@ -297,7 +297,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 
 /* crate opening */
-.crate-open { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(20,10,40,.75); animation: fadein .2s; }
+.crate-open { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(20,10,40,.93); animation: fadein .2s; }
 @keyframes fadein { from { opacity: 0 } }
 .crate-open.bye { opacity: 0; transition: opacity .25s; }
 .co-crate { width: min(40vmin, 220px); display: grid; place-items: center; grid-area: 1 / 1; animation: rattle .18s infinite; font-size: 2.4em; }
@@ -307,12 +307,16 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @keyframes burst { to { transform: scale(1.8); opacity: 0 } }
 .co-reward { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; text-align: center; color: #fff; position: relative; transform: scale(.2); opacity: 0; pointer-events: none; }
 .crate-open.reveal .co-reward { transform: none; opacity: 1; pointer-events: auto; transition: transform .45s cubic-bezier(.3,1.6,.5,1) .2s, opacity .2s .2s; }
-.co-reward img { width: min(42vmin, 230px); position: relative; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+.co-reward img { width: min(34vmin, 200px); position: relative; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
 .co-reward h3 { margin: 6px 0 0; font-size: clamp(20px, 4vmin, 30px); text-shadow: 0 3px 0 rgba(0,0,0,.35); }
 .co-reward p { margin: 4px 0 8px; font-weight: 700; }
-.co-rays { position: absolute; top: 50%; left: 50%; width: 140%; aspect-ratio: 1; transform: translate(-50%, -62%); border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rar) 70%, transparent) 0 10deg, transparent 10deg 24deg); mask: radial-gradient(circle, #000 25%, transparent 70%); -webkit-mask: radial-gradient(circle, #000 25%, transparent 70%); animation: spin 6s linear infinite; }
-@keyframes spin { to { transform: translate(-50%, -62%) rotate(360deg) } }
+.co-pic { position: relative; display: grid; place-items: center; isolation: isolate; margin-top: 4vmin; }
+.co-pic img { z-index: 1; }
+/* the shine sits behind the unit only, centred on it, and fades out before the text below */
+.co-rays { position: absolute; top: 55%; left: 50%; width: 100%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; z-index: 0; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rar) 70%, transparent) 0 10deg, transparent 10deg 24deg); mask: radial-gradient(circle, #000 20%, transparent 62%); -webkit-mask: radial-gradient(circle, #000 20%, transparent 62%); animation: spin 6s linear infinite; }
+@keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg) } }
+.co-reward > :not(.co-pic) { position: relative; z-index: 1; }
 
 /* server card in settings */
 .srv-card { background: #f4efff; border-radius: calc(var(--u) * .8); padding: calc(var(--u) * .7); margin-bottom: calc(var(--u) * .7); display: flex; flex-direction: column; gap: 6px; }

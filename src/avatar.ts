@@ -146,9 +146,9 @@ export class Avatar {
     this.legL.position.set(-0.18, 0.72, 0); add(this.legL, partGeo(4, [F, T, F, T, T, T]), -0.36);
     this.legR.position.set(0.18, 0.72, 0); add(this.legR, partGeo(5, [T, F, F, T, T, T]), -0.36);
     this.body.position.set(0, 0.72, 0); add(this.body, partGeo(1, [T, T, F, F, T, T]), 0.4);
-    this.armL.position.set(-0.52, 1.46, 0); add(this.armL, partGeo(2, [F, T, T, T, T, T]), -0.32);
-    this.armR.position.set(0.52, 1.46, 0); add(this.armR, partGeo(3, [T, F, T, T, T, T]), -0.32);
-    this.head.position.set(0, 0.8, 0); add(this.head, partGeo(0, [T, T, T, F, T, T]), 0.44);
+    this.armL.position.set(-0.52, 1.46, 0); add(this.armL, partGeo(2, [T, T, T, T, T, T]), -0.32);
+    this.armR.position.set(0.52, 1.46, 0); add(this.armR, partGeo(3, [T, T, T, T, T, T]), -0.32);
+    this.head.position.set(0, 0.8, 0); add(this.head, partGeo(0, [T, T, T, T, T, T]), 0.44);
     this.body.add(this.head);
     this.armL.position.y -= 0.72; this.armR.position.y -= 0.72;
     this.body.add(this.armL, this.armR);
