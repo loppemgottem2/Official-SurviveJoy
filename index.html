@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#5b2bd1" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="color-scheme" content="dark" />
   <title>SurviveJoy</title>
   <!-- Built into the page so that even if the game's files fail to load, it's a dark screen, never a white one -->
   <style>html, body { background: #000; color: #fff; margin: 0; } #loader { background: #000; color: #fff; text-align: center; font-family: system-ui, sans-serif; } #loader .blocks, #loader .credit { opacity: .6; }</style>
@@ -19,10 +18,6 @@
       try { if (Date.now() - Number(sessionStorage.getItem('sj.reload') || 0) < 15000) return; sessionStorage.setItem('sj.reload', String(Date.now())); } catch (_) {}
       location.replace(location.pathname + '?v=' + Date.now() + location.hash);
     }, true);
-    // Apply the saved brightness before anything shows, so the loading screen is dimmed too.
-    try { if (localStorage.getItem('sj.screenReset') !== '1') { localStorage.removeItem('sj.bright'); localStorage.removeItem('sj.blue'); } } catch (_) {}
-    try { var b = Number(localStorage.getItem('sj.bright')); if (b >= 0.3 && b < 0.999) { document.documentElement.style.setProperty('--bright', String(b)); document.documentElement.classList.add('dimmed'); } } catch (_) {}
-    try { var w = localStorage.getItem('sj.blue'); if (w !== null && Number(w) >= 0 && Number(w) < 0.999) { document.documentElement.style.setProperty('--warm', String(1 - Number(w))); document.documentElement.classList.add('warmed'); } } catch (_) {}
   </script>
 </head>
 <body>
@@ -35,8 +30,6 @@
     <div class="tap">TAP TO START</div>
     <div class="credit">Blocky lobby · original soundtrack · online play</div>
   </div>
-  <div id="warm"></div>
-  <div id="dim"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
