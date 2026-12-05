@@ -20,6 +20,7 @@
       location.replace(location.pathname + '?v=' + Date.now() + location.hash);
     }, true);
     // Apply the saved brightness before anything shows, so the loading screen is dimmed too.
+    try { if (localStorage.getItem('sj.screenReset') !== '1') { localStorage.removeItem('sj.bright'); localStorage.removeItem('sj.blue'); } } catch (_) {}
     try { var b = Number(localStorage.getItem('sj.bright')); if (b >= 0.3 && b < 0.999) { document.documentElement.style.setProperty('--bright', String(b)); document.documentElement.classList.add('dimmed'); } } catch (_) {}
     try { var w = localStorage.getItem('sj.blue'); if (w !== null && Number(w) >= 0 && Number(w) < 0.999) { document.documentElement.style.setProperty('--warm', String(1 - Number(w))); document.documentElement.classList.add('warmed'); } } catch (_) {}
   </script>

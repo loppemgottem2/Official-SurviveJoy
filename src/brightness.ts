@@ -3,6 +3,8 @@
 //  - Blue light (0%..100%): 100% looks normal; lower removes blue and warms the colours (a warm
 //    orange layer blended with "multiply").
 const KEY = 'sj.bright', BLUE = 'sj.blue';
+// One-time reset: everyone starts back at 100% (no dark or warm layer at all).
+try { if (localStorage.getItem('sj.screenReset') !== '1') { localStorage.removeItem(KEY); localStorage.removeItem(BLUE); localStorage.setItem('sj.screenReset', '1'); } } catch { /* storage unavailable */ }
 const read = (k: string, min: number, def: number) => { try { const v = localStorage.getItem(k); const n = Number(v); return v !== null && n >= min && n <= 1 ? n : def; } catch { return def; } };
 let value = read(KEY, 0.3, 1);
 let blue = read(BLUE, 0, 1);
