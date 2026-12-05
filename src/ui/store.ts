@@ -1,4 +1,4 @@
-import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
+import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity } from '../items';
 import { Inventory, TEAM_SIZE, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { CRATES, Crate, crateUnits, UnitDef, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
 import { encodeSkin } from '../skin';
@@ -262,7 +262,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     else if (tab === 'Accessories') accs(); else crates();
   };
 
-  const presets = () => s.fill([...PRESET_SKINS, ...SPECIAL_SKINS].map((p) => {
+  const presets = () => s.fill(PRESET_SKINS.map((p) => {
     const data = encodeSkin(p.make()); const price = p.price ?? 0;
     return { key: p.id, img: thumbs.skin(data), name: p.name, rarity: price ? p.rarity : undefined, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
       s.preview.showSkin(data);

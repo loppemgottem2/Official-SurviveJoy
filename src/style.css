@@ -95,7 +95,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .modal-back.open .modal { transform: scale(1); opacity: 1; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--u) * .8) calc(var(--u) * 1.2); background: linear-gradient(#9a72ff, var(--violet)); color: #fff; }
 .modal-head h2 { margin: 0; font-size: calc(var(--u) * 1.6); letter-spacing: .06em; text-shadow: 0 3px 0 var(--violet-d); }
-.close { width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); padding: calc(var(--u) * .55); border-radius: calc(var(--u) * .7); background: linear-gradient(#ff7a8a, #d9304a); border: 2px solid #fff; }
+.close { flex: none; width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); padding: calc(var(--u) * .55); border-radius: calc(var(--u) * .7); background: linear-gradient(#ff7a8a, #d9304a); border: 2px solid #fff; }
 .modal-body { padding: calc(var(--u) * 1.2); overflow: auto; font-size: calc(var(--u) * 1.1); }
 .soon { text-align: center; padding: calc(var(--u) * 1); } .soon .big { font-size: calc(var(--u) * 4); animation: bob 1.4s infinite ease-in-out; }
 @keyframes bob { 50% { transform: translateY(-8px) } }
@@ -196,6 +196,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .store-coins { margin-left: auto; margin-right: calc(var(--u) * .8); font-weight: 900; font-size: calc(var(--u) * 1.15); background: rgba(0,0,0,.25); padding: 2px calc(var(--u) * .8); border-radius: 99px; display: flex; align-items: center; gap: 4px; }
 .mini-coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.15em; margin-right: 2px; background: radial-gradient(circle at 35% 30%, #fff6b0, #ffd23c 45%, #e09a00); border: 1px solid #a86a00; }
 .store-tabs, .store-sub { display: flex; gap: calc(var(--u) * .4); flex: none; }
+.modal-head .store-tabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.modal-head .store-tabs .stab { flex: none; }
+.store-coins { flex: none; }
 .store-sub:empty { display: none; }
 .stab { padding: calc(var(--u) * .5) calc(var(--u) * 1.4); border-radius: 99px; font-weight: 900; font-size: calc(var(--u) * 1.25); background: var(--violet); color: #fff; border: 2px solid rgba(255,255,255,.55); box-shadow: 0 2px 0 var(--violet-d); }
 .store-sub .stab { font-size: calc(var(--u) * 1); padding: calc(var(--u) * .35) calc(var(--u) * 1.1); }
