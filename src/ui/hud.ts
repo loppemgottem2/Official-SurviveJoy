@@ -13,8 +13,7 @@ export interface HudHandlers {
 }
 
 const MENU: [string, IconName, string][] = [
-  ['friends', 'friends', 'FRIENDS'], ['wardrobe', 'shirt', 'WARDROBE'], ['emotes', 'smile', 'EMOTES'],
-  ['chat', 'chat', 'CHAT'], ['bag', 'bag', 'BAG'], ['shop', 'shop', 'SHOP'],
+  ['wardrobe', 'shirt', 'WARDROBE'], ['bag', 'bag', 'BAG'], ['shop', 'shop', 'SHOP'],
 ];
 
 export class Hud {
@@ -52,6 +51,9 @@ export class Hud {
     const right = el('div', 'col right');
     right.append(btn('settings', 'gear', 'sq teal'), btn('mail', 'mail', 'sq teal'), btn('daily', 'gift', 'sq pink'));
     r.append(right);
+    const left = el('div', 'col left');
+    left.append(btn('chat', 'chat', 'sq violet'), btn('friends', 'friends', 'sq violet'), btn('emotes', 'smile', 'sq violet'));
+    r.append(left);
 
     const bar = el('div', 'menubar');
     for (const [id, ic, label] of MENU) bar.append(btn(id, ic, 'tile', label));
