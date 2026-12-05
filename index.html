@@ -18,6 +18,7 @@
     }, true);
     // Apply the saved brightness before anything shows, so the loading screen is dimmed too.
     try { var b = Number(localStorage.getItem('sj.bright')); if (b >= 0.3 && b < 0.999) { document.documentElement.style.setProperty('--bright', String(b)); document.documentElement.classList.add('dimmed'); } } catch (_) {}
+    try { var w = localStorage.getItem('sj.blue'); if (w !== null && Number(w) >= 0 && Number(w) < 0.999) { document.documentElement.style.setProperty('--warm', String(1 - Number(w))); document.documentElement.classList.add('warmed'); } } catch (_) {}
   </script>
 </head>
 <body>
@@ -30,6 +31,7 @@
     <div class="tap">TAP TO START</div>
     <div class="credit">Blocky lobby · original soundtrack · online play</div>
   </div>
+  <div id="warm"></div>
   <div id="dim"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

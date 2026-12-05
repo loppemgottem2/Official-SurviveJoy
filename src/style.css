@@ -510,6 +510,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* a see-through dark layer over the whole screen (game, buttons, windows, loading screen); taps go through it */
 #dim { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; background: #000; opacity: 0; display: none; }
 .dimmed #dim { display: block; opacity: calc(1 - var(--bright)); }
-.field.bright { display: flex; align-items: center; gap: 10px; }
-.field.bright input { flex: 1; accent-color: #7b4dff; }
-.field.bright b { min-width: 3.2em; text-align: right; }
+/* warm light: multiplying by orange cuts blue light and warms every colour */
+#warm { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; background: #ff9440; mix-blend-mode: multiply; opacity: 0; display: none; }
+.warmed #warm { display: block; opacity: calc(var(--warm) * .85); }
+.field.bright, .field.warmth { display: flex; align-items: center; gap: 10px; }
+.field.bright input, .field.warmth input { flex: 1; accent-color: #7b4dff; }
+.field.bright b, .field.warmth b { min-width: 3.2em; text-align: right; }
