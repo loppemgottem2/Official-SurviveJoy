@@ -58,6 +58,10 @@ export class PlayerBody {
   }
 
   private overlaps(b: AABB, p: THREE.Vector3) {
+    if (b.round) {
+      const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, r = (b.max.x - b.min.x) / 2;
+      return Math.hypot(p.x - cx, p.z - cz) < r + RADIUS && p.y + HEIGHT > b.min.y && p.y < b.max.y - 0.001;
+    }
     return p.x + RADIUS > b.min.x && p.x - RADIUS < b.max.x &&
       p.z + RADIUS > b.min.z && p.z - RADIUS < b.max.z &&
       p.y + HEIGHT > b.min.y && p.y < b.max.y - 0.001;
@@ -73,6 +77,13 @@ export class PlayerBody {
         // step up if space above is clear
         const up = this.pos.clone(); up.y = b.max.y;
         if (!this.colliders.some((o) => o !== b && this.overlaps(o, up))) { this.pos.y = b.max.y; continue; }
+      }
+      if (b.round) {
+        // push straight out from the centre so the player slides around the curve
+        const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, r = (b.max.x - b.min.x) / 2 + RADIUS + 1e-3;
+        const dx = this.pos.x - cx, dz = this.pos.z - cz, l = Math.hypot(dx, dz) || 1;
+        this.pos.x = cx + (dx / l) * r; this.pos.z = cz + (dz / l) * r;
+        continue;
       }
       if (d > 0) this.pos[axis] = (axis === 'x' ? b.min.x : b.min.z) - RADIUS - 1e-4;
       else this.pos[axis] = (axis === 'x' ? b.max.x : b.max.z) + RADIUS + 1e-4;

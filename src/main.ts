@@ -1,3 +1,4 @@
+import { openRpg, rpgOpen } from './ui/rpg';
 import * as THREE from 'three';
 import { findPath } from './path';
 import './style.css';
@@ -147,7 +148,6 @@ function openMenu(id: string) {
       break;
     case 'settings': openSettings(); break;
     case 'play':
-      hud.toast('Head through the portal! Mini-games are coming soon.');
       // walk on our own to the middle of the portal, around the fountain and anything else in the way
       path = findPath(world.colliders, body.pos, new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z));
       body.target = path.shift() ?? null;
@@ -165,8 +165,6 @@ function openMenu(id: string) {
           c.onclick = () => { if (dailyLeft() > 0) return; store.set('sj.dailyAt', String(Date.now())); addCoins(100); c.remove(); $('p', b).textContent = 'Claimed! Your next gift is in 24 hours.'; refreshDaily(); };
           b.append(c);
         }
-      } else {
-        b.innerHTML = `<div class="soon"><div class="big">🚧</div><p>Coming soon!</p></div>`;
       }
     }
   }
@@ -401,11 +399,11 @@ function frame() {
   camDist = THREE.MathUtils.clamp(camDist + input.zoomDelta, 3.5, 16);
 
   // movement relative to camera
-  const ax = input.axis();
+  const ax = rpgOpen() ? { x: 0, y: 0 } : input.axis();
   fwd.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
   right.set(-fwd.z, 0, fwd.x);
   wish.set(fwd.x * ax.y + right.x * ax.x, fwd.z * ax.y + right.z * ax.x);
-  const jump = input.jumpPressed || jumpQueued; jumpQueued = false;
+  const jump = !rpgOpen() && (input.jumpPressed || jumpQueued); jumpQueued = false;
   if (wish.lengthSq() > 0.01) path = []; // moving yourself cancels the walk to the portal
   else if (!body.target && path.length) body.target = path.shift()!;
   body.update(dt, wish, jump);
@@ -429,8 +427,13 @@ function frame() {
 
   // portal proximity
   portalCooldown -= dt;
-  if (portalCooldown <= 0 && Math.hypot(body.pos.x - world.portalPos.x, body.pos.z - world.portalPos.z) < 2.2) {
-    portalCooldown = 4; audio.play('join'); hud.toast('✨ Mini-game portal: opening soon!'); me.playEmote('cheer');
+  if (portalCooldown <= 0 && !rpgOpen() && Math.hypot(body.pos.x - world.portalPos.x, body.pos.z - world.portalPos.z) < 2.2) {
+    portalCooldown = 4; audio.play('join'); path = []; body.target = null;
+    me.root.visible = false; // you vanish into the portal while the RPG is open
+    openRpg({ inv, audio, onClose: () => {
+      body.pos.set(world.portalPos.x, 0, world.portalPos.z + 4); body.vel.set(0, 0, 0); body.yaw = 0;
+      me.root.visible = true; portalCooldown = 1.5;
+    } });
   }
 
   world.update(t, dt);
@@ -448,7 +451,7 @@ function frame() {
   camera.lookAt(camTarget);
 
   // the Bag/Shop covers the whole screen: skip drawing the world behind it so its 3D previews stay smooth
-  if (!document.querySelector(".modal.store")) renderer.render(scene, camera);
+  if (!document.querySelector(".modal.store") && !rpgOpen()) renderer.render(scene, camera);
   input.endFrame();
   requestAnimationFrame(frame);
 }
