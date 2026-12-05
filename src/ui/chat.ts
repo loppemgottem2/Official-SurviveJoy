@@ -13,7 +13,7 @@ export class ChatBox {
 
   constructor(hud: HTMLElement, private onSend: (text: string) => void) {
     this.root.innerHTML = `<div class="chat-msgs"><div class="chat-empty">No messages yet. Say hi!</div></div>
-      <form class="chat-row"><input id="chat-input" maxlength="120" placeholder="Tap here to chat…" enterkeyhint="send" autocomplete="off"><button class="hb chat-send" aria-label="Send">${ICONS.send}</button></form>`;
+      <form class="chat-row"><input id="chat-input" maxlength="120" placeholder="Tap to chat…" enterkeyhint="send" autocomplete="off"><button class="hb chat-send" aria-label="Send">${ICONS.send}</button></form>`;
     this.log = $('.chat-msgs', this.root);
     this.input = $<HTMLInputElement>('input', this.root);
     const form = $<HTMLFormElement>('form', this.root);

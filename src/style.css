@@ -179,7 +179,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 /* ---------- chat panel (under the left buttons) ---------- */
 .chatbox { position: absolute; left: calc(var(--u) * 1.2 + var(--safe-l)); top: calc(var(--col-top) + var(--u) * 16.2 + var(--safe-t)); bottom: calc(var(--u) * 1 + var(--safe-b));
-  width: min(calc(var(--u) * 26), 34vw); max-height: calc(var(--u) * 18); display: flex; flex-direction: column; gap: calc(var(--u) * .4);
+  width: min(calc(var(--u) * 18), 24vw); max-height: calc(var(--u) * 18); display: flex; flex-direction: column; gap: calc(var(--u) * .4);
   background: rgba(20, 10, 40, .38); border: 1px solid rgba(255,255,255,.25); border-radius: calc(var(--u) * 1); padding: calc(var(--u) * .5);
   opacity: 0; transform: translateX(-12px) scale(.97); transform-origin: top left; visibility: hidden; transition: opacity .18s, transform .18s, visibility 0s .18s; }
 .chatbox.open { opacity: 1; transform: none; visibility: visible; transition: opacity .18s, transform .18s; }
@@ -194,4 +194,4 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .chat-row input::placeholder { color: rgba(255,255,255,.7); }
 .chat-row input:focus { background: rgba(255,255,255,.28); border-color: #fff; }
 .chat-send { width: calc(var(--u) * 2.8); flex: none; padding: calc(var(--u) * .5); border-radius: calc(var(--u) * .6); background: linear-gradient(#35d4e2, var(--teal-d)); border: 1px solid #fff; }
-@media (orientation: portrait) { .chatbox { width: min(calc(var(--u) * 26), 62vw); bottom: calc(var(--u) * 18 + var(--safe-b)); } }
+@media (orientation: portrait) { .chatbox { width: min(calc(var(--u) * 18), 44vw); bottom: calc(var(--u) * 18 + var(--safe-b)); } }
