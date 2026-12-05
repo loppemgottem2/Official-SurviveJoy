@@ -52,7 +52,7 @@ export const idx = (p: number, f: number, x: number, y: number) => OFF[p][f] + y
 
 export function fillFace(s: Skin, p: number, f: number, c: number) { const [w, h] = faceDims(p, f); s.fill(c, OFF[p][f], OFF[p][f] + w * h); }
 export function fillPart(s: Skin, p: number, c: number) { for (let f = 0; f < 6; f++) fillFace(s, p, f, c); }
-function rect(s: Skin, p: number, f: number, x0: number, y0: number, x1: number, y1: number, c: number) {
+export function rect(s: Skin, p: number, f: number, x0: number, y0: number, x1: number, y1: number, c: number) {
   const [w, h] = faceDims(p, f);
   for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x++) s[idx(p, f, x, y)] = c;
 }
@@ -94,6 +94,16 @@ const DARK: Record<number, number> = {}; // a darker palette color for soles, be
   .forEach(([a, b]) => { DARK[a] = b; });
 const dark = (c: number) => DARK[c] ?? c;
 
+/** Eyebrows plus eyes (white + iris with a shine) on the head's front. */
+function drawEyes(s: Skin, brow: number, iris: number, white = 5) {
+  rect(s, 0, 4, 4, 9, 7, 9, brow); rect(s, 0, 4, 14, 9, 17, 9, brow);
+  for (const ex of [4, 14]) {
+    rect(s, 0, 4, ex, 11, ex + 3, 14, white);
+    rect(s, 0, 4, ex + 1, 11, ex + 3, 14, iris);
+    s[idx(0, 4, ex + 2, 12)] = 5;
+  }
+}
+
 export function makeSkin(l: Look): Skin {
   const s = new Uint8Array(SKIN_LEN);
   const H = 0, B = 1, RIGHT = 0, LEFT = 1, TOP = 2, BOT = 3, FRONT = 4, BACK = 5;
@@ -110,12 +120,7 @@ export function makeSkin(l: Look): Skin {
   for (let x = 0; x < 22; x++) { if (x % 5 !== 4) s[idx(H, FRONT, x, 5)] = l.hair; if (x % 5 === 0 || x % 5 === 1) s[idx(H, FRONT, x, 6)] = l.hair; }
   rect(s, H, FRONT, 0, 5, 1, 11, l.hair); rect(s, H, FRONT, 20, 5, 21, 11, l.hair);
   // eyebrows, eyes (white + iris with a shine), mouth
-  rect(s, H, FRONT, 4, 9, 7, 9, dark(l.hair)); rect(s, H, FRONT, 14, 9, 17, 9, dark(l.hair));
-  for (const ex of [4, 14]) {
-    rect(s, H, FRONT, ex, 11, ex + 3, 14, 5);
-    rect(s, H, FRONT, ex + 1, 11, ex + 3, 14, l.eyes);
-    s[idx(H, FRONT, ex + 2, 12)] = 5;
-  }
+  drawEyes(s, dark(l.hair), l.eyes);
   rect(s, H, FRONT, 10, 15, 11, 15, dark(l.skin)); // nose
   rect(s, H, FRONT, 8, 18, 13, 18, 13); s[idx(H, FRONT, 8, 17)] = 13; s[idx(H, FRONT, 13, 17)] = 13;
   // ----- body (18 wide, 20 tall, 11 deep) -----
@@ -205,8 +210,24 @@ export function makeLegacy(l: Look): Legacy {
 
 /** Scale an 8x8-per-face skin up to the new pixel size. If `look` is given, start from the
  *  detailed version of that look and only copy the cells the old skin painted differently. */
-export function fromLegacy(old: Legacy, look: Look | null = null): Skin {
+export function fromLegacy(old: Legacy, look: Look | null = null, keepFace = false): Skin {
   const base = look ? makeLegacy(look) : null;
+  // Built-in skins: drop the old 8x8 eyes (a light square over a dark one) and draw the new eyes instead.
+  let iris = -1, white = 5, brow = 0;
+  if (look && !keepFace) {
+    old = old.slice();
+    const count = new Map<number, number>();
+    for (let y = 2; y < LN; y++) for (let x = 0; x < LN; x++) { const c = old[lidx(0, 4, x, y)]; count.set(c, (count.get(c) ?? 0) + 1); }
+    const face = [...count].sort((a, b) => b[1] - a[1])[0][0];
+    // keep each skin's own eye colors: top cell = eye white, bottom cell = iris, row above = eyebrow
+    const at = (x: number, y: number) => old[lidx(0, 4, x, y)];
+    white = at(1, 4) !== face ? at(1, 4) : 5;
+    iris = at(1, 5) !== face && at(1, 5) !== white ? at(1, 5) : at(2, 4) !== face && at(2, 4) !== white ? at(2, 4) : at(2, 5) !== face && at(2, 5) !== white ? at(2, 5) : look.eyes;
+    if (iris === white) iris = look.eyes === white ? 0 : look.eyes;
+    const b = at(1, 3);
+    brow = b !== face && b !== white ? b : dark(look.hair);
+    for (let y = 3; y <= 5; y++) for (const x of [1, 2, 5, 6]) old[lidx(0, 4, x, y)] = face;
+  }
   const s = look ? makeSkin(look) : new Uint8Array(SKIN_LEN);
   for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) {
     const [w, h] = faceDims(p, f);
@@ -215,6 +236,7 @@ export function fromLegacy(old: Legacy, look: Look | null = null): Skin {
       if (!base || old[li] !== base[li]) s[idx(p, f, x, y)] = old[li];
     }
   }
+  if (iris >= 0) drawEyes(s, brow, iris, white);
   return s;
 }
 
@@ -229,10 +251,10 @@ function fromLegacyString(str: string): Skin {
 }
 /** Wrap a built-in skin drawn on the old 8x8 grid: it becomes the detailed look it was based
  *  on plus its own painted details, scaled up. Old saved copies of it upgrade too. */
-export function catalogSkin(drawLegacy: () => Legacy): () => Skin {
+export function catalogSkin(drawLegacy: () => Legacy, keepFace = false, detail?: (s: Skin) => void): () => Skin {
   let cache: Skin | null = null;
   const make = () => {
-    if (!cache) { lastLook = null; const old = drawLegacy(); cache = fromLegacy(old, lastLook); }
+    if (!cache) { lastLook = null; const old = drawLegacy(); cache = fromLegacy(old, lastLook, keepFace); detail?.(cache); }
     return cache.slice();
   };
   try { lastLook = null; KNOWN.set(legacyEncode(drawLegacy()), make); } catch { /* ignore */ }

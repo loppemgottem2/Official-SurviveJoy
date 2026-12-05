@@ -1,7 +1,7 @@
 // Team units: collectible characters for the future RPG mode. Each has its own pixel skin,
 // sometimes gear, and simple stats (health and attack).
 import { Rarity, RARITIES } from './items';
-import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin } from './skin';
+import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx } from './skin';
 
 export interface UnitDef { id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
 
@@ -19,6 +19,17 @@ function rows(s: Legacy, part: number, faces: number[], y0: number, y1: number, 
 }
 const SIDES = [RIGHT, LEFT, FRONT, BACK];
 const base = (l: Partial<Look>) => makeSkin({ skin: 9, hair: 7, shirt: 7, pants: 6, shoes: 6, eyes: 0, accent: 7, ...l });
+
+/** Extra full-resolution touches drawn after the new eyes (head front is 22x22). */
+const DETAIL: Record<string, (s: Skin) => void> = {
+  skeleton: (s) => {
+    const k = K.k; rect(s, 0, 4, 6, 15, 15, 21, K.W); // clear the base mouth
+    rect(s, 0, 4, 3, 9, 8, 15, k); rect(s, 0, 4, 13, 9, 18, 15, k); // eye sockets
+    rect(s, 0, 4, 5, 11, 6, 12, K.W); rect(s, 0, 4, 15, 11, 16, 12, K.W); // glints
+    rect(s, 0, 4, 10, 15, 11, 16, k); s[hidx(0, 4, 9, 16)] = k; s[hidx(0, 4, 12, 16)] = k; // nose
+    rect(s, 0, 4, 6, 18, 15, 18, k); for (let x = 7; x <= 14; x += 2) rect(s, 0, 4, x, 19, x, 20, k); // teeth
+  },
+};
 
 export const UNITS: UnitDef[] = [
   // ---------- yellow crate: the kingdom ----------
@@ -73,7 +84,7 @@ export const UNITS: UnitDef[] = [
   { id: 'skeleton', name: 'Skeleton', rarity: 'common', crate: 'blue', hp: 50, atk: 11, acc: [], make() {
     const s = base({ skin: 4, hair: 4, shirt: 0, pants: 0, shoes: 3, eyes: 0, accent: 0 });
     for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (s[idx(p, f, x, y)] === K.s) s[idx(p, f, x, y)] = K.W;
-    px(s, 0, FRONT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', '.kkWWkk.', '.kkWWkk.', 'WWWkkWWW', 'WkWkWkWW', '.WWWWWW.']);
+    px(s, 0, FRONT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW']);
     px(s, 1, FRONT, ['kkkkkkkk', 'kWWWWWWk', 'kkkWWkkk', 'kWWWWWWk', 'kkkWWkkk', 'kWWWWWWk', 'kkkWWkkk', 'kkkWWkkk']);
     for (const p of [2, 3, 4, 5]) { fillPart(s, p, K.W); for (const f of SIDES) for (let y = 0; y < N; y += 3) for (let x = 0; x < N; x++) s[idx(p, f, x, y)] = K.l; }
     return s; } },
@@ -116,7 +127,7 @@ export const UNITS: UnitDef[] = [
     return s; } },
 ];
 // units are drawn on the old 8x8 grid over a base look; show them as that look in full detail plus their painted parts
-for (const u of UNITS) u.make = catalogSkin(u.make.bind(u) as () => Legacy);
+for (const u of UNITS) u.make = catalogSkin(u.make.bind(u) as () => Legacy, false, DETAIL[u.id]);
 export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
 
 // ---------- crates ----------

@@ -130,7 +130,7 @@ export const SPECIAL_SKINS: CatalogSkin[] = [
   { id: 'c_robot', name: 'Robo Suit', price: 500, rarity: 'uncommon', make: catalogSkin(() => patterned({ skin: 3, hair: 2, shirt: 2, pants: 1, shoes: 1, eyes: 22, accent: 22 }, (s) => {
     for (let x = 1; x < 7; x++) s[idx(0, 4, x, 4)] = 22; s[idx(0, 4, 3, 6)] = 1; s[idx(0, 4, 4, 6)] = 1;
     for (let y = 1; y < 7; y++) { s[idx(1, 4, 1, y)] = 3; s[idx(1, 4, 6, y)] = 3; }
-  })) },
+  }), true, (s) => { for (let y = 15; y < 22; y++) for (let x = 0; x < 22; x++) if (s[hidx(0, 4, x, y)] === 13) s[hidx(0, 4, x, y)] = 3; }) },
   { id: 'c_galaxy', name: 'Galaxy Walker', price: 1100, rarity: 'rare', make: catalogHD(() => patterned(GALAXY, (s) => {
     const r = rng(42); for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) for (let i = 0; i < 6; i++) s[idx(p, f, Math.floor(r() * N), Math.floor(r() * N))] = [5, 16, 28, 22][Math.floor(r() * 4)];
   }), () => {
