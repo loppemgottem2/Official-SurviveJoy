@@ -31,7 +31,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 260);
 const world = new World();
 const scene = world.scene;
 const audio = new Audio();

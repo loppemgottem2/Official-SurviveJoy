@@ -103,15 +103,15 @@ export class World {
   private buildGround() {
     const grass = grassTexture(); grass.repeat.set(60, 60);
     const g = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ map: grass }));
-    g.rotation.x = -Math.PI / 2; g.receiveShadow = true;
+    g.rotation.x = -Math.PI / 2; g.position.y = -0.08; g.receiveShadow = true;
     this.scene.add(g); this.ground.push(g);
     const tiles = tileTexture(); tiles.repeat.set(13, 13);
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(52, 52), new THREE.MeshLambertMaterial({ map: tiles }));
-    p.rotation.x = -Math.PI / 2; p.position.y = 0.01; p.receiveShadow = true;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(52, 52), new THREE.MeshLambertMaterial({ map: tiles, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+    p.rotation.x = -Math.PI / 2; p.position.y = 0; p.receiveShadow = true;
     this.scene.add(p); this.ground.push(p);
     // path to portal
-    const path = new THREE.Mesh(new THREE.PlaneGeometry(4, 18), new THREE.MeshLambertMaterial({ color: '#e8a5c8' }));
-    path.rotation.x = -Math.PI / 2; path.position.set(0, 0.02, -13); path.receiveShadow = true;
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(4, 18), new THREE.MeshLambertMaterial({ color: '#e8a5c8', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+    path.rotation.x = -Math.PI / 2; path.position.set(0, 0.005, -13); path.receiveShadow = true;
     this.scene.add(path);
   }
 
