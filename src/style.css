@@ -330,7 +330,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* 3D crate: a CSS cube */
 .crate3d { position: relative; aspect-ratio: 1; container-type: inline-size; perspective: 900px; }
 .crate3d .cube { position: absolute; left: 20%; top: 20%; width: 60%; height: 60%; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-32deg); }
-.cube .crate { position: absolute; inset: 0; width: auto; border-radius: 3%; box-shadow: inset 0 0 0 4px var(--cd); backface-visibility: hidden; }
+.cube .crate { position: absolute; inset: -0.35cqw; width: auto; border-radius: 0; box-shadow: inset 0 0 0 4px var(--cd); backface-visibility: hidden; }
 .cube .cr-band { left: 0; right: 0; border-radius: 0; }
 .cube .f-front { transform: translateZ(30cqw); transform-style: preserve-3d; }
 .cube .f-back { transform: rotateY(180deg) translateZ(30cqw); filter: brightness(.75); }
@@ -340,24 +340,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .cube .f-bottom { transform: rotateX(-90deg) translateZ(30cqw); filter: brightness(.6); }
 .crate3d::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 4%; height: 9%; border-radius: 50%; background: rgba(0,0,0,.18); filter: blur(3px); z-index: -1; }
 
-/* 3D padlock on the crate's front: a small gold box with a keyhole and a thick silver shackle */
-.lock3d { position: absolute; left: 21cqw; top: 25cqw; width: 18cqw; height: 15cqw; transform-style: preserve-3d; transform: translateZ(4cqw); }
-.lk { position: absolute; background: linear-gradient(#ffe680, #e0a800 55%, #b07c00); border: 1px solid #7a5200; box-sizing: border-box; }
-.lk-front, .lk-back { inset: 0; border-radius: 2cqw; }
-.lk-front { transform: translateZ(3.5cqw); }
-.lk-back { transform: rotateY(180deg) translateZ(3.5cqw); filter: brightness(.7); }
-.lk-l, .lk-r { top: 0; height: 15cqw; left: 5.5cqw; width: 7cqw; filter: brightness(.78); }
-.lk-l { transform: rotateY(-90deg) translateZ(9cqw); } .lk-r { transform: rotateY(90deg) translateZ(9cqw); }
-.lk-t, .lk-b { left: 0; width: 18cqw; top: 4cqw; height: 7cqw; }
-.lk-t { transform: rotateX(90deg) translateZ(7.5cqw); background: #ffe680; } .lk-b { transform: rotateX(-90deg) translateZ(7.5cqw); filter: brightness(.55); }
-.lk-front b { position: absolute; left: 50%; top: 22%; width: 4.4cqw; height: 4.4cqw; transform: translateX(-50%); border-radius: 50%; background: #2a1a00; box-shadow: inset 0 1px 1px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.5); }
-.lk-front b::after { content: ""; position: absolute; left: 30%; top: 70%; width: 40%; height: 150%; background: #2a1a00; clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
-.shk { position: absolute; left: 3.5cqw; width: 11cqw; top: -8.5cqw; height: 10cqw; border: 2.2cqw solid #c4c4d2; border-bottom: 0; border-radius: 99px 99px 0 0; box-sizing: border-box; }
-.shk:nth-child(7) { transform: translateZ(-1.2cqw); border-color: #8a8aa0; }
-.shk:nth-child(8) { transform: translateZ(-.6cqw); border-color: #a4a4b8; }
-.shk:nth-child(9) { transform: translateZ(0); }
-.shk:nth-child(10) { transform: translateZ(.6cqw); border-color: #d6d6e2; }
-.shk:nth-child(11) { transform: translateZ(1.2cqw); border-color: #e8e8f2; }
+/* 3D padlock */
+.lock3d { position: absolute; left: 21cqw; top: 25cqw; width: 18cqw; height: 15cqw; transform-style: preserve-3d; transform: translateZ(3.6cqw); }
+.bx { position: absolute; transform-style: preserve-3d; }
+.bf { position: absolute; box-sizing: border-box; }
+.lkb .bf { background: linear-gradient(#ffe680, #e6ae00 55%, #b88200); }
+.lkb .bk, .lkb .bt { background: #9a6c00; } .lkb .lf, .lkb .rt { background: linear-gradient(#f0c020, #a87800); } .lkb .tp { background: #ffe680; }
+.lkb .fr { border: 1px solid #8a5e00; border-radius: .4cqw; }
+.lkb .fr b { position: absolute; left: 50%; top: 22%; width: 4.4cqw; height: 4.4cqw; transform: translateX(-50%); border-radius: 50%; background: #2a1a00; box-shadow: inset 0 1px 1px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.5); }
+.lkb .fr b::after { content: ""; position: absolute; left: 30%; top: 70%; width: 40%; height: 150%; background: #2a1a00; clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
+.shk .bf { background: #b4b4c6; } .shk .fr { background: #c6c6d4; } .shk .bk { background: #8e8ea2; }
+.shk .tp { background: #d2d2de; } .shk .bt { background: #9a9aae; } .shk .lf, .shk .rt { background: #a6a6ba; }
 /* units a crate can give */
 .roster { flex: none; background: #f4efff; border-radius: calc(var(--u) * .9); padding: calc(var(--u) * .4) calc(var(--u) * .6) calc(var(--u) * .5); }
 .ro-head { font-weight: 900; color: #4a3a6a; font-size: calc(var(--u) * .95); margin-bottom: 4px; display: flex; justify-content: space-between; }

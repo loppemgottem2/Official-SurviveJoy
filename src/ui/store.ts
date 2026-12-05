@@ -30,8 +30,28 @@ const stats = (u: UnitDef) => `<span class="stat hp">${ICONS.heart}${u.hp}</span
 const unitImg = (u: UnitDef) => thumbs.skin(encodeSkin(u.make()), u.acc);
 /** A wooden crate with colored panels, metal bands and a padlock with a keyhole. */
 const bands = '<i class="cr-band t"></i><i class="cr-band b"></i>';
+/** A solid box made of 6 faces (sizes in cqw of the crate), centred on x/y, rotated around Z. Faces overlap a hair so no seams show. */
+function box(cls: string, x: number, y: number, w: number, h: number, d: number, rot = 0, front = '') {
+  const e = 0.12, f = (t: string, fw: number, fh: number, l: number, tp: number, tr: string, inner = '') =>
+    `<i class="bf ${t}" style="left:${l - e}cqw;top:${tp - e}cqw;width:${fw + 2 * e}cqw;height:${fh + 2 * e}cqw;transform:${tr}">${inner}</i>`;
+  return `<i class="bx ${cls}" style="left:${x - w / 2}cqw;top:${y - h / 2}cqw;width:${w}cqw;height:${h}cqw;transform:rotateZ(${rot}deg)">`
+    + f('fr', w, h, 0, 0, `translateZ(${d / 2}cqw)`, front)
+    + f('bk', w, h, 0, 0, `rotateY(180deg) translateZ(${d / 2}cqw)`)
+    + f('tp', w, d, 0, (h - d) / 2, `rotateX(90deg) translateZ(${h / 2}cqw)`)
+    + f('bt', w, d, 0, (h - d) / 2, `rotateX(-90deg) translateZ(${h / 2}cqw)`)
+    + f('lf', d, h, (w - d) / 2, 0, `rotateY(-90deg) translateZ(${w / 2}cqw)`)
+    + f('rt', d, h, (w - d) / 2, 0, `rotateY(90deg) translateZ(${w / 2}cqw)`) + '</i>';
+}
+/** Padlock: a gold body with a keyhole and a round, solid silver shackle (legs plus an arc of short bars). */
+const LOCK = (() => {
+  const t = 2.8, r = 4.9, cx = 9, cy = -2.4, n = 12, seg = 2 * r * Math.sin(Math.PI / n / 2) + t * 0.55;
+  let shackle = box('shk', cx - r, cy + 1.8, t, 3.8, t) + box('shk', cx + r, cy + 1.8, t, 3.8, t);
+  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI; shackle += box('shk', cx + r * Math.cos(a), cy - r * Math.sin(a), seg, t, t, 90 - (a * 180) / Math.PI); }
+  return `<i class="lock3d">${shackle}${box('lkb', 9, 7.5, 18, 15, 7, 0, '<b></b>')}</i>`;
+})();
+/** A 3D wooden crate with colored panels, metal bands and a 3D padlock with a keyhole. */
 export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.color};--cd:${c.dark}"><div class="cube">
-  <i class="crate f-front">${bands}<i class="lock3d"><i class="lk lk-front"><b></b></i><i class="lk lk-back"></i><i class="lk lk-l"></i><i class="lk lk-r"></i><i class="lk lk-t"></i><i class="lk lk-b"></i>${'<i class="shk"></i>'.repeat(5)}</i></i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
+  <i class="crate f-front">${bands}${LOCK}</i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
   <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
 interface Card { key: string; img?: string; html?: string; name: string; badge: string; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; }
