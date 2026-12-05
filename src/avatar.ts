@@ -177,7 +177,7 @@ export class Avatar {
 
     this.phase += dt * (4 + speed * 8) * (speed > 0.05 ? 1 : 0);
     const s = Math.sin(this.phase);
-    let aLx = 0, aRx = 0, aLz = 0.06, aRz = -0.06, lLx = 0, lRx = 0, bodyY = 0, bodyRy = 0, headRy = 0, headRx = 0, bodyRz = 0;
+    let aLx = 0, aRx = 0, aLz = 0, aRz = 0, lLx = 0, lRx = 0, bodyY = 0, bodyRy = 0, headRy = 0, headRx = 0, bodyRz = 0;
 
     if (!grounded) {
       const up = THREE.MathUtils.clamp(vy / 8, -1, 1);
@@ -208,8 +208,8 @@ export class Avatar {
       }
     } else {
       const b = Math.sin(this.t * 2.2);
-      // arms breathe outward from the resting spot and back, never inward past it
-      aLz = 0.06 + (1 - Math.cos(this.t * 2.2)) * 0.045; aRz = -aLz; bodyY = b * 0.015;
+      // standing: arms hang straight down and stay still
+      bodyY = b * 0.015;
       headRy = Math.sin(this.t * 0.6) * 0.18; headRx = Math.sin(this.t * 0.9) * 0.04;
     }
 
