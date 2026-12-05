@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Avatar } from './avatar';
 import { ACC_BY_ID } from './items';
-import { decodeSkin, Skin } from './skin';
+import { decodeSkin, encodeSkin, Skin } from './skin';
 
 function stage() {
   const scene = new THREE.Scene();
@@ -26,7 +26,7 @@ class Thumbs {
   }
 
   skin(data: string | Skin, acc: string[] = []) {
-    const key = (typeof data === 'string' ? data : Array.from(data).join('')) + '|' + acc.join(',');
+    const key = (typeof data === 'string' ? data : encodeSkin(data)) + '|' + acc.join(',');
     const hit = this.cache.get(key); if (hit) return hit;
     const r = this.ensure();
     const sk = typeof data === 'string' ? decodeSkin(data) : data;

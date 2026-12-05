@@ -1,20 +1,56 @@
 import * as THREE from 'three';
-import { ATLAS, N, Skin, paintAtlas } from './skin';
+import { ATLAS_W, ATLAS_H, PART_DIMS, PX, Skin, atlasPos, faceDims, paintAtlas } from './skin';
 import { ACC_BY_ID, Accessory } from './items';
 
 export type Emote = 'wave' | 'dance' | 'cheer' | 'clap';
 
-function partGeo(w: number, h: number, d: number, part: number) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.attributes.uv as THREE.BufferAttribute;
-  const e = 0.02;
-  for (let i = 0; i < uv.count; i++) {
-    const f = Math.floor(i / 4);
-    const u = uv.getX(i), v = uv.getY(i);
-    const px = f * N + (u === 0 ? e : N - e);
-    const py = part * N + (v === 1 ? e : N - e);
-    uv.setXY(i, px / ATLAS, 1 - py / ATLAS);
-  }
+/** Box for body part p, PX-sized pixels on every face. Edges between two `outer` sides are
+ *  rounded by one pixel; sides that touch another part (joints) keep sharp edges. */
+function partGeo(p: number, outer: boolean[]) {
+  const [wp, hp, dp] = PART_DIMS[p];
+  const size = [wp * PX, hp * PX, dp * PX], half = size.map((v) => v / 2);
+  const R = PX, STEPS = 3;
+  const rr = outer.map((o) => (o ? R : 0)); // per side: +x, -x, +y, -y, +z, -z
+  const lo = [-half[0] + rr[1], -half[1] + rr[3], -half[2] + rr[5]], hi = [half[0] - rr[0], half[1] - rr[2], half[2] - rr[4]];
+  // same layout as THREE.BoxGeometry: [u axis, v axis, w axis, udir, vdir, w side]
+  const planes: [number, number, number, number, number, number][] = [[2, 1, 0, -1, -1, 1], [2, 1, 0, 1, -1, -1], [0, 2, 1, 1, 1, 1], [0, 2, 1, 1, -1, -1], [0, 1, 2, 1, -1, 1], [0, 1, 2, -1, -1, -1]];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], index: number[] = [];
+  const eps = 0.02;
+  planes.forEach(([u, v, w, udir, vdir, side], f) => {
+    const [fw, fh] = faceDims(p, f), [ax, ay] = atlasPos(p, f);
+    // sample points along an axis: the ends get extra points across the rounded band
+    const fracs = (axis: number, dir: number) => {
+      const L = size[axis], set = new Set<number>([0, 1]);
+      for (let k = 1; k <= STEPS; k++) {
+        if (rr[axis * 2 + 1]) set.add(((-half[axis] + (rr[axis * 2 + 1] * k) / STEPS) * dir + L / 2) / L);
+        if (rr[axis * 2]) set.add(((half[axis] - (rr[axis * 2] * k) / STEPS) * dir + L / 2) / L);
+      }
+      return [...set].sort((x, y) => x - y);
+    };
+    const A = fracs(u, udir), B = fracs(v, vdir);
+    const base = pos.length / 3, faceOuter = outer[w * 2 + (side > 0 ? 0 : 1)];
+    for (const b of B) for (const a of A) {
+      const P = [0, 0, 0];
+      P[u] = (a * size[u] - half[u]) * udir; P[v] = (b * size[v] - half[v]) * vdir; P[w] = side * half[w];
+      const inner = P.map((c, i) => Math.min(hi[i], Math.max(lo[i], c)));
+      const d = P.map((c, i) => c - inner[i]); const len = Math.hypot(d[0], d[1], d[2]);
+      const Q = len > 1e-9 ? inner.map((c, i) => c + (d[i] / len) * R) : P;
+      const n = [0, 0, 0];
+      if (faceOuter && len > 1e-9) d.forEach((c, i) => { n[i] = c / len; }); else n[w] = side;
+      pos.push(...Q); nor.push(...n);
+      uv.push((ax + eps + a * (fw - 2 * eps)) / ATLAS_W, 1 - (ay + eps + b * (fh - 2 * eps)) / ATLAS_H);
+    }
+    const gx = A.length;
+    for (let iy = 0; iy < B.length - 1; iy++) for (let ix = 0; ix < gx - 1; ix++) {
+      const i0 = base + ix + gx * iy, i1 = base + ix + gx * (iy + 1), i2 = base + ix + 1 + gx * (iy + 1), i3 = base + ix + 1 + gx * iy;
+      index.push(i0, i1, i3, i1, i2, i3);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
   return g;
 }
 
@@ -90,7 +126,7 @@ export class Avatar {
   accIds: string[] = [];
 
   constructor(skin: Skin, name?: string, nameColor?: string) {
-    this.canvas.width = this.canvas.height = ATLAS;
+    this.canvas.width = ATLAS_W; this.canvas.height = ATLAS_H;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.magFilter = THREE.NearestFilter;
     this.texture.minFilter = THREE.NearestFilter;
@@ -104,13 +140,15 @@ export class Avatar {
       m.position.y = y; m.castShadow = true;
       grp.add(m); this.meshes.push(m);
     };
-    // dims: chunky chibi proportions, feet at y=0
-    this.legL.position.set(-0.19, 0.72, 0); add(this.legL, partGeo(0.37, 0.72, 0.4, 4), -0.36);
-    this.legR.position.set(0.19, 0.72, 0); add(this.legR, partGeo(0.37, 0.72, 0.4, 5), -0.36);
-    this.body.position.set(0, 0.72, 0); add(this.body, partGeo(0.76, 0.78, 0.44, 1), 0.39);
-    this.armL.position.set(-0.54, 1.42, 0); add(this.armL, partGeo(0.32, 0.76, 0.34, 2), -0.32);
-    this.armR.position.set(0.54, 1.42, 0); add(this.armR, partGeo(0.32, 0.76, 0.34, 3), -0.32);
-    this.head.position.set(0, 0.78, 0); add(this.head, partGeo(0.86, 0.86, 0.86, 0), 0.43);
+    // dims: chunky chibi proportions, feet at y=0. Every part uses the same pixel size (PX).
+    // outer sides per part [+x, -x, +y, -y, +z, -z]: false = touches another part (stays sharp)
+    const T = true, F = false;
+    this.legL.position.set(-0.18, 0.72, 0); add(this.legL, partGeo(4, [F, T, F, T, T, T]), -0.36);
+    this.legR.position.set(0.18, 0.72, 0); add(this.legR, partGeo(5, [T, F, F, T, T, T]), -0.36);
+    this.body.position.set(0, 0.72, 0); add(this.body, partGeo(1, [T, T, F, F, T, T]), 0.4);
+    this.armL.position.set(-0.52, 1.46, 0); add(this.armL, partGeo(2, [F, T, T, T, T, T]), -0.32);
+    this.armR.position.set(0.52, 1.46, 0); add(this.armR, partGeo(3, [T, F, T, T, T, T]), -0.32);
+    this.head.position.set(0, 0.8, 0); add(this.head, partGeo(0, [T, T, T, F, T, T]), 0.44);
     this.body.add(this.head);
     this.armL.position.y -= 0.72; this.armR.position.y -= 0.72;
     this.body.add(this.armL, this.armR);

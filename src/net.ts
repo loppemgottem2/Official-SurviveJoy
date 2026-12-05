@@ -6,6 +6,7 @@
 // - Everyone sends heartbeats to their host; the host relays messages and sends position snapshots.
 import Peer, { DataConnection, PeerOptions } from 'peerjs';
 import { myPlace } from './place';
+import { SKIN_STR_RE } from './skin';
 
 export interface Listing { lid: string; name: string; skin: string; price: number; likes: number; }
 export interface PlayerInfo { id: string; pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; }
@@ -96,7 +97,7 @@ class Directory {
 interface Client { id: string; conn: DataConnection | null; info: PlayerInfo | null; spd: number; g: number; dirty: boolean; seen: number; msgs: number; chatAt: number; }
 const clean = (s: unknown, n: number) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const num = (v: unknown, lim: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
-const SKIN_RE = /^[0-9a-v]{2304}$/;
+const SKIN_RE = SKIN_STR_RE;
 const accList = (a: unknown) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[a-z_]{1,20}$/.test(x)).slice(0, 3) : []);
 const market = (a: unknown): Listing[] => (Array.isArray(a) ? a.slice(0, 6).filter((l) => l && SKIN_RE.test(l.skin) && typeof l.lid === 'string').map((l) => ({
   lid: clean(l.lid, 16), name: clean(l.name, 24) || 'Skin', skin: l.skin, price: Math.round(Math.max(10, Math.min(99999, Number(l.price) || 10))), likes: Math.max(0, Math.min(9999, Number(l.likes) || 0)),
@@ -153,7 +154,7 @@ class HostRoom {
       case 'name': { const n = clean(m.name, 16); if (n) { i.name = n; this.broadcast({ t: 'name', id: c.id, name: n }, c); } break; }
       case 'acc': i.acc = accList(m.acc); this.broadcast({ t: 'acc', id: c.id, acc: i.acc }, c); break;
       case 'market': i.market = market(m.items); this.broadcast({ t: 'market', id: c.id, items: i.market }); break;
-      case 'dm': { const to = this.clients.get(String(m.to)); if (to?.info && m.d && typeof m.d === 'object' && JSON.stringify(m.d).length < 4000) this.sendTo(to, { t: 'dm', from: c.id, d: m.d }); break; }
+      case 'dm': { const to = this.clients.get(String(m.to)); if (to?.info && m.d && typeof m.d === 'object' && JSON.stringify(m.d).length < 24000) this.sendTo(to, { t: 'dm', from: c.id, d: m.d }); break; }
     }
   }
   private tick() {

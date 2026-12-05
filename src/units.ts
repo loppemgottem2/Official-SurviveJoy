@@ -1,7 +1,7 @@
 // Team units: collectible characters for the future RPG mode. Each has its own pixel skin,
 // sometimes gear, and simple stats (health and attack).
 import { Rarity, RARITIES } from './items';
-import { Look, Skin, makeSkin, idx, fillPart, fillFace, N } from './skin';
+import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin } from './skin';
 
 export interface UnitDef { id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
 
@@ -11,10 +11,10 @@ const K: Record<string, number> = {
   G: 17, e: 18, E: 19, T: 20, c: 21, C: 22, N: 23, u: 24, U: 25, V: 26, v: 27, L: 28, m: 29, h: 30, x: 31,
 };
 const FRONT = 4, BACK = 5, RIGHT = 0, LEFT = 1, TOP = 2;
-function px(s: Skin, part: number, face: number, rows: string[]) {
+function px(s: Legacy, part: number, face: number, rows: string[]) {
   rows.forEach((row, y) => { for (let x = 0; x < N; x++) { const ch = row[x]; if (ch && ch !== '.') s[idx(part, face, x, y)] = K[ch]; } });
 }
-function rows(s: Skin, part: number, faces: number[], y0: number, y1: number, c: string) {
+function rows(s: Legacy, part: number, faces: number[], y0: number, y1: number, c: string) {
   for (const f of faces) for (let y = y0; y <= y1; y++) for (let x = 0; x < N; x++) s[idx(part, f, x, y)] = K[c];
 }
 const SIDES = [RIGHT, LEFT, FRONT, BACK];
@@ -115,6 +115,8 @@ export const UNITS: UnitDef[] = [
     for (const p of [4, 5]) rows(s, p, SIDES, 0, 5, 'w');
     return s; } },
 ];
+// units are drawn on the old 8x8 grid over a base look; show them as that look in full detail plus their painted parts
+for (const u of UNITS) u.make = catalogSkin(u.make.bind(u) as () => Legacy);
 export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
 
 // ---------- crates ----------

@@ -35,6 +35,8 @@ export class Inventory {
     if (data && Array.isArray(data.skins) && data.skins.length) {
       this.coins = Number(data.coins) || 0;
       this.skins = data.skins.filter((s) => decodeSkin(s.data));
+      // upgrade skins saved in the old 8x8 format to the new pixel size
+      for (const k of this.skins) if (!k.data.startsWith('h1')) k.data = encodeSkin(decodeSkin(k.data)!);
       this.equipped = data.equipped || '';
       this.acc = (data.acc || []).filter((id) => ACC_BY_ID.has(id));
       this.accOn = data.accOn || {};
@@ -48,7 +50,7 @@ export class Inventory {
       const red = PRESET_SKINS[0];
       this.skins.push({ uid: newId(), name: red.name, data: encodeSkin(red.make()), from: red.id });
       const old = get('sj.skin'); // keep a custom skin made before the Bag existed
-      if (old && decodeSkin(old) && old !== this.skins[0].data) this.skins.push({ uid: newId(), name: 'My Outfit', data: old });
+      if (old && decodeSkin(old) && old !== this.skins[0].data) this.skins.push({ uid: newId(), name: 'My Outfit', data: encodeSkin(decodeSkin(old)!) });
       this.equipped = this.skins[this.skins.length - 1].uid;
       this.coins = Number(get('sj.coins')) || 1200;
       this.units = [{ uid: newId(), type: 'peasant' }]; // everyone starts with one Peasant, already in the team

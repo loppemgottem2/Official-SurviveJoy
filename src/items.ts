@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Look, PRESETS, Skin, idx, makeSkin, N } from './skin';
+import { Look, PRESETS, Skin, Legacy, makeSkin, makeLegacy, lidx as idx, LN as N, catalogSkin, catalogHD, idx as hidx, faceDims } from './skin';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
 export type Slot = 'head' | 'face' | 'back';
@@ -105,26 +105,39 @@ function seededLook(seed: number): Look {
 export interface CatalogSkin { id: string; name: string; price: number; rarity: Rarity; make(): Skin; }
 
 export const NPC_NAMES = ['Pixel', 'Bloop', 'Taffy', 'Jinx', 'Mochi', 'Rocket'];
+const lookSkin = (l: Look) => catalogSkin(() => makeLegacy(l));
 export const PRESET_SKINS: CatalogSkin[] = [
-  { id: 'p_red', name: 'Red Classic', price: 0, rarity: 'common', make: () => makeSkin(PRESETS[0]) },
-  { id: 'p_sky', name: 'Sky Racer', price: 0, rarity: 'common', make: () => makeSkin(PRESETS[1]) },
-  { id: 'p_sun', name: 'Sunny', price: 0, rarity: 'common', make: () => makeSkin(PRESETS[2]) },
-  { id: 'p_neon', name: 'Neon Pop', price: 0, rarity: 'common', make: () => makeSkin(PRESETS[3]) },
-  ...NPC_NAMES.map((n, i) => ({ id: 'p_npc' + i, name: n + ' Style', price: 0, rarity: 'common' as Rarity, make: () => makeSkin(seededLook(1000 + i * 77)) })),
+  { id: 'p_red', name: 'Red Classic', price: 0, rarity: 'common', make: lookSkin(PRESETS[0]) },
+  { id: 'p_sky', name: 'Sky Racer', price: 0, rarity: 'common', make: lookSkin(PRESETS[1]) },
+  { id: 'p_sun', name: 'Sunny', price: 0, rarity: 'common', make: lookSkin(PRESETS[2]) },
+  { id: 'p_neon', name: 'Neon Pop', price: 0, rarity: 'common', make: lookSkin(PRESETS[3]) },
+  ...NPC_NAMES.map((n, i) => ({ id: 'p_npc' + i, name: n + ' Style', price: 0, rarity: 'common' as Rarity, make: lookSkin(seededLook(1000 + i * 77)) })),
 ];
 
-function patterned(base: Look, paint: (s: Skin) => void) { const s = makeSkin(base); paint(s); return s; }
+function patterned(base: Look, paint: (s: Legacy) => void) { const s = makeLegacy(base); paint(s); return s; }
+const ZEBRA: Look = { skin: 9, hair: 0, shirt: 5, pants: 5, shoes: 0, eyes: 0, accent: 0 };
+const GALAXY: Look = { skin: 28, hair: 26, shirt: 31, pants: 31, shoes: 26, eyes: 5, accent: 30 };
 /** Special skins sold in the Shop (they used to come from crates). */
 export const SPECIAL_SKINS: CatalogSkin[] = [
-  { id: 'c_zebra', name: 'Zebra Suit', price: 500, rarity: 'uncommon', make: () => patterned({ skin: 9, hair: 0, shirt: 5, pants: 5, shoes: 0, eyes: 0, accent: 0 }, (s) => {
+  { id: 'c_zebra', name: 'Zebra Suit', price: 500, rarity: 'uncommon', make: catalogHD(() => patterned(ZEBRA, (s) => {
     for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) for (let y = 0; y < N; y += 3) for (let x = 0; x < N; x++) if (p === 1 || y > 2) s[idx(p, f, x, y)] = 0;
+  }), () => {
+    // full-resolution stripes: 2 black rows every 5, skipping the sleeves and shoes
+    const s = makeSkin(ZEBRA);
+    for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) { const [w, h] = faceDims(p, f); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (y % 5 < 2 && (p !== 2 && p !== 3 || y > 7) && (p < 4 || y < 13)) s[hidx(p, f, x, y)] = 0; }
+    return s;
   }) },
-  { id: 'c_robot', name: 'Robo Suit', price: 500, rarity: 'uncommon', make: () => patterned({ skin: 3, hair: 2, shirt: 2, pants: 1, shoes: 1, eyes: 22, accent: 22 }, (s) => {
+  { id: 'c_robot', name: 'Robo Suit', price: 500, rarity: 'uncommon', make: catalogSkin(() => patterned({ skin: 3, hair: 2, shirt: 2, pants: 1, shoes: 1, eyes: 22, accent: 22 }, (s) => {
     for (let x = 1; x < 7; x++) s[idx(0, 4, x, 4)] = 22; s[idx(0, 4, 3, 6)] = 1; s[idx(0, 4, 4, 6)] = 1;
     for (let y = 1; y < 7; y++) { s[idx(1, 4, 1, y)] = 3; s[idx(1, 4, 6, y)] = 3; }
-  }) },
-  { id: 'c_galaxy', name: 'Galaxy Walker', price: 1100, rarity: 'rare', make: () => patterned({ skin: 28, hair: 26, shirt: 31, pants: 31, shoes: 26, eyes: 5, accent: 30 }, (s) => {
+  })) },
+  { id: 'c_galaxy', name: 'Galaxy Walker', price: 1100, rarity: 'rare', make: catalogHD(() => patterned(GALAXY, (s) => {
     const r = rng(42); for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) for (let i = 0; i < 6; i++) s[idx(p, f, Math.floor(r() * N), Math.floor(r() * N))] = [5, 16, 28, 22][Math.floor(r() * 4)];
+  }), () => {
+    // more, smaller stars at full resolution
+    const s = makeSkin(GALAXY); const r = rng(42);
+    for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) { const [w, h] = faceDims(p, f); for (let i = 0; i < (w * h) / 9; i++) s[hidx(p, f, Math.floor(r() * w), Math.floor(r() * h))] = [5, 16, 28, 22, 31][Math.floor(r() * 5)]; }
+    return s;
   }) },
 ];
 

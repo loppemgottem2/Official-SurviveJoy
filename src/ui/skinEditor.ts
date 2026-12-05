@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Avatar } from '../avatar';
-import { ATLAS, FACE_LABELS, N, PALETTE, PART_LABELS, PRESETS, Skin, fillFace, fillPart, idx, makeSkin, randomSkin } from '../skin';
+import { ATLAS_W, ATLAS_H, FACE_LABELS, PALETTE, atlasPos, faceDims, PART_LABELS, PRESETS, Skin, fillFace, fillPart, idx, makeSkin, randomSkin } from '../skin';
 import { ICONS } from './icons';
 import { el, $ } from './hud';
 import type { Audio } from '../audio';
@@ -78,8 +78,12 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     ray.setFromCamera(ndc, cam);
     const h = ray.intersectObjects(av.meshes, false)[0];
     if (!h || !h.uv) return null;
-    const ax = Math.min(ATLAS - 1, Math.floor(h.uv.x * ATLAS)), ay = Math.min(ATLAS - 1, Math.floor((1 - h.uv.y) * ATLAS));
-    return { p: Math.floor(ay / N), f: Math.floor(ax / N), x: ax % N, y: ay % N };
+    const ax = h.uv.x * ATLAS_W, ay = (1 - h.uv.y) * ATLAS_H;
+    for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) {
+      const [fx, fy] = atlasPos(p, f), [w, hh] = faceDims(p, f);
+      if (ax >= fx && ax < fx + w && ay >= fy && ay < fy + hh) return { p, f, x: Math.floor(ax - fx), y: Math.floor(ay - fy) };
+    }
+    return null;
   };
   pcan.addEventListener('pointerdown', (e) => {
     pcan.setPointerCapture(e.pointerId);
@@ -95,20 +99,23 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
 
   // ---------- 2D grid ----------
   const grid = $<HTMLCanvasElement>('.grid', root);
-  grid.width = grid.height = N * 32;
   const gctx = grid.getContext('2d')!;
   const drawGrid = () => {
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const [w, h] = faceDims(part, face);
+    const CELL = Math.floor(320 / Math.max(w, h)); // canvas pixels per skin pixel (CSS scales it to fit)
+    if (grid.width !== w * CELL || grid.height !== h * CELL) { grid.width = w * CELL; grid.height = h * CELL; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       gctx.fillStyle = PALETTE[skin[idx(part, face, x, y)]];
-      gctx.fillRect(x * 32, y * 32, 32, 32);
+      gctx.fillRect(x * CELL, y * CELL, CELL, CELL);
     }
-    gctx.strokeStyle = 'rgba(0,0,0,0.18)'; gctx.lineWidth = 1;
-    for (let i = 0; i <= N; i++) { gctx.beginPath(); gctx.moveTo(i * 32 + 0.5, 0); gctx.lineTo(i * 32 + 0.5, 256); gctx.stroke(); gctx.beginPath(); gctx.moveTo(0, i * 32 + 0.5); gctx.lineTo(256, i * 32 + 0.5); gctx.stroke(); }
+    gctx.strokeStyle = 'rgba(0,0,0,0.14)'; gctx.lineWidth = 1;
+    for (let i = 0; i <= w; i++) { gctx.beginPath(); gctx.moveTo(i * CELL + 0.5, 0); gctx.lineTo(i * CELL + 0.5, h * CELL); gctx.stroke(); }
+    for (let i = 0; i <= h; i++) { gctx.beginPath(); gctx.moveTo(0, i * CELL + 0.5); gctx.lineTo(w * CELL, i * CELL + 0.5); gctx.stroke(); }
   };
   const gridCell = (e: PointerEvent) => {
-    const r = grid.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - r.left) / r.width) * N), y = Math.floor(((e.clientY - r.top) / r.height) * N);
-    return x >= 0 && y >= 0 && x < N && y < N ? { x, y } : null;
+    const r = grid.getBoundingClientRect(), [w, h] = faceDims(part, face);
+    const x = Math.floor(((e.clientX - r.left) / r.width) * w), y = Math.floor(((e.clientY - r.top) / r.height) * h);
+    return x >= 0 && y >= 0 && x < w && y < h ? { x, y } : null;
   };
   let gridDown = false;
   grid.addEventListener('pointerdown', (e) => { grid.setPointerCapture(e.pointerId); gridDown = true; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, true); });
@@ -131,7 +138,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
       if (mirror && mp !== p) {
         const mf = MIRROR_FACE[f];
         const flip = f === 4 || f === 5 || f === 2 || f === 3; // front/back/top/bottom mirror horizontally
-        skin[idx(mp, mf, flip ? N - 1 - x : x, y)] = color;
+        skin[idx(mp, mf, flip ? faceDims(mp, mf)[0] - 1 - x : x, y)] = color;
       }
     }
     audio.play('paint');
