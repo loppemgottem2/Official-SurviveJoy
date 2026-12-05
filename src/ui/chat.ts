@@ -13,7 +13,7 @@ export class ChatBox {
 
   constructor(hud: HTMLElement, private onSend: (text: string) => void) {
     this.root.innerHTML = `<div class="chat-msgs"><div class="chat-empty">No messages yet. Say hi!</div></div>
-      <form class="chat-row"><input id="chat-input" maxlength="120" placeholder="Chat…" enterkeyhint="send" autocomplete="off"><button class="hb chat-send" aria-label="Send">${ICONS.send}</button></form>`;
+      <form class="chat-row"><input id="chat-input" maxlength="120" placeholder="Tap to chat…" enterkeyhint="send" autocomplete="off"><button class="hb chat-send" aria-label="Send">${ICONS.send}</button></form>`;
     this.log = $('.chat-msgs', this.root);
     this.input = $<HTMLInputElement>('input', this.root);
     const form = $<HTMLFormElement>('form', this.root);
@@ -26,12 +26,25 @@ export class ChatBox {
     // keep taps and scrolls in the panel from moving the player or camera
     for (const ev of ['pointerdown', 'pointermove', 'wheel'] as const) this.root.addEventListener(ev, (e) => e.stopPropagation());
     hud.append(this.root);
+    new ResizeObserver(() => this.fitPlaceholder()).observe(this.input);
+  }
+
+  /** Shrink the "Tap to chat…" hint so it always fits the box, whatever its width. */
+  private fitPlaceholder() {
+    const cs = getComputedStyle(this.input);
+    const avail = this.input.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
+    if (avail <= 0) return;
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = `${cs.fontWeight} 16px ${cs.fontFamily}`;
+    const w = ctx.measureText(this.input.placeholder).width;
+    const size = Math.max(8, Math.min(16, (16 * avail) / w));
+    this.input.style.setProperty('--ph-size', size.toFixed(1) + 'px');
   }
 
   toggle(force?: boolean) {
     this.open = force ?? !this.open;
     this.root.classList.toggle('open', this.open);
-    if (this.open) this.scrollToEnd();
+    if (this.open) { this.scrollToEnd(); this.fitPlaceholder(); }
     else this.input.blur();
   }
 

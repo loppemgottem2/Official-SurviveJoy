@@ -191,7 +191,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .chat-row { display: flex; gap: calc(var(--u) * .4); flex: none; }
 .chat-row input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: calc(var(--u) * .4) calc(var(--u) * .7); border-radius: calc(var(--u) * .6);
   border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.15); color: #fff; user-select: text; -webkit-user-select: text; outline: none; }
-.chat-row input::placeholder { color: rgba(255,255,255,.7); }
+.chat-row input::placeholder { color: rgba(255,255,255,.7); font-size: var(--ph-size, 16px); }
 .chat-row input:focus { background: rgba(255,255,255,.28); border-color: #fff; }
 .chat-send { width: calc(var(--u) * 2.8); flex: none; padding: calc(var(--u) * .5); border-radius: calc(var(--u) * .6); background: linear-gradient(#35d4e2, var(--teal-d)); border: 1px solid #fff; }
 @media (orientation: portrait) { .chatbox { width: min(calc(var(--u) * 15), 37vw); bottom: calc(var(--u) * 18 + var(--safe-b)); } }
