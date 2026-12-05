@@ -1,5 +1,5 @@
 import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
-import { Inventory, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
+import { Inventory, TEAM_SIZE, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { CRATES, CRATE_ODDS, Crate, UnitDef, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
 import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
@@ -96,12 +96,12 @@ function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, af
 export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const inv = ctx.inv;
   const s = shell('BAG', ctx);
-  let tab = startTab, teamTab = 'Units';
+  let tab = startTab, teamTab = 'Team';
   const render = () => {
     s.tabs(s.top, ['Skins', 'Accessories', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs();
-    else { s.tabs(s.sub, ['Units', 'Combiner'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Units' ? units() : combiner(); }
+    else { s.tabs(s.sub, ['Team', 'Craft'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : combiner(); }
   };
 
   const skins = () => s.fill(inv.skins.map((k) => ({
@@ -149,7 +149,30 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     key: uid, img: unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), ...extra,
     select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>`); },
   });
-  const units = () => s.fill(inv.units.map((o) => unitCard(o.uid, UNIT_BY_ID.get(o.type)!)), 'No team units.<br>Open crates in the Shop to get some!');
+  // ---- team: 6 slots on top, your whole collection below ----
+  const team = () => {
+    s.extra.innerHTML = `<div class="combiner team-bar"><div class="cb-slots"></div><div class="cb-side"><div class="cb-text"></div></div></div>`;
+    const slots = $('.cb-slots', s.extra);
+    for (let i = 0; i < TEAM_SIZE; i++) {
+      const o = inv.units.find((u) => u.uid === inv.team[i]); const d = o && UNIT_BY_ID.get(o.type);
+      const slot = el('button', 'cb-slot' + (d ? ' full' : ''), d ? `<img alt="" src="${unitImg(d)}">` : '+');
+      if (d) { slot.style.setProperty('--rar', RARITY_COLOR[d.rarity]); slot.title = d.name; slot.onclick = () => { ctx.audio.play('click'); s.setSel(o!.uid); team(); }; }
+      slots.append(slot);
+    }
+    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit below to add or remove it.</small>`;
+    s.fill(inv.units.map((o) => {
+      const u = UNIT_BY_ID.get(o.type)!; const on = inv.inTeam(o.uid);
+      const card = unitCard(o.uid, u, { picked: on });
+      const show = card.select;
+      card.select = () => {
+        show();
+        const row = $('.sd-actions', s.body);
+        if (on) s.action(row, 'Remove from team', 'ghost', () => { inv.removeFromTeam(o.uid); ctx.audio.play('close'); team(); }, inv.team.length <= 1, inv.team.length <= 1 ? 'Your team needs at least one unit' : '');
+        else s.action(row, 'Add to team', 'go', () => { if (inv.addToTeam(o.uid)) { ctx.audio.play('pop'); team(); } }, inv.team.length >= TEAM_SIZE, inv.team.length >= TEAM_SIZE ? 'Your team is full' : '');
+      };
+      return card;
+    }), 'No team units.<br>Open crates in the Shop to get some!');
+  };
 
   // ---- combiner: 4 units of one rarity -> 1 random unit of the next rarity ----
   let picks: string[] = [];
@@ -157,7 +180,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     const pickedDefs = picks.map((uid) => UNIT_BY_ID.get(inv.units.find((u) => u.uid === uid)!.type)!);
     const rar = pickedDefs[0]?.rarity;
     const next = rar ? nextRarity(rar) : null;
-    s.extra.innerHTML = `<div class="combiner"><div class="cb-slots"></div><div class="cb-side"><div class="cb-text"></div><button class="hb sbtn go cb-go">Combine</button></div></div>`;
+    s.extra.innerHTML = `<div class="combiner"><div class="cb-slots"></div><div class="cb-side"><div class="cb-text"></div><button class="hb sbtn go cb-go">Craft</button></div></div>`;
     const slots = $('.cb-slots', s.extra);
     for (let i = 0; i < 4; i++) {
       const d = pickedDefs[i];
@@ -166,23 +189,24 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       slots.append(slot);
     }
     const text = $('.cb-text', s.extra), go = $<HTMLButtonElement>('.cb-go', s.extra);
-    text.innerHTML = !rar ? 'Pick 4 units of the same rarity.' : !next ? 'Legendary units can’t be combined.'
-      : picks.length < 4 ? `${picks.length}/4 ${RAR_LABEL[rar]} picked` : `Combine into a random ${rarTag(next)} unit`;
+    text.innerHTML = !rar ? 'Pick 4 units of the same rarity to craft a unit one rarity higher.' : !next ? 'Legendary units can’t be crafted.'
+      : picks.length < 4 ? `${picks.length}/4 ${RAR_LABEL[rar]} picked` : `Craft a random ${rarTag(next)} unit`;
     go.disabled = picks.length < 4 || !next;
     go.onclick = () => {
       if (go.disabled || !rar) return;
       const u = rollCombine(rar); if (!u) return;
       inv.removeUnits(picks); inv.addUnit(u.id); picks = [];
-      reveal(ctx, u, null, 'Combined! Added to your team.', () => combiner());
+      reveal(ctx, u, null, 'Crafted! Find it in Bag → Team.', () => combiner());
     };
     const list = inv.units.map((o) => ({ o, u: UNIT_BY_ID.get(o.type)! }));
     s.fill(list.map(({ o, u }) => {
       const picked = picks.includes(o.uid);
-      const card = unitCard(o.uid, u, { picked });
+      const card = unitCard(o.uid, u, { picked, badge: inv.inTeam(o.uid) ? 'In team' : stats(u) });
       card.tap = () => {
         if (picked) { picks = picks.filter((x) => x !== o.uid); combiner(); return; }
         if (rar && u.rarity !== rar) { ctx.toast(`Pick ${RAR_LABEL[rar]} units only`); return; }
         if (picks.length >= 4) { ctx.toast('All 4 slots are full'); return; }
+        if (inv.inTeam(o.uid)) { ctx.toast('Remove it from your team first'); return; }
         picks.push(o.uid); combiner();
       };
       return card;
@@ -199,29 +223,19 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
   const render = () => {
     s.tabs(s.top, ['Skins', 'Accessories', 'Crates'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null);
-    if (tab === 'Skins') { s.tabs(s.sub, ['Presets', 'Special', 'Public'], skinTab, (t) => { skinTab = t; s.setSel(''); render(); }); skinTab === 'Presets' ? presets() : skinTab === 'Special' ? special() : publicSkins(); }
+    if (tab === 'Skins') { s.tabs(s.sub, ['Presets', 'Public'], skinTab, (t) => { skinTab = t; s.setSel(''); render(); }); skinTab === 'Presets' ? presets() : publicSkins(); }
     else if (tab === 'Accessories') accs(); else crates();
   };
 
-  const presets = () => s.fill(PRESET_SKINS.map((p) => {
-    const data = encodeSkin(p.make());
-    return { key: p.id, img: thumbs.skin(data), name: p.name, badge: inv.ownsCatalog(p.id) ? 'Owned' : 'FREE', select: () => {
+  const presets = () => s.fill([...PRESET_SKINS, ...SPECIAL_SKINS].map((p) => {
+    const data = encodeSkin(p.make()); const price = p.price ?? 0;
+    return { key: p.id, img: thumbs.skin(data), name: p.name, rarity: price ? p.rarity : undefined, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
       s.preview.showSkin(data);
       const owned = inv.ownsCatalog(p.id);
-      const row = s.detailHtml(p.name, undefined, owned ? 'Owned' : 'Free');
-      s.action(row, owned ? 'Owned' : 'Get for free', 'go', () => { inv.addSkin(p.name, data, p.id); ctx.audio.play('coin'); ctx.toast(`${p.name} added to your Bag`); presets(); }, owned);
-    } };
-  }), '');
-
-  const special = () => s.fill(SPECIAL_SKINS.map((p) => {
-    const data = encodeSkin(p.make());
-    return { key: p.id, img: thumbs.skin(data), name: p.name, rarity: p.rarity, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(p.price), select: () => {
-      s.preview.showSkin(data);
-      const owned = inv.ownsCatalog(p.id);
-      const row = s.detailHtml(p.name, p.rarity, owned ? 'Owned' : coin(p.price));
-      s.action(row, owned ? 'Owned' : `Buy ${coin(p.price)}`, 'go', () => {
-        if (inv.spend(p.price)) { inv.addSkin(p.name, data, p.id); ctx.audio.play('coin'); ctx.toast(`${p.name} added to your Bag`); special(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
-      }, owned || inv.coins < p.price, inv.coins < p.price ? 'Not enough coins' : '');
+      const row = s.detailHtml(p.name, price ? p.rarity : undefined, owned ? 'Owned' : coin(price));
+      s.action(row, owned ? 'Owned' : `Buy ${coin(price)}`, 'go', () => {
+        if (inv.spend(price)) { inv.addSkin(p.name, data, p.id); ctx.audio.play('coin'); ctx.toast(`${p.name} added to your Bag`); presets(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
+      }, owned || inv.coins < price, inv.coins < price ? 'Not enough coins' : '');
     } };
   }), '');
 

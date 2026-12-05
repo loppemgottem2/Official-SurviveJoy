@@ -3,6 +3,7 @@ import { UNIT_BY_ID } from './units';
 import { decodeSkin, encodeSkin, Skin } from './skin';
 
 export interface OwnedUnit { uid: string; type: string; }
+export const TEAM_SIZE = 6;
 export interface OwnedSkin { uid: string; name: string; data: string; from?: string; price?: number; likes?: string[]; }
 export const SELL_FEE = 0.1; // 10% of every sale is removed as a market fee
 export const MIN_PRICE = 10, MAX_PRICE = 99999;
@@ -20,6 +21,8 @@ export class Inventory {
   acc: string[] = [];
   accOn: Partial<Record<Slot, string>> = {};
   units: OwnedUnit[] = [];
+  /** Unit uids in your team (up to TEAM_SIZE). */
+  team: string[] = [];
   onChange?: () => void;
 
   constructor() {
@@ -35,6 +38,7 @@ export class Inventory {
       this.accOn = data.accOn || {};
       this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
       if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
+      this.team = Array.isArray(data.team) ? data.team.filter((id) => this.units.some((u) => u.uid === id)).slice(0, TEAM_SIZE) : this.units.slice(0, 1).map((u) => u.uid);
     }
     if (!this.skins.length) {
       // first run: everyone starts with the free Red Classic skin
@@ -44,14 +48,15 @@ export class Inventory {
       if (old && decodeSkin(old) && old !== this.skins[0].data) this.skins.push({ uid: newId(), name: 'My Outfit', data: old });
       this.equipped = this.skins[this.skins.length - 1].uid;
       this.coins = Number(get('sj.coins')) || 1200;
-      this.units = [{ uid: newId(), type: 'peasant' }]; // everyone starts with one Peasant
+      this.units = [{ uid: newId(), type: 'peasant' }]; // everyone starts with one Peasant, already in the team
+      this.team = [this.units[0].uid];
     }
     if (!this.skins.some((s) => s.uid === this.equipped)) this.equipped = this.skins[0].uid;
     this.save();
   }
 
   save() {
-    set(KEY, JSON.stringify({ coins: this.coins, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, units: this.units }));
+    set(KEY, JSON.stringify({ coins: this.coins, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, units: this.units, team: this.team }));
     this.onChange?.();
   }
 
@@ -112,5 +117,8 @@ export class Inventory {
   }
   // ---- team units ----
   addUnit(type: string) { const u = { uid: newId(), type }; this.units.push(u); this.save(); return u; }
-  removeUnits(uids: string[]) { this.units = this.units.filter((u) => !uids.includes(u.uid)); this.save(); }
+  removeUnits(uids: string[]) { this.units = this.units.filter((u) => !uids.includes(u.uid)); this.team = this.team.filter((id) => !uids.includes(id)); this.save(); }
+  inTeam(uid: string) { return this.team.includes(uid); }
+  addToTeam(uid: string) { if (this.team.length >= TEAM_SIZE || this.inTeam(uid) || !this.units.some((u) => u.uid === uid)) return false; this.team.push(uid); this.save(); return true; }
+  removeFromTeam(uid: string) { this.team = this.team.filter((id) => id !== uid); this.save(); }
 }

@@ -197,9 +197,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .mini-coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.15em; margin-right: 2px; background: radial-gradient(circle at 35% 30%, #fff6b0, #ffd23c 45%, #e09a00); border: 1px solid #a86a00; }
 .store-tabs, .store-sub { display: flex; gap: calc(var(--u) * .4); flex: none; }
 .store-sub:empty { display: none; }
-.stab { padding: calc(var(--u) * .5) calc(var(--u) * 1.4); border-radius: 99px; font-weight: 900; font-size: calc(var(--u) * 1.25); background: #ece2ff; color: var(--violet-d); }
-.store-sub .stab { font-size: calc(var(--u) * 1); padding: calc(var(--u) * .35) calc(var(--u) * 1.1); background: #f4efff; }
-.stab.on { background: var(--violet); color: #fff; box-shadow: 0 2px 0 var(--violet-d); }
+.stab { padding: calc(var(--u) * .5) calc(var(--u) * 1.4); border-radius: 99px; font-weight: 900; font-size: calc(var(--u) * 1.25); background: var(--violet); color: #fff; border: 2px solid rgba(255,255,255,.55); box-shadow: 0 2px 0 var(--violet-d); }
+.store-sub .stab { font-size: calc(var(--u) * 1); padding: calc(var(--u) * .35) calc(var(--u) * 1.1); }
+.stab.on { background: #fff; color: var(--violet-d); border-color: var(--violet); box-shadow: 0 2px 0 rgba(0,0,0,.15); }
 .store-main { flex: 1; display: flex; gap: calc(var(--u) * .6); min-height: 0; }
 .store-left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * .5); min-height: 0; }
 .store-extra:empty { display: none; }
@@ -210,8 +210,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .scard.hot { grid-column: span 2; grid-row: span 2; background: linear-gradient(#fff7e0, #ffe7b0); border-color: #ffb21c; }
 .scard.hot::before { content: "MOST LIKED"; position: absolute; top: 4px; left: 6px; font-size: calc(var(--u) * .65); font-weight: 900; color: #fff; background: #ff6a3c; padding: 1px 6px; border-radius: 6px; }
 .scard img { width: 100%; aspect-ratio: 1; object-fit: contain; image-rendering: auto; }
-.sc-name { font-weight: 800; font-size: calc(var(--u) * .78); text-align: center; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.sc-badge { margin-top: 2px; font-weight: 900; font-size: calc(var(--u) * .72); background: #efe6ff; color: var(--violet-d); padding: 0 calc(var(--u) * .5); border-radius: 99px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.sc-name { font-weight: 800; font-size: calc(var(--u) * .85); text-align: center; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.sc-badge { margin-top: 3px; font-weight: 900; font-size: calc(var(--u) * 1); line-height: 1.35; background: #efe6ff; color: var(--violet-d); padding: 0 calc(var(--u) * .5); border-radius: 99px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .sc-badge svg, .sd-status svg, .sbtn svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.12em; }
 .sc-badge .likes { font-style: normal; color: #e0245e; display: inline-flex; align-items: center; gap: 1px; margin-left: 3px; }
 .store-empty { grid-column: 1 / -1; text-align: center; padding: calc(var(--u) * 3) calc(var(--u) * 1); color: #7a6a99; font-weight: 700; }
@@ -324,3 +324,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .srv-list li { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 8px; padding: 4px 8px; }
 .srv-list li span { flex: 1; font-size: calc(var(--u) * .85); }
 .srv-list li .pill-btn { margin: 0; padding: 2px 12px; }
+
+.team-bar .cb-slot { width: calc(var(--u) * 4.6); }
+.cb-text small { font-weight: 700; color: #7a6a99; }
+@media (orientation: portrait) { .team-bar .cb-slot { width: calc(var(--u) * 3.6); } }

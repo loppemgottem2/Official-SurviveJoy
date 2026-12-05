@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Look, PRESETS, Skin, fillFace, fillPart, idx, makeSkin, N } from './skin';
+import { Look, PRESETS, Skin, idx, makeSkin, N } from './skin';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
 export type Slot = 'head' | 'face' | 'back';
@@ -125,10 +125,6 @@ export const SPECIAL_SKINS: CatalogSkin[] = [
   }) },
   { id: 'c_galaxy', name: 'Galaxy Walker', price: 1100, rarity: 'rare', make: () => patterned({ skin: 28, hair: 26, shirt: 31, pants: 31, shoes: 26, eyes: 5, accent: 30 }, (s) => {
     const r = rng(42); for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) for (let i = 0; i < 6; i++) s[idx(p, f, Math.floor(r() * N), Math.floor(r() * N))] = [5, 16, 28, 22][Math.floor(r() * 4)];
-  }) },
-  { id: 'c_gold', name: 'Golden Legend', price: 2500, rarity: 'legendary', make: () => patterned({ skin: 15, hair: 14, shirt: 15, pants: 14, shoes: 14, eyes: 0, accent: 16 }, (s) => {
-    for (let f = 0; f < 6; f++) { fillFace(s, 1, f, 15); for (let x = 0; x < N; x++) s[idx(1, f, x, 0)] = 16; }
-    fillPart(s, 4, 14); fillPart(s, 5, 14); for (let x = 0; x < N; x++) { s[idx(0, 4, x, 0)] = 16; s[idx(0, 4, x, 1)] = 15; }
   }) },
 ];
 
