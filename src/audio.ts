@@ -15,12 +15,70 @@ const MEL_B = [
 const PROG_A: [number, number[]][] = [[53, [0, 4, 7]], [50, [0, 3, 7]], [46, [0, 4, 7]], [48, [0, 4, 7]]];
 const PROG_B: [number, number[]][] = [[46, [0, 4, 7]], [48, [0, 4, 7]], [45, [0, 3, 7]], [50, [0, 3, 7]]];
 
+// Theme "Adventure Road" (RPG map) — original, 100 BPM, C major, calm and wandering.
+const MAP_A = [
+  72, -1, 76, -1, 79, -1, 77, 76,   74, -1, -1, 72, 74, 76, -1, 0,
+  72, -1, 76, 79, 84, -1, 83, 81,   79, -1, -1, -1, 0, 0, 76, 77,
+];
+const MAP_B = [
+  81, -1, 79, 77, 76, -1, 74, 72,   74, -1, 76, 77, 79, -1, -1, 0,
+  77, -1, 76, 74, 72, -1, 74, 76,   72, -1, -1, -1, 0, 0, 0, 0,
+];
+const MAJ = [0, 4, 7], MIN = [0, 3, 7];
+const MAP_PA: [number, number[]][] = [[48, MAJ], [45, MIN], [53, MAJ], [55, MAJ]];
+const MAP_PB: [number, number[]][] = [[53, MAJ], [52, MIN], [50, MIN], [55, MAJ]];
+// Theme "Clash of Crates" (RPG battle) — original, 150 BPM, A minor, driving.
+const BAT_A = [
+  69, -1, 72, 69, 76, -1, 74, 72,   71, -1, 72, 74, 71, -1, 67, -1,
+  69, -1, 72, 69, 76, -1, 79, 77,   76, 74, 72, 71, 69, -1, -1, 0,
+];
+const BAT_B = [
+  77, -1, 76, 74, 72, -1, 74, 76,   79, -1, 77, 76, 74, -1, 71, -1,
+  72, 74, 76, 77, 79, -1, 81, -1,   80, -1, -1, 76, -1, -1, 0, 0,
+];
+const BAT_PA: [number, number[]][] = [[45, MIN], [43, MAJ], [41, MAJ], [40, MAJ]];
+const BAT_PB: [number, number[]][] = [[41, MAJ], [43, MAJ], [45, MIN], [40, MAJ]];
+
+export type Track = 'lobby' | 'map' | 'battle';
+interface Song { bpm: number; a: number[]; b: number[]; pa: [number, number[]][]; pb: [number, number[]][]; }
+const SONGS: Record<Track, Song> = {
+  lobby: { bpm: 124, a: MEL_A, b: MEL_B, pa: PROG_A, pb: PROG_B },
+  map: { bpm: 100, a: MAP_A, b: MAP_B, pa: MAP_PA, pb: MAP_PB },
+  battle: { bpm: 150, a: BAT_A, b: BAT_B, pa: BAT_PA, pb: BAT_PB },
+};
+
 export class Audio {
   ctx: AudioContext | null = null;
   private music!: GainNode; private sfx!: GainNode; private noise!: AudioBuffer;
   musicOn = true; sfxOn = true;
   private step = 0; private nextTime = 0; private timer = 0;
-  private readonly spb = 60 / 124 / 2; // seconds per 8th
+  private track: Track | null = 'lobby';
+  private get spb() { return 60 / SONGS[this.track ?? 'lobby'].bpm / 2; } // seconds per 8th
+
+  /** Switch the background music (null = silence, e.g. while a jingle plays). Starts from the top. */
+  setTrack(t: Track | null) {
+    if (t === this.track) return;
+    this.track = t; this.step = 0;
+    if (this.ctx) this.nextTime = Math.max(this.nextTime, this.ctx.currentTime + 0.12);
+  }
+
+  /** Short one-off tunes on the music channel: a fanfare for winning, a sad slide for losing. */
+  jingle(kind: 'win' | 'lose') {
+    if (!this.ctx) return;
+    this.setTrack(null);
+    const t = this.ctx.currentTime + 0.05, m = this.music;
+    if (kind === 'win') {
+      const mel: [number, number, number][] = [[72, 0, 0.12], [76, 0.12, 0.12], [79, 0.24, 0.12], [84, 0.36, 0.42], [79, 0.84, 0.12], [84, 0.96, 0.12], [88, 1.08, 0.9]];
+      for (const [n, at, d] of mel) { this.tone(m, 'square', NOTE(n), t + at, d, 0.11, { vib: d > 0.3 }); this.tone(m, 'triangle', NOTE(n - 12), t + at, d, 0.08); }
+      for (const [r, at] of [[48, 0], [53, 0.36], [55, 0.84], [48, 1.08]] as const) for (const iv of MAJ) this.tone(m, 'triangle', NOTE(r + iv), t + at, 0.5, 0.06);
+      this.tone(m, 'sine', 140, t + 0.36, 0.2, 0.5, { slideTo: 45 }); this.tone(m, 'sine', 140, t + 1.08, 0.3, 0.5, { slideTo: 45 });
+      this.hit(m, t + 1.08, 0.5, 0.12, 3000);
+    } else {
+      const mel: [number, number, number][] = [[72, 0, 0.3], [71, 0.32, 0.3], [70, 0.64, 0.3], [69, 0.96, 1.1]];
+      for (const [n, at, d] of mel) { this.tone(m, 'square', NOTE(n), t + at, d, 0.09, { vib: d > 0.5 }); this.tone(m, 'triangle', NOTE(n - 24), t + at, d, 0.14); }
+      this.tone(m, 'triangle', NOTE(57), t + 0.96, 1.2, 0.1, { slideTo: NOTE(45) });
+    }
+  }
 
   constructor() {
     try { this.musicOn = localStorage.getItem('sj.music') !== '0'; this.sfxOn = localStorage.getItem('sj.sfx') !== '0'; } catch { /* */ }
@@ -74,37 +132,62 @@ export class Audio {
   private schedule() {
     const c = this.ctx!;
     while (this.nextTime < c.currentTime + 0.25) {
-      this.playStep(this.step, this.nextTime);
+      if (this.track) this.playStep(this.step, this.nextTime);
       this.nextTime += this.spb; this.step = (this.step + 1) % 128;
     }
   }
 
   private playStep(step: number, t: number) {
-    const m = this.music;
+    const m = this.music, kind = this.track ?? 'lobby', song = SONGS[kind];
     const section = Math.floor(step / 32) % 4;          // A A B A
     const s = step % 32;
     const bar = Math.floor(s / 8), pos = s % 8;
     const useB = section === 2;
-    const mel = useB ? MEL_B : MEL_A;
-    const [root, tones] = (useB ? PROG_B : PROG_A)[bar];
+    const mel = useB ? song.b : song.a;
+    const [root, tones] = (useB ? song.pb : song.pa)[bar];
+    const spb = this.spb;
 
     // melody (skip on 1st A pass for an intro feel)
     if (section !== 0 || step >= 16) {
       const n = mel[s];
       if (n > 0) {
         let len = 1; while (mel[(s + len) % 32] === -1 && s + len < 32) len++;
-        this.tone(m, 'square', NOTE(n), t, len * this.spb * 0.95, 0.09, { vib: len > 1 });
-        this.tone(m, 'triangle', NOTE(n + 12), t, len * this.spb * 0.6, 0.03);
+        if (kind === 'map') { // soft flute-like lead
+          this.tone(m, 'triangle', NOTE(n), t, len * spb * 0.95, 0.16, { vib: len > 1, attack: 0.03 });
+          this.tone(m, 'sine', NOTE(n + 12), t, len * spb * 0.7, 0.03);
+        } else {
+          this.tone(m, 'square', NOTE(n), t, len * spb * 0.95, kind === 'battle' ? 0.1 : 0.09, { vib: len > 1 });
+          this.tone(m, 'triangle', NOTE(n + 12), t, len * spb * 0.6, 0.03);
+        }
       }
+    }
+    if (kind === 'battle') {
+      // pumping 8th-note bass, power-chord stabs, kick/snare/hats
+      this.tone(m, 'sawtooth', NOTE(root - 12 + (pos % 2 ? 12 : 0)), t, spb * 0.8, 0.07);
+      this.tone(m, 'triangle', NOTE(root - 12), t, spb * 0.9, 0.16);
+      if (pos === 0 || pos === 3 || pos === 6) for (const iv of [0, 7, 12]) this.tone(m, 'square', NOTE(root + 12 + iv), t, spb * 0.5, 0.02);
+      if (pos % 4 === 0 || pos === 7) this.tone(m, 'sine', 150, t, 0.16, 0.6, { slideTo: 45 });
+      if (pos === 2 || pos === 6) this.hit(m, t, 0.14, 0.26, 1500);
+      this.hit(m, t, 0.03, 0.07, 7000);
+      if (s === 31) this.hit(m, t, 0.3, 0.14, 2500);
+      return;
+    }
+    if (kind === 'map') {
+      // gentle walking bass, rolling arpeggio, light shaker
+      if (pos % 2 === 0) this.tone(m, 'triangle', NOTE(root - 12 + (pos === 4 ? 7 : 0)), t, spb * 1.8, 0.22);
+      this.tone(m, 'sine', NOTE(root + 12 + tones[pos % 3] + (pos >= 4 ? 12 : 0)), t, spb * 0.9, 0.05);
+      if (pos === 0) this.tone(m, 'sine', 120, t, 0.2, 0.3, { slideTo: 50 });
+      if (pos % 2 === 1) this.hit(m, t, 0.04, 0.05, 6000);
+      return;
     }
     // bass: bouncy root-fifth
     const bn = pos % 4 === 0 ? root - 12 : pos % 4 === 2 ? root - 12 + 7 : 0;
-    if (bn) this.tone(m, 'triangle', NOTE(bn), t, this.spb * 1.6, 0.28);
+    if (bn) this.tone(m, 'triangle', NOTE(bn), t, spb * 1.6, 0.28);
     // off-beat chord stabs
-    if (pos % 2 === 1) for (const iv of tones) this.tone(m, 'square', NOTE(root + 12 + iv), t, this.spb * 0.45, 0.022);
+    if (pos % 2 === 1) for (const iv of tones) this.tone(m, 'square', NOTE(root + 12 + iv), t, spb * 0.45, 0.022);
     // sparkly arpeggio
     const ar = tones[pos % 3] + 24 + (pos >= 6 ? 12 : 0);
-    this.tone(m, 'sine', NOTE(root + ar), t, this.spb * 0.5, 0.025);
+    this.tone(m, 'sine', NOTE(root + ar), t, spb * 0.5, 0.025);
     // drums
     if (pos === 0 || pos === 4) this.tone(m, 'sine', 140, t, 0.18, 0.55, { slideTo: 45 });
     if (pos === 2 || pos === 6) this.hit(m, t, 0.12, 0.22, 1800);

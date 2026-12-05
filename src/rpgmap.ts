@@ -33,16 +33,17 @@ const SPOTS: [number, number, AreaId, string][] = [
   [326, 134, 'castle', 'Castle Walls'], [372, 146, 'castle', 'Throne Room'],
 ];
 
-/** Harder the further along: more enemies, and closer to full strength. Level 1 is a single weak Peasant. */
+/** Enemies have the same health and damage as your units of the same kind, nudged a little by
+ *  level (85% at level 1 up to 115% at level 30). Later levels mostly get harder by having more of them. */
 export const LEVELS: Level[] = SPOTS.map(([x, y, area, name], i) => {
   const n = i + 1, a = AREAS[area];
-  const count = n <= 3 ? 1 : n <= 8 ? 2 : n <= 14 ? 3 : n <= 20 ? 4 : n <= 26 ? 5 : 6;
-  const k = +(0.3 + 0.024 * (n - 1)).toFixed(2);
+  const count = n <= 4 ? 1 : n <= 9 ? 2 : n <= 15 ? 3 : n <= 21 ? 4 : n <= 26 ? 5 : 6;
+  const k = +(0.85 + (0.3 * (n - 1)) / 29).toFixed(3);
   const enemies: [string, number][] = [];
-  for (let j = 0; j < count; j++) enemies.push([a.pool[(n + j) % a.pool.length], k]);
+  for (let j = 0; j < count; j++) enemies.push([a.pool[(n - 1 + j) % a.pool.length], k]);
   // the last level of an area has its boss
   const lastOfArea = !SPOTS[i + 1] || SPOTS[i + 1][2] !== area;
-  if (lastOfArea && a.boss) enemies[0] = [a.boss, +(k * (n === 30 ? 0.8 : 0.7)).toFixed(2)];
+  if (lastOfArea && a.boss) enemies[0] = [a.boss, k];
   return { id: n, x, y, name, area, theme: n === 15 ? 'bridge' : a.theme, enemies, reward: 20 + n * 5 };
 });
 

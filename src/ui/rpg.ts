@@ -26,7 +26,7 @@ export function openRpg(ctx: RpgCtx) {
   const ov = el('div', 'rpg');
   open = ov;
   document.getElementById('ui')!.append(ov);
-  const close = () => { stopBattle?.(); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
+  const close = () => { stopBattle?.(); ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
   showMap();
 
@@ -41,6 +41,7 @@ export function openRpg(ctx: RpgCtx) {
 
   // ---- map ----
   function showMap(focus = 0) {
+    ctx.audio.setTrack('map');
     const page = shell('rpg-map');
     const won = loadWon();
     const world = el('div', 'rpg-world');
@@ -83,12 +84,13 @@ export function openRpg(ctx: RpgCtx) {
     page.onwheel = (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); };
     const pts = new Map<number, { x: number; y: number }>();
     let pinch = 0;
-    let drag: { id: number; x: number; y: number; moved: number } | null = null;
+    let drag: { id: number; x: number; y: number; sx: number; sy: number; t: number; moved: number } | null = null;
     page.onpointerdown = (e) => {
+      if (e.isPrimary) { pts.clear(); pinch = 0; } // a new gesture: forget fingers whose release we missed
       page.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); if (drag) drag.moved = 99; }
-      else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+      else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: 0 };
     };
     page.onpointermove = (e) => {
       if (!pts.has(e.pointerId)) return;
@@ -106,7 +108,7 @@ export function openRpg(ctx: RpgCtx) {
     page.onpointerup = (e) => {
       pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
       if (!drag || e.pointerId !== drag.id) return;
-      const tap = drag.moved < 10; drag = null;
+      const tap = drag.moved < 99 && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 16 && performance.now() - drag.t < 600; drag = null;
       if (!tap) return;
       // nearest dot within reach of the finger (dots are small, so be generous)
       let hit: HTMLElement | undefined, best = Infinity;
@@ -150,6 +152,7 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   function battle(l: Level) {
+    ctx.audio.setTrack('battle');
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
@@ -255,7 +258,7 @@ export function openRpg(ctx: RpgCtx) {
       const coins = win ? (first ? l.reward : Math.ceil(l.reward / 4)) : 0;
       if (win) { ctx.inv.earn(coins); if (first) saveWon([...won, l.id]); }
       setTimeout(() => {
-        ctx.audio.play(win ? 'coin' : 'error');
+        ctx.audio.jingle(win ? 'win' : 'lose');
         const back = el('div', 'rpg-sheet-back');
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
         sheet.innerHTML = win
