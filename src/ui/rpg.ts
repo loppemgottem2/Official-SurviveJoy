@@ -1,4 +1,4 @@
-// RPG mode: a 2D pixel map of levels (you only see the levels next to ones you've beaten)
+// RPG mode: a 2D pixel map of levels (see rpgmap.ts; you only see the level dots next to ones you've beaten)
 // and turn-based battles between your team and the enemy's team.
 import { Inventory } from '../inventory';
 import { UNIT_BY_ID, UnitDef } from '../units';
@@ -7,108 +7,15 @@ import { thumbs } from '../thumbs';
 import type { Audio } from '../audio';
 import { ICONS } from './icons';
 import * as THREE from 'three';
-import { BattleStage, Theme, Unit3D } from '../battle3d';
+import { BattleStage, Unit3D } from '../battle3d';
+import { MW, MH, LEVELS, Level, node, visible, isWon, drawMap, areaName } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
 
-// ---------------- map + levels ----------------
-const MW = 320, MH = 180; // map size in map pixels
-interface Level { id: number; name: string; x: number; y: number; enemies: [string, number][]; reward: number; }
-const HOME = { id: 0, x: 44, y: 122 };
-/** Enemy teams are scaled-down units so the first levels stay easy (you may only have one Peasant). */
-const LEVELS: Level[] = [
-  { id: 1, name: 'Sunny Meadow', x: 88, y: 100, enemies: [['peasant', 0.4]], reward: 25 },
-  { id: 2, name: 'Old Farm', x: 128, y: 136, enemies: [['farmer', 0.4], ['peasant', 0.3]], reward: 30 },
-  { id: 3, name: 'Goblin Path', x: 122, y: 62, enemies: [['goblin', 0.5]], reward: 35 },
-  { id: 4, name: 'Bone Bridge', x: 178, y: 98, enemies: [['skeleton', 0.45], ['goblin', 0.35]], reward: 45 },
-  { id: 5, name: 'Zombie Woods', x: 234, y: 70, enemies: [['zombie', 0.35], ['skeleton', 0.35]], reward: 60 },
-];
-/** The 3D place each level's battle happens in. */
-const THEMES: Theme[] = ['meadow', 'farm', 'goblin', 'bridge', 'woods'];
-const ROADS: [number, number][] = [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5]];
-const node = (id: number) => (id === 0 ? HOME : LEVELS[id - 1]);
-
 const KEY = 'sj.rpg';
 function loadWon(): number[] { try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); return Array.isArray(d.won) ? d.won : []; } catch { return []; } }
 function saveWon(won: number[]) { try { localStorage.setItem(KEY, JSON.stringify({ won })); } catch { /* storage unavailable */ } }
-
-const isWon = (won: number[], id: number) => id === 0 || won.includes(id);
-const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
-/** Beaten levels plus the levels right next to them. */
-function visible(won: number[]) {
-  const v = new Set<number>([0]);
-  for (const id of [0, ...won]) for (const n of neighbours(id)) v.add(n);
-  return v;
-}
-
-// tiny deterministic noise for the terrain
-const hash = (x: number, y: number) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-function noise(x: number, y: number, s: number) {
-  const fx = x / s, fy = y / s, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
-  const a = hash(x0, y0), b = hash(x0 + 1, y0), c = hash(x0, y0 + 1), d = hash(x0 + 1, y0 + 1);
-  const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-}
-
-function drawMap(cv: HTMLCanvasElement, won: number[]) {
-  cv.width = MW; cv.height = MH;
-  const g = cv.getContext('2d')!;
-  const img = g.createImageData(MW, MH); const D = img.data;
-  const put = (x: number, y: number, c: number[]) => { if (x < 0 || y < 0 || x >= MW || y >= MH) return; const i = (y * MW + x) * 4; D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; D[i + 3] = 255; };
-  const vis = visible(won);
-  // terrain: grass with darker patches, a winding river, sand banks
-  const riverY = (x: number) => 30 + Math.sin(x / 26) * 10 + x * 0.02;
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const n = noise(x, y, 14) * 0.7 + noise(x, y, 5) * 0.3;
-    let c = n > 0.62 ? [74, 150, 58] : n > 0.38 ? [92, 172, 66] : [104, 186, 74];
-    if (hash(x, y) > 0.93) c = [c[0] - 14, c[1] - 18, c[2] - 10];
-    const rd = Math.abs(y - riverY(x) - (x > 150 ? (x - 150) * 0.55 : 0));
-    if (rd < 4) c = rd < 3 ? (hash(x, y) > 0.9 ? [150, 220, 255] : [70, 150, 230]) : [222, 200, 140];
-    put(x, y, c);
-  }
-  // trees and rocks scattered away from levels and roads
-  const nearNode = (x: number, y: number, r: number) => [HOME, ...LEVELS].some((p) => Math.hypot(p.x - x, p.y - y) < r);
-  for (let i = 0; i < 260; i++) {
-    const x = Math.floor(hash(i, 7) * MW), y = Math.floor(hash(i, 13) * MH);
-    if (nearNode(x, y, 14) || Math.abs(y - riverY(x) - (x > 150 ? (x - 150) * 0.55 : 0)) < 7) continue;
-    if (hash(i, 3) > 0.25) { // tree
-      for (let dy = -4; dy <= 0; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.abs(dx) + Math.abs(dy + 2) <= 3) put(x + dx, y + dy, dy < -2 || dx < 0 ? [38, 110, 44] : [28, 88, 36]);
-      put(x, y + 1, [110, 70, 40]); put(x, y + 2, [90, 56, 30]);
-    } else { // rock
-      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1]]) put(x + dx, y + dy, dy < 0 ? [176, 176, 186] : [130, 130, 144]);
-    }
-  }
-  // roads between levels you can see (2px wide, with a darker edge)
-  for (const [a, b] of ROADS) {
-    if (!vis.has(a) || !vis.has(b)) continue;
-    const A = node(a), B = node(b), steps = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y));
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps, x = Math.round(A.x + (B.x - A.x) * t + Math.sin(t * Math.PI) * 6), y = Math.round(A.y + (B.y - A.y) * t);
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) put(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) === 2 ? [150, 112, 70] : [214, 178, 120]);
-    }
-  }
-  // fog over everything far from what you can see
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    let d = 1e9; for (const id of vis) { const p = node(id); d = Math.min(d, Math.hypot(p.x - x, p.y - y)); }
-    const f = Math.min(1, Math.max(0, (d - 34) / 30));
-    if (f > 0) { const i = (y * MW + x) * 4, k = (hash(x >> 2, y >> 2) > 0.5 ? 0.06 : 0) + f * 0.82; D[i] += (230 - D[i]) * k; D[i + 1] += (232 - D[i + 1]) * k; D[i + 2] += (240 - D[i + 2]) * k; }
-  }
-  g.putImageData(img, 0, 0);
-  // level dots: green = beaten (or home), blue = not conquered yet
-  for (const id of vis) {
-    const p = node(id), done = isWon(won, id);
-    const fill = done ? '#3fc83a' : '#3a8dff', dark = done ? '#1d6e1a' : '#1b3a8f';
-    // a round pixel dot: dark outline, coloured fill, darker bottom, little shine
-    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
-      const d = Math.hypot(dx + 0.5, dy + 0.5);
-      if (d > 7) continue;
-      g.fillStyle = d > 5.8 ? '#1a1030' : dy > 2 && d > 3.2 ? dark : fill;
-      g.fillRect(p.x + dx, p.y + dy, 1, 1);
-    }
-    g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(p.x - 3, p.y - 4, 2, 2); g.fillRect(p.x - 4, p.y - 2, 1, 1);
-  }
-}
 
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
@@ -217,7 +124,7 @@ export function openRpg(ctx: RpgCtx) {
     const back = el('div', 'rpg-sheet-back');
     const sheet = el('div', 'rpg-sheet');
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
-    sheet.innerHTML = `<h2>Level ${l.id} · ${l.name}</h2>
+    sheet.innerHTML = `<h2>Level ${l.id} · ${l.name}</h2><p class="rpg-area">${areaName(l)}</p>
       <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small></div>`).join('')}</div>
       <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 4) : l.reward}</p>`;
     const team = myTeam();
@@ -250,7 +157,7 @@ export function openRpg(ctx: RpgCtx) {
     const tags = el('div', 'rpg-tags');
     const banner = el('div', 'rpg-banner');
     page.append(view, tags, el('div', 'rpg-title', `Level ${l.id} · ${l.name}`), banner);
-    const stage = new BattleStage(view, THEMES[l.id - 1]);
+    const stage = new BattleStage(view, l.theme);
     stopBattle = () => { stage.dispose(); stopBattle = null; };
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Avatar } from './avatar';
 import type { Skin } from './skin';
 
-export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods';
+export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle';
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
 const mat = (c: string, emissive?: string) => {
@@ -46,12 +46,19 @@ export class BattleStage {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // close to the action, a little above and looking down; just far enough to keep everyone in view
-    const half = Math.max(3.6, ...this.units.map((u) => Math.abs(u.home.x) + 1.4 + Math.max(0, u.home.z) * 0.6)) * (this.units.length > 4 ? 1.25 : 1);
-    const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), tanH = tanV * this.camera.aspect;
-    const d = Math.max(half / tanH, 3.2 / tanV) * 0.95;
-    this.camera.position.set(0, 1 + d * 0.62, d * 0.8);
-    this.camera.lookAt(0, 0.9, -0.3);
+    // close to the action, a little above and looking down: move back only until every unit
+    // (head to feet) fits on screen
+    this.camera.updateProjectionMatrix();
+    const pts: THREE.Vector3[] = [];
+    for (const u of this.units) for (const y of [0, 3.1]) for (const dx of [-0.9, 0.9]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : 1))); // feet include the ring in front
+    if (!pts.length) pts.push(new THREE.Vector3(-3.6, 0, 0), new THREE.Vector3(3.6, 3, 0));
+    const zMid = pts.reduce((a, p) => a + p.z, 0) / pts.length;
+    for (let d = 6; d < 40; d += 0.25) {
+      this.camera.position.set(0, 1 + d * 0.62, zMid + d * 0.8);
+      this.camera.lookAt(0, 1.1, zMid - 0.3);
+      this.camera.updateMatrixWorld();
+      if (pts.every((p) => { const q = p.clone().project(this.camera); return Math.abs(q.x) < 0.9 && q.y < 0.72 && q.y > -0.88; })) break;
+    }
     this.camera.updateProjectionMatrix();
   };
 
@@ -193,7 +200,7 @@ export class BattleStage {
   }
 
   private build(theme: Theme) {
-    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55 }[theme];
+    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99 }[theme];
     const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.3 : 2.1);
     const sun = new THREE.DirectionalLight(theme === 'woods' ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.9 : 1.5); sun.position.set(-6, 12, 8);
     this.scene.add(hemi, sun);
@@ -243,6 +250,67 @@ export class BattleStage {
       for (let i = 0; i < 8; i++) this.box((rnd() - 0.5) * 24, 0.06, (rnd() - 0.5) * 6, 0.5, 0.12, 0.14, '#efe8d8'); // bones
       this.around(24, 18, 30, (x, z) => { if (Math.abs(z) > 15) this.tree(x, z); });
       this.updaters.push((t) => { water.position.y = -1.6 + Math.sin(t) * 0.05; });
+    } else if (theme === 'forest') {
+      this.sky('#5aa0d8', '#bfe0c8', '#9cc8a8', 16, 50);
+      this.ground('#3f8a36', '#357a2e');
+      const pine = (x: number, z: number, h: number) => {
+        this.box(x, h * 0.25, z, 0.6, h * 0.5, 0.6, '#5a3418');
+        for (let k = 0; k < 3; k++) this.box(x, h * (0.45 + k * 0.2), z, (2.6 - k * 0.7) * h / 4, h * 0.22, (2.6 - k * 0.7) * h / 4, k % 2 ? '#2a6e2c' : '#1f5a24');
+      };
+      this.around(60, 12, 28, (x, z) => { if (rnd() > 0.35) pine(x, z, 4 + rnd() * 3); else this.tree(x, z, '#3a8a36', '#2a6e2c', 1.1); });
+      for (let i = 0; i < 18; i++) { const x = (rnd() - 0.5) * 26, z = -4 - rnd() * 8; this.box(x, 0.15, z, 0.14, 0.3, 0.14, '#efe6d6'); this.box(x, 0.36, z, 0.45, 0.16, 0.45, '#e83a3a'); }
+      for (let i = 0; i < 6; i++) this.box((rnd() - 0.5) * 20, 0.2, -5 - rnd() * 6, 2.2, 0.4, 0.5, '#6a4a2a'); // fallen logs
+    } else if (theme === 'church') {
+      this.sky('#78c4ff', '#f0f8ff', '#eaf4ff', 30, 80);
+      this.ground('#7ccc68', '#70c05c');
+      this.box(0, 0.02, -2, 4, 0.04, 30, '#d8ccb4'); // stone path to the door
+      // the church: white walls, red roof, steeple with a golden cross, coloured windows
+      this.box(0, 3, -13, 9, 6, 8, '#efe6d6');
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 6.6, 3.4, 4, 1), mat('#b8323e')); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 1.25); roof.position.set(0, 7.7, -13); this.scene.add(roof);
+      this.box(0, 7, -8.6, 2.4, 9, 2.4, '#efe6d6');
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.4, 4), mat('#b8323e')); spire.rotation.y = Math.PI / 4; spire.position.set(0, 13.2, -8.6); this.scene.add(spire);
+      this.box(0, 16, -8.6, 0.3, 1.6, 0.3, '#ffd84a', '#a07a00'); this.box(0, 16.3, -8.6, 1, 0.3, 0.3, '#ffd84a', '#a07a00');
+      this.box(0, 1.5, -8.95, 2, 3, 0.2, '#6a4020');
+      for (const x of [-3, 3]) this.box(x, 3.5, -8.95, 1.2, 2, 0.15, x < 0 ? '#6ab8ff' : '#ff8ac8', x < 0 ? '#2a5a90' : '#90305a');
+      for (const x of [-10, -7, 7, 10]) { this.box(x, 0.6, -8, 1, 1.2, 0.3, '#b0b0bc'); this.box(x, 1.25, -8, 0.6, 0.3, 0.3, '#b0b0bc'); }
+      for (let i = 0; i < 40; i++) { const x = (rnd() - 0.5) * 30, z = (rnd() - 0.5) * 16; if (Math.abs(x) < 9 && Math.abs(z) < 5) continue; this.box(x, 0.12, z, 0.22, 0.22, 0.22, ['#ffffff', '#ffd84a', '#ff6fb5'][i % 3]); }
+      this.around(16, 16, 26, (x, z) => this.tree(x, z));
+    } else if (theme === 'beach') {
+      this.sky('#4ab0ff', '#d8f4ff', '#d8f4ff', 30, 90);
+      const sand = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#ecd79a')); sand.rotation.x = -Math.PI / 2; this.scene.add(sand);
+      for (let i = 0; i < 90; i++) this.box((rnd() - 0.5) * 50, 0.02, (rnd() - 0.5) * 30, 0.5 + rnd(), 0.04, 0.5 + rnd(), '#e2cb8a');
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 80), new THREE.MeshLambertMaterial({ color: '#2f9ae0', emissive: '#0a3a70', emissiveIntensity: 0.3 }));
+      sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.06, -48); this.scene.add(sea);
+      const foam = this.box(0, 0.08, -8.2, 200, 0.05, 0.8, '#ffffff');
+      this.updaters.push((t) => { foam.position.z = -8.2 + Math.sin(t * 1.2) * 0.5; sea.position.y = 0.06 + Math.sin(t) * 0.03; });
+      const palm = (x: number, z: number) => {
+        for (let k = 0; k < 6; k++) this.box(x + k * 0.12, 0.4 + k * 0.8, z, 0.45, 0.8, 0.45, k % 2 ? '#9a6a3a' : '#b07a44');
+        const top = new THREE.Vector3(x + 0.7, 5, z);
+        for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; const leaf = this.box(top.x + Math.cos(a) * 1.1, top.y - 0.2, top.z + Math.sin(a) * 1.1, 2.4, 0.15, 0.6, '#2fa040'); leaf.rotation.y = -a; leaf.rotation.z = 0.3; }
+        this.box(top.x, top.y - 0.4, top.z, 0.4, 0.4, 0.4, '#6a4a2a');
+      };
+      for (const [x, z] of [[-11, -5], [-14, 2], [12, -4], [15, 3], [-7, -7], [8, -7]]) palm(x, z);
+      // shipwreck: a broken hull and a mast
+      this.box(6, 0.8, -12, 7, 1.6, 3, '#6a4020'); this.box(6, 1.8, -12, 6, 0.4, 2.6, '#7a4a26'); const mast = this.box(7, 3.5, -12, 0.3, 5, 0.3, '#5a3418'); mast.rotation.z = 0.35;
+      for (const [x, z] of [[-4, -6], [10, 5], [-12, 6]]) { this.box(x, 0.4, z, 0.9, 0.8, 0.9, '#a0703a'); this.box(x, 0.4, z, 0.95, 0.15, 0.95, '#6a4020'); }
+      for (let i = 0; i < 10; i++) this.box((rnd() - 0.5) * 24, 0.05, (rnd() - 0.5) * 10, 0.35, 0.1, 0.35, ['#ff8a6a', '#ffe0f0', '#ffffff'][i % 3]); // shells
+    } else if (theme === 'castle') {
+      this.sky('#6aa8e8', '#e0ecff', '#dfe8f4', 30, 80);
+      const yard = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#8c8c98')); yard.rotation.x = -Math.PI / 2; this.scene.add(yard);
+      for (let x = -20; x < 20; x += 1.5) for (let z = -12; z < 10; z += 1.5) if (rnd() > 0.45) this.box(x + rnd() * 0.3, 0.015, z + rnd() * 0.3, 1.3, 0.03, 1.3, rnd() > 0.5 ? '#9a9aa6' : '#80808c');
+      this.box(0, 0.02, 0, 3.2, 0.04, 24, '#a82a3a'); // royal carpet
+      // walls with battlements, towers, banners, a throne
+      this.box(0, 3, -12, 40, 6, 1.5, '#9a9aaa');
+      for (let x = -19; x <= 19; x += 2) this.box(x, 6.4, -12, 1, 0.8, 1.5, '#9a9aaa');
+      for (const x of [-16, 16]) {
+        const tw = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 10, 10), mat('#b0b0c0')); tw.position.set(x, 5, -12); this.scene.add(tw);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.8, 3.2, 10), mat('#3a5ad8')); cone.position.set(x, 11.6, -12); this.scene.add(cone);
+        this.box(x, 14, -12, 0.15, 1.6, 0.15, '#3a2a20'); const flag = this.box(x + 0.6, 14.4, -12, 1.1, 0.7, 0.05, '#ff4a5a');
+        this.updaters.push((t) => { flag.rotation.y = Math.sin(t * 3 + x) * 0.3; });
+      }
+      for (const x of [-8, -3, 3, 8]) { this.box(x, 3.4, -11.2, 1.6, 3.4, 0.1, '#a82a3a'); this.box(x, 3.6, -11.15, 0.6, 0.6, 0.05, '#ffd84a'); }
+      this.box(0, 0.6, -10, 3, 1.2, 2, '#7a5a3a'); this.box(0, 1.8, -10.7, 2.4, 2.6, 0.5, '#ffd84a', '#806000'); this.box(0, 1.3, -10, 2, 0.3, 1.4, '#a82a3a'); // throne
+      for (const x of [-6, 6]) { this.box(x, 1.2, -6, 0.8, 2.4, 0.8, '#7a7a8a'); this.box(x, 2.6, -6, 0.5, 0.5, 0.5, '#ff8a2a', '#ff5a00'); }
     } else {
       this.sky('#2a2050', '#7a6a9a', '#5a4e78', 14, 46);
       this.ground('#3f5a34', '#34502c');
