@@ -23,6 +23,8 @@ export class Inventory {
   units: OwnedUnit[] = [];
   /** Unit uids in your team (up to TEAM_SIZE). */
   team: string[] = [];
+  /** Unit types you have owned at least once (shown in crate previews). */
+  seen: string[] = [];
   onChange?: () => void;
 
   constructor() {
@@ -36,6 +38,7 @@ export class Inventory {
       this.equipped = data.equipped || '';
       this.acc = (data.acc || []).filter((id) => ACC_BY_ID.has(id));
       this.accOn = data.accOn || {};
+      this.seen = Array.isArray(data.seen) ? data.seen.filter((t) => UNIT_BY_ID.has(t)) : [];
       this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
       if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
       this.team = Array.isArray(data.team) ? data.team.filter((id) => this.units.some((u) => u.uid === id)).slice(0, TEAM_SIZE) : this.units.slice(0, 1).map((u) => u.uid);
@@ -51,12 +54,13 @@ export class Inventory {
       this.units = [{ uid: newId(), type: 'peasant' }]; // everyone starts with one Peasant, already in the team
       this.team = [this.units[0].uid];
     }
+    for (const u of this.units) if (!this.seen.includes(u.type)) this.seen.push(u.type);
     if (!this.skins.some((s) => s.uid === this.equipped)) this.equipped = this.skins[0].uid;
     this.save();
   }
 
   save() {
-    set(KEY, JSON.stringify({ coins: this.coins, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, units: this.units, team: this.team }));
+    set(KEY, JSON.stringify({ coins: this.coins, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, units: this.units, team: this.team, seen: this.seen }));
     this.onChange?.();
   }
 
@@ -116,7 +120,7 @@ export class Inventory {
     this.accOn[a.slot] = this.accOn[a.slot] === id ? undefined : id; this.save();
   }
   // ---- team units ----
-  addUnit(type: string) { const u = { uid: newId(), type }; this.units.push(u); this.save(); return u; }
+  addUnit(type: string) { const u = { uid: newId(), type }; this.units.push(u); if (!this.seen.includes(type)) this.seen.push(type); this.save(); return u; }
   removeUnits(uids: string[]) { this.units = this.units.filter((u) => !uids.includes(u.uid)); this.team = this.team.filter((id) => !uids.includes(id)); this.save(); }
   inTeam(uid: string) { return this.team.includes(uid); }
   addToTeam(uid: string) { if (this.team.length >= TEAM_SIZE || this.inTeam(uid) || !this.units.some((u) => u.uid === uid)) return false; this.team.push(uid); this.save(); return true; }

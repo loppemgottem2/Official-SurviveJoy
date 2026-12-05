@@ -118,19 +118,23 @@ export const UNITS: UnitDef[] = [
 export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
 
 // ---------- crates ----------
-export interface Crate { id: 'yellow' | 'blue'; name: string; price: number; color: string; dark: string; }
+/** odds are the chances shown to players; rarities left out can't drop from that crate. */
+export interface Crate { id: 'yellow' | 'blue'; name: string; price: number; color: string; dark: string; odds: Partial<Record<Rarity, number>>; }
 export const CRATES: Crate[] = [
-  { id: 'yellow', name: 'Kingdom Crate', price: 300, color: '#ffc21c', dark: '#b57a00' },
-  { id: 'blue', name: 'Mystic Crate', price: 300, color: '#3a8dff', dark: '#1b3a8f' },
+  { id: 'blue', name: 'Common Crate', price: 150, color: '#3a8dff', dark: '#1b3a8f', odds: { common: 70, uncommon: 30 } },
+  { id: 'yellow', name: 'Rare Crate', price: 300, color: '#ffc21c', dark: '#b57a00', odds: { common: 70, uncommon: 30, rare: 8, legendary: 1 } },
 ];
-/** Chances as shown to players. */
-export const CRATE_ODDS: Record<Rarity, number> = { common: 70, uncommon: 30, rare: 8, legendary: 1 };
+
+/** Every unit that can come out of a crate, rarest last. */
+export function crateUnits(c: Crate): UnitDef[] {
+  return RARITIES.filter((r) => c.odds[r]).flatMap((r) => UNITS.filter((u) => u.rarity === r));
+}
 
 export function rollCrate(c: Crate): UnitDef {
-  const total = RARITIES.reduce((a, r) => a + CRATE_ODDS[r], 0);
+  const total = RARITIES.reduce((a, r) => a + (c.odds[r] ?? 0), 0);
   let x = Math.random() * total; let rar: Rarity = 'common';
-  for (const r of RARITIES) { x -= CRATE_ODDS[r]; if (x < 0) { rar = r; break; } }
-  const pool = UNITS.filter((u) => u.crate === c.id && u.rarity === rar);
+  for (const r of RARITIES) { x -= c.odds[r] ?? 0; if (x < 0) { rar = r; break; } }
+  const pool = UNITS.filter((u) => u.rarity === rar);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 

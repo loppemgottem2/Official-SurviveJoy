@@ -77,6 +77,7 @@ export class Hud {
 
   private toastTimer = 0;
   toast(msg: string) {
+    document.getElementById('ui')!.append(this.toastEl); // above any open window
     this.toastEl.textContent = msg;
     this.toastEl.classList.add('show');
     clearTimeout(this.toastTimer);

@@ -82,7 +82,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .joy-knob { position: absolute; left: 50%; top: 50%; width: 45%; height: 45%; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 3px 8px rgba(0,0,0,.3); }
 
 /* toast */
-.toast { position: absolute; left: 50%; top: calc(var(--u) * 5 + var(--safe-t)); transform: translate(-50%, -20px); opacity: 0; transition: all .3s cubic-bezier(.3,1.5,.6,1);
+.toast { position: fixed; z-index: 40; left: 50%; top: calc(var(--u) * 5 + var(--safe-t)); transform: translate(-50%, -20px); opacity: 0; transition: all .3s cubic-bezier(.3,1.5,.6,1);
   background: rgba(42,30,58,.85); padding: calc(var(--u) * .7) calc(var(--u) * 1.6); border-radius: 99px; font-weight: 800; font-size: calc(var(--u) * 1.1); pointer-events: none !important; white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
@@ -257,16 +257,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .cr-band::before, .cr-band::after { content: ""; position: absolute; top: 30%; width: 7%; aspect-ratio: 1; border-radius: 50%; background: #55556a; }
 .cr-band::before { left: 6%; } .cr-band::after { right: 6%; }
 .cr-band.t { top: 14%; } .cr-band.b { bottom: 14%; }
-.cr-lock { position: absolute; left: 50%; top: 50%; width: 30%; height: 28%; transform: translate(-50%, -30%); border-radius: 18%; background: linear-gradient(#ffe680, #e0a800 55%, #a87400); border: 2px solid #6a4a00; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
-.cr-lock::before { content: ""; position: absolute; left: 18%; right: 18%; bottom: 92%; height: 75%; border: 5px solid #b8b8c8; border-bottom: 0; border-radius: 99px 99px 0 0; box-sizing: border-box; }
-.cr-lock b { position: absolute; left: 50%; top: 22%; width: 26%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #2a1a00; }
-.cr-lock b::after { content: ""; position: absolute; left: 30%; top: 70%; width: 40%; height: 150%; background: #2a1a00; clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
 .crate-ico { width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
-.crate-ico .crate { width: 76%; }
+.crate-ico .crate3d { width: 92%; }
 .sd-crate { position: absolute; inset: 0; display: none; place-items: center; }
 .sd-view.crate-mode canvas { visibility: hidden; }
 .sd-view.crate-mode .sd-crate { display: grid; }
-.sd-crate .crate { width: 58%; animation: bob 2s ease-in-out infinite; }
+.sd-crate .crate3d { width: 62%; }
+.sd-crate .cube { animation: turn 7s linear infinite; }
+@keyframes turn { from { transform: rotateX(-20deg) rotateY(0deg); } to { transform: rotateX(-20deg) rotateY(360deg); } }
 @keyframes bob { 50% { transform: translateY(-6%) rotate(-2deg); } }
 /* combiner */
 .combiner { flex: none; display: flex; gap: calc(var(--u) * .8); align-items: center; background: #f4efff; border-radius: calc(var(--u) * .9); padding: calc(var(--u) * .5); }
@@ -296,7 +294,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @keyframes fadein { from { opacity: 0 } }
 .crate-open.bye { opacity: 0; transition: opacity .25s; }
 .co-crate { width: min(40vmin, 220px); display: grid; place-items: center; grid-area: 1 / 1; animation: rattle .18s infinite; font-size: 2.4em; }
-.co-crate .crate { width: 100%; }
+.co-crate .crate3d { width: 100%; }
 @keyframes rattle { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-7deg) scale(1.03) } 75% { transform: rotate(7deg) scale(.98) } }
 .crate-open.reveal .co-crate { animation: burst .35s forwards; }
 @keyframes burst { to { transform: scale(1.8); opacity: 0 } }
@@ -328,3 +326,45 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .team-bar .cb-slot { width: calc(var(--u) * 4.6); }
 .cb-text small { font-weight: 700; color: #7a6a99; }
 @media (orientation: portrait) { .team-bar .cb-slot { width: calc(var(--u) * 3.6); } }
+
+/* 3D crate: a CSS cube */
+.crate3d { position: relative; aspect-ratio: 1; container-type: inline-size; perspective: 900px; }
+.crate3d .cube { position: absolute; left: 20%; top: 20%; width: 60%; height: 60%; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-32deg); }
+.cube .crate { position: absolute; inset: 0; width: auto; border-radius: 3%; box-shadow: inset 0 0 0 4px var(--cd); backface-visibility: hidden; }
+.cube .cr-band { left: 0; right: 0; border-radius: 0; }
+.cube .f-front { transform: translateZ(30cqw); transform-style: preserve-3d; }
+.cube .f-back { transform: rotateY(180deg) translateZ(30cqw); filter: brightness(.75); }
+.cube .f-right { transform: rotateY(90deg) translateZ(30cqw); filter: brightness(.8); }
+.cube .f-left { transform: rotateY(-90deg) translateZ(30cqw); filter: brightness(.8); }
+.cube .f-top { transform: rotateX(90deg) translateZ(30cqw); filter: brightness(1.12); }
+.cube .f-bottom { transform: rotateX(-90deg) translateZ(30cqw); filter: brightness(.6); }
+.crate3d::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 4%; height: 9%; border-radius: 50%; background: rgba(0,0,0,.18); filter: blur(3px); z-index: -1; }
+
+/* 3D padlock on the crate's front: a small gold box with a keyhole and a thick silver shackle */
+.lock3d { position: absolute; left: 21cqw; top: 25cqw; width: 18cqw; height: 15cqw; transform-style: preserve-3d; transform: translateZ(4cqw); }
+.lk { position: absolute; background: linear-gradient(#ffe680, #e0a800 55%, #b07c00); border: 1px solid #7a5200; box-sizing: border-box; }
+.lk-front, .lk-back { inset: 0; border-radius: 2cqw; }
+.lk-front { transform: translateZ(3.5cqw); }
+.lk-back { transform: rotateY(180deg) translateZ(3.5cqw); filter: brightness(.7); }
+.lk-l, .lk-r { top: 0; height: 15cqw; left: 5.5cqw; width: 7cqw; filter: brightness(.78); }
+.lk-l { transform: rotateY(-90deg) translateZ(9cqw); } .lk-r { transform: rotateY(90deg) translateZ(9cqw); }
+.lk-t, .lk-b { left: 0; width: 18cqw; top: 4cqw; height: 7cqw; }
+.lk-t { transform: rotateX(90deg) translateZ(7.5cqw); background: #ffe680; } .lk-b { transform: rotateX(-90deg) translateZ(7.5cqw); filter: brightness(.55); }
+.lk-front b { position: absolute; left: 50%; top: 22%; width: 4.4cqw; height: 4.4cqw; transform: translateX(-50%); border-radius: 50%; background: #2a1a00; box-shadow: inset 0 1px 1px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.5); }
+.lk-front b::after { content: ""; position: absolute; left: 30%; top: 70%; width: 40%; height: 150%; background: #2a1a00; clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
+.shk { position: absolute; left: 3.5cqw; width: 11cqw; top: -8.5cqw; height: 10cqw; border: 2.2cqw solid #c4c4d2; border-bottom: 0; border-radius: 99px 99px 0 0; box-sizing: border-box; }
+.shk:nth-child(7) { transform: translateZ(-1.2cqw); border-color: #8a8aa0; }
+.shk:nth-child(8) { transform: translateZ(-.6cqw); border-color: #a4a4b8; }
+.shk:nth-child(9) { transform: translateZ(0); }
+.shk:nth-child(10) { transform: translateZ(.6cqw); border-color: #d6d6e2; }
+.shk:nth-child(11) { transform: translateZ(1.2cqw); border-color: #e8e8f2; }
+/* units a crate can give */
+.roster { flex: none; background: #f4efff; border-radius: calc(var(--u) * .9); padding: calc(var(--u) * .4) calc(var(--u) * .6) calc(var(--u) * .5); }
+.ro-head { font-weight: 900; color: #4a3a6a; font-size: calc(var(--u) * .95); margin-bottom: 4px; display: flex; justify-content: space-between; }
+.ro-head span { color: #7a6a99; font-weight: 800; }
+.ro-row { display: flex; gap: calc(var(--u) * .35); overflow-x: auto; touch-action: pan-x; padding-bottom: 2px; }
+.ro-u { flex: none; width: calc(var(--u) * 4.4); display: flex; flex-direction: column; align-items: center; background: #fff; border: 3px solid var(--rar); border-radius: calc(var(--u) * .6); padding: 2px 2px 3px; }
+.ro-u img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.ro-u span { font-size: calc(var(--u) * .62); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ro-u.locked i { width: 100%; aspect-ratio: 1; border-radius: calc(var(--u) * .4); background: #000; color: #fff; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: calc(var(--u) * 2); }
+.ro-u.locked { background: #000; border-color: #000; } .ro-u.locked span { color: #fff; }

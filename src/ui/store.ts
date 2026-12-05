@@ -1,6 +1,6 @@
 import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
 import { Inventory, TEAM_SIZE, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
-import { CRATES, CRATE_ODDS, Crate, UnitDef, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
+import { CRATES, Crate, crateUnits, UnitDef, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
 import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
 import type { Listing } from '../net';
@@ -29,7 +29,10 @@ const rarTag = (r: Rarity) => `<span class="rar" style="--rar:${RARITY_COLOR[r]}
 const stats = (u: UnitDef) => `<span class="stat hp">${ICONS.heart}${u.hp}</span><span class="stat atk">${ICONS.sword}${u.atk}</span>`;
 const unitImg = (u: UnitDef) => thumbs.skin(encodeSkin(u.make()), u.acc);
 /** A wooden crate with colored panels, metal bands and a padlock with a keyhole. */
-export const crateHtml = (c: Crate) => `<div class="crate" style="--cc:${c.color};--cd:${c.dark}"><i class="cr-band t"></i><i class="cr-band b"></i><i class="cr-lock"><b></b></i></div>`;
+const bands = '<i class="cr-band t"></i><i class="cr-band b"></i>';
+export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.color};--cd:${c.dark}"><div class="cube">
+  <i class="crate f-front">${bands}<i class="lock3d"><i class="lk lk-front"><b></b></i><i class="lk lk-back"></i><i class="lk lk-l"></i><i class="lk lk-r"></i><i class="lk lk-t"></i><i class="lk lk-b"></i>${'<i class="shk"></i>'.repeat(5)}</i></i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
+  <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
 interface Card { key: string; img?: string; html?: string; name: string; badge: string; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; }
 
@@ -275,12 +278,16 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
   const crates = () => s.fill(CRATES.map((c) => ({
     key: c.id, html: `<div class="crate-ico">${crateHtml(c)}</div>`, name: c.name, badge: coin(c.price), select: () => {
       s.showCrate(c);
-      const odds = (Object.keys(CRATE_ODDS) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${CRATE_ODDS[r]}% Chance</li>`).join('');
+      const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('');
       const row = s.detailHtml(c.name, undefined, `${coin(c.price)} · one random team unit`, `<ul class="odds">${odds}</ul>`);
+      const all = crateUnits(c), known = all.filter((u) => inv.seen.includes(u.id)).length;
+      s.extra.innerHTML = `<div class="roster"><div class="ro-head">Units in this crate <span>${known}/${all.length} found</span></div><div class="ro-row">${all.map((u) => inv.seen.includes(u.id)
+        ? `<div class="ro-u" style="--rar:${RARITY_COLOR[u.rarity]}" title="${esc(u.name)}"><img alt="" src="${unitImg(u)}"><span>${esc(u.name)}</span></div>`
+        : `<div class="ro-u locked" style="--rar:${RARITY_COLOR[u.rarity]}" title="???"><i>?</i><span>???</span></div>`).join('')}</div></div>`;
       s.action(row, `Open ${coin(c.price)}`, 'go', () => {
         if (!inv.spend(c.price)) { ctx.audio.play('error'); return; }
         const u = rollCrate(c); inv.addUnit(u.id);
-        reveal(ctx, u, c, 'New team unit! Find it in Bag → Team.', () => crates());
+        reveal(ctx, u, c, 'New team unit! Find it in Bag → Team.', () => { s.setSel(c.id); crates(); });
       }, inv.coins < c.price, inv.coins < c.price ? 'Not enough coins' : '');
     },
   })), '');
