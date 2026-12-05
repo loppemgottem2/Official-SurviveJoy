@@ -1,4 +1,4 @@
-// Touch + mouse + keyboard input: floating joystick (left side), drag to look,
+// Touch + mouse + keyboard input: fixed joystick (bottom left), drag to look,
 // pinch / wheel to zoom, quick tap anywhere to walk to that point.
 export class Input {
   move = { x: 0, y: 0 };          // joystick, -1..1 (y = forward)
@@ -11,7 +11,6 @@ export class Input {
   private joyId: number | null = null;
   private joyOrigin = { x: 0, y: 0 };
   private looks = new Map<number, { x: number; y: number; sx: number; sy: number; t: number }>();
-  private joyStart = { x: 0, y: 0, t: 0 };
   private pinchDist = 0;
   private joyBase: HTMLElement; private joyKnob: HTMLElement;
 
@@ -36,19 +35,21 @@ export class Input {
     window.addEventListener('blur', () => this.keys.clear());
   }
 
-  private showJoy(v: boolean, x = 0, y = 0) {
-    this.joyBase.style.opacity = v ? '1' : '0';
-    if (v) { this.joyBase.style.left = x + 'px'; this.joyBase.style.top = y + 'px'; }
+  /** The joystick always sits in the same spot (bottom left); only the knob moves. */
+  private showJoy(active: boolean) {
+    this.joyBase.classList.toggle('active', active);
     this.joyKnob.style.transform = 'translate(-50%,-50%)';
   }
 
   private down = (e: PointerEvent) => {
-    const leftZone = e.clientX < window.innerWidth * 0.38 && e.pointerType !== 'mouse';
-    if (leftZone && this.joyId === null) {
+    const r = this.joyBase.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const onStick = Math.hypot(e.clientX - cx, e.clientY - cy) < r.width * 0.8;
+    if (onStick && this.joyId === null) {
       this.joyId = e.pointerId;
-      this.joyOrigin = { x: e.clientX, y: e.clientY };
-      this.joyStart = { x: e.clientX, y: e.clientY, t: performance.now() };
-      this.showJoy(true, e.clientX, e.clientY);
+      this.joyOrigin = { x: cx, y: cy };
+      this.showJoy(true);
+      this.moveH(e);
     } else {
       this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
       if (this.looks.size === 2) this.pinchDist = this.pinchSpan();
@@ -62,7 +63,7 @@ export class Input {
 
   private moveH = (e: PointerEvent) => {
     if (e.pointerId === this.joyId) {
-      const R = 55;
+      const R = this.joyBase.clientWidth * 0.42;
       let dx = e.clientX - this.joyOrigin.x, dy = e.clientY - this.joyOrigin.y;
       const d = Math.hypot(dx, dy);
       if (d > R) { dx *= R / d; dy *= R / d; }
@@ -88,7 +89,6 @@ export class Input {
     const now = performance.now();
     if (e.pointerId === this.joyId) {
       this.joyId = null; this.move.x = this.move.y = 0; this.showJoy(false);
-      if (now - this.joyStart.t < 250 && Math.hypot(e.clientX - this.joyStart.x, e.clientY - this.joyStart.y) < 10) this.onTap?.(e.clientX, e.clientY);
       return;
     }
     const l = this.looks.get(e.pointerId);
