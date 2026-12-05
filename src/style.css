@@ -512,8 +512,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 #dim { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; background: #000; opacity: 0; display: none; }
 .dimmed #dim { display: block; opacity: calc(1 - var(--bright)); }
 /* warm light: multiplying by orange cuts blue light and warms every colour */
-#warm { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; background: #ff9440; mix-blend-mode: multiply; opacity: 0; display: none; }
-.warmed #warm { display: block; opacity: calc(var(--warm) * .85); }
+#warm { position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; background: #ffb000; mix-blend-mode: multiply; opacity: 0; display: none; }
+.warmed #warm { display: block; opacity: var(--warm); }
 .field.bright, .field.warmth { display: flex; align-items: center; gap: 10px; }
 .field.bright input, .field.warmth input { flex: 1; accent-color: #7b4dff; }
 .field.bright b, .field.warmth b { min-width: 3.2em; text-align: right; }
