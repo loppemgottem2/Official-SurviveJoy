@@ -14,6 +14,7 @@ import { Audio } from './audio';
 import { Net, PlayerInfo, Snap, Listing, ServerInfo } from './net';
 import { Hud, modal, el, $ } from './ui/hud';
 import { openSkinEditor } from './ui/skinEditor';
+import { exportSave, readSave, applySave } from './backup';
 import { ChatBox } from './ui/chat';
 import { openBag, openShop, Seller, StoreCtx } from './ui/store';
 import { Inventory } from './inventory';
@@ -262,7 +263,34 @@ function openSettings() {
     <div class="toggles"><label><input type="checkbox" class="f-music" id="f-music"> Music</label><label><input type="checkbox" class="f-sfx" id="f-sfx"> Sound FX</label><label><input type="checkbox" class="f-shadow" id="f-shadow"> Shadows</label></div>
     <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
     <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
+    <div class="srv-card save-card"><div class="srv-head"><b>Save data</b></div>
+      <p class="muted">Save makes a backup file and code of everything: coins, gems, level, skins, items, units, team, map progress and name. If your data is ever cleared, Load save brings it all back.</p>
+      <div class="row"><button class="hb pill-btn f-save">Save</button><button class="hb pill-btn ghost f-load">Load save</button></div>
+      <div class="save-load" hidden><textarea class="f-savecode" rows="3" placeholder="Paste your save code here"></textarea>
+        <div class="row"><button class="hb pill-btn f-restore">Restore</button><button class="hb pill-btn ghost f-file">Choose save file</button><input type="file" class="f-filein" accept=".txt,text/plain" hidden></div></div></div>
     <p class="muted">Controls: left thumb = joystick · swipe right side = look · pinch = zoom · Play = walk to the portal.</p>`;
+  // save backups
+  $('.f-save', b).onclick = async () => {
+    const code = exportSave();
+    try { // a file to keep...
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
+      a.download = `SurviveJoy-save-${new Date().toISOString().slice(0, 10)}.txt`; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch { /* downloads not allowed */ }
+    let copied = false; try { await navigator.clipboard.writeText(code); copied = true; } catch { /* clipboard not allowed */ }
+    audio.play('coin'); hud.toast(copied ? 'Saved! Backup file downloaded and save code copied' : 'Saved! Backup file downloaded');
+  };
+  const loadBox = $('.save-load', b), codeIn = $<HTMLTextAreaElement>('.f-savecode', b), fileIn = $<HTMLInputElement>('.f-filein', b);
+  $('.f-load', b).onclick = () => { loadBox.hidden = !loadBox.hidden; audio.play('click'); };
+  const restore = (text: string) => {
+    const sv = readSave(text);
+    if (!sv) { audio.play('error'); hud.toast('That isn’t a SurviveJoy save'); return; }
+    if (!confirm(`Load the save from ${new Date(sv.at).toLocaleString()}? It replaces your current progress.`)) return;
+    applySave(sv); location.reload();
+  };
+  $('.f-restore', b).onclick = () => restore(codeIn.value);
+  $('.f-file', b).onclick = () => fileIn.click();
+  fileIn.onchange = async () => { const f = fileIn.files?.[0]; if (f) restore(await f.text()); fileIn.value = ''; };
   const fn = $<HTMLInputElement>('.f-name', b);
   fn.value = myName;
   fn.onchange = () => {
