@@ -498,7 +498,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .rpg-tag.foe .rpg-hp i { background: #ff5a6a; }
 .rpg-tag.ready .rpg-hp { outline: 2px solid #ffd84a; }
 .rpg-tag.picked .rpg-hp { outline: 2px solid #fff; }
-.rpg-tag.used { opacity: .6; }
+.rpg-tag.used .rpg-hp { opacity: .6; } /* only the bar fades, so the weaken symbol stays clear */
 .rpg-tag.dead { opacity: 0; pointer-events: none; transition: opacity .6s .6s; }
 .rpg-tags .rpg-dmg { position: absolute; top: 0; left: 0; transform: translate(-50%, -50%); font-family: inherit; font-size: clamp(34px, 12vmin, 72px); color: #ff2a3a; line-height: 1; z-index: 999;
   text-shadow: 3px 0 0 #3a0008, -3px 0 0 #3a0008, 0 3px 0 #3a0008, 0 -3px 0 #3a0008, 3px 3px 0 #3a0008, -3px 3px 0 #3a0008, 3px -3px 0 #3a0008, -3px -3px 0 #3a0008, 0 6px 0 rgba(0,0,0,.35);
