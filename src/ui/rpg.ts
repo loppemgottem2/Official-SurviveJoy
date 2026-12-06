@@ -20,7 +20,6 @@ function saveWon(won: number[]) { try { localStorage.setItem(KEY, JSON.stringify
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
 let stopBattle: (() => void) | null = null;
-let autoOn = false, speedX2 = false; // battle Auto and 2x stay on for the next battle
 
 export function openRpg(ctx: RpgCtx) {
   if (open) return;
@@ -178,8 +177,8 @@ export function openRpg(ctx: RpgCtx) {
     let autoTimer = 0;
     stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stopBattle = null; };
     // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
-    // 2x: everything (attacks, waits, enemy turns) happens twice as fast. Both are remembered.
-    let auto = autoOn, speed = speedX2 ? 2 : 1; stage.speed = speed;
+    // 2x: everything (attacks, waits, enemy turns) happens twice as fast. Both start off in every battle.
+    let auto = false, speed = 1; stage.speed = speed;
     const wait = (fn: () => void, ms: number) => setTimeout(fn, ms / speed);
     const ctl = el('div', 'rpg-ctl');
     const autoBtn = el('button', 'hb rpg-auto'), fastBtn = el('button', 'hb rpg-fast', '2x');
@@ -187,8 +186,8 @@ export function openRpg(ctx: RpgCtx) {
       autoBtn.innerHTML = (auto ? ICONS.pause : ICONS.auto) + `<span>${auto ? 'Pause' : 'Auto'}</span>`;
       autoBtn.classList.toggle('on', auto); fastBtn.classList.toggle('on', speed === 2);
     };
-    autoBtn.onclick = () => { auto = autoOn = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
-    fastBtn.onclick = () => { speed = speed === 2 ? 1 : 2; speedX2 = speed === 2; stage.speed = speed; ctx.audio.play('click'); showCtl(); };
+    autoBtn.onclick = () => { auto = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
+    fastBtn.onclick = () => { speed = speed === 2 ? 1 : 2; stage.speed = speed; ctx.audio.play('click'); showCtl(); };
     ctl.append(autoBtn, fastBtn); page.append(ctl); showCtl();
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;
