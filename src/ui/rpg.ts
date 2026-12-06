@@ -282,19 +282,20 @@ export function openRpg(ctx: RpgCtx) {
     // rally doesn't stack: +10% while at least one rallying unit on that side is still alive
     const rallyBonus = (side: Fighter['side']) => [...mine, ...foes].some((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('rally')) ? 0.1 : 0;
     const chance = (pct: number) => Math.random() * 100 < pct;
-    function roll(a: Fighter, t: Fighter) {
+    function roll(a: Fighter, t: Fighter, scale = 1) {
       // piercing (weapons and arrows) cuts through armor, unless the target is Blessed
       const pierceOn = a.u.abilities.includes('piercing');
       const pierce = pierceOn && !t.u.abilities.includes('blessed');
       const resist = pierceOn && !pierce;
       if (chance(a.u.miss)) return { kind: 'miss' as HitKind, dmg: 0, armor: 0, blocked: 0, pierced: false, soft: false, resist: false };
-      let d = a.atk * (1 + rallyBonus(a.side)) - a.weak;               // rally boost, weaken penalty
+      let d = (a.atk * (1 + rallyBonus(a.side)) - a.weak) * scale;     // rally boost, weaken penalty (splash: half)
+      const arm = Math.max(0, t.u.armor - (t.weak > 0 ? 5 : 0));     // weakened: 5% less armor
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
-      const soft = pierce && t.u.armor <= 15;
+      const soft = pierce && arm <= 15;
       if (soft) d *= 1.5;                                               // piercing vs light armor: +50%
       const crit = chance(a.u.crit);
       if (crit) d *= 1.35 + Math.random() * 0.65;                       // critical: 35-100% more
-      const armor = d * t.u.armor * (pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing)
+      const armor = d * arm * (pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing)
       const block = chance(t.u.block); let blocked = 0;
       if (block) { blocked = d / 2; d -= blocked; }                     // block: half doesn't hurt
       const kind: HitKind = crit ? 'crit' : block ? 'block' : 'hit';
@@ -324,45 +325,63 @@ export function openRpg(ctx: RpgCtx) {
       acting = [a, t]; paint();
       const then = () => { acting = null; done(); };
       const r = roll(a, t);
+      const near = a.u.abilities.includes('splash') ? around(t) : []; // picked before the hit lands
       stage.attack(a.u3!, t.u3!, a.u.style, r.kind, () => {
-        if (r.kind === 'miss') { sfx('miss'); pop(t, 'MISS', 'miss'); paint(); return; }
-        const before = t.hp;
-        t.hp = Math.max(0, t.hp - r.dmg);
-        const dealt = before - t.hp;
-        let row = 1;
-        if (r.kind === 'crit') {
-          sfx('crit');
-          pop(t, `<span class="crit-word">CRITICAL!</span>`, 'crit-label', -2.6);
-          pop(t, `-${r.dmg}`, 'dmg big');
-        } else pop(t, `-${r.dmg}`, 'dmg');
-        if (r.blocked) { sfx('block', 60); pop(t, `${ICONS.blocking}BLOCK ${r.blocked}`, 'block', row++, 80); }
-        if (r.armor) { if (!r.blocked) sfx('armor', 60); pop(t, `${ICONS.armor}ARMOR ${r.armor}`, 'armor', row++, 140); }
-        const blessed = t.u.abilities.includes('blessed');
-        let shielded = false;
-        if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0 && blessed) shielded = true;
-        else if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0) {
-          const heal = Math.min(a.max - a.hp, Math.max(1, Math.round(dealt * 0.5)));
-          if (heal > 0) {
-            a.hp += heal; stage.healFx(a.u3!); sfx('heal', 150);
-            pop(a, `+${heal}`, 'heal', 0, 150);
-          }
-        }
-        if (a.u.abilities.includes('weaken') && t.hp > 0 && blessed) shielded = true;
-        else if (a.u.abilities.includes('weaken') && t.hp > 0) {
-          const w = Math.max(1, Math.round(a.atk * 0.5));
-          t.weak = Math.max(t.weak, w);                 // weakened again: refreshed, not stacked
-          stage.weakenFx(t.u3!); sfx('weaken', 200);
-          pop(t, `${ICONS.weaken}WEAKENED -${w}`, 'weak', row++, 220);
-        }
-        if (r.resist) shielded = true;
-        if (r.pierced) { sfx('pierce', 40); pop(t, `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
-        if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
-        if (t.hp <= 0) {
-          stage.die(t.u3!); sfx('ko', 120);
-          if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300); // only when the last rallier falls
+        land(a, t, r, false);
+        for (const n of near) {                         // splash: half damage, its own rolls, no weaken
+          if (n.hp <= 0) continue;
+          const rn = roll(a, n, 0.5);
+          stage.splashHit(a.u3!, n.u3!, a.u.style, rn.kind);
+          if (rn.kind !== 'miss') pop(n, 'SPLASH', 'splash', -1.4, 0);
+          land(a, n, rn, true);
         }
         paint();
       }, then);
+    }
+
+    /** Enemies standing right next to t (front-row neighbours and the one just behind or in front). */
+    function around(t: Fighter) {
+      return [...mine, ...foes].filter((f) => f !== t && f.side === t.side && f.hp > 0 && f.u3!.home.distanceTo(t.u3!.home) < 3.7);
+    }
+
+    /** One hit landing on t: damage, popups and the attacker's abilities. */
+    function land(a: Fighter, t: Fighter, r: ReturnType<typeof roll>, splash: boolean) {
+      if (r.kind === 'miss') { sfx('miss'); pop(t, 'MISS', 'miss'); return; }
+      const before = t.hp;
+      t.hp = Math.max(0, t.hp - r.dmg);
+      const dealt = before - t.hp;
+      let row = 1;
+      if (r.kind === 'crit') {
+        sfx('crit');
+        pop(t, `<span class="crit-word">CRITICAL!</span>`, 'crit-label', -2.6);
+        pop(t, `-${r.dmg}`, 'dmg big');
+      } else pop(t, `-${r.dmg}`, 'dmg');
+      if (r.blocked) { sfx('block', 60); pop(t, `${ICONS.blocking}BLOCK ${r.blocked}`, 'block', row++, 80); }
+      if (r.armor) { if (!r.blocked) sfx('armor', 60); pop(t, `${ICONS.armor}ARMOR ${r.armor}`, 'armor', row++, 140); }
+      const blessed = t.u.abilities.includes('blessed');
+      let shielded = false;
+      if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0 && blessed) shielded = true;
+      else if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0) {
+        const heal = Math.min(a.max - a.hp, Math.max(1, Math.round(dealt * 0.5)));
+        if (heal > 0) {
+          a.hp += heal; stage.healFx(a.u3!); sfx('heal', 150);
+          pop(a, `+${heal}`, 'heal', 0, 150);
+        }
+      }
+      if (a.u.abilities.includes('weaken') && t.hp > 0 && blessed && !splash) shielded = true;
+      else if (a.u.abilities.includes('weaken') && t.hp > 0 && !splash) {
+        const w = Math.max(1, Math.round(a.atk * 0.5));
+        t.weak = Math.max(t.weak, w);                 // weakened again: refreshed, not stacked
+        stage.weakenFx(t.u3!); sfx('weaken', 200);
+        pop(t, `${ICONS.weaken}WEAKENED -${w} · ARMOR -5%`, 'weak', row++, 220);
+      }
+      if (r.resist) shielded = true;
+      if (r.pierced) { sfx('pierce', 40); pop(t, `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
+      if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
+      if (t.hp <= 0) {
+        stage.die(t.u3!); sfx('ko', 120);
+        if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300); // only when the last rallier falls
+      }
     }
 
     // ralliers cheer at the start of the battle

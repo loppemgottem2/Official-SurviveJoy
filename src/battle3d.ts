@@ -397,6 +397,13 @@ export class BattleStage {
     }
   }
 
+  /** Splash: a unit next to the main target is caught in the blast (its own hit, miss or block). */
+  splashHit(a: Unit3D, t: Unit3D, style: AttackStyle, hit: HitKind) {
+    const dir = new THREE.Vector3().subVectors(t.home, a.home).setY(0).normalize();
+    this.impactFx(t, style, hit, dir);
+    if (hit === 'miss') this.dodge(t, dir); else this.recoil(t, dir, hit === 'crit' ? 1.6 : hit === 'block' ? 0.5 : 1);
+  }
+
   /** Lifesteal: green sparkles rise around a unit. */
   healFx(u: Unit3D) {
     const at = u.home.clone().setY(u.home.y + 0.6);
