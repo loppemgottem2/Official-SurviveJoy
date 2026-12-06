@@ -165,19 +165,19 @@ const WEAPONS: Accessory[] = [
   { id: 'w_sword', name: 'Knight Sword', slot: 'handR', price: 0, unitOnly: true, build() {
     const g = held(-0.8);
     bx(g, 0.09, 0.09, 0.36, 0, 0, 0, '#5a3a22'); bx(g, 0.13, 0.13, 0.09, 0, 0, -0.22, STEELD);
-    bx(g, 0.4, 0.09, 0.09, 0, 0, 0.23, STEELD);
-    bx(g, 0.13, 0.05, 0.8, 0, 0, 0.67, STEEL); bx(g, 0.04, 0.06, 0.8, 0, 0, 0.67, '#f4f6fa'); bx(g, 0.07, 0.05, 0.09, 0, 0, 1.11, STEEL);
+    bx(g, 0.09, 0.4, 0.09, 0, 0, 0.23, STEELD);
+    bx(g, 0.05, 0.13, 0.8, 0, 0, 0.67, STEEL); bx(g, 0.06, 0.04, 0.8, 0, 0, 0.67, '#f4f6fa'); bx(g, 0.05, 0.07, 0.09, 0, 0, 1.11, STEEL);
     return g; } },
   { id: 'w_royal', name: 'Royal Sword', slot: 'handR', price: 0, unitOnly: true, build() {
     const g = held(-0.8);
     bx(g, 0.09, 0.09, 0.36, 0, 0, 0, '#7a1020'); bx(g, 0.14, 0.14, 0.1, 0, 0, -0.23, GOLD);
-    bx(g, 0.48, 0.1, 0.1, 0, 0, 0.24, GOLD); bx(g, 0.09, 0.12, 0.09, 0, 0, 0.24, '#e0245e', 0.5);
-    bx(g, 0.15, 0.05, 0.86, 0, 0, 0.72, STEEL); bx(g, 0.04, 0.06, 0.86, 0, 0, 0.72, GOLD); bx(g, 0.08, 0.05, 0.1, 0, 0, 1.19, STEEL);
+    bx(g, 0.1, 0.48, 0.1, 0, 0, 0.24, GOLD); bx(g, 0.12, 0.09, 0.09, 0, 0, 0.24, '#e0245e', 0.5);
+    bx(g, 0.05, 0.15, 0.86, 0, 0, 0.72, STEEL); bx(g, 0.06, 0.04, 0.86, 0, 0, 0.72, GOLD); bx(g, 0.05, 0.08, 0.1, 0, 0, 1.19, STEEL);
     return g; } },
   { id: 'w_dagger', name: 'Goblin Dagger', slot: 'handR', price: 0, unitOnly: true, build() {
     const g = held(-0.6);
-    bx(g, 0.08, 0.08, 0.34, 0, 0, 0, '#3e5a22'); bx(g, 0.26, 0.08, 0.07, 0, 0, 0.21, '#6b6b5a');
-    bx(g, 0.11, 0.04, 0.42, 0, 0, 0.45, '#c4c4b0'); bx(g, 0.05, 0.04, 0.1, 0, 0, 0.7, '#c4c4b0');
+    bx(g, 0.08, 0.08, 0.34, 0, 0, 0, '#3e5a22'); bx(g, 0.08, 0.26, 0.07, 0, 0, 0.21, '#6b6b5a');
+    bx(g, 0.04, 0.11, 0.42, 0, 0, 0.45, '#c4c4b0'); bx(g, 0.04, 0.05, 0.1, 0, 0, 0.7, '#c4c4b0');
     return g; } },
   { id: 'w_spear', name: 'Guard Spear', slot: 'handR', price: 0, unitOnly: true, build() {
     const g = held(-1.25);
