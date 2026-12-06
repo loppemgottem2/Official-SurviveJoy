@@ -13,14 +13,19 @@
   <!-- Built into the page so that even if the game's files fail to load, it's a dark screen, never a white one -->
   <style>html, body { background: #000; color: #fff; margin: 0; } #loader { background: #000; color: #fff; text-align: center; font-family: "Tiny5", system-ui, sans-serif; } #loader .blocks, #loader .credit { opacity: .6; }</style>
   <script>
-    // Self-heal after an update: a cached copy of this page can point at game files that
-    // were just replaced. If one fails to load, reload once with a fresh copy of the page.
+    // Self-heal after an update: a cached (or half-published) copy of this page can point at game
+    // files that aren't there. If one fails to load, show "Updating…" and reload with a fresh
+    // copy every few seconds until the game loads (or give up after about a minute).
     addEventListener('error', function (e) {
       var t = e.target; if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
-      var u = String(t.src || t.href || ''); if (u.indexOf('/assets/') < 0) return;
-      try { if (Date.now() - Number(sessionStorage.getItem('sj.reload') || 0) < 15000) return; sessionStorage.setItem('sj.reload', String(Date.now())); } catch (_) {}
-      location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+      var u = String(t.src || t.href || ''); if (u.indexOf('/assets/') < 0 && u.indexOf('/src/') < 0) return;
+      var n = 0; try { n = Number(sessionStorage.getItem('sj.retry') || 0); sessionStorage.setItem('sj.retry', String(n + 1)); } catch (_) {}
+      var tap = document.querySelector('#loader .tap');
+      if (n >= 15) { if (tap) tap.textContent = 'Could not load. Check your internet and reopen the game'; return; }
+      if (tap) tap.textContent = 'Updating…';
+      setTimeout(function () { location.replace(location.pathname + '?v=' + Date.now() + location.hash); }, n ? 4000 : 300);
     }, true);
+    addEventListener('load', function () { setTimeout(function () { try { if (document.querySelector('script[src*="/assets/"]')) sessionStorage.removeItem('sj.retry'); } catch (_) {} }, 3000); });
     // Apply the saved brightness before anything shows, so the loading screen is dimmed too.
     try { if (localStorage.getItem('sj.screenReset') !== '2') { localStorage.removeItem('sj.bright'); localStorage.removeItem('sj.blue'); } } catch (_) {}
     try { var br = localStorage.getItem('sj.bright'), b = br === null ? 0.8 : Number(br); if (b >= 0.3 && b < 0.999) { document.documentElement.style.setProperty('--bright', String(b)); document.documentElement.classList.add('dimmed'); } } catch (_) {}
