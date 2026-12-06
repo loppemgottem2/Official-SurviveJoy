@@ -57,8 +57,7 @@ export function openRpg(ctx: RpgCtx) {
       b.dataset.id = String(id);
       world.append(b);
     }
-    const hint = el('div', 'rpg-hint', 'Swipe to look around · Pinch to zoom · Tap a blue level to fight');
-    page.append(world, hint);
+    page.append(world);
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
     // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
