@@ -16,8 +16,12 @@ function bx(g: THREE.Group, w: number, h: number, d: number, x: number, y: numbe
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, e)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m;
 }
 // Glasses arms: run from the frame back along both sides of the head and hook down behind the ears.
+// They sit flat against the head (its sides are at x = ±0.44) and join the frame at the corners.
 function glassArms(g: THREE.Group, c: string, y: number) {
-  for (const sd of [-1, 1]) { bx(g, 0.03, 0.05, 0.42, sd * 0.455, y, 0.24, c); bx(g, 0.03, 0.1, 0.05, sd * 0.455, y - 0.06, 0.04, c); }
+  for (const sd of [-1, 1]) {
+    bx(g, 0.03, 0.05, 0.47, sd * 0.455, y, 0.235, c);        // arm, front corner to behind the ear
+    bx(g, 0.03, 0.12, 0.04, sd * 0.455, y - 0.06, 0.02, c);  // hooks down behind the ear
+  }
 }
 // Head group origin sits at the neck; the head cube spans y 0..0.86, x/z -0.43..0.43.
 // Back items attach to the body group (torso spans y 0..0.78, back face at z -0.22).
@@ -55,14 +59,13 @@ export const ACCESSORIES: Accessory[] = [
     bx(g, 0.14, 0.12, 0.04, 0, 0.94, 0.46, '#d9304a', 0.4); return g; } },
   { id: 'sunglasses', name: 'Cool Shades', slot: 'face', price: 140, build() {
     const g = new THREE.Group(), f = '#111118';
-    bx(g, 0.84, 0.06, 0.04, 0, 0.47, 0.46, f); // top of the frame
+    bx(g, 0.94, 0.06, 0.03, 0, 0.47, 0.455, f); // top of the frame, right across to the arms
     for (const sd of [-1, 1]) {
-      bx(g, 0.32, 0.2, 0.03, sd * 0.21, 0.37, 0.465, '#1d1d2a');            // dark lens
-      bx(g, 0.32, 0.03, 0.04, sd * 0.21, 0.26, 0.46, f);                    // bottom rim
-      bx(g, 0.06, 0.06, 0.035, sd * 0.29, 0.43, 0.48, '#6e6e7a');           // shine
+      bx(g, 0.32, 0.2, 0.03, sd * 0.21, 0.37, 0.455, '#1d1d2a'); // dark lens
+      bx(g, 0.32, 0.03, 0.03, sd * 0.21, 0.26, 0.455, f);        // bottom rim
     }
-    bx(g, 0.1, 0.04, 0.04, 0, 0.42, 0.46, f); // bridge
-    glassArms(g, f, 0.46); return g; } },
+    bx(g, 0.1, 0.04, 0.03, 0, 0.42, 0.455, f); // bridge
+    glassArms(g, f, 0.47); return g; } },
   { id: 'mustache', name: 'Fancy Mustache', slot: 'face', price: 100, build() {
     const g = new THREE.Group(), c = '#5a2e1c';
     bx(g, 0.3, 0.08, 0.04, 0, 0.21, 0.455, c);
@@ -84,25 +87,28 @@ export const ACCESSORIES: Accessory[] = [
     const g = new THREE.Group(); for (const s of [-1, 1]) { bx(g, 0.18, 0.56, 0.1, s * 0.2, 1.14, 0, '#ffffff'); bx(g, 0.08, 0.42, 0.11, s * 0.2, 1.13, 0.01, '#ffb3d0'); } return g; } },
   { id: 'star_glasses', name: 'Star Specs', slot: 'face', price: 450, build() {
     const g = new THREE.Group(), gold = '#ffd23c';
-    bx(g, 0.8, 0.04, 0.04, 0, 0.47, 0.46, gold);
+    bx(g, 0.94, 0.05, 0.03, 0, 0.47, 0.455, gold);
     for (const sd of [-1, 1]) { // a chunky pixel star on each eye
-      const x = sd * 0.21, y = 0.37, z = 0.47;
+      const x = sd * 0.21, y = 0.37, z = 0.46;
       bx(g, 0.3, 0.1, 0.03, x, y + 0.01, z, '#ff5fa8', 0.3); bx(g, 0.1, 0.3, 0.03, x, y, z, '#ff5fa8', 0.3);
       bx(g, 0.2, 0.18, 0.03, x, y - 0.02, z, '#ff5fa8', 0.3);
       for (const dx of [-1, 1]) bx(g, 0.07, 0.08, 0.03, x + dx * 0.08, y - 0.13, z, '#ff5fa8', 0.3);
       bx(g, 0.06, 0.06, 0.035, x - 0.05, y + 0.05, z + 0.01, '#ffd0e6', 0.4);
     }
-    glassArms(g, gold, 0.46); return g; } },
+    glassArms(g, gold, 0.47); return g; } },
   { id: 'wings', name: 'Angel Wings', slot: 'back', price: 1000, build() {
-    const g = new THREE.Group();
+    // same shape as always (a big upper panel and a smaller lower one), now with feather detail
+    const g = new THREE.Group(), W = '#ffffff', LINE = '#dce9f5', TIP = '#cfe6ff';
     for (const sd of [-1, 1]) {
-      const w = new THREE.Group(); w.position.set(sd * 0.1, 0.62, -0.27);
-      const bone = bx(w, 0.8, 0.12, 0.07, sd * 0.4, 0.14, 0, '#ffffff', 0.2); bone.rotation.z = sd * 0.28; // top edge, rising outward
-      for (let i = 0; i < 5; i++) { // feathers hang from it, longer toward the tip, with pale blue ends
-        const x = sd * (0.12 + i * 0.16), top = 0.1 + i * 0.045, L = 0.36 + i * 0.1;
-        bx(w, 0.19, L, 0.05, x, top - L / 2, -0.005 * i, '#f6fbff', 0.2);
-        bx(w, 0.19, 0.08, 0.055, x, top - L + 0.04, -0.005 * i, '#cfe6ff', 0.2);
-      }
+      const w = new THREE.Group(); w.position.set(sd * 0.12, 0.55, -0.26);
+      bx(w, 0.7, 0.5, 0.05, sd * 0.36, 0.05, 0, W, 0.2);          // upper panel
+      bx(w, 0.45, 0.25, 0.05, sd * 0.5, -0.3, 0, '#f4f9ff', 0.2); // lower panel
+      bx(w, 0.74, 0.07, 0.07, sd * 0.37, 0.29, 0, W, 0.25);       // rounded top edge
+      for (let k = 0; k < 5; k++) bx(w, 0.02, 0.4, 0.06, sd * (0.1 + k * 0.13), 0.04, 0, LINE, 0.15); // feather lines
+      for (let k = 0; k < 3; k++) bx(w, 0.02, 0.22, 0.06, sd * (0.34 + k * 0.13), -0.3, 0, LINE, 0.15);
+      bx(w, 0.27, 0.06, 0.055, sd * 0.145, -0.17, 0, TIP, 0.2);   // pale blue feather tips along the bottoms
+      bx(w, 0.45, 0.06, 0.055, sd * 0.5, -0.4, 0, TIP, 0.2);
+      for (let k = 0; k < 4; k++) bx(w, 0.07, 0.05, 0.05, sd * (0.33 + k * 0.12), -0.45, 0, TIP, 0.2); // scalloped ends
       w.userData.side = sd; g.add(w);
     }
     return g; },
