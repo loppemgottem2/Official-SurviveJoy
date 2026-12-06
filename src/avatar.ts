@@ -5,12 +5,12 @@ import { ACC_BY_ID, Accessory } from './items';
 export type Emote = 'wave' | 'dance' | 'cheer' | 'clap';
 
 /** Box for body part p, PX-sized pixels on every face. Edges between two `outer` sides are
- *  rounded (a smooth curve several pixels wide); sides that touch another part (joints) keep sharp edges. */
+ *  cut off with a diagonal bevel; sides that touch another part (joints) keep sharp edges. */
 function partGeo(p: number, outer: boolean[]) {
   const [wp, hp, dp] = PART_DIMS[p];
   const size = [wp * PX, hp * PX, dp * PX], half = size.map((v) => v / 2);
-  // how round the edges are: the head gets the biggest curve, arms/legs/body a bit less
-  const R = (p === 0 ? 4 : 3) * PX, STEPS = 8;
+  // edges are cut off with a straight diagonal (a bevel): 2 pixels wide on the head, 1.5 on the rest
+  const R = (p === 0 ? 2 : 1.5) * PX, STEPS = 1;
   const rr = outer.map((o) => (o ? R : 0)); // per side: +x, -x, +y, -y, +z, -z
   const lo = [-half[0] + rr[1], -half[1] + rr[3], -half[2] + rr[5]], hi = [half[0] - rr[0], half[1] - rr[2], half[2] - rr[4]];
   // same layout as THREE.BoxGeometry: [u axis, v axis, w axis, udir, vdir, w side]
@@ -35,7 +35,9 @@ function partGeo(p: number, outer: boolean[]) {
       P[u] = (a * size[u] - half[u]) * udir; P[v] = (b * size[v] - half[v]) * vdir; P[w] = side * half[w];
       const inner = P.map((c, i) => Math.min(hi[i], Math.max(lo[i], c)));
       const d = P.map((c, i) => c - inner[i]); const len = Math.hypot(d[0], d[1], d[2]);
-      const Q = len > 1e-9 ? inner.map((c, i) => c + (d[i] / len) * R) : P;
+      // dividing by the sum of the offsets (not their length) puts every point on a flat diagonal cut
+      const sum = Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]);
+      const Q = len > 1e-9 ? inner.map((c, i) => c + (d[i] / sum) * R) : P;
       const n = [0, 0, 0];
       if (faceOuter && len > 1e-9) d.forEach((c, i) => { n[i] = c / len; }); else n[w] = side;
       pos.push(...Q); nor.push(...n);
