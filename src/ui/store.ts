@@ -143,10 +143,21 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   };
 
   // what the symbols on units mean
-  const info = () => s.page([
-    { cls: 'hp', icon: ICONS.heart, label: 'Health', text: 'Health of unit.' },
-    { cls: 'atk', icon: ICONS.sword, label: 'Damage', text: 'Damage of unit.' },
-  ].map((r) => `<div class="info-row"><span class="stat ${r.cls}">${r.icon}</span><div><b>${r.label}</b><p>${r.text}</p></div></div>`).join(''));
+  const infoRows = (rows: [string, string, string][]) => rows.map(([icon, label, text]) =>
+    `<div class="info-row"><span class="info-ic ic-${icon}">${ICONS[icon as keyof typeof ICONS]}</span><div><b>${label}</b><p>${text}</p></div></div>`).join('');
+  const info = () => s.page(`<h3 class="info-h">Unit Attributes</h3>` + infoRows([
+    ['heart', 'Health', 'Health value of unit.'],
+    ['sword', 'Damage', 'Damage value of unit.'],
+    ['miss', 'Miss', 'Percentage chance of attacks missing which causes 0 damage.'],
+    ['critical', 'Critical', 'Percentage chance of a critical attack which does 35-100% more damage than their original damage value.'],
+    ['lethality', 'Lethality', 'Percentage chance of damage value staying the same without a random 1-70% damage value reduction in attacks.'],
+    ['armor', 'Armor', 'Percentage of damage reduced.'],
+    ['blocking', 'Blocking', 'Percentage chance that half of incoming damage doesn\'t reduce your health.'],
+  ]) + `<h3 class="info-h">Unit Abilities</h3>` + infoRows([
+    ['lifesteal', 'Lifesteal', 'Attacks heal 50% of your damage dealt.'],
+    ['rally', 'Rally', 'Increases every team units damage by 10% until the rallying unit dies they stop rallying.'],
+    ['weaken', 'Weaken', 'Reduces an attacked units damage by 50% of own damage.'],
+  ]));
 
   const skins = () => s.fill(inv.skins.map((k) => ({
     key: k.uid, img: thumbs.skin(k.data), name: k.name,
