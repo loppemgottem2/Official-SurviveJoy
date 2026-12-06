@@ -143,17 +143,18 @@ function build() {
     if (lastOfArea && a.boss) enemies[0] = [a.boss, k]; // the last level of an area has its boss
     return { id, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme, enemies, reward: 20 + Math.round(id * 1.7) };
   });
-  // trails: each level joins the next one in its area, plus a few short side paths
+  // trails: each level joins the next one in its area, and areas join once each, so there are no loops
   const roads: [number, number][] = [];
-  const add = (a: number, b: number) => { if (a !== b && !roads.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) roads.push([a, b]); };
-  for (let i = 1; i < n; i++) if (levels[i].area === levels[i - 1].area) add(i, i + 1);
-  for (let i = 2; i < n; i++) {
-    const L = levels[i]; if (hash(i, 5) > 0.35) continue;
-    let best = -1, bd = 24;
-    for (let j = 0; j < i - 1; j++) { const d = Math.hypot(levels[j].x - L.x, levels[j].y - L.y); if (levels[j].area === L.area && d < bd) { bd = d; best = j; } }
+  const root = Array.from({ length: n + 1 }, (_, i) => i);
+  const find = (x: number): number => (root[x] === x ? x : (root[x] = find(root[x])));
+  const add = (a: number, b: number) => { const A = find(a), B = find(b); if (A !== B) { root[A] = B; roads.push([a, b]); } };
+  // each level joins the closest earlier level in its area (short links, never a far jump)
+  for (let i = 1; i < n; i++) {
+    const L = levels[i]; let best = -1, bd = Infinity;
+    for (let j = 0; j < i; j++) { const d = Math.hypot(levels[j].x - L.x, levels[j].y - L.y); if (levels[j].area === L.area && d < bd) { bd = d; best = j; } }
     if (best >= 0) add(best + 1, i + 1);
   }
-  // between areas (and from Home): the same joins as the old roads
+  // between areas (and from Home): the same joins as the old roads, skipping any that would make a second way in
   for (const [a, b] of HAND_ROADS) {
     const A = a ? HAND[a - 1][2] : null, B = HAND[b - 1][2];
     if (A !== B) add(a ? handId.get(a)! : 0, handId.get(b)!);
@@ -173,7 +174,7 @@ const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) =
 /** Level dots you can see: Home, beaten levels, and the levels right next to them. */
 export function visible(won: number[]) {
   const v = new Set<number>([0]);
-  for (const id of [0, ...won]) for (const n of neighbours(id)) v.add(n);
+  for (const id of [0, ...won]) { v.add(id); for (const n of neighbours(id)) v.add(n); } // beaten levels always show
   return v;
 }
 export const isWon = (won: number[], id: number) => id === 0 || won.includes(id);
