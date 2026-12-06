@@ -126,7 +126,8 @@ export class World {
       this.box(cx + Math.cos(a) * r, 0.45, cz + Math.sin(a) * r, 1.6, 0.9, 1.6, 0x9aa7c7);
     }
     const R = r + 0.8; // round, like the fountain's rim
-    this.colliders.push({ min: new THREE.Vector3(cx - R, 0, cz - R), max: new THREE.Vector3(cx + R, 0.9, cz + R), round: true });
+    // tall, so you can't jump up and stand on the water: the whole fountain is a solid wall
+    this.colliders.push({ min: new THREE.Vector3(cx - R, 0, cz - R), max: new THREE.Vector3(cx + R, 4, cz + R), round: true });
     this.box(cx, 1.2, cz, 1.2, 2.4, 1.2, 0xb7c3de, true);
     this.box(cx, 2.5, cz, 2.4, 0.3, 2.4, 0x9aa7c7);
     this.box(cx, 3.0, cz, 0.6, 1, 0.6, 0xb7c3de);
