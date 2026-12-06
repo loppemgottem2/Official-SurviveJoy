@@ -68,10 +68,14 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   };
   const av = new Avatar(skin);
   av.shadow.visible = false;
-  scene.add(av.root);
+  // the model turns around its middle: swipe left/right spins it, swipe up/down tips it over to see the top and bottom
+  const CENTER_Y = 1.2;
+  const pivot = new THREE.Group(); pivot.position.y = CENTER_Y; scene.add(pivot);
+  const holder = new THREE.Group(); holder.position.y = -CENTER_Y; pivot.add(holder);
+  holder.add(av.root);
   const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 0.2, 32), new THREE.MeshLambertMaterial({ color: '#ffd23c' }));
-  pedestal.position.y = -0.1; scene.add(pedestal);
-  let spin = 0.35, spinVel = 0, alive = true, last = performance.now();
+  pedestal.position.y = -0.1; holder.add(pedestal);
+  let spin = 0.35, spinVel = 0, tilt = 0, tiltVel = 0, alive = true, last = performance.now();
 
   const resize = () => {
     const r = pcan.parentElement!.getBoundingClientRect();
@@ -84,7 +88,9 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     if (!alive) return;
     const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now;
     spin += spinVel; spinVel *= 0.9;
-    av.root.rotation.y = spin; pedestal.rotation.y = spin;
+    tilt = Math.min(1.57, Math.max(-1.57, tilt + tiltVel)); tiltVel *= 0.9;
+    pivot.rotation.set(tilt, spin, 0); // spin first, then tip toward/away from you
+    pedestal.visible = tilt > -0.3; // looking from below: hide the stand so the shoe soles show
     av.update(dt, 0, true, 0);
     renderer.render(scene, cam);
     requestAnimationFrame(loop);
@@ -93,7 +99,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
 
   // paint on model / drag to rotate
   const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
-  let dragging: 'spin' | 'paint' | null = null; let lastX = 0; let strokeStarted = false;
+  let dragging: 'spin' | 'paint' | null = null; let lastX = 0, lastY = 0; let strokeStarted = false;
   const hitModel = (e: PointerEvent) => {
     const r = pcan.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -119,7 +125,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     }
     const hit = hitModel(e);
     if (hit) { dragging = 'paint'; strokeStarted = false; part = hit.p; face = hit.f; refreshTabs(); applyAt(hit.p, hit.f, hit.x, hit.y, !strokeStarted); strokeStarted = true; }
-    else { dragging = 'spin'; lastX = e.clientX; }
+    else { dragging = 'spin'; lastX = e.clientX; lastY = e.clientY; spinVel = tiltVel = 0; }
   });
   pcan.addEventListener('pointermove', (e) => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -129,7 +135,11 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
       panBy(mid.x - pinchMid.x, mid.y - pinchMid.y);
       pinchD = d; pinchMid = mid; return;
     }
-    if (dragging === 'spin') { spinVel = (e.clientX - lastX) * 0.004; spin += (e.clientX - lastX) * 0.012; lastX = e.clientX; }
+    if (dragging === 'spin') {
+      const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+      spinVel = dx * 0.004; spin += dx * 0.012;          // pull right: it turns to the right
+      tiltVel = dy * 0.004; tilt += dy * 0.012;          // pull down: the top comes toward you
+    }
     else if (dragging === 'paint' && tool === 'pencil') { const h = hitModel(e); if (h) applyAt(h.p, h.f, h.x, h.y, false); }
   });
   const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); if (fingers.size < 2) pinchD = 0; dragging = null; };
