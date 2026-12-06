@@ -209,27 +209,31 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`); },
   });
   // ---- team: 6 slots on top, your whole collection below ----
+  // tap a unit to put it in the team or take it out (no buttons)
+  const toggle = (uid: string) => {
+    const grid = $('.store-grid', s.body), top = grid.scrollTop;
+    if (inv.inTeam(uid)) {
+      if (inv.team.length <= 1) { ctx.toast('Your team needs at least one unit'); return; }
+      inv.removeFromTeam(uid); ctx.audio.play('close');
+    } else {
+      if (inv.team.length >= TEAM_SIZE) { ctx.toast('Your team is full'); return; }
+      if (inv.addToTeam(uid)) ctx.audio.play('pop');
+    }
+    s.setSel(uid); team(); grid.scrollTop = top;
+  };
   const team = () => {
     s.extra.innerHTML = `<div class="combiner team-bar"><div class="cb-slots"></div><div class="cb-side"><div class="cb-text"></div></div></div>`;
     const slots = $('.cb-slots', s.extra);
     for (let i = 0; i < TEAM_SIZE; i++) {
       const o = inv.units.find((u) => u.uid === inv.team[i]); const d = o && UNIT_BY_ID.get(o.type);
       const slot = el('button', 'cb-slot' + (d ? ' full' : ''), d ? `<img alt="" src="${unitImg(d)}">` : '+');
-      if (d) { slot.style.setProperty('--rar', RARITY_COLOR[d.rarity]); slot.title = d.name; slot.onclick = () => { ctx.audio.play('click'); s.setSel(o!.uid); team(); }; }
+      if (d) { slot.style.setProperty('--rar', RARITY_COLOR[d.rarity]); slot.title = d.name; slot.onclick = () => toggle(o!.uid); } // tap a team slot to take it out
       slots.append(slot);
     }
-    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit below to add or remove it.</small>`;
+    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit to add it. Tap it again to take it out.</small>`;
     s.fill(inv.units.map((o) => {
-      const u = UNIT_BY_ID.get(o.type)!; const on = inv.inTeam(o.uid);
-      const card = unitCard(o.uid, u, { picked: on });
-      const show = card.select;
-      card.select = () => {
-        show();
-        const row = $('.sd-actions', s.body);
-        if (on) s.action(row, 'Remove from team', 'ghost', () => { inv.removeFromTeam(o.uid); ctx.audio.play('close'); team(); }, inv.team.length <= 1, inv.team.length <= 1 ? 'Your team needs at least one unit' : '');
-        else s.action(row, 'Add to team', 'go', () => { if (inv.addToTeam(o.uid)) { ctx.audio.play('pop'); team(); } }, inv.team.length >= TEAM_SIZE, inv.team.length >= TEAM_SIZE ? 'Your team is full' : '');
-      };
-      return card;
+      const u = UNIT_BY_ID.get(o.type)!;
+      return unitCard(o.uid, u, { picked: inv.inTeam(o.uid), tap: () => toggle(o.uid) });
     }), 'No team units.<br>Open crates in the Shop to get some!');
   };
 
