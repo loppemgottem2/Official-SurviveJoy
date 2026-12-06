@@ -290,15 +290,17 @@ export class BattleStage {
     } else {
       shot = this.sprite('orb', style === 'holy' ? '#ffe680' : '#c48bff', 0.75);
     }
+    shot.position.copy(from); shot.visible = false; // hidden until it's fired (never flashes at the middle)
     this.scene.add(shot);
     const pos = new THREE.Vector3(), prev = from.clone();
+    const drop = () => { if (!shot.parent) return; shot.removeFromParent(); shot.traverse((o) => { const mm = (o as THREE.Mesh).material as THREE.Material | undefined; mm?.dispose(); }); };
     let time = 0, fired = false, landed = false, trail = 0;
     this.anims.push((dt) => {
       time += dt;
       const W = STRIKE; // wind-up
       if (a.act) a.act.at = time;
       if (time < W) return true;
-      if (!fired) { fired = true; this.onSfx?.(style === 'arrow' ? 'shoot' : 'cast'); this.asAttack(() => this.burst(from, style === 'arrow' ? '#ffffff' : style === 'holy' ? '#fff2a8' : '#d9b3ff', 6, 2.5, 0.25)); }
+      if (!fired) { fired = true; shot.visible = true; this.onSfx?.(style === 'arrow' ? 'shoot' : 'cast'); this.asAttack(() => this.burst(from, style === 'arrow' ? '#ffffff' : style === 'holy' ? '#fff2a8' : '#d9b3ff', 6, 2.5, 0.25)); }
       const k = (time - W) / fly;
       const kk = landed ? k : Math.min(1, k);
       pos.lerpVectors(from, to, kk); pos.y += Math.sin(Math.min(1, kk) * Math.PI) * (style === 'arrow' ? dist * 0.06 : 0.25);
@@ -309,10 +311,10 @@ export class BattleStage {
       prev.copy(pos);
       if (!landed && k >= 1) {
         landed = true; impact();
-        if (hit !== 'miss') { shot.removeFromParent(); }
+        if (hit !== 'miss') drop();
       }
       if (landed && (hit !== 'miss' || k > 1.5)) {
-        shot.removeFromParent();
+        drop();
         if (time > W + fly + 0.6) { a.act = undefined; a.av.root.rotation.y = a.face; done(); return false; }
       }
       return true;
@@ -342,12 +344,13 @@ export class BattleStage {
         const top = this.sprite('teeth', '#ffffff', 1.4 * s), bot = this.sprite('teeth', '#ffffff', 1.4 * s);
         (bot.material as THREE.SpriteMaterial).rotation = Math.PI;
         let tm = 0;
+        top.position.copy(at).y += 0.55; bot.position.copy(at).y -= 0.55; // in place before the first frame is drawn
         this.particles(top, bot);
         this.anims.push((dt) => {
           tm += dt; const k = Math.min(1, tm / 0.12), f = Math.max(0, 1 - (tm - 0.2 * FX_LIFE) / (0.2 * FX_LIFE));
           top.position.copy(at).y += 0.55 * (1 - k); bot.position.copy(at).y -= 0.55 * (1 - k);
           (top.material as THREE.SpriteMaterial).opacity = (bot.material as THREE.SpriteMaterial).opacity = f * op;
-          if (tm > 0.4 * FX_LIFE) { top.removeFromParent(); bot.removeFromParent(); return false; }
+          if (tm > 0.4 * FX_LIFE) { top.removeFromParent(); bot.removeFromParent(); top.material.dispose(); bot.material.dispose(); return false; }
           return true;
         });
         if (!miss) this.burst(at, '#9be36b', 5, 2, 0.4); // zombie slime
@@ -576,11 +579,24 @@ export class BattleStage {
     this.onFrame?.();
   }
 
+  private offBright?: () => void;
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.offBright?.(); this.onFrame = undefined; this.onSfx = undefined;
     window.removeEventListener('resize', this.resize);
     for (const u of this.units) u.av.dispose();
-    this.scene.traverse((o) => { if (o instanceof THREE.Mesh && o.geometry !== geo) o.geometry.dispose(); });
+    this.anims = [];
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.geometry !== geo) o.geometry.dispose();
+      if (o instanceof THREE.Sprite) (o.material as THREE.Material).dispose();
+    });
+    this.scene.clear();
+    // shared materials, textures and the box shape are reused by the next battle's renderer; let go of this
+    // renderer's hold on them (they re-upload when used again), or every finished battle stays in memory
+    for (const m of mats.values()) m.dispose();
+    for (const t of texCache.values()) t.dispose();
+    geo.dispose();
+    new THREE.Sprite().geometry.dispose(); // three.js shares one shape between all sprites
     this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
   }
 
@@ -622,7 +638,7 @@ export class BattleStage {
     this.scene.add(hemi, sun);
     const h0 = hemi.intensity, s0 = sun.intensity;
     const boost = () => { hemi.intensity = h0 * lightBoost(); sun.intensity = s0 * lightBoost(); };
-    boost(); onBrightness(boost);
+    boost(); this.offBright = onBrightness(boost);
 
     if (theme === 'meadow') {
       this.sky('#5fb6ff', '#cdeeff', '#cdeeff', 30, 80);

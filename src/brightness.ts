@@ -12,7 +12,8 @@ let value = (() => { try { const r = localStorage.getItem(KEY), v = Number(r); r
 const listeners: (() => void)[] = [];
 /** How much to turn up the lights (1 = normal, up to 1.5). */
 export const lightBoost = () => Math.max(1, value);
-export const onBrightness = (f: () => void) => { listeners.push(f); };
+/** Calls f when the brightness changes. Returns a function that stops it (so a closed screen can be freed). */
+export const onBrightness = (f: () => void) => { listeners.push(f); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; };
 let blue = read(BLUE, 0, DEF_BLUE);
 
 function apply() {

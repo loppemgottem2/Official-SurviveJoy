@@ -38,6 +38,7 @@ export function openRpg(ctx: RpgCtx) {
 
   function shell(cls: string) {
     stopBattle?.();
+    window.removeEventListener('resize', fit); fit = () => {}; // the old page's resize handler would keep that whole page in memory
     ov.innerHTML = '';
     const x = el('button', 'hb rpg-x', ICONS.close);
     // in a battle the X goes back to the map; on the map it leaves
