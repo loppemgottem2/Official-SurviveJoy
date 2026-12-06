@@ -51,13 +51,26 @@ const ED_B = [
 const ED_PA: [number, number[]][] = [[55, MAJ], [52, MIN], [48, MAJ], [50, MAJ]];
 const ED_PB: [number, number[]][] = [[48, MAJ], [47, MIN], [45, MIN], [50, MAJ]];
 
-export type Track = 'lobby' | 'map' | 'battle' | 'editor';
+// Theme "Ready, Set, Go" (loading screen) — original, 116 BPM, D major, light and bouncy.
+const LD_A = [
+  74, 0, 78, 0, 81, -1, 78, 0,   79, 0, 83, 0, 81, -1, -1, 0,
+  78, 0, 81, 0, 86, -1, 85, 83,  81, -1, 78, -1, 76, -1, -1, 0,
+];
+const LD_B = [
+  83, -1, 81, 79, 78, -1, 76, 78,  79, -1, 81, 83, 85, -1, -1, 0,
+  86, -1, 85, 83, 81, -1, 83, 85,  86, -1, -1, -1, 0, 0, 0, 0,
+];
+const LD_PA: [number, number[]][] = [[50, MAJ], [55, MAJ], [47, MIN], [45, MAJ]];
+const LD_PB: [number, number[]][] = [[55, MAJ], [57, MAJ], [52, MIN], [57, MAJ]];
+
+export type Track = 'lobby' | 'map' | 'battle' | 'editor' | 'loading';
 interface Song { bpm: number; a: number[]; b: number[]; pa: [number, number[]][]; pb: [number, number[]][]; }
 const SONGS: Record<Track, Song> = {
   lobby: { bpm: 124, a: MEL_A, b: MEL_B, pa: PROG_A, pb: PROG_B },
   map: { bpm: 100, a: MAP_A, b: MAP_B, pa: MAP_PA, pb: MAP_PB },
   battle: { bpm: 150, a: BAT_A, b: BAT_B, pa: BAT_PA, pb: BAT_PB },
   editor: { bpm: 96, a: ED_A, b: ED_B, pa: ED_PA, pb: ED_PB },
+  loading: { bpm: 116, a: LD_A, b: LD_B, pa: LD_PA, pb: LD_PB },
 };
 
 export type SfxName = 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error'
@@ -169,7 +182,10 @@ export class Audio {
       const n = mel[s];
       if (n > 0) {
         let len = 1; while (mel[(s + len) % 32] === -1 && s + len < 32) len++;
-        if (kind === 'editor') { // music-box lead: bright sine with a soft octave shimmer
+        if (kind === 'loading') { // short bouncy plucks with a sparkle on top
+          this.tone(m, 'square', NOTE(n), t, Math.min(len, 2) * spb * 0.7, 0.075);
+          this.tone(m, 'sine', NOTE(n + 12), t, spb * 0.4, 0.04);
+        } else if (kind === 'editor') { // music-box lead: bright sine with a soft octave shimmer
           this.tone(m, 'sine', NOTE(n), t, len * spb * 1.1, 0.17, { attack: 0.005 });
           this.tone(m, 'triangle', NOTE(n + 12), t, spb * 0.5, 0.035);
         } else if (kind === 'map') { // soft flute-like lead
@@ -190,6 +206,17 @@ export class Audio {
       if (pos === 2 || pos === 6) this.hit(m, t, 0.14, 0.26, 1500);
       this.hit(m, t, 0.03, 0.07, 7000);
       if (s === 31) this.hit(m, t, 0.3, 0.14, 2500);
+      return;
+    }
+    if (kind === 'loading') {
+      // hopping octave bass, off-beat chord blips, kick + clap + hats
+      if (pos % 2 === 0) this.tone(m, 'triangle', NOTE(root - 12 + (pos % 4 === 2 ? 12 : 0)), t, spb * 0.9, 0.24);
+      if (pos % 2 === 1) for (const iv of tones) this.tone(m, 'square', NOTE(root + 12 + iv), t, spb * 0.3, 0.018);
+      this.tone(m, 'sine', NOTE(root + 24 + tones[(pos >> 1) % 3]), t, spb * 0.4, 0.022);
+      if (pos === 0 || pos === 4) this.tone(m, 'sine', 140, t, 0.16, 0.5, { slideTo: 45 });
+      if (pos === 2 || pos === 6) { this.hit(m, t, 0.1, 0.2, 2000); this.hit(m, t + 0.012, 0.08, 0.12, 2400); }
+      if (pos % 2 === 1) this.hit(m, t, 0.03, 0.06, 8000);
+      if (s === 31) this.hit(m, t, 0.3, 0.12, 3000);
       return;
     }
     if (kind === 'editor') {

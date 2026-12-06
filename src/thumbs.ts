@@ -37,7 +37,7 @@ class Thumbs {
     this.av.root.rotation.y = -0.45;
     this.av.update(0.016, 0, true, 0);
     const tall = acc.some((a) => ACC_BY_ID.get(a)?.slot === 'head');
-    this.cam.position.set(0, 1.4, tall ? 7.4 : 6.6); this.cam.lookAt(0, tall ? 1.35 : 1.2, 0);
+    this.cam.position.set(0, 1.4, tall ? 6.1 : 5.4); this.cam.lookAt(0, tall ? 1.38 : 1.22, 0);
     if (size !== 160) r.setSize(size, size, false);
     r.render(this.scene, this.cam);
     const url = r.domElement.toDataURL('image/png');
@@ -79,7 +79,9 @@ export class Preview {
       if (this.paused) { this.last = performance.now(); requestAnimationFrame(loop); return; }
       const now = performance.now(); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
       const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-      if (w && h && (this.canvas.width !== Math.round(w * this.r.getPixelRatio()))) { this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+      const pr = this.r.getPixelRatio();
+      // re-fit when either side changes (a button appearing below can make the view shorter)
+      if (w && h && (this.canvas.width !== Math.round(w * pr) || this.canvas.height !== Math.round(h * pr))) { this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.frame(); }
       this.spin += dt * 0.8;
       if (this.av) { this.av.root.rotation.y = this.spin; this.av.update(dt, 0, true, 0); }
       if (this.acc) this.acc.rotation.y = this.spin;
@@ -94,7 +96,16 @@ export class Preview {
     const sk = decodeSkin(data); if (!sk) return;
     if (!this.av) { this.av = new Avatar(sk); this.av.shadow.visible = false; this.scene.add(this.av.root); }
     this.av.root.visible = true; this.av.setSkin(sk); this.av.setAccessories(acc);
-    this.cam.position.set(0, 1.4, 6.8); this.cam.lookAt(0, 1.25, 0);
+    this.tall = acc.some((a) => ACC_BY_ID.get(a)?.slot === 'head');
+    this.frame();
+  }
+
+  /** Camera close enough that the character fills the view; backs off in narrow views so it still fits. */
+  private tall = false;
+  private frame() {
+    if (!this.av || !this.av.root.visible) return;
+    const d = (this.tall ? 6.1 : 5.5) * Math.max(1, 0.8 / this.cam.aspect);
+    this.cam.position.set(0, 1.4, d); this.cam.lookAt(0, this.tall ? 1.38 : 1.25, 0);
   }
 
   showAccessory(id: string) {
