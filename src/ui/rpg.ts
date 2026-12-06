@@ -196,6 +196,9 @@ export function openRpg(ctx: RpgCtx) {
     autoBtn.onclick = () => { auto = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
     fastBtn.onclick = () => { speed = speed === 2 ? 1 : 2; stage.speed = speed; ctx.audio.play('click'); showCtl(); };
     ctl.append(autoBtn, fastBtn); page.append(ctl); showCtl();
+    // the banner (bottom left) says who is attacking who right now
+    let acting: [Fighter, Fighter] | null = null;
+    const nm = (f: Fighter) => `<b class="${f.side}">${f.u.name}</b>`;
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;
     let busy = false;
@@ -242,7 +245,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       if (auto && turn === 'me' && !busy) autoSoon();
       banner.className = 'rpg-banner ' + turn;
-      banner.textContent = turn === 'me' && auto ? 'Auto battle…' : turn === 'me' ? (picked ? `${picked.u.name}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
+      banner.innerHTML = acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' && auto ? 'Auto battle…' : turn === 'me' ? (picked ? `${picked.u.name}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
     }
     paint();
 
@@ -316,7 +319,9 @@ export function openRpg(ctx: RpgCtx) {
     }
     const sfx = (n: SfxName, delay = 0) => { if (delay) setTimeout(() => ctx.audio.play(n), delay / speed); else ctx.audio.play(n); };
 
-    function hit(a: Fighter, t: Fighter, then: () => void) {
+    function hit(a: Fighter, t: Fighter, done: () => void) {
+      acting = [a, t]; paint();
+      const then = () => { acting = null; done(); };
       const r = roll(a, t);
       stage.attack(a.u3!, t.u3!, a.u.style, r.kind, () => {
         if (r.kind === 'miss') { sfx('miss'); pop(t, 'MISS', 'miss'); paint(); return; }
