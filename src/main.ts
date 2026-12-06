@@ -21,6 +21,7 @@ import { Inventory } from './inventory';
 import { ACCESSORIES, NPC_NAMES, PRESET_SKINS } from './items';
 import { decodeSkin, randomSkin } from './skin';
 import { myPlace } from './place';
+import { watchForUpdates } from './update';
 
 // ---------- persistent profile ----------
 const store = {
@@ -514,3 +515,4 @@ function frame() {
 }
 camTarget.set(body.pos.x, 1.7, body.pos.z);
 frame();
+watchForUpdates();
