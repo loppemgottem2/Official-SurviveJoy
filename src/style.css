@@ -592,3 +592,5 @@ button, input, textarea, select { font-family: inherit; }
 .ua.ic-blocking svg { color: #3a6df0; } .ua.ic-lifesteal svg { color: #b0102e; } .ua.ic-rally svg { color: #d9304a; } .ua.ic-weaken svg { color: #8a52e0; } .ua.st svg { color: #6a6a80; }
 .rpg-mini .ua.ic-lethality svg, .rpg-mini .ua.ic-miss svg, .rpg-mini .ua.st svg { color: #b9b9cc; } .rpg-mini .ua.ic-armor svg { color: #a9b6d4; } .rpg-mini .ua.ic-blocking svg { color: #7fa6ff; }
 .rpg-mini .ua.ic-lifesteal svg { color: #ff5a78; } .rpg-mini .ua.ic-rally svg { color: #ff7a8c; } .rpg-mini .ua.ic-weaken svg { color: #b98cff; }
+.ic-blessed { color: #e0a800; } .ua.ic-blessed svg { color: #e0a800; } .rpg-mini .ua.ic-blessed svg { color: #ffe680; }
+.rpg-pop.blessed { color: #fff2a8; --o: #4a3a00; }

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Look, PRESETS, Skin, Legacy, makeSkin, makeLegacy, lidx as idx, LN as N, catalogSkin, catalogHD, idx as hidx, faceDims } from './skin';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
-export type Slot = 'head' | 'face' | 'back';
+/** handR / handL: held in the right / left hand (team unit weapons and shields). */
+export type Slot = 'head' | 'face' | 'back' | 'handR' | 'handL';
 export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'legendary'];
 export const RARITY_COLOR: Record<Rarity, string> = { common: '#3fb43a', uncommon: '#3a8dff', rare: '#a84dff', legendary: '#ffb21c' };
 
@@ -155,6 +156,84 @@ export const ACCESSORIES: Accessory[] = [
     }
     return g; } },
 ];
+// ---- weapons and shields held by team units ----
+// Built in the arm's space with the grip in the fist (arm hangs along -y, +z is forward). `rest` is the
+// wrist angle when standing; battle animations turn the wrist (group.rotation.x) from there.
+function held(rest: number, x = 0, y = -0.62) { const g = new THREE.Group(); g.position.set(x, y, 0); g.rotation.x = rest; g.userData.rest = rest; return g; }
+const WOOD = '#7a4a26', DARKWOOD = '#4a2c16', STEEL = '#d5dae3', STEELD = '#9aa2b0', GOLD = '#f2c230';
+const WEAPONS: Accessory[] = [
+  { id: 'w_sword', name: 'Knight Sword', slot: 'handR', price: 0, unitOnly: true, build() {
+    const g = held(-0.8);
+    bx(g, 0.09, 0.09, 0.36, 0, 0, 0, '#5a3a22'); bx(g, 0.13, 0.13, 0.09, 0, 0, -0.22, STEELD);
+    bx(g, 0.4, 0.09, 0.09, 0, 0, 0.23, STEELD);
+    bx(g, 0.13, 0.05, 0.8, 0, 0, 0.67, STEEL); bx(g, 0.04, 0.06, 0.8, 0, 0, 0.67, '#f4f6fa'); bx(g, 0.07, 0.05, 0.09, 0, 0, 1.11, STEEL);
+    return g; } },
+  { id: 'w_royal', name: 'Royal Sword', slot: 'handR', price: 0, unitOnly: true, build() {
+    const g = held(-0.8);
+    bx(g, 0.09, 0.09, 0.36, 0, 0, 0, '#7a1020'); bx(g, 0.14, 0.14, 0.1, 0, 0, -0.23, GOLD);
+    bx(g, 0.48, 0.1, 0.1, 0, 0, 0.24, GOLD); bx(g, 0.09, 0.12, 0.09, 0, 0, 0.24, '#e0245e', 0.5);
+    bx(g, 0.15, 0.05, 0.86, 0, 0, 0.72, STEEL); bx(g, 0.04, 0.06, 0.86, 0, 0, 0.72, GOLD); bx(g, 0.08, 0.05, 0.1, 0, 0, 1.19, STEEL);
+    return g; } },
+  { id: 'w_dagger', name: 'Goblin Dagger', slot: 'handR', price: 0, unitOnly: true, build() {
+    const g = held(-0.6);
+    bx(g, 0.08, 0.08, 0.34, 0, 0, 0, '#3e5a22'); bx(g, 0.26, 0.08, 0.07, 0, 0, 0.21, '#6b6b5a');
+    bx(g, 0.11, 0.04, 0.42, 0, 0, 0.45, '#c4c4b0'); bx(g, 0.05, 0.04, 0.1, 0, 0, 0.7, '#c4c4b0');
+    return g; } },
+  { id: 'w_spear', name: 'Guard Spear', slot: 'handR', price: 0, unitOnly: true, build() {
+    const g = held(-1.25);
+    bx(g, 0.07, 0.07, 2.2, 0, 0, 0.3, WOOD);
+    bx(g, 0.11, 0.11, 0.1, 0, 0, 1.42, STEELD); bx(g, 0.18, 0.05, 0.26, 0, 0, 1.58, STEEL); bx(g, 0.08, 0.05, 0.14, 0, 0, 1.76, STEEL);
+    bx(g, 0.1, 0.1, 0.08, 0, 0, -0.8, STEELD);
+    return g; } },
+  { id: 'w_pitchfork', name: 'Pitchfork', slot: 'handR', price: 0, unitOnly: true, build() {
+    const g = held(-1.2);
+    bx(g, 0.07, 0.07, 2.0, 0, 0, 0.25, '#a8743a');
+    bx(g, 0.42, 0.06, 0.06, 0, 0, 1.25, '#8e949e');
+    for (const x of [-0.18, 0, 0.18]) bx(g, 0.05, 0.05, 0.36, x, 0, 1.45, '#c2c7d0');
+    return g; } },
+  { id: 'w_staff', name: 'Wizard Staff', slot: 'handR', price: 0, unitOnly: true, build() {
+    const g = held(-1.15);
+    bx(g, 0.08, 0.08, 2.1, 0, 0, 0.45, DARKWOOD);
+    for (const [x, y] of [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]]) bx(g, 0.05, 0.05, 0.24, x, y, 1.5, DARKWOOD);
+    const orb = new THREE.Group(); orb.position.z = 1.68; g.add(orb);
+    bx(orb, 0.26, 0.26, 0.26, 0, 0, 0, '#b67dff', 0.9); bx(orb, 0.13, 0.13, 0.13, 0, 0, 0, '#f2e4ff', 1);
+    return g; },
+    animate(g, t) { const o = g.children[g.children.length - 1]; o.rotation.z = t * 1.5; o.rotation.x = t; } },
+  { id: 'w_wand', name: 'Wand', slot: 'handR', price: 0, unitOnly: true, build() {
+    const g = held(-0.7);
+    bx(g, 0.05, 0.05, 0.72, 0, 0, 0.2, '#5a3a22'); bx(g, 0.07, 0.07, 0.1, 0, 0, 0.5, '#c9a24a');
+    const st = new THREE.Group(); st.position.z = 0.64; g.add(st);
+    bx(st, 0.22, 0.06, 0.06, 0, 0, 0, '#ffe066', 0.9); bx(st, 0.06, 0.22, 0.06, 0, 0, 0, '#ffe066', 0.9); bx(st, 0.08, 0.08, 0.08, 0, 0, 0, '#fffbe0', 1);
+    return g; },
+    animate(g, t) { g.children[g.children.length - 1].rotation.z = t * 3; } },
+  { id: 'w_holy_orb', name: 'Holy Orb', slot: 'handR', price: 0, unitOnly: true, build() {
+    // a glowing orb floating just in front of the open hand, with a little ring around it
+    const g = held(0);
+    const orb = new THREE.Group(); orb.position.set(0, -0.08, 0.36); g.add(orb);
+    bx(orb, 0.28, 0.28, 0.28, 0, 0, 0, '#ffe680', 0.9); bx(orb, 0.16, 0.16, 0.16, 0, 0, 0, '#fffbe6', 1);
+    const ring = new THREE.Group(); orb.add(ring);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; bx(ring, 0.06, 0.06, 0.06, Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3, '#fff2a8', 0.8); }
+    return g; },
+    animate(g, t) { const o = g.children[0]; o.position.y = -0.08 + Math.sin(t * 3) * 0.04; o.children[2].rotation.y = t * 2; o.rotation.y = t * 0.7; } },
+  { id: 'w_bow', name: 'Bow', slot: 'handL', price: 0, unitOnly: true, build() {
+    const g = held(-1.4);
+    // curved limbs bend back toward the string (+y); the grip sits in the fist
+    for (let i = -5; i <= 5; i++) { const k = i / 5; bx(g, 0.07, 0.08, 0.14, 0, 0.2 * k * k, i * 0.12, Math.abs(i) <= 1 ? '#3a2412' : WOOD).rotation.x = -k * 0.55; }
+    bx(g, 0.02, 0.02, 1.24, 0, 0.21, 0, '#f2efe6');
+    return g; } },
+  { id: 'w_shield_guard', name: 'Guard Shield', slot: 'handL', price: 0, unitOnly: true, build() {
+    const g = held(0, -0.21, -0.36);
+    bx(g, 0.06, 0.66, 0.52, 0, 0, 0, '#2f5fb0'); bx(g, 0.07, 0.7, 0.06, 0, 0, 0.27, '#d9b23a'); bx(g, 0.07, 0.7, 0.06, 0, 0, -0.27, '#d9b23a');
+    bx(g, 0.07, 0.06, 0.56, 0, 0.34, 0, '#d9b23a'); bx(g, 0.08, 0.14, 0.14, -0.01, 0.05, 0, '#ffd84a');
+    return g; } },
+  { id: 'w_shield_knight', name: 'Knight Shield', slot: 'handL', price: 0, unitOnly: true, build() {
+    const g = held(0, -0.21, -0.36);
+    bx(g, 0.06, 0.56, 0.56, 0, 0.06, 0, '#e6e8ee'); bx(g, 0.06, 0.2, 0.36, 0, -0.3, 0, '#e6e8ee'); bx(g, 0.06, 0.12, 0.16, 0, -0.44, 0, '#e6e8ee');
+    bx(g, 0.07, 0.62, 0.12, -0.005, -0.05, 0, '#c8202e'); bx(g, 0.07, 0.12, 0.44, -0.005, 0.12, 0, '#c8202e');
+    return g; } },
+];
+ACCESSORIES.push(...WEAPONS);
+
 export const ACC_BY_ID = new Map(ACCESSORIES.map((a) => [a.id, a]));
 
 // ---------------- skins ----------------

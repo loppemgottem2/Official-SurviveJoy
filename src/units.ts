@@ -3,13 +3,13 @@
 import { Rarity, RARITIES } from './items';
 import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx } from './skin';
 
-export type Ability = 'lifesteal' | 'rally' | 'weaken';
+export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed';
 /** How a unit attacks: melee styles run up and hit; arrow/magic/holy shoot from where they stand. */
 export type AttackStyle = 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'arrow' | 'magic' | 'holy';
 export const RANGED_STYLES: AttackStyle[] = ['arrow', 'magic', 'holy'];
 /** Battle attributes, all percentages (see Bag → Team → Info). */
 export interface UnitAttrs { miss: number; crit: number; leth: number; armor: number; block: number; abilities: Ability[]; style: AttackStyle; }
-export interface UnitDef extends UnitAttrs { id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
+export interface UnitDef extends UnitAttrs { rig: Rig; id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
 
 // Attributes per unit. Rarer units get better odds overall (less missing, more crits and lethality,
 // more armor/blocking) and the abilities fit the character.
@@ -26,12 +26,34 @@ const ATTRS: Record<string, UnitAttrs> = {
   apprentice: { miss: 10, crit: 10, leth: 35, armor: 0,  block: 5,  abilities: ['weaken'], style: 'magic' }, // hexes
   // ---- rare ----
   knight:     { miss: 5,  crit: 10, leth: 50, armor: 30, block: 25, abilities: ['rally'], style: 'slash' },
-  werewolf:   { miss: 6,  crit: 22, leth: 45, armor: 10, block: 5,  abilities: ['lifesteal'], style: 'claw' },
+  werewolf:   { miss: 6,  crit: 22, leth: 45, armor: 10, block: 5,  abilities: [], style: 'claw' },
   wizard:     { miss: 6,  crit: 15, leth: 55, armor: 5,  block: 10, abilities: ['weaken'], style: 'magic' },
   // ---- legendary ----
   king:       { miss: 3,  crit: 15, leth: 65, armor: 25, block: 20, abilities: ['rally', 'weaken'], style: 'slash' },
-  angel:      { miss: 3,  crit: 18, leth: 65, armor: 20, block: 25, abilities: ['lifesteal', 'rally'], style: 'holy' },
+  angel:      { miss: 3,  crit: 18, leth: 65, armor: 20, block: 25, abilities: ['blessed'], style: 'holy' },
 };
+/** How a unit stands around in battle. */
+export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel';
+/** The body motion of its attack. */
+export type Move = 'jab' | 'chop' | 'stab' | 'thrust' | 'claw' | 'bite' | 'throw' | 'bow' | 'wand' | 'staff' | 'pray';
+export interface Rig { weapons: string[]; idle: Idle; move: Move; }
+// Who holds what (zombie, werewolf, skeleton and peasant fight bare-handed).
+const RIGS: Record<string, Rig> = {
+  peasant:    { weapons: [], idle: 'calm', move: 'jab' },
+  farmer:     { weapons: ['w_pitchfork'], idle: 'rest', move: 'thrust' },
+  goblin:     { weapons: ['w_dagger'], idle: 'goblin', move: 'stab' },
+  skeleton:   { weapons: [], idle: 'skeleton', move: 'throw' },
+  guard:      { weapons: ['w_spear', 'w_shield_guard'], idle: 'sentry', move: 'thrust' },
+  archer:     { weapons: ['w_bow'], idle: 'archer', move: 'bow' },
+  zombie:     { weapons: [], idle: 'zombie', move: 'bite' },
+  apprentice: { weapons: ['w_wand'], idle: 'apprentice', move: 'wand' },
+  knight:     { weapons: ['w_sword', 'w_shield_knight'], idle: 'knight', move: 'chop' },
+  werewolf:   { weapons: [], idle: 'werewolf', move: 'claw' },
+  wizard:     { weapons: ['w_staff'], idle: 'wizard', move: 'staff' },
+  king:       { weapons: ['w_royal'], idle: 'king', move: 'chop' },
+  angel:      { weapons: ['w_holy_orb'], idle: 'angel', move: 'pray' },
+};
+
 const DEFAULT_ATTRS: UnitAttrs = { miss: 10, crit: 5, leth: 25, armor: 0, block: 0, abilities: [], style: 'punch' };
 
 // Palette keys for the pixel maps below ('.' keeps what is already there).
@@ -157,7 +179,7 @@ export const UNITS: UnitDef[] = ([
     return s; } },
 ] as unknown[]) as UnitDef[];
 // units are drawn on the old 8x8 grid over a base look; show them as that look in full detail plus their painted parts
-for (const u of UNITS) Object.assign(u, { ...DEFAULT_ATTRS, ...ATTRS[u.id] });
+for (const u of UNITS) { Object.assign(u, { ...DEFAULT_ATTRS, ...ATTRS[u.id] }); u.rig = RIGS[u.id] ?? { weapons: [], idle: 'calm', move: 'jab' }; u.acc = [...u.acc, ...u.rig.weapons]; }
 for (const u of UNITS) u.make = catalogSkin(u.make.bind(u) as unknown as () => Legacy, false, DETAIL[u.id]);
 export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
 

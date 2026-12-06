@@ -200,7 +200,7 @@ export function openRpg(ctx: RpgCtx) {
     let busy = false;
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
-      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length);
+      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig);
       const tag = el('button', 'rpg-tag ' + f.side, `<span class="rpg-weak">${ICONS.weaken}</span><div class="rpg-hp"><i></i></div>`);
       tag.onclick = () => tap(f);
       f.card = tag; tags.append(tag);
@@ -316,19 +316,24 @@ export function openRpg(ctx: RpgCtx) {
         } else pop(t, `-${r.dmg}`, 'dmg');
         if (r.blocked) { sfx('block', 60); pop(t, `${ICONS.blocking}BLOCK ${r.blocked}`, 'block', row++, 80); }
         if (r.armor) { if (!r.blocked) sfx('armor', 60); pop(t, `${ICONS.armor}ARMOR ${r.armor}`, 'armor', row++, 140); }
-        if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0) {
+        const blessed = t.u.abilities.includes('blessed');
+        let shielded = false;
+        if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0 && blessed) shielded = true;
+        else if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0) {
           const heal = Math.min(a.max - a.hp, Math.max(1, Math.round(dealt * 0.5)));
           if (heal > 0) {
             a.hp += heal; stage.healFx(a.u3!); sfx('heal', 150);
             pop(a, `+${heal}`, 'heal', 0, 150);
           }
         }
-        if (a.u.abilities.includes('weaken') && t.hp > 0) {
+        if (a.u.abilities.includes('weaken') && t.hp > 0 && blessed) shielded = true;
+        else if (a.u.abilities.includes('weaken') && t.hp > 0) {
           const w = Math.max(1, Math.round(a.atk * 0.5));
           t.weak = Math.max(t.weak, w);                 // weakened again: refreshed, not stacked
           stage.weakenFx(t.u3!); sfx('weaken', 200);
           pop(t, `${ICONS.weaken}WEAKENED -${w}`, 'weak', row++, 220);
         }
+        if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
         if (t.hp <= 0) {
           stage.die(t.u3!); sfx('ko', 120);
           if (t.u.abilities.includes('rally')) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300);

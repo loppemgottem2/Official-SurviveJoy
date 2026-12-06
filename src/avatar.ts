@@ -179,10 +179,13 @@ export class Avatar {
     for (const id of ids) {
       const a = ACC_BY_ID.get(id); if (!a) continue;
       const g = a.build();
-      (a.slot === 'back' ? this.body : this.head).add(g);
+      (a.slot === 'back' ? this.body : a.slot === 'handR' ? this.armR : a.slot === 'handL' ? this.armL : this.head).add(g);
       this.accs.push({ a, g }); this.accIds.push(id);
     }
   }
+
+  /** The weapon/shield held in a hand, if any (battle animations turn its wrist). */
+  held(slot: 'handR' | 'handL') { return this.accs.find((x) => x.a.slot === slot)?.g; }
 
   private nameText = ''; private nameColor?: string;
   /** Redraw the name tag (e.g. once the pixel font has loaded). */

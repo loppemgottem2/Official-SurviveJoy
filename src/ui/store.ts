@@ -158,6 +158,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['lifesteal', 'Lifesteal', 'Attacks heal 50% of your damage dealt.'],
     ['rally', 'Rally', 'Increases every team units damage by 10% until the rallying unit dies they stop rallying.'],
     ['weaken', 'Weaken', 'Reduces an attacked units damage by 50% of own damage.'],
+    ['blessed', 'Blessed', 'Immune to Lifesteal and Weaken abilities.'],
   ]));
 
   const skins = () => s.fill(inv.skins.map((k) => ({

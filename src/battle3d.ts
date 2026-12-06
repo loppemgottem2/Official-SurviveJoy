@@ -5,9 +5,70 @@ import { Avatar } from './avatar';
 import type { Skin } from './skin';
 import { lightBoost, onBrightness } from './brightness';
 import type { SfxName } from './audio';
-import type { AttackStyle } from './units';
+import type { AttackStyle, Idle, Move, Rig } from './units';
 
 export type HitKind = 'hit' | 'miss' | 'crit' | 'block';
+
+// ---- poses ----
+// Arm x: 0 = hanging, -1.57 = pointing forward, -3 = straight up. Arm z: + swings the right arm out / left arm in.
+// wR/wL turn the wrist of whatever the hand holds. lean tips the body forward, lift raises the whole unit.
+interface Pose { aRx: number; aRz: number; aLx: number; aLz: number; wR: number; wL: number; lean: number; tilt: number; headX: number; lift: number; }
+const STRIKE = 0.22; // seconds from wind-up to the moment of impact / release
+const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+function mix(a: Pose, b: Pose, k: number): Pose {
+  const o = { ...a };
+  for (const key in o) (o as unknown as Record<string, number>)[key] = (a as unknown as Record<string, number>)[key] * (1 - k) + (b as unknown as Record<string, number>)[key] * k;
+  return o;
+}
+function idlePose(kind: Idle, t: number, rR: number, rL: number): Pose {
+  const b = Math.sin(t * 2.2), b2 = Math.sin(t * 1.3);
+  const p: Pose = { aRx: 0, aRz: 0, aLx: 0, aLz: 0, wR: rR, wL: rL, lean: 0, tilt: 0, headX: 0, lift: 0 };
+  switch (kind) {
+    case 'calm': // shifts his weight, fists loosely up
+      p.aRx = -0.25 + b * 0.05; p.aLx = -0.2 - b * 0.05; p.tilt = b2 * 0.04; break;
+    case 'rest': // leans on the pitchfork
+      p.aRx = -0.3; p.tilt = -0.06 + b2 * 0.02; p.headX = b * 0.04; p.aLx = 0.05; break;
+    case 'sentry': // stands to attention behind the shield
+      p.aRx = -0.25; p.aLx = -0.35; p.headX = -0.04; p.lift = Math.max(0, b) * 0.01; break;
+    case 'archer': // bow held low and ready, sways
+      p.aLx = -0.45; p.wL = rL + 0.35; p.aRx = -0.15; p.tilt = b2 * 0.05; break;
+    case 'knight': // sword up, shield forward, light bounce
+      p.aRx = -0.55 + b * 0.04; p.aLx = -0.6; p.wR = rR - 0.15; p.lift = Math.abs(Math.sin(t * 3)) * 0.03; break;
+    case 'king': // proud: chest out, sword resting, looks around
+      p.aRx = -0.4; p.aLz = -0.18; p.aLx = -0.1; p.lean = -0.08; p.headX = -0.1 + b2 * 0.04; break;
+    case 'goblin': // crouched and hopping, twirls the dagger
+      p.lift = Math.abs(Math.sin(t * 5)) * 0.12; p.lean = 0.28; p.headX = -0.2; p.aRx = -0.7; p.wR = rR + Math.sin(t * 7) * 0.5; p.aLx = -0.5; p.aLz = -0.3; break;
+    case 'skeleton': { // rattles and twitches
+      const j = Math.sin(t * 23) * Math.sin(t * 7.3);
+      p.headX = j * 0.12; p.aRx = -0.15 + j * 0.15; p.aLx = -0.1 - j * 0.12; p.aRz = 0.1; p.aLz = -0.1; p.tilt = j * 0.05; break;
+    }
+    case 'zombie': // arms out front, shambling sway
+      p.aRx = -1.45 + b * 0.08; p.aLx = -1.4 - b * 0.08; p.tilt = Math.sin(t * 1.4) * 0.1; p.lean = 0.12; p.headX = 0.15 + b2 * 0.08; break;
+    case 'apprentice': // waves the wand about
+      p.aRx = -0.75 + Math.sin(t * 3) * 0.2; p.aRz = Math.sin(t * 2.3) * 0.15; p.wR = rR + Math.sin(t * 5) * 0.35; p.headX = b * 0.05; break;
+    case 'werewolf': // hunched, claws raised, heavy breathing
+      p.lean = 0.3 + b * 0.04; p.headX = -0.25; p.aRx = -0.75 + b * 0.08; p.aLx = -0.75 + b * 0.08; p.aRz = 0.28; p.aLz = -0.28; break;
+    case 'wizard': // staff planted, free hand hovering
+      p.aRx = -0.35; p.aLx = -0.95 + b * 0.1; p.aLz = -0.15; p.lift = b2 * 0.02; break;
+    case 'angel': // floats, arms open
+      p.lift = 0.28 + Math.sin(t * 2) * 0.1; p.aRz = 0.35 + b * 0.06; p.aLz = -0.35 - b * 0.06; p.headX = -0.06; break;
+  }
+  return p;
+}
+// Wind-up and hit poses for each attack (only what changes from standing).
+const MOVES: Record<Move, { wind: Partial<Pose>; hit: Partial<Pose> }> = {
+  jab:    { wind: { aRx: -0.9, aLx: -1.2, lean: -0.1 }, hit: { aRx: -1.65, aLx: -0.8, lean: 0.25 } },
+  chop:   { wind: { aRx: -3.0, wR: -0.5, lean: -0.15, aLx: -0.7 }, hit: { aRx: -0.75, wR: 0.45, lean: 0.3, aLx: -0.5 } },
+  stab:   { wind: { aRx: -0.5, wR: 0.2, lean: 0.1 }, hit: { aRx: -1.6, wR: 1.6, lean: 0.4 } },
+  thrust: { wind: { aRx: -0.95, wR: 0.95, lean: -0.15, aLx: -0.4 }, hit: { aRx: -1.5, wR: 1.5, lean: 0.35, aLx: -0.6 } },
+  claw:   { wind: { aRx: -2.8, aLx: -2.8, aRz: 0.35, aLz: -0.35, lean: -0.1, headX: -0.3 }, hit: { aRx: -0.6, aLx: -0.9, aRz: -0.25, aLz: 0.25, lean: 0.45, headX: 0.1 } },
+  bite:   { wind: { aRx: -1.9, aLx: -1.9, aRz: 0.5, aLz: -0.5, lean: -0.2, headX: -0.35 }, hit: { aRx: -1.4, aLx: -1.4, aRz: -0.25, aLz: 0.25, lean: 0.55, headX: 0.35 } },
+  throw:  { wind: { aRx: -2.9, lean: -0.2, aLx: -0.8 }, hit: { aRx: -0.9, lean: 0.3, aLx: -0.2 } },
+  bow:    { wind: { aLx: -1.55, wL: 0, aRx: -1.45, aRz: -0.35, lean: 0 }, hit: { aLx: -1.55, wL: 0, aRx: -1.2, aRz: 0.45 } },
+  wand:   { wind: { aRx: -2.5, wR: -0.3, headX: -0.15 }, hit: { aRx: -1.55, wR: 0, lean: 0.12 } },
+  staff:  { wind: { aRx: -2.6, wR: -0.4, aLx: -1.2, headX: -0.2 }, hit: { aRx: -1.75, wR: 0.15, aLx: -1.5, lean: 0.15 } },
+  pray:   { wind: { aRx: -2.7, aLx: -2.7, aRz: 0.45, aLz: -0.45, headX: -0.3 }, hit: { aRx: -1.6, aLx: -1.6, aRz: -0.1, aLz: 0.1, lean: 0.1 } },
+};
 const RANGED: AttackStyle[] = ['arrow', 'magic', 'holy'];
 const IMPACT_SFX: Record<AttackStyle, SfxName> = { punch: 'punch', slash: 'slash', claw: 'claw', bite: 'bite', bone: 'bone', arrow: 'arrow', magic: 'magic', holy: 'holy' };
 
@@ -69,7 +130,9 @@ const geo = new THREE.BoxGeometry(1, 1, 1);
 let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; /** ranged units hold their arm up while shooting */ aim?: number; }
+export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; rig: Rig; seed: number;
+  /** current attack: `at` = seconds since the strike began (negative while running up) */
+  act?: { move: Move; at: number }; }
 
 export class BattleStage {
   readonly renderer: THREE.WebGLRenderer;
@@ -116,7 +179,7 @@ export class BattleStage {
   };
 
   /** side: -1 = your team (left), 1 = enemies (right); i = slot 0..5 */
-  addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number) {
+  addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number, rig: Rig = { weapons: [], idle: 'calm', move: 'jab' }) {
     const av = new Avatar(skin);
     av.setAccessories(acc);
     const front = Math.min(3, n), row = Math.floor(i / 3), col = i % 3, inRow = row === 0 ? front : n - 3;
@@ -131,7 +194,7 @@ export class BattleStage {
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 1.4), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = 1.3; av.root.add(hit);
     this.scene.add(av.root, ring);
-    const u: Unit3D = { av, home, face, ring, hit, dead: false };
+    const u: Unit3D = { av, home, face, ring, hit, dead: false, rig, seed: Math.random() * 10 };
     this.units.push(u);
     this.resize();
     return u;
@@ -173,25 +236,28 @@ export class BattleStage {
     };
     if (RANGED.includes(style)) { this.shoot(a, t, style, hit, dir, dist, impact, done); return; }
     const reach = a.home.clone().addScaledVector(dir, Math.max(0, dist - 1.3));
+    const move = a.rig.move;
     let time = 0, hitDone = false;
+    a.act = { move, at: -1 };
+    // run up (T) → wind up and strike (impact at STRIKE) → hold (S) → run back (T)
+    const T = 0.32, S = 0.45;
     this.anims.push((dt) => {
       time += dt;
-      const T = 0.32, H = 0.2;
       let k: number;
       if (time < T) k = time / T;
-      else if (time < T + H) { k = 1; if (!hitDone) { hitDone = true; impact(); a.av.armR.rotation.x = -2.2; if (style === 'claw') a.av.armL.rotation.x = -2.2; } }
-      else k = Math.max(0, 1 - (time - T - H) / T);
+      else if (time < T + S) { k = 1; a.act!.at = time - T; if (!hitDone && a.act!.at >= STRIKE) { hitDone = true; impact(); } }
+      else { k = Math.max(0, 1 - (time - T - S) / T); a.act!.at = time - T; }
       const e = k * k * (3 - 2 * k);
       a.av.root.position.lerpVectors(a.home, reach, e);
-      a.av.update(dt, time < T || time > T + H ? 1 : 0, true, 0);
-      if (time >= T * 2 + H) { a.av.root.position.copy(a.home); a.av.root.rotation.y = a.face; done(); return false; }
+      a.av.update(dt, time < T || time > T + S ? 1 : 0, true, 0);
+      if (time >= T * 2 + S) { a.av.root.position.copy(a.home); a.av.root.rotation.y = a.face; a.act = undefined; done(); return false; }
       return true;
     });
   }
 
   /** Ranged attack: raise the arm, fire, the shot flies to the target (and past it on a miss). */
   private shoot(a: Unit3D, t: Unit3D, style: AttackStyle, hit: HitKind, dir: THREE.Vector3, dist: number, impact: () => void, done: () => void) {
-    a.aim = -1.7;
+    a.act = { move: a.rig.move, at: 0 };
     const from = a.home.clone().addScaledVector(dir, 0.7).setY(a.home.y + 1.55);
     const to = t.home.clone().setY(t.home.y + 1.35);
     const side = new THREE.Vector3(-dir.z, 0, dir.x);
@@ -213,7 +279,8 @@ export class BattleStage {
     let time = 0, fired = false, landed = false, trail = 0;
     this.anims.push((dt) => {
       time += dt;
-      const W = 0.22; // wind-up
+      const W = STRIKE; // wind-up
+      if (a.act) a.act.at = time;
       if (time < W) return true;
       if (!fired) { fired = true; this.onSfx?.(style === 'arrow' ? 'shoot' : 'cast'); this.burst(from, style === 'arrow' ? '#ffffff' : style === 'holy' ? '#fff2a8' : '#d9b3ff', 6, 2.5, 0.25); }
       const k = (time - W) / fly;
@@ -230,7 +297,7 @@ export class BattleStage {
       }
       if (landed && (hit !== 'miss' || k > 1.5)) {
         shot.removeFromParent();
-        if (time > W + fly + 0.35) { a.aim = undefined; a.av.root.rotation.y = a.face; done(); return false; }
+        if (time > W + fly + 0.35) { a.act = undefined; a.av.root.rotation.y = a.face; done(); return false; }
       }
       return true;
     });
@@ -325,6 +392,14 @@ export class BattleStage {
     }
   }
 
+  /** Blessed: a white-gold shield ring and rising light when lifesteal or weaken is shrugged off. */
+  blessFx(u: Unit3D) {
+    const at = u.home.clone().setY(u.home.y + 1.3);
+    this.swipe('shield', at.clone().setZ(at.z + 0.4), 1.6, 0, 0, 0.9, 0, '#fff6c4');
+    this.ringFx(at, '#fff2a8', 2.2, 0.9);
+    this.burst(at, '#ffffff', 10, 2.5, 0.8, -3);
+  }
+
   /** Rally: golden sparks burst up from a unit. */
   rallyFx(u: Unit3D) {
     const at = u.home.clone().setY(u.home.y + 1.3);
@@ -352,6 +427,31 @@ export class BattleStage {
       if (!t.dead) t.av.root.position.copy(t.home).addScaledVector(dir, k * 0.45).setY(t.home.y + k * 0.25);
       return time <= 0.3;
     });
+  }
+
+  // ---------------- poses: idle stances and attack moves ----------------
+  private pose(u: Unit3D, t: number) {
+    const av = u.av, wR = av.held('handR'), wL = av.held('handL');
+    const restR = (wR?.userData.rest as number) ?? 0, restL = (wL?.userData.rest as number) ?? 0;
+    let p = idlePose(u.rig.idle, t + u.seed, restR, restL);
+    const act = u.act;
+    if (act && act.at < 0) {
+      // running up: keep the run cycle's arms, just hold the weapon ready and lean in
+      av.body.rotation.x = 0.15; av.inner.position.y = p.lift;
+      if (wR) wR.rotation.x = restR; if (wL) wL.rotation.x = restL;
+      return;
+    }
+    if (act) {
+      const m = MOVES[act.move];
+      const w = smooth(act.at / (STRIKE - 0.06)), s = smooth((act.at - (STRIKE - 0.06)) / 0.06), r = smooth((act.at - 0.5) / 0.25);
+      p = mix(mix(mix(p, { ...p, ...m.wind }, w), { ...p, ...m.hit }, s), p, r);
+    }
+    av.armR.rotation.x = p.aRx; av.armR.rotation.z = p.aRz;
+    av.armL.rotation.x = p.aLx; av.armL.rotation.z = p.aLz;
+    av.body.rotation.x = p.lean; av.body.rotation.z = p.tilt;
+    av.head.rotation.x = p.headX;
+    av.inner.position.y = p.lift;
+    if (wR) wR.rotation.x = p.wR; if (wL) wL.rotation.x = p.wL;
   }
 
   // ---------------- particles ----------------
@@ -443,7 +543,8 @@ export class BattleStage {
     // animations can start new ones (a hit starts the recoil/knockout), so keep those too
     const running = this.anims; this.anims = [];
     this.anims = running.filter((f) => f(dt * this.speed)).concat(this.anims); // attacks play faster at 2x
-    for (const u of this.units) if (!u.dead && u.av.root.position.distanceTo(u.home) < 0.01) { u.av.update(dt, 0, true, 0); if (u.aim !== undefined) u.av.armR.rotation.x = u.aim; }
+    for (const u of this.units) if (!u.dead && u.av.root.position.distanceTo(u.home) < 0.01) u.av.update(dt, 0, true, 0);
+    for (const u of this.units) if (!u.dead) this.pose(u, t);
     for (const f of this.updaters) f(t);
     const cam = this.camera.position, base = cam.clone();
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * this.speed); const k = this.shake * 0.5; cam.x += (Math.random() - 0.5) * k; cam.y += (Math.random() - 0.5) * k; }
