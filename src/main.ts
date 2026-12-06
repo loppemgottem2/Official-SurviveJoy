@@ -1,4 +1,5 @@
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness } from './brightness';
+import { askInstall } from './install';
 import { openRpg, rpgOpen } from './ui/rpg';
 import * as THREE from 'three';
 import { findPath } from './path';
@@ -418,6 +419,7 @@ function start() {
   spawnNpcs();
   if (store.get('sj.offline', '') !== '1') net.start();
   setTimeout(() => hud.toast('Welcome to the plaza!'), 700);
+  setTimeout(() => askInstall((n) => audio.play(n)), 900);
 }
 setTimeout(() => {
   loader.classList.add('ready');

@@ -599,3 +599,10 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-sheet { position: relative; }
 .rpg-sheet-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; padding: 6px; color: #fff; }
 .rpg-sheet h2 { padding: 0 40px; }
+.inst { display: flex; gap: 12px; align-items: center; }
+.inst-ic { width: 64px; height: 64px; image-rendering: pixelated; flex: none; border: 3px solid #fff; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.inst p { margin: 4px 0 0; }
+.inst-row { margin-top: 12px; flex-wrap: wrap; gap: 8px; }
+.inst-add { display: inline-flex; align-items: center; gap: 6px; } .inst-add svg { width: 1em; height: 1em; }
+.inst-how { margin: 10px 0 0; }
+.inst-never { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: .85em; opacity: .8; }
