@@ -48,19 +48,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # If Pages is still set to "Deploy from a branch", GitHub also publishes the raw
-      # repo files. Wait for that to finish so the built game is always published last.
-      - name: Wait for branch-based Pages publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          q='[.workflow_runs[] | select(.name=="pages build and deployment")]'
-          url="repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}"
-          for i in $(seq 1 12); do
-            [ "$(gh api "$url" --jq "$q | length")" != "0" ] && break; sleep 5
-          done
-          for i in $(seq 1 36); do
-            [ "$(gh api "$url" --jq "$q | map(select(.status != \"completed\")) | length")" = "0" ] && break; sleep 5
-          done
       - id: deployment
         uses: actions/deploy-pages@v4
