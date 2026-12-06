@@ -18,7 +18,7 @@ const ATTRS: Record<string, UnitAttrs> = {
   peasant:    { miss: 12, crit: 5,  leth: 20, armor: 0,  block: 5,  abilities: [], style: 'punch' },
   farmer:     { miss: 10, crit: 6,  leth: 35, armor: 5,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
   goblin:     { miss: 14, crit: 14, leth: 20, armor: 0,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
-  skeleton:   { miss: 30, crit: 8,  leth: 25, armor: 40, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
+  skeleton:   { miss: 30, crit: 8,  leth: 25, armor: 25, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
   guard:      { miss: 7,  crit: 8,  leth: 35, armor: 20, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
   archer:     { miss: 12, crit: 18, leth: 40, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
