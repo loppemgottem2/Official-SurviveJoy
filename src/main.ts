@@ -492,7 +492,8 @@ function frame() {
   camera.lookAt(camTarget);
 
   // the Bag/Shop covers the whole screen: skip drawing the world behind it so its 3D previews stay smooth
-  if (!document.querySelector(".modal.store") && !rpgOpen()) renderer.render(scene, camera);
+  // skip drawing the world only while a full-screen menu is really open (not while one is closing)
+  if (!document.querySelector(".modal-back:not(.closing) .modal.store") && !rpgOpen()) renderer.render(scene, camera);
   input.endFrame();
   requestAnimationFrame(frame);
 }

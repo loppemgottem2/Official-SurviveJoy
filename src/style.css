@@ -596,3 +596,6 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-pop.blessed { color: #fff2a8; --o: #4a3a00; }
 .ic-piercing { color: #4a8a9a; } .ua.ic-piercing svg { color: #4a8a9a; } .rpg-mini .ua.ic-piercing svg { color: #8fd6e6; }
 .rpg-pop.pierce { color: #9be8f5; --o: #06333d; }
+.rpg-sheet { position: relative; }
+.rpg-sheet-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; padding: 6px; color: #fff; }
+.rpg-sheet h2 { padding: 0 40px; }

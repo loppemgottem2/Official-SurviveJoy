@@ -107,13 +107,15 @@ export function modal(title: string, onClose?: () => void, cls = '') {
   const body = el('div', 'modal-body');
   card.append(head, body); back.append(card);
   document.getElementById('ui')!.append(back);
-  requestAnimationFrame(() => back.classList.add('open'));
+  // Only the red X closes it (tapping outside does nothing), and closing twice is harmless.
+  let closed = false;
   const close = () => {
-    back.classList.remove('open');
+    if (closed) return; closed = true;
+    back.classList.remove('open'); back.classList.add('closing');
     setTimeout(() => back.remove(), 220);
     onClose?.();
   };
+  requestAnimationFrame(() => { if (!closed) back.classList.add('open'); }); // closed straight away: don't reopen
   x.addEventListener('click', close);
-  back.addEventListener('pointerdown', (e) => { if (e.target === back) close(); });
   return { body, close, card };
 }

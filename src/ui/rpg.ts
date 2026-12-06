@@ -149,7 +149,8 @@ export function openRpg(ctx: RpgCtx) {
     if (!team.length) { go.disabled = true; sheet.append(el('p', 'rpg-warn', 'Your team is empty. Add units in Bag → Team.')); }
     go.onclick = () => { ctx.audio.play('join'); battle(l); };
     cancel.onclick = () => { ctx.audio.play('close'); back.remove(); };
-    back.onclick = (e) => { if (e.target === back) back.remove(); };
+    // only the red X or Back closes it, not a tap outside
+    const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); }; sheet.append(x);
     const row = el('div', 'rpg-row'); row.append(cancel, go); sheet.append(row);
     // On a touch screen the tap that opened this also sends a click right after, landing on the popup:
     // ignore taps for a moment so it doesn't close itself (or press a button) straight away.
