@@ -245,7 +245,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       if (auto && turn === 'me' && !busy) autoSoon();
       banner.className = 'rpg-banner ' + turn;
-      banner.innerHTML = acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' && auto ? 'Auto battle…' : turn === 'me' ? (picked ? `${picked.u.name}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
+      banner.innerHTML = auto && turn !== 'over' ? 'Auto mode' : acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' ? (picked ? `${picked.u.name}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
     }
     paint();
 
