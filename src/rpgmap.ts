@@ -150,9 +150,9 @@ function build() {
   const add = (a: number, b: number) => { const A = find(a), B = find(b); if (A !== B) { root[A] = B; roads.push([a, b]); } };
   // each level joins the closest earlier level in its area (short links, never a far jump)
   for (let i = 1; i < n; i++) {
-    const L = levels[i]; let best = -1, bd = Infinity;
+    const L = levels[i]; let best = -1, bd = L.area === 'meadow' ? Math.hypot(HOME.x - L.x, HOME.y - L.y) : Infinity; // meadow levels may join Home
     for (let j = 0; j < i; j++) { const d = Math.hypot(levels[j].x - L.x, levels[j].y - L.y); if (levels[j].area === L.area && d < bd) { bd = d; best = j; } }
-    if (best >= 0) add(best + 1, i + 1);
+    if (bd < Infinity) add(best + 1, i + 1); // best -1 means Home (id 0)
   }
   // between areas (and from Home): the same joins as the old roads, skipping any that would make a second way in
   for (const [a, b] of HAND_ROADS) {
