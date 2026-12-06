@@ -17,7 +17,7 @@ const STRIKE = 0.34; // seconds from wind-up to the moment of impact / release (
 /** Battle tempo at 1x (2x is double this): a bit slower than real time so every move is easy to follow. */
 const TEMPO = 1;
 /** Hit effects (slashes, bites, sparks…) stay this many times longer, so you can see them. */
-const FX_LIFE = 2.2;
+const FX_LIFE = 3;
 const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 function mix(a: Pose, b: Pose, k: number): Pose {
   const o = { ...a };
@@ -359,7 +359,7 @@ export class BattleStage {
         break;
       case 'bone':
         this.swipe('arc', at, 1.6 * s, flip * 0.4, flip * -1.8, op * 0.8);
-        if (!miss) for (let i = 0; i < 6; i++) this.spark(at, '#f1ecdc', 1, 0.6, 'bone', 3.5);
+        if (!miss) for (let i = 0; i < 7; i++) this.spark(at, '#ffffff', 1.25, 0.9, 'bone', 1.5); // bigger, brighter bones that hang around
         break;
       case 'arrow':
         this.swipe('star', at, 1.0 * s, 0, 0.3, op);
@@ -496,7 +496,7 @@ export class BattleStage {
       const k = Math.min(1, time / 0.1);
       sp.scale.setScalar(size * (0.6 + 0.4 * k + time * 0.4 / L));
       m.rotation = rot + spin * Math.min(time, 0.15);
-      const hold = solid ? 0.08 * L : 0.12, fade = solid ? 0.38 * L : 0.25; // attack hits fade out slowly
+      const hold = solid ? 0.18 * L : 0.12, fade = solid ? 0.42 * L : 0.25; // attack hits fade out slowly
       m.opacity = op * (time < hold ? 1 : Math.max(0, 1 - (time - hold) / fade));
       if (time > hold + fade) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
@@ -512,7 +512,7 @@ export class BattleStage {
       time += dt * R; if (time < 0) return true;
       const k = Math.min(1, time / (L > 1 ? 0.5 * L : 0.35));
       sp.scale.setScalar(size * (0.2 + 0.8 * Math.sqrt(k)));
-      m.opacity = op * (1 - k);
+      m.opacity = op * (L > 1 ? 1 - k * k : 1 - k);
       if (k >= 1) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
     });
@@ -540,7 +540,7 @@ export class BattleStage {
       v.y -= gravity * dt / L;
       sp.position.addScaledVector(v, dt);
       m.rotation += spin * dt;
-      m.opacity = Math.max(0, 1 - time / life);
+      m.opacity = L > 1 ? Math.min(1, Math.max(0, (1 - time / life) / 0.55)) : Math.max(0, 1 - time / life); // attack sparks stay solid, then fade
       if (time >= life) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
     });
