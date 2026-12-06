@@ -274,7 +274,8 @@ export function openRpg(ctx: RpgCtx) {
     function autoSoon() { clearTimeout(autoTimer); if (auto && turn === 'me' && !busy) autoTimer = window.setTimeout(autoMove, 450 / speed); }
 
     // ---- the attack math (see Bag → Team → Info) ----
-    const rallyBonus = (side: Fighter['side']) => 0.1 * [...mine, ...foes].filter((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('rally')).length;
+    // rally doesn't stack: +10% while at least one rallying unit on that side is still alive
+    const rallyBonus = (side: Fighter['side']) => [...mine, ...foes].some((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('rally')) ? 0.1 : 0;
     const chance = (pct: number) => Math.random() * 100 < pct;
     function roll(a: Fighter, t: Fighter) {
       if (chance(a.u.miss)) return { kind: 'miss' as HitKind, dmg: 0, armor: 0, blocked: 0 };
@@ -336,7 +337,7 @@ export function openRpg(ctx: RpgCtx) {
         if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
         if (t.hp <= 0) {
           stage.die(t.u3!); sfx('ko', 120);
-          if (t.u.abilities.includes('rally')) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300);
+          if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300); // only when the last rallier falls
         }
         paint();
       }, then);
@@ -345,7 +346,8 @@ export function openRpg(ctx: RpgCtx) {
     // ralliers cheer at the start of the battle
     setTimeout(() => {
       let any = false;
-      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); pop(f, `${ICONS.rally}RALLY +10%`, 'rally'); }
+      const shown = new Set<Fighter['side']>();
+      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); if (!shown.has(f.side)) { shown.add(f.side); pop(f, `${ICONS.rally}RALLY +10%`, 'rally'); } } // +10% per team, not per rallier
       if (any) sfx('rally');
     }, 500);
 
