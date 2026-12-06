@@ -20,6 +20,7 @@ function saveWon(won: number[]) { try { localStorage.setItem(KEY, JSON.stringify
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
 let stopBattle: (() => void) | null = null;
+let autoOn = false, speedX2 = false; // battle Auto and 2x stay on for the next battle
 
 export function openRpg(ctx: RpgCtx) {
   if (open) return;
@@ -174,7 +175,21 @@ export function openRpg(ctx: RpgCtx) {
     const banner = el('div', 'rpg-banner');
     page.append(view, tags, el('div', 'rpg-title', `Level ${l.id} · ${l.name}`), banner);
     const stage = new BattleStage(view, l.theme);
-    stopBattle = () => { stage.dispose(); stopBattle = null; };
+    let autoTimer = 0;
+    stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stopBattle = null; };
+    // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
+    // 2x: everything (attacks, waits, enemy turns) happens twice as fast. Both are remembered.
+    let auto = autoOn, speed = speedX2 ? 2 : 1; stage.speed = speed;
+    const wait = (fn: () => void, ms: number) => setTimeout(fn, ms / speed);
+    const ctl = el('div', 'rpg-ctl');
+    const autoBtn = el('button', 'hb rpg-auto'), fastBtn = el('button', 'hb rpg-fast', '2x');
+    const showCtl = () => {
+      autoBtn.innerHTML = (auto ? ICONS.pause : ICONS.auto) + `<span>${auto ? 'Pause' : 'Auto'}</span>`;
+      autoBtn.classList.toggle('on', auto); fastBtn.classList.toggle('on', speed === 2);
+    };
+    autoBtn.onclick = () => { auto = autoOn = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
+    fastBtn.onclick = () => { speed = speed === 2 ? 1 : 2; speedX2 = speed === 2; stage.speed = speed; ctx.audio.play('click'); showCtl(); };
+    ctl.append(autoBtn, fastBtn); page.append(ctl); showCtl();
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;
     let busy = false;
@@ -218,14 +233,16 @@ export function openRpg(ctx: RpgCtx) {
         m.color.set(f === picked ? RING.picked : f.side === 'foe' ? RING.target : ready ? RING.ready : RING.used);
         ring.visible = f.hp > 0 && (f.side === 'foe' ? turn === 'me' : true);
       }
+      if (auto && turn === 'me' && !busy) autoSoon();
       banner.className = 'rpg-banner ' + turn;
-      banner.textContent = turn === 'me' ? (picked ? `${picked.u.name}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
+      banner.textContent = turn === 'me' && auto ? 'Auto battle…' : turn === 'me' ? (picked ? `${picked.u.name}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
     }
     paint();
 
     const alive = (list: Fighter[]) => list.filter((f) => f.hp > 0);
-    function tap(f: Fighter) {
+    function tap(f: Fighter, byAuto = false) {
       if (turn !== 'me' || busy || f.hp <= 0) return;
+      if (auto && !byAuto) return; // auto is playing: pause it to take over
       if (f.side === 'me') { if (!f.used) { picked = picked === f ? null : f; ctx.audio.play('click'); paint(); } return; }
       const who = picked ?? alive(mine).find((m) => !m.used);
       if (!who) return;
@@ -233,9 +250,22 @@ export function openRpg(ctx: RpgCtx) {
       hit(who, f, () => {
         busy = false;
         if (!alive(foes).length) return end(true);
-        if (alive(mine).every((m) => m.used)) { turn = 'foe'; paint(); setTimeout(enemyTurn, 500); } else paint();
+        if (alive(mine).every((m) => m.used)) { turn = 'foe'; paint(); wait(enemyTurn, 500); } else paint();
       });
     }
+
+    // the auto player's choice: your strongest unit that hasn't attacked yet; it hits an enemy it can
+    // knock out (the most dangerous such one), otherwise the most dangerous enemy left, weakest first on ties.
+    function autoMove() {
+      if (!auto || turn !== 'me' || busy) return;
+      const who = alive(mine).filter((m) => !m.used).sort((a, b) => b.atk - a.atk)[0];
+      const left = alive(foes);
+      if (!who || !left.length) return;
+      const ko = left.filter((f) => f.hp <= who.atk).sort((a, b) => b.atk - a.atk || a.hp - b.hp);
+      const target = ko[0] ?? left.sort((a, b) => b.atk - a.atk || a.hp - b.hp)[0];
+      picked = who; tap(target, true);
+    }
+    function autoSoon() { clearTimeout(autoTimer); if (auto && turn === 'me' && !busy) autoTimer = window.setTimeout(autoMove, 450 / speed); }
 
     function hit(a: Fighter, t: Fighter, then: () => void) {
       stage.attack(a.u3!, t.u3!, () => {
@@ -259,7 +289,7 @@ export function openRpg(ctx: RpgCtx) {
         const targets = alive(mine);
         hit(f, targets[Math.floor(Math.random() * targets.length)], () => { // enemies pick who to hit at random
           if (!alive(mine).length) return end(false);
-          setTimeout(step, 250);
+          wait(step, 250);
         });
       };
       step();

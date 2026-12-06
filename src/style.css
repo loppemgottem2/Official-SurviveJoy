@@ -528,3 +528,8 @@ button, input, textarea, select { font-family: inherit; }
 .sz-box[hidden] { display: none; }
 .sz-box input { width: calc(var(--u) * 8); accent-color: var(--gold); }
 .sz-box b { min-width: 3em; text-align: right; }
+/* battle: Auto / Pause and 2x speed */
+.rpg-ctl { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 8px; }
+.rpg-ctl button { height: 46px; min-width: 46px; padding: 0 12px; display: flex; align-items: center; gap: 6px; background: #2b1d55; border: 3px solid #fff; color: #fff; font-size: 18px; box-shadow: 0 4px 0 #120a28; }
+.rpg-ctl button svg { width: 22px; height: 22px; }
+.rpg-ctl button.on { background: var(--gold); color: #1a1030; }

@@ -29,6 +29,8 @@ export class BattleStage {
   private anims: ((dt: number) => boolean)[] = [];
   private updaters: ((t: number) => void)[] = [];
   private clock = new THREE.Clock();
+  /** 1 = normal, 2 = everything in the battle happens twice as fast */
+  speed = 1;
   private raf = 0;
   onFrame?: () => void;
 
@@ -155,7 +157,7 @@ export class BattleStage {
     const dt = Math.min(this.clock.getDelta(), 0.05), t = this.clock.elapsedTime;
     // animations can start new ones (a hit starts the recoil/knockout), so keep those too
     const running = this.anims; this.anims = [];
-    this.anims = running.filter((f) => f(dt)).concat(this.anims);
+    this.anims = running.filter((f) => f(dt * this.speed)).concat(this.anims); // attacks play faster at 2x
     for (const u of this.units) if (!u.dead && u.av.root.position.distanceTo(u.home) < 0.01) u.av.update(dt, 0, true, 0);
     for (const f of this.updaters) f(t);
     this.renderer.render(this.scene, this.camera);
