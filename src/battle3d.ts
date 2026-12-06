@@ -172,11 +172,14 @@ export class BattleStage {
     for (const u of this.units) for (const y of [0, 3.1]) for (const dx of [-0.9, 0.9]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : 1))); // feet include the ring in front
     if (!pts.length) pts.push(new THREE.Vector3(-3.6, 0, 0), new THREE.Vector3(3.6, 3, 0));
     const zMid = pts.reduce((a, p) => a + p.z, 0) / pts.length;
-    for (let d = 6; d < 40; d += 0.25) {
-      this.camera.position.set(0, 1 + d * 0.62, zMid + d * 0.8);
-      this.camera.lookAt(0, 1.1, zMid - 0.3);
+    const xs = pts.map((p) => p.x), xMid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    // high up and set back from the middle of the fight, looking down at it; it moves in as close as it
+    // can while every unit (head to feet) still fits, so small fights get a tighter view than 6 vs 6
+    for (let d = 3; d < 40; d += 0.2) {
+      this.camera.position.set(xMid, 1 + d * 0.9, zMid + d * 0.7);
+      this.camera.lookAt(xMid, 0.9, zMid - 0.4);
       this.camera.updateMatrixWorld();
-      if (pts.every((p) => { const q = p.clone().project(this.camera); return Math.abs(q.x) < 0.9 && q.y < 0.72 && q.y > -0.88; })) break;
+      if (pts.every((p) => { const q = p.clone().project(this.camera); return Math.abs(q.x) < 0.92 && q.y < 0.7 && q.y > -0.86; })) break;
     }
     this.camera.updateProjectionMatrix();
   };
