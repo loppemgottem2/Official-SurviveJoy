@@ -38,9 +38,11 @@ function idlePose(kind: Idle, t: number, rR: number, rL: number): Pose {
       p.aRx = -0.4; p.aLz = -0.18; p.aLx = -0.1; p.lean = -0.08; p.headX = -0.1 + b2 * 0.04; break;
     case 'goblin': // crouched and hopping, twirls the dagger
       p.lift = Math.abs(Math.sin(t * 5)) * 0.12; p.lean = 0.28; p.headX = -0.2; p.aRx = -0.7; p.wR = rR + Math.sin(t * 7) * 0.5; p.aLx = -0.5; p.aLz = -0.3; break;
-    case 'skeleton': { // rattles and twitches
-      const j = Math.sin(t * 23) * Math.sin(t * 7.3);
-      p.headX = j * 0.12; p.aRx = -0.15 + j * 0.15; p.aLx = -0.1 - j * 0.12; p.aRz = 0.1; p.aLz = -0.1; p.tilt = j * 0.05; break;
+    case 'skeleton': { // a slow, bony little dance: rocks side to side, arms swaying with the beat
+      const r = Math.sin(t * 1.8), up = Math.abs(Math.cos(t * 1.8));
+      p.tilt = r * 0.14; p.lift = up * 0.06; p.headX = -0.05;
+      p.aRz = 0.35 + r * 0.25; p.aLz = -0.35 + r * 0.25; p.aRx = -0.3 - up * 0.2; p.aLx = -0.3 - (1 - up) * 0.2;
+      break;
     }
     case 'zombie': // arms out front, shambling sway
       p.aRx = -1.45 + b * 0.08; p.aLx = -1.4 - b * 0.08; p.tilt = Math.sin(t * 1.4) * 0.1; p.lean = 0.12; p.headX = 0.15 + b2 * 0.08; break;
