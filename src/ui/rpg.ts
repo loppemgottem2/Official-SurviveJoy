@@ -137,6 +137,9 @@ export function openRpg(ctx: RpgCtx) {
     cancel.onclick = () => { ctx.audio.play('close'); back.remove(); };
     back.onclick = (e) => { if (e.target === back) back.remove(); };
     const row = el('div', 'rpg-row'); row.append(cancel, go); sheet.append(row);
+    // On a touch screen the tap that opened this also sends a click right after, landing on the popup:
+    // ignore taps for a moment so it doesn't close itself (or press a button) straight away.
+    back.style.pointerEvents = 'none'; setTimeout(() => { back.style.pointerEvents = ''; }, 400);
     back.append(sheet); ov.append(back);
   }
 
