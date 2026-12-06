@@ -16,20 +16,20 @@ export interface UnitDef extends UnitAttrs { rig: Rig; id: string; name: string;
 const ATTRS: Record<string, UnitAttrs> = {
   // ---- common ----
   peasant:    { miss: 12, crit: 5,  leth: 20, armor: 0,  block: 5,  abilities: [], style: 'punch' },
-  farmer:     { miss: 10, crit: 6,  leth: 35, armor: 5,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
-  goblin:     { miss: 14, crit: 14, leth: 20, armor: 0,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
+  farmer:     { miss: 10, crit: 6,  leth: 40, armor: 5,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
+  goblin:     { miss: 14, crit: 14, leth: 28, armor: 0,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
   skeleton:   { miss: 30, crit: 8,  leth: 25, armor: 25, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
-  guard:      { miss: 7,  crit: 8,  leth: 35, armor: 20, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
-  archer:     { miss: 12, crit: 18, leth: 40, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
+  guard:      { miss: 7,  crit: 8,  leth: 42, armor: 20, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
+  archer:     { miss: 12, crit: 18, leth: 45, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
   zombie:     { miss: 30, crit: 5,  leth: 30, armor: 10, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 10, crit: 10, leth: 35, armor: 0,  block: 5,  abilities: ['weaken'], style: 'magic' }, // hexes
   // ---- rare ----
-  knight:     { miss: 5,  crit: 10, leth: 50, armor: 30, block: 25, abilities: ['rally', 'piercing'], style: 'slash' },
+  knight:     { miss: 5,  crit: 10, leth: 55, armor: 30, block: 25, abilities: ['piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 22, leth: 45, armor: 10, block: 5,  abilities: [], style: 'claw' },
   wizard:     { miss: 6,  crit: 15, leth: 55, armor: 5,  block: 10, abilities: ['weaken'], style: 'magic' },
   // ---- legendary ----
-  king:       { miss: 3,  crit: 15, leth: 65, armor: 25, block: 20, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
+  king:       { miss: 3,  crit: 15, leth: 70, armor: 25, block: 20, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
   angel:      { miss: 3,  crit: 18, leth: 65, armor: 20, block: 25, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */

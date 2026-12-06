@@ -13,7 +13,11 @@ export type HitKind = 'hit' | 'miss' | 'crit' | 'block';
 // Arm x: 0 = hanging, -1.57 = pointing forward, -3 = straight up. Arm z: + swings the right arm out / left arm in.
 // wR/wL turn the wrist of whatever the hand holds. lean tips the body forward, lift raises the whole unit.
 interface Pose { aRx: number; aRz: number; aLx: number; aLz: number; wR: number; wL: number; lean: number; tilt: number; headX: number; lift: number; }
-const STRIKE = 0.22; // seconds from wind-up to the moment of impact / release
+const STRIKE = 0.22;
+/** Battle tempo at 1x (2x is double this): a bit slower than real time so every move is easy to follow. */
+const TEMPO = 0.75;
+/** Hit effects (slashes, bites, sparks…) stay this many times longer, so you can see them. */
+const FX_LIFE = 1.7; // seconds from wind-up to the moment of impact / release
 const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 function mix(a: Pose, b: Pose, k: number): Pose {
   const o = { ...a };
@@ -335,10 +339,10 @@ export class BattleStage {
         let tm = 0;
         this.particles(top, bot);
         this.anims.push((dt) => {
-          tm += dt; const k = Math.min(1, tm / 0.12), f = Math.max(0, 1 - (tm - 0.2) / 0.2);
+          tm += dt; const k = Math.min(1, tm / 0.12), f = Math.max(0, 1 - (tm - 0.2 * FX_LIFE) / (0.2 * FX_LIFE));
           top.position.copy(at).y += 0.55 * (1 - k); bot.position.copy(at).y -= 0.55 * (1 - k);
           (top.material as THREE.SpriteMaterial).opacity = (bot.material as THREE.SpriteMaterial).opacity = f * op;
-          if (tm > 0.4) { top.removeFromParent(); bot.removeFromParent(); return false; }
+          if (tm > 0.4 * FX_LIFE) { top.removeFromParent(); bot.removeFromParent(); return false; }
           return true;
         });
         if (!miss) this.burst(at, '#9be36b', 5, 2, 0.4); // zombie slime
@@ -485,10 +489,10 @@ export class BattleStage {
     this.anims.push((dt) => {
       time += dt; if (time < 0) return true;
       const k = Math.min(1, time / 0.1);
-      sp.scale.setScalar(size * (0.6 + 0.4 * k + time * 0.4));
+      sp.scale.setScalar(size * (0.6 + 0.4 * k + time * 0.4 / FX_LIFE));
       m.rotation = rot + spin * Math.min(time, 0.15);
-      m.opacity = op * (time < 0.12 ? 1 : Math.max(0, 1 - (time - 0.12) / 0.25));
-      if (time > 0.4) { sp.removeFromParent(); m.dispose(); return false; }
+      m.opacity = op * (time < 0.12 * FX_LIFE ? 1 : Math.max(0, 1 - (time - 0.12 * FX_LIFE) / (0.25 * FX_LIFE)));
+      if (time > 0.37 * FX_LIFE) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
     });
   }
@@ -500,7 +504,7 @@ export class BattleStage {
     let time = -delay;
     this.anims.push((dt) => {
       time += dt; if (time < 0) return true;
-      const k = Math.min(1, time / 0.35);
+      const k = Math.min(1, time / (0.35 * FX_LIFE));
       sp.scale.setScalar(size * (0.2 + 0.8 * Math.sqrt(k)));
       m.opacity = op * (1 - k);
       if (k >= 1) { sp.removeFromParent(); m.dispose(); return false; }
@@ -524,10 +528,10 @@ export class BattleStage {
     if (kind === 'bone') m.rotation = Math.random() * 6;
     const spin = kind === 'bone' ? (Math.random() - 0.5) * 20 : 0;
     this.particles(sp);
-    let time = 0;
+    let time = 0; life *= FX_LIFE; v.multiplyScalar(1 / Math.sqrt(FX_LIFE)); // linger longer, drift a little slower
     this.anims.push((dt) => {
       time += dt;
-      v.y -= gravity * dt;
+      v.y -= gravity * dt / FX_LIFE;
       sp.position.addScaledVector(v, dt);
       m.rotation += spin * dt;
       m.opacity = Math.max(0, 1 - time / life);
@@ -554,7 +558,7 @@ export class BattleStage {
     const dt = Math.min(this.clock.getDelta(), 0.05), t = this.clock.elapsedTime;
     // animations can start new ones (a hit starts the recoil/knockout), so keep those too
     const running = this.anims; this.anims = [];
-    this.anims = running.filter((f) => f(dt * this.speed)).concat(this.anims); // attacks play faster at 2x
+    this.anims = running.filter((f) => f(dt * this.speed * TEMPO)).concat(this.anims); // attacks play faster at 2x
     for (const u of this.units) if (!u.dead && u.av.root.position.distanceTo(u.home) < 0.01) u.av.update(dt, 0, true, 0);
     for (const u of this.units) if (!u.dead) this.pose(u, t);
     for (const f of this.updaters) f(t);
