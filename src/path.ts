@@ -14,7 +14,10 @@ function build(colliders: AABB[]) {
     const x0 = Math.max(0, Math.floor((b.min.x - pad - MIN) / CELL)), x1 = Math.min(SIZE - 1, Math.floor((b.max.x + pad - MIN) / CELL));
     const z0 = Math.max(0, Math.floor((b.min.z - pad - MIN) / CELL)), z1 = Math.min(SIZE - 1, Math.floor((b.max.z + pad - MIN) / CELL));
     const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, rr = (b.max.x - b.min.x) / 2 + pad;
-    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (!b.round || Math.hypot(centre(x) - cx, centre(z) - cz) < rr + CELL * 0.5) g[z * SIZE + x] = 1;
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const d = Math.hypot(centre(x) - cx, centre(z) - cz);
+      if (!b.round || (d < rr + CELL * 0.5 && (!b.hole || d > b.hole - pad - CELL * 0.5))) g[z * SIZE + x] = 1;
+    }
   }
   return g;
 }

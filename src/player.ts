@@ -60,7 +60,8 @@ export class PlayerBody {
   private overlaps(b: AABB, p: THREE.Vector3) {
     if (b.round) {
       const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, r = (b.max.x - b.min.x) / 2;
-      return Math.hypot(p.x - cx, p.z - cz) < r + RADIUS && p.y + HEIGHT > b.min.y && p.y < b.max.y - 0.001;
+      const d = Math.hypot(p.x - cx, p.z - cz);
+      return d < r + RADIUS && (!b.hole || d > b.hole - RADIUS) && p.y + HEIGHT > b.min.y && p.y < b.max.y - 0.001;
     }
     return p.x + RADIUS > b.min.x && p.x - RADIUS < b.max.x &&
       p.z + RADIUS > b.min.z && p.z - RADIUS < b.max.z &&
@@ -80,8 +81,10 @@ export class PlayerBody {
       }
       if (b.round) {
         // push straight out from the centre so the player slides around the curve
-        const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, r = (b.max.x - b.min.x) / 2 + RADIUS + 1e-3;
+        const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, outer = (b.max.x - b.min.x) / 2;
         const dx = this.pos.x - cx, dz = this.pos.z - cz, l = Math.hypot(dx, dz) || 1;
+        // a ring: push back to whichever side (outside or inside the pool) the player is closer to
+        const r = b.hole && l < (outer + b.hole) / 2 ? b.hole - RADIUS - 1e-3 : outer + RADIUS + 1e-3;
         this.pos.x = cx + (dx / l) * r; this.pos.z = cz + (dz / l) * r;
         continue;
       }

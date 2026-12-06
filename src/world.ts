@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-/** A box collider; `round` makes it a cylinder that fits inside the box (x/z). */
-export interface AABB { min: THREE.Vector3; max: THREE.Vector3; round?: boolean; }
+/** A box collider; `round` makes it a cylinder that fits inside the box (x/z); `hole` (a radius) makes
+ *  that cylinder a ring you can stand inside, like the fountain's rim around its pool. */
+export interface AABB { min: THREE.Vector3; max: THREE.Vector3; round?: boolean; hole?: number; }
 
 type Block = { x: number; y: number; z: number; w: number; h: number; d: number; c: number };
 
@@ -126,8 +127,8 @@ export class World {
       this.box(cx + Math.cos(a) * r, 0.45, cz + Math.sin(a) * r, 1.6, 0.9, 1.6, 0x9aa7c7);
     }
     const R = r + 0.8; // round, like the fountain's rim
-    // tall, so you can't jump up and stand on the water: the whole fountain is a solid wall
-    this.colliders.push({ min: new THREE.Vector3(cx - R, 0, cz - R), max: new THREE.Vector3(cx + R, 4, cz + R), round: true });
+    // only the stone rim is solid: jump over it and you can wade around inside the pool
+    this.colliders.push({ min: new THREE.Vector3(cx - R, 0, cz - R), max: new THREE.Vector3(cx + R, 0.9, cz + R), round: true, hole: r - 0.8 });
     this.box(cx, 1.2, cz, 1.2, 2.4, 1.2, 0xb7c3de, true);
     this.box(cx, 2.5, cz, 2.4, 0.3, 2.4, 0x9aa7c7);
     this.box(cx, 3.0, cz, 0.6, 1, 0.6, 0xb7c3de);
