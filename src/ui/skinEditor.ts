@@ -1,36 +1,20 @@
 import * as THREE from 'three';
 import { Avatar } from '../avatar';
-import { ATLAS_W, ATLAS_H, FACE_LABELS, PALETTE, atlasPos, faceDims, PART_LABELS, Skin, fillFace, fillPart, idx } from '../skin';
+import { ATLAS_W, ATLAS_H, FACE_LABELS, PALETTE, atlasPos, faceDims, PART_LABELS, Skin, fillFace, fillPart, idx, rgbOf, hexOf, customColor } from '../skin';
 import { ICONS } from './icons';
 import { el, $ } from './hud';
 import type { Audio } from '../audio';
 
 type Tool = 'pencil' | 'fill' | 'dropper' | 'noise';
 
-// For the noise tool: skins can only use the 32 palette colours, so "a shade lighter/darker" means the
-// next colour in the same colour family (dark red -> red -> pink). Colours with no lighter/darker
-// shade in their family stay the same, so the noise never turns red into green.
-const FAMILIES = [
-  [0, 1, 2, 3, 4, 5],   // black .. greys .. white
-  [6, 7, 8, 9, 10],     // browns and skin tones
-  [11, 12, 13],         // dark red, red, pink
-  [15, 16],             // yellow, light yellow
-  [17, 18, 19],         // greens
-  [20, 21, 22],         // teals
-  [23, 24, 25],         // blues
-  [31, 26, 27, 28],     // purples
-  [29, 30],             // magenta, hot pink
-];
-const LIGHTER = PALETTE.map((_, i) => i), DARKER = PALETTE.map((_, i) => i);
-for (const f of FAMILIES) f.forEach((c, k) => { if (k > 0) DARKER[c] = f[k - 1]; if (k < f.length - 1) LIGHTER[c] = f[k + 1]; });
 const MAX_SIZE = 10;
 const MIRROR_PART = [0, 1, 3, 2, 5, 4];
 const MIRROR_FACE = [1, 0, 2, 3, 4, 5]; // right<->left
 
 export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) => void, onClose?: () => void) {
   let skin = initial.slice();
-  const history: Uint8Array[] = [];
-  let part = 0, face = 4, color = 12, tool: Tool = 'pencil', mirror = false, size = 1;
+  const history: Skin[] = [];
+  let part = 0, face = 4, color = 12, tool: Tool = 'pencil', mirror = false, size = 1, noiseLv = 4;
   const hidden = new Set<number>(); // body parts hidden with the eye tool
   let stroke = new Set<string>();   // pixels already changed in this stroke (noise changes each pixel once)
 
@@ -172,7 +156,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     const CELL = Math.floor(320 / Math.max(w, h)); // canvas pixels per skin pixel (CSS scales it to fit)
     if (grid.width !== w * CELL || grid.height !== h * CELL) { grid.width = w * CELL; grid.height = h * CELL; }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      gctx.fillStyle = PALETTE[skin[idx(part, face, x, y)]];
+      gctx.fillStyle = hexOf(skin[idx(part, face, x, y)]);
       gctx.fillRect(x * CELL, y * CELL, CELL, CELL);
     }
     gctx.strokeStyle = 'rgba(0,0,0,0.14)'; gctx.lineWidth = 1;
@@ -185,13 +169,22 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     return x >= 0 && y >= 0 && x < w && y < h ? { x, y } : null;
   };
   let gridDown = false;
-  grid.addEventListener('pointerdown', (e) => { if (!sizeBox.hidden) { sizeBox.hidden = true; return; } grid.setPointerCapture(e.pointerId); gridDown = true; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, true); });
+  grid.addEventListener('pointerdown', (e) => { sizeBox.hidden = nzBox.hidden = true; grid.setPointerCapture(e.pointerId); gridDown = true; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, true); });
   grid.addEventListener('pointermove', (e) => { if (!gridDown || (tool !== 'pencil' && tool !== 'noise')) return; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, false); });
   grid.addEventListener('pointerup', () => { gridDown = false; });
 
   const pushHistory = () => { history.push(skin.slice()); if (history.length > 40) history.shift(); };
   const commit = () => { av.setSkin(skin); drawGrid(); };
 
+  // noise: take the pixel's own colour and make it a little lighter, a little darker, or leave it.
+  // Low strength = small, gentle changes on fewer pixels (smooth); high = big changes on most pixels (coarse).
+  const noisy = (v: number) => {
+    const t = noiseLv / MAX_SIZE;                 // 0.1 .. 1
+    if (Math.random() > 0.35 + 0.55 * t) return v; // the rest stay the same
+    const amt = (4 + 66 * t) * (0.35 + 0.65 * Math.random()) * (Math.random() < 0.5 ? -1 : 1);
+    const [r, g, b] = rgbOf(v).map((c) => Math.round(Math.min(255, Math.max(0, c + amt))));
+    return customColor(r, g, b);
+  };
   function applyAt(p: number, f: number, x: number, y: number, newStroke: boolean) {
     if (tool === 'dropper') { color = skin[idx(p, f, x, y)]; refreshPalette(); setTool('pencil'); audio.play('click'); return; }
     if (newStroke) pushHistory();
@@ -208,7 +201,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
         const key = pp + ',' + ff + ',' + cx + ',' + cy;
         if (stroke.has(key)) return; stroke.add(key);
         const k = idx(pp, ff, cx, cy), was = skin[k];
-        const now = tool === 'noise' ? [LIGHTER[was], DARKER[was], was][Math.floor(Math.random() * 3)] : color;
+        const now = tool === 'noise' ? noisy(was) : color;
         if (now !== was) { skin[k] = now; changed = true; }
       };
       for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) {
@@ -254,7 +247,10 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   mk('mirror', ICONS.mirror, 'Mirror left/right limbs', () => { mirror = !mirror; toolBtns.mirror.classList.toggle('on', mirror); });
   mk('part', '<b>ALL</b>', 'Fill whole part', () => { pushHistory(); fillPart(skin, part, color); if (mirror && MIRROR_PART[part] !== part) fillPart(skin, MIRROR_PART[part], color); commit(); });
   mk('undo', ICONS.undo, 'Undo', () => { const h = history.pop(); if (h) { skin = h; commit(); } else audio.play('error'); });
-  mk('noise', ICONS.dice, 'Noise: makes pixels randomly a bit lighter, darker or the same', () => setTool('noise'));
+  mk('noise', ICONS.dice, 'Noise: makes pixels randomly a bit lighter, darker or the same', () => {
+    if (tool === 'noise') nzBox.hidden = !nzBox.hidden; else { setTool('noise'); nzBox.hidden = false; }
+    sizeBox.hidden = true;
+  });
   // eye: hide the selected body part so the sides behind it are easy to paint (tap again to show it)
   const partMesh = (p: number) => av.meshes.find((m) => m.parent === [av.head, av.body, av.armL, av.armR, av.legL, av.legR][p]);
   // tap: hide the selected part. Tap again: every part shows again.
@@ -264,10 +260,15 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     refreshEye();
   });
   // ruler: brush size, how many pixels across the round brush is
-  const sizeBtn = mk('size', ICONS.ruler + '<i class="sz-n">1</i>', 'Brush size', () => { sizeBox.hidden = !sizeBox.hidden; });
+  const sizeBtn = mk('size', ICONS.ruler + '<i class="sz-n">1</i>', 'Brush size', () => { sizeBox.hidden = !sizeBox.hidden; nzBox.hidden = true; });
   const sizeBox = el('div', 'sz-box', `<span>Brush size</span><input type="range" min="1" max="${MAX_SIZE}" step="1" value="1"><b>1 px</b>`);
   sizeBox.hidden = true; $('.ed-work', root).append(sizeBox);
   const sizeIn = $<HTMLInputElement>('input', sizeBox);
+  // noise strength slider (opens when you pick the noise tool; tap the dice again to hide it)
+  const nzBox = el('div', 'sz-box', `<span>Noise strength</span><input type="range" min="1" max="${MAX_SIZE}" step="1" value="${noiseLv}"><b>${noiseLv}</b>`);
+  nzBox.hidden = true; $('.ed-work', root).append(nzBox);
+  const nzIn = $<HTMLInputElement>('input', nzBox);
+  nzIn.oninput = () => { noiseLv = Number(nzIn.value); $('b', nzBox).textContent = String(noiseLv); };
   sizeIn.oninput = () => { size = Number(sizeIn.value); $('b', sizeBox).textContent = size + ' px'; $('.sz-n', sizeBtn).textContent = String(size); };
   toolBtns.mirror.classList.toggle('on', mirror);
   setTool('pencil');

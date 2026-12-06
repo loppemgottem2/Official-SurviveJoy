@@ -31,7 +31,8 @@ const DETAIL: Record<string, (s: Skin) => void> = {
   },
 };
 
-export const UNITS: UnitDef[] = [
+// make() here draws an old-style (legacy) skin; catalogSkin below turns each into a full skin.
+export const UNITS: UnitDef[] = ([
   // ---------- yellow crate: the kingdom ----------
   { id: 'peasant', name: 'Peasant', rarity: 'common', crate: 'yellow', hp: 60, atk: 8, acc: [], make() {
     const s = base({ hair: 7, shirt: 7, pants: 6, shoes: 6, accent: 7 });
@@ -125,9 +126,9 @@ export const UNITS: UnitDef[] = [
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 4, 'w'); rows(s, p, SIDES, 4, 4, 'y'); }
     for (const p of [4, 5]) rows(s, p, SIDES, 0, 5, 'w');
     return s; } },
-];
+] as unknown[]) as UnitDef[];
 // units are drawn on the old 8x8 grid over a base look; show them as that look in full detail plus their painted parts
-for (const u of UNITS) u.make = catalogSkin(u.make.bind(u) as () => Legacy, false, DETAIL[u.id]);
+for (const u of UNITS) u.make = catalogSkin(u.make.bind(u) as unknown as () => Legacy, false, DETAIL[u.id]);
 export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
 
 // ---------- crates ----------

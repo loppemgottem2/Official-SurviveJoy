@@ -47,7 +47,13 @@ export const ATLAS_W = aw, ATLAS_H = ah;
 /** Top-left of face f of part p in the texture atlas, in pixels. */
 export const atlasPos = (p: number, f: number) => AT[p][f];
 
-export type Skin = Uint8Array;
+/** Pixels: 0..31 = a palette colour; CUSTOM | 0xRRGGBB = any other colour (made by the shading tools). */
+export type Skin = Uint32Array;
+export const CUSTOM = 0x1000000;
+const PAL_RGB = PALETTE.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+export const rgbOf = (v: number): number[] => (v < 32 ? PAL_RGB[v] ?? PAL_RGB[0] : [(v >> 16) & 255, (v >> 8) & 255, v & 255]);
+export const hexOf = (v: number) => '#' + rgbOf(v).map((c) => c.toString(16).padStart(2, '0')).join('');
+export const customColor = (r: number, g: number, b: number) => CUSTOM | (r << 16) | (g << 8) | b;
 export const idx = (p: number, f: number, x: number, y: number) => OFF[p][f] + y * faceDims(p, f)[0] + x;
 
 export function fillFace(s: Skin, p: number, f: number, c: number) { const [w, h] = faceDims(p, f); s.fill(c, OFF[p][f], OFF[p][f] + w * h); }
@@ -58,11 +64,12 @@ export function rect(s: Skin, p: number, f: number, x0: number, y0: number, x1: 
 }
 
 // ---------- encoding: "h1" + runs of (color char + run length - 1 in base 26 using A-Z) ----------
+// "h3" is the same, but a colour can also be "#rrggbb" (any colour, not just the palette).
 export function encodeSkin(s: Skin): string {
-  let out = 'h1';
+  let out = s.some((v) => v >= 32) ? 'h3' : 'h1';
   for (let i = 0; i < s.length;) {
     let j = i + 1; while (j < s.length && s[j] === s[i]) j++;
-    out += CHARS[s[i] & 31];
+    out += s[i] < 32 ? CHARS[s[i]] : '#' + (s[i] & 0xffffff).toString(16).padStart(6, '0');
     let n = j - i - 1, code = '';
     while (n > 0) { code = String.fromCharCode(65 + (n % 26)) + code; n = Math.floor(n / 26); }
     out += code; i = j;
@@ -73,10 +80,12 @@ export function encodeSkin(s: Skin): string {
 export function decodeSkin(str: string | undefined | null): Skin | null {
   if (!str) return null;
   if (str.length === LEGACY_LEN && /^[0-9a-v]+$/.test(str)) return fromLegacyString(str);
-  if (!str.startsWith('h1') || str.length > 20000) return null;
-  const s = new Uint8Array(SKIN_LEN); let o = 0;
+  if (!(str.startsWith('h1') || str.startsWith('h3')) || str.length > 120000) return null;
+  const s = new Uint32Array(SKIN_LEN); let o = 0;
   for (let i = 2; i < str.length;) {
-    const c = CHARS.indexOf(str[i++]); if (c < 0) return null;
+    let c: number;
+    if (str[i] === '#') { const hx = str.slice(i + 1, i + 7); if (!/^[0-9a-f]{6}$/.test(hx)) return null; c = CUSTOM | parseInt(hx, 16); i += 7; }
+    else { c = CHARS.indexOf(str[i++]); if (c < 0) return null; }
     let n = 0; while (i < str.length && str[i] >= 'A' && str[i] <= 'Z') n = n * 26 + (str.charCodeAt(i++) - 65);
     if (o + n + 1 > SKIN_LEN) return null;
     s.fill(c, o, o + n + 1); o += n + 1;
@@ -84,7 +93,7 @@ export function decodeSkin(str: string | undefined | null): Skin | null {
   return o === SKIN_LEN ? s : null;
 }
 /** Encoded skins in either format look valid (cheap check for network data). */
-export const SKIN_STR_RE = /^(?:[0-9a-v]{2304}|h1[0-9a-vA-Z]{1,20000})$/;
+export const SKIN_STR_RE = /^(?:[0-9a-v]{2304}|h1[0-9a-vA-Z]{1,20000}|h3[0-9a-vA-Z#]{1,120000})$/;
 
 // ---------- the look generator (detailed, uses the full pixel resolution) ----------
 export interface Look { skin: number; hair: number; shirt: number; pants: number; shoes: number; eyes: number; accent: number; }
@@ -105,7 +114,7 @@ function drawEyes(s: Skin, brow: number, iris: number, white = 5) {
 }
 
 export function makeSkin(l: Look): Skin {
-  const s = new Uint8Array(SKIN_LEN);
+  const s = new Uint32Array(SKIN_LEN);
   const H = 0, B = 1, RIGHT = 0, LEFT = 1, TOP = 2, BOT = 3, FRONT = 4, BACK = 5;
   // ----- head (22x22 per side) -----
   fillPart(s, H, l.skin);
@@ -166,11 +175,10 @@ export const PRESETS: Look[] = [
 
 export function paintAtlas(ctx: CanvasRenderingContext2D, s: Skin) {
   const img = ctx.createImageData(ATLAS_W, ATLAS_H);
-  const rgb = PALETTE.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
   for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) {
     const [w, h] = faceDims(p, f), [ax, ay] = AT[p][f];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const c = rgb[s[OFF[p][f] + y * w + x]];
+      const c = rgbOf(s[OFF[p][f] + y * w + x]);
       const o = ((ay + y) * ATLAS_W + ax + x) * 4;
       img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
     }
@@ -228,7 +236,7 @@ export function fromLegacy(old: Legacy, look: Look | null = null, keepFace = fal
     brow = b !== face && b !== white ? b : dark(look.hair);
     for (let y = 3; y <= 5; y++) for (const x of [1, 2, 5, 6]) old[lidx(0, 4, x, y)] = face;
   }
-  const s = look ? makeSkin(look) : new Uint8Array(SKIN_LEN);
+  const s = look ? makeSkin(look) : new Uint32Array(SKIN_LEN);
   for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) {
     const [w, h] = faceDims(p, f);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {

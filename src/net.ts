@@ -154,7 +154,7 @@ class HostRoom {
       case 'name': { const n = clean(m.name, 16); if (n) { i.name = n; this.broadcast({ t: 'name', id: c.id, name: n }, c); } break; }
       case 'acc': i.acc = accList(m.acc); this.broadcast({ t: 'acc', id: c.id, acc: i.acc }, c); break;
       case 'market': i.market = market(m.items); this.broadcast({ t: 'market', id: c.id, items: i.market }); break;
-      case 'dm': { const to = this.clients.get(String(m.to)); if (to?.info && m.d && typeof m.d === 'object' && JSON.stringify(m.d).length < 24000) this.sendTo(to, { t: 'dm', from: c.id, d: m.d }); break; }
+      case 'dm': { const to = this.clients.get(String(m.to)); if (to?.info && m.d && typeof m.d === 'object' && JSON.stringify(m.d).length < 300000) this.sendTo(to, { t: 'dm', from: c.id, d: m.d }); break; }
     }
   }
   private tick() {
