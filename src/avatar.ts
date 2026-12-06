@@ -5,11 +5,12 @@ import { ACC_BY_ID, Accessory } from './items';
 export type Emote = 'wave' | 'dance' | 'cheer' | 'clap';
 
 /** Box for body part p, PX-sized pixels on every face. Edges between two `outer` sides are
- *  rounded by one pixel; sides that touch another part (joints) keep sharp edges. */
+ *  rounded (a smooth curve several pixels wide); sides that touch another part (joints) keep sharp edges. */
 function partGeo(p: number, outer: boolean[]) {
   const [wp, hp, dp] = PART_DIMS[p];
   const size = [wp * PX, hp * PX, dp * PX], half = size.map((v) => v / 2);
-  const R = PX, STEPS = 3;
+  // how round the edges are: the head gets the biggest curve, arms/legs/body a bit less
+  const R = (p === 0 ? 4 : 3) * PX, STEPS = 8;
   const rr = outer.map((o) => (o ? R : 0)); // per side: +x, -x, +y, -y, +z, -z
   const lo = [-half[0] + rr[1], -half[1] + rr[3], -half[2] + rr[5]], hi = [half[0] - rr[0], half[1] - rr[2], half[2] - rr[4]];
   // same layout as THREE.BoxGeometry: [u axis, v axis, w axis, udir, vdir, w side]
@@ -55,7 +56,7 @@ function partGeo(p: number, outer: boolean[]) {
 }
 
 /** Pixel font for text in the 3D world (name tags and speech bubbles). */
-export const WORLD_FONT = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
+export const WORLD_FONT = '"Tiny5", system-ui, sans-serif';
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 
