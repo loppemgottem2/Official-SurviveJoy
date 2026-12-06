@@ -268,6 +268,11 @@ function openSettings() {
       <div class="row"><button class="hb pill-btn f-save">Save</button><button class="hb pill-btn ghost f-load">Load save</button></div>
       <div class="save-load" hidden><textarea class="f-savecode" rows="3" placeholder="Paste your save code here"></textarea>
         <div class="row"><button class="hb pill-btn f-restore">Restore</button><button class="hb pill-btn ghost f-file">Choose save file</button><input type="file" class="f-filein" accept=".txt,text/plain" hidden></div></div></div>
+    <div class="srv-card save-card"><div class="srv-head"><b>Save Code: Game Uninstall Data Saver</b></div>
+      <p class="muted">Before you delete the game or app, tap Copy save code and keep it somewhere safe (like your notes). After installing again, paste it below and tap Restore to get everything back.</p>
+      <div class="row"><button class="hb pill-btn f-sc-copy">Copy save code</button></div>
+      <div class="save-load"><textarea class="f-sc-code" rows="3" placeholder="Your save code shows here. Or paste one to restore"></textarea>
+        <div class="row"><button class="hb pill-btn f-sc-restore">Restore</button></div></div></div>
     <p class="muted">Controls: left thumb = joystick · swipe right side = look · pinch = zoom · Play = walk to the portal.</p>`;
   // save backups
   $('.f-save', b).onclick = async () => {
@@ -291,6 +296,14 @@ function openSettings() {
   $('.f-restore', b).onclick = () => restore(codeIn.value);
   $('.f-file', b).onclick = () => fileIn.click();
   fileIn.onchange = async () => { const f = fileIn.files?.[0]; if (f) restore(await f.text()); fileIn.value = ''; };
+  // save code (to bring your data back after deleting and reinstalling)
+  const scIn = $<HTMLTextAreaElement>('.f-sc-code', b);
+  $('.f-sc-copy', b).onclick = async () => {
+    scIn.value = exportSave(); scIn.focus(); scIn.select();
+    let copied = false; try { await navigator.clipboard.writeText(scIn.value); copied = true; } catch { try { copied = document.execCommand('copy'); } catch { /* not allowed */ } }
+    audio.play('coin'); hud.toast(copied ? 'Save code copied! Keep it somewhere safe' : 'Save code ready: hold on it to copy it');
+  };
+  $('.f-sc-restore', b).onclick = () => restore(scIn.value);
   const fn = $<HTMLInputElement>('.f-name', b);
   fn.value = myName;
   fn.onchange = () => {
