@@ -28,12 +28,15 @@ export function openRpg(ctx: RpgCtx) {
   document.getElementById('ui')!.append(ov);
   const close = () => { stopBattle?.(); ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
+  let lastLevel = 0;
   showMap();
 
   function shell(cls: string) {
     stopBattle?.();
     ov.innerHTML = '';
-    const x = el('button', 'hb rpg-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); close(); };
+    const x = el('button', 'hb rpg-x', ICONS.close);
+    // in a battle the X goes back to the map; on the map it leaves
+    x.onclick = () => { ctx.audio.play('close'); if (cls === 'rpg-map') close(); else showMap(lastLevel); };
     const page = el('div', 'rpg-page ' + cls);
     ov.append(page, x);
     return page;
@@ -90,33 +93,40 @@ export function openRpg(ctx: RpgCtx) {
       page.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); if (drag) drag.moved = 99; }
-      else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: 0 };
+      else { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: 0 }; dragged = false; }
     };
     page.onpointermove = (e) => {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size >= 2) {
         const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (pinch > 0) zoomAt(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        dragged = true; if (pinch > 0) zoomAt(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2);
         pinch = d; return;
       }
       if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-      drag.moved += Math.abs(dx) + Math.abs(dy); px += dx; py += dy; apply();
+      drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved >= 60) dragged = true; px += dx; py += dy; apply();
     };
     page.onpointercancel = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; drag = null; };
+    // open the level nearest to where the finger touched (anywhere on the dot or its label counts)
+    const openAt = (x: number, y: number) => {
+      if (ov.querySelector('.rpg-sheet-back')) return; // a level is already open
+      let hit: HTMLElement | undefined, best = Infinity;
+      for (const n of world.querySelectorAll<HTMLElement>('.rpg-node')) {
+        const r = n.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+        if (d < Math.max(48, r.width * 0.8) && d < best) { best = d; hit = n; }
+      }
+      if (hit) { const id = Number(hit.dataset.id); if (id > 0) { ctx.audio.play('click'); showLevel(LEVELS[id - 1]); } else ctx.audio.play('pop'); }
+    };
+    // backup: the phone's own "tap" (click) also opens a level, in case the finger moved a bit too much above
+    page.onclick = (e) => { if (!dragged) openAt(e.clientX, e.clientY); };
+    let dragged = false;
     page.onpointerup = (e) => {
       pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
       if (!drag || e.pointerId !== drag.id) return;
-      const tap = drag.moved < 99 && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 16 && performance.now() - drag.t < 600; drag = null;
-      if (!tap) return;
-      // nearest dot within reach of the finger (dots are small, so be generous)
-      let hit: HTMLElement | undefined, best = Infinity;
-      for (const n of world.querySelectorAll<HTMLElement>('.rpg-node')) {
-        const r = n.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY);
-        if (d < Math.max(36, r.width) && d < best) { best = d; hit = n; }
-      }
-      if (hit) { const id = Number(hit.dataset.id); if (id > 0) { ctx.audio.play('click'); showLevel(LEVELS[id - 1]); } else ctx.audio.play('pop'); }
+      // a tap = the finger barely moved (phones jitter a little, so allow some wiggle)
+      const tap = drag.moved < 60 && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 30 && performance.now() - drag.t < 1500; drag = null;
+      if (tap) openAt(e.clientX, e.clientY);
     };
   }
 
@@ -155,6 +165,7 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   function battle(l: Level) {
+    lastLevel = l.id;
     ctx.audio.setTrack('battle');
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
