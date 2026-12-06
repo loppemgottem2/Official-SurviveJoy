@@ -1,18 +1,35 @@
 import * as THREE from 'three';
 import { Avatar } from '../avatar';
-import { ATLAS_W, ATLAS_H, FACE_LABELS, PALETTE, atlasPos, faceDims, PART_LABELS, Skin, fillFace, fillPart, idx, randomSkin } from '../skin';
+import { ATLAS_W, ATLAS_H, FACE_LABELS, PALETTE, atlasPos, faceDims, PART_LABELS, Skin, fillFace, fillPart, idx } from '../skin';
 import { ICONS } from './icons';
 import { el, $ } from './hud';
 import type { Audio } from '../audio';
 
-type Tool = 'pencil' | 'fill' | 'dropper';
+type Tool = 'pencil' | 'fill' | 'dropper' | 'noise';
+
+// For the noise tool: the nearest lighter and nearest darker colour in the palette for each colour.
+const RGB = PALETTE.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+const LUM = RGB.map(([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b);
+const shade = (i: number, up: boolean) => {
+  let best = i, bd = Infinity;
+  RGB.forEach((c, j) => {
+    if (up ? LUM[j] <= LUM[i] + 8 : LUM[j] >= LUM[i] - 8) return;
+    const d = Math.hypot(c[0] - RGB[i][0], c[1] - RGB[i][1], c[2] - RGB[i][2]);
+    if (d < bd) { bd = d; best = j; }
+  });
+  return bd < 170 ? best : i; // nothing close enough: keep it the same
+};
+const LIGHTER = PALETTE.map((_, i) => shade(i, true)), DARKER = PALETTE.map((_, i) => shade(i, false));
+const MAX_SIZE = 10;
 const MIRROR_PART = [0, 1, 3, 2, 5, 4];
 const MIRROR_FACE = [1, 0, 2, 3, 4, 5]; // right<->left
 
 export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) => void, onClose?: () => void) {
   let skin = initial.slice();
   const history: Uint8Array[] = [];
-  let part = 0, face = 4, color = 12, tool: Tool = 'pencil', mirror = false;
+  let part = 0, face = 4, color = 12, tool: Tool = 'pencil', mirror = false, size = 1;
+  const hidden = new Set<number>(); // body parts hidden with the eye tool
+  let stroke = new Set<string>();   // pixels already changed in this stroke (noise changes each pixel once)
 
   const root = el('div', 'editor');
   root.innerHTML = `
@@ -103,7 +120,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     const r = pcan.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, cam);
-    const h = ray.intersectObjects(av.meshes, false)[0];
+    const h = ray.intersectObjects(av.meshes.filter((m) => m.visible), false)[0];
     if (!h || !h.uv) return null;
     const ax = h.uv.x * ATLAS_W, ay = (1 - h.uv.y) * ATLAS_H;
     for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) {
@@ -139,7 +156,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
       spinVel = dx * 0.004; spin += dx * 0.012;          // pull right: it turns to the right
       tiltVel = dy * 0.004; tilt += dy * 0.012;          // pull down: the top comes toward you
     }
-    else if (dragging === 'paint' && tool === 'pencil') { const h = hitModel(e); if (h) applyAt(h.p, h.f, h.x, h.y, false); }
+    else if (dragging === 'paint' && (tool === 'pencil' || tool === 'noise')) { const h = hitModel(e); if (h) applyAt(h.p, h.f, h.x, h.y, false); }
   });
   const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); if (fingers.size < 2) pinchD = 0; dragging = null; };
   pcan.addEventListener('pointerup', lift); pcan.addEventListener('pointercancel', lift);
@@ -165,8 +182,8 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     return x >= 0 && y >= 0 && x < w && y < h ? { x, y } : null;
   };
   let gridDown = false;
-  grid.addEventListener('pointerdown', (e) => { grid.setPointerCapture(e.pointerId); gridDown = true; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, true); });
-  grid.addEventListener('pointermove', (e) => { if (!gridDown || tool !== 'pencil') return; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, false); });
+  grid.addEventListener('pointerdown', (e) => { if (!sizeBox.hidden) { sizeBox.hidden = true; return; } grid.setPointerCapture(e.pointerId); gridDown = true; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, true); });
+  grid.addEventListener('pointermove', (e) => { if (!gridDown || (tool !== 'pencil' && tool !== 'noise')) return; const c = gridCell(e); if (c) applyAt(part, face, c.x, c.y, false); });
   grid.addEventListener('pointerup', () => { gridDown = false; });
 
   const pushHistory = () => { history.push(skin.slice()); if (history.length > 40) history.shift(); };
@@ -180,13 +197,30 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
       fillFace(skin, p, f, color);
       if (mirror && mp !== p) fillFace(skin, mp, MIRROR_FACE[f], color);
     } else {
-      if (skin[idx(p, f, x, y)] === color) return;
-      skin[idx(p, f, x, y)] = color;
-      if (mirror && mp !== p) {
-        const mf = MIRROR_FACE[f];
-        const flip = f === 4 || f === 5 || f === 2 || f === 3; // front/back/top/bottom mirror horizontally
-        skin[idx(mp, mf, flip ? faceDims(mp, mf)[0] - 1 - x : x, y)] = color;
+      // a round brush `size` pixels across, kept inside this side of the part
+      if (newStroke) stroke = new Set();
+      const [w, h] = faceDims(p, f), o = (size - 1) / 2, lim = Math.max(0, (size / 2) ** 2 - 0.3);
+      let changed = false;
+      const put = (pp: number, ff: number, cx: number, cy: number) => {
+        const key = pp + ',' + ff + ',' + cx + ',' + cy;
+        if (stroke.has(key)) return; stroke.add(key);
+        const k = idx(pp, ff, cx, cy), was = skin[k];
+        const now = tool === 'noise' ? [LIGHTER[was], DARKER[was], was][Math.floor(Math.random() * 3)] : color;
+        if (now !== was) { skin[k] = now; changed = true; }
+      };
+      for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) {
+        const dx = a - o, dy = b - o;
+        if (dx * dx + dy * dy > lim) continue;
+        const cx = Math.round(x + dx - (size % 2 ? 0 : 0.5)), cy = Math.round(y + dy - (size % 2 ? 0 : 0.5));
+        if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+        put(p, f, cx, cy);
+        if (mirror && mp !== p) {
+          const mf = MIRROR_FACE[f];
+          const flip = f === 4 || f === 5 || f === 2 || f === 3; // front/back/top/bottom mirror horizontally
+          put(mp, mf, flip ? faceDims(mp, mf)[0] - 1 - cx : cx, cy);
+        }
       }
+      if (!changed) return;
     }
     audio.play('paint');
     commit();
@@ -196,9 +230,11 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   const partTabs = $('.parts', root), faceTabs = $('.faces', root);
   PART_LABELS.forEach((l, i) => { const b = el('button', 'tab', l); b.onclick = () => { part = i; audio.play('click'); refreshTabs(); }; partTabs.append(b); });
   FACE_LABELS.forEach((l, i) => { const b = el('button', 'tab small', l); b.onclick = () => { face = i; audio.play('click'); refreshTabs(); }; faceTabs.append(b); });
+  function refreshEye() { toolBtns.eye?.classList.toggle('on', hidden.has(part)); }
   function refreshTabs() {
     [...partTabs.children].forEach((c, i) => c.classList.toggle('on', i === part));
     [...faceTabs.children].forEach((c, i) => c.classList.toggle('on', i === face));
+    refreshEye();
     drawGrid();
   }
 
@@ -208,14 +244,27 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   const mk = (id: string, icon: string, title: string, fn: () => void) => {
     const b = el('button', 'hb tool', icon); b.title = title; b.onclick = () => { audio.play('click'); fn(); }; tools.append(b); toolBtns[id] = b; return b;
   };
-  function setTool(t: Tool) { tool = t; for (const k of ['pencil', 'fill', 'dropper']) toolBtns[k].classList.toggle('on', k === t); }
+  function setTool(t: Tool) { tool = t; for (const k of ['pencil', 'fill', 'dropper', 'noise']) toolBtns[k].classList.toggle('on', k === t); }
   mk('pencil', ICONS.pencil, 'Pencil', () => setTool('pencil'));
   mk('fill', ICONS.bucket, 'Fill face', () => setTool('fill'));
   mk('dropper', ICONS.dropper, 'Pick color', () => setTool('dropper'));
   mk('mirror', ICONS.mirror, 'Mirror left/right limbs', () => { mirror = !mirror; toolBtns.mirror.classList.toggle('on', mirror); });
   mk('part', '<b>ALL</b>', 'Fill whole part', () => { pushHistory(); fillPart(skin, part, color); if (mirror && MIRROR_PART[part] !== part) fillPart(skin, MIRROR_PART[part], color); commit(); });
   mk('undo', ICONS.undo, 'Undo', () => { const h = history.pop(); if (h) { skin = h; commit(); } else audio.play('error'); });
-  mk('rand', ICONS.dice, 'Random outfit', () => { pushHistory(); skin = randomSkin(); commit(); audio.play('pop'); });
+  mk('noise', ICONS.dice, 'Noise: makes pixels randomly a bit lighter, darker or the same', () => setTool('noise'));
+  // eye: hide the selected body part so the sides behind it are easy to paint (tap again to show it)
+  const partMesh = (p: number) => av.meshes.find((m) => m.parent === [av.head, av.body, av.armL, av.armR, av.legL, av.legR][p]);
+  mk('eye', ICONS.eye, 'Hide / show the selected body part', () => {
+    if (hidden.has(part)) hidden.delete(part); else hidden.add(part);
+    for (let p = 0; p < 6; p++) { const m = partMesh(p); if (m) m.visible = !hidden.has(p); }
+    refreshEye();
+  });
+  // ruler: brush size, how many pixels across the round brush is
+  const sizeBtn = mk('size', ICONS.ruler + '<i class="sz-n">1</i>', 'Brush size', () => { sizeBox.hidden = !sizeBox.hidden; });
+  const sizeBox = el('div', 'sz-box', `<span>Brush size</span><input type="range" min="1" max="${MAX_SIZE}" step="1" value="1"><b>1 px</b>`);
+  sizeBox.hidden = true; $('.ed-work', root).append(sizeBox);
+  const sizeIn = $<HTMLInputElement>('input', sizeBox);
+  sizeIn.oninput = () => { size = Number(sizeIn.value); $('b', sizeBox).textContent = size + ' px'; $('.sz-n', sizeBtn).textContent = String(size); };
   toolBtns.mirror.classList.toggle('on', mirror);
   setTool('pencil');
 
