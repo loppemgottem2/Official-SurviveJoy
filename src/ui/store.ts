@@ -87,7 +87,10 @@ function shell(title: string, ctx: StoreCtx) {
     row.innerHTML = '';
     for (const n of names) { const b = el('button', 'stab' + (n === cur ? ' on' : ''), n); b.onclick = () => { ctx.audio.play('click'); on(n); }; row.append(b); }
   };
+  /** A plain scrollable page in place of the cards and details (e.g. Team → Info). */
+  const page = (html: string) => { body.classList.add('page-mode'); grid.innerHTML = `<div class="info-page">${html}</div>`; };
   const fill = (cards: Card[], empty: string) => {
+    body.classList.remove('page-mode');
     grid.innerHTML = '';
     if (!cards.length) { grid.innerHTML = `<div class="store-empty">${empty}</div>`; detail.classList.add('blank'); info.innerHTML = ''; return; }
     detail.classList.remove('blank');
@@ -111,7 +114,7 @@ function shell(title: string, ctx: StoreCtx) {
   };
   /** Show a crate in the detail view instead of the 3D preview. */
   const showCrate = (c: Crate | null) => { view.classList.toggle('crate-mode', !!c); preview.paused = !!c; crateView.innerHTML = c ? crateHtml(c) : ''; };
-  return { body, close, preview, tabs, fill, detailHtml, action, showCrate, top: tabsRow, sub: $('.store-sub', body), extra: $('.store-extra', body), setSel: (k: string) => { selected = k; } };
+  return { body, close, preview, tabs, fill, page, detailHtml, action, showCrate, top: tabsRow, sub: $('.store-sub', body), extra: $('.store-extra', body), setSel: (k: string) => { selected = k; } };
 }
 
 /** Big reveal overlay used by crates and the combiner. */
@@ -136,8 +139,14 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.tabs(s.top, ['Skins', 'Accessories', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs();
-    else { s.tabs(s.sub, ['Team', 'Craft'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : combiner(); }
+    else { s.tabs(s.sub, ['Team', 'Craft', 'Info'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : info(); }
   };
+
+  // what the symbols on units mean
+  const info = () => s.page([
+    { cls: 'hp', icon: ICONS.heart, label: 'Health', text: 'Health of unit.' },
+    { cls: 'atk', icon: ICONS.sword, label: 'Damage', text: 'Damage of unit.' },
+  ].map((r) => `<div class="info-row"><span class="stat ${r.cls}">${r.icon}</span><div><b>${r.label}</b><p>${r.text}</p></div></div>`).join(''));
 
   const skins = () => s.fill(inv.skins.map((k) => ({
     key: k.uid, img: thumbs.skin(k.data), name: k.name,
