@@ -13,11 +13,11 @@ export type HitKind = 'hit' | 'miss' | 'crit' | 'block';
 // Arm x: 0 = hanging, -1.57 = pointing forward, -3 = straight up. Arm z: + swings the right arm out / left arm in.
 // wR/wL turn the wrist of whatever the hand holds. lean tips the body forward, lift raises the whole unit.
 interface Pose { aRx: number; aRz: number; aLx: number; aLz: number; wR: number; wL: number; lean: number; tilt: number; headX: number; lift: number; }
-const STRIKE = 0.22;
+const STRIKE = 0.22; // seconds from wind-up to the moment of impact / release
 /** Battle tempo at 1x (2x is double this): a bit slower than real time so every move is easy to follow. */
 const TEMPO = 0.75;
 /** Hit effects (slashes, bites, sparks…) stay this many times longer, so you can see them. */
-const FX_LIFE = 1.7; // seconds from wind-up to the moment of impact / release
+const FX_LIFE = 1.7;
 const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 function mix(a: Pose, b: Pose, k: number): Pose {
   const o = { ...a };
@@ -151,6 +151,10 @@ export class BattleStage {
   private anims: ((dt: number) => boolean)[] = [];
   private updaters: ((t: number) => void)[] = [];
   private clock = new THREE.Clock();
+  /** How effects made right now play: attack hits linger and follow the battle tempo; ability
+   *  effects (heal, weaken, rally, blessed) play at their usual length and real-time speed. */
+  private fx = { life: 1, rate: 1 / TEMPO };
+  private asAttack(f: () => void) { const o = this.fx; this.fx = { life: FX_LIFE, rate: 1 }; try { f(); } finally { this.fx = o; } }
   /** 1 = normal, 2 = everything in the battle happens twice as fast */
   speed = 1;
   private raf = 0;
@@ -294,14 +298,14 @@ export class BattleStage {
       const W = STRIKE; // wind-up
       if (a.act) a.act.at = time;
       if (time < W) return true;
-      if (!fired) { fired = true; this.onSfx?.(style === 'arrow' ? 'shoot' : 'cast'); this.burst(from, style === 'arrow' ? '#ffffff' : style === 'holy' ? '#fff2a8' : '#d9b3ff', 6, 2.5, 0.25); }
+      if (!fired) { fired = true; this.onSfx?.(style === 'arrow' ? 'shoot' : 'cast'); this.asAttack(() => this.burst(from, style === 'arrow' ? '#ffffff' : style === 'holy' ? '#fff2a8' : '#d9b3ff', 6, 2.5, 0.25)); }
       const k = (time - W) / fly;
       const kk = landed ? k : Math.min(1, k);
       pos.lerpVectors(from, to, kk); pos.y += Math.sin(Math.min(1, kk) * Math.PI) * (style === 'arrow' ? dist * 0.06 : 0.25);
       if (landed) pos.addScaledVector(dir, (k - 1) * 4);
       shot.position.copy(pos);
       if (style === 'arrow') shot.lookAt(pos.clone().add(pos.clone().sub(prev)));
-      else { shot.scale.setScalar(0.75 + Math.sin(time * 40) * 0.08); trail -= dt; if (trail <= 0) { trail = 0.02; this.spark(pos, style === 'holy' ? '#fff6c4' : '#e2c6ff', 0.6, 0.35); } }
+      else { shot.scale.setScalar(0.75 + Math.sin(time * 40) * 0.08); trail -= dt; if (trail <= 0) { trail = 0.02; this.asAttack(() => this.spark(pos, style === 'holy' ? '#fff6c4' : '#e2c6ff', 0.6, 0.35)); } }
       prev.copy(pos);
       if (!landed && k >= 1) {
         landed = true; impact();
@@ -316,7 +320,8 @@ export class BattleStage {
   }
 
   /** The hit effect at the target, different for every attack style. */
-  private impactFx(t: Unit3D, style: AttackStyle, hit: HitKind, dir: THREE.Vector3) {
+  private impactFx(t: Unit3D, style: AttackStyle, hit: HitKind, dir: THREE.Vector3) { this.asAttack(() => this.impactFxNow(t, style, hit, dir)); }
+  private impactFxNow(t: Unit3D, style: AttackStyle, hit: HitKind, dir: THREE.Vector3) {
     const at = t.home.clone().setY(t.home.y + 1.35).addScaledVector(dir, -0.35);
     at.z += 0.3;
     const miss = hit === 'miss', crit = hit === 'crit';
@@ -485,14 +490,14 @@ export class BattleStage {
     const sp = this.sprite(kind, color, size * 0.6); sp.position.copy(at);
     const m = sp.material as THREE.SpriteMaterial; m.rotation = rot; m.opacity = 0;
     this.particles(sp);
-    let time = -delay;
+    let time = -delay; const L = this.fx.life, R = this.fx.rate;
     this.anims.push((dt) => {
-      time += dt; if (time < 0) return true;
+      time += dt * R; if (time < 0) return true;
       const k = Math.min(1, time / 0.1);
-      sp.scale.setScalar(size * (0.6 + 0.4 * k + time * 0.4 / FX_LIFE));
+      sp.scale.setScalar(size * (0.6 + 0.4 * k + time * 0.4 / L));
       m.rotation = rot + spin * Math.min(time, 0.15);
-      m.opacity = op * (time < 0.12 * FX_LIFE ? 1 : Math.max(0, 1 - (time - 0.12 * FX_LIFE) / (0.25 * FX_LIFE)));
-      if (time > 0.37 * FX_LIFE) { sp.removeFromParent(); m.dispose(); return false; }
+      m.opacity = op * (time < 0.12 * L ? 1 : Math.max(0, 1 - (time - 0.12 * L) / (0.25 * L)));
+      if (time > 0.37 * L) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
     });
   }
@@ -501,10 +506,10 @@ export class BattleStage {
     const sp = this.sprite('ring', color, 0.2); sp.position.copy(at);
     const m = sp.material as THREE.SpriteMaterial; m.opacity = 0;
     this.particles(sp);
-    let time = -delay;
+    let time = -delay; const L = this.fx.life, R = this.fx.rate;
     this.anims.push((dt) => {
-      time += dt; if (time < 0) return true;
-      const k = Math.min(1, time / (0.35 * FX_LIFE));
+      time += dt * R; if (time < 0) return true;
+      const k = Math.min(1, time / (0.35 * L));
       sp.scale.setScalar(size * (0.2 + 0.8 * Math.sqrt(k)));
       m.opacity = op * (1 - k);
       if (k >= 1) { sp.removeFromParent(); m.dispose(); return false; }
@@ -528,10 +533,10 @@ export class BattleStage {
     if (kind === 'bone') m.rotation = Math.random() * 6;
     const spin = kind === 'bone' ? (Math.random() - 0.5) * 20 : 0;
     this.particles(sp);
-    let time = 0; life *= FX_LIFE; v.multiplyScalar(1 / Math.sqrt(FX_LIFE)); // linger longer, drift a little slower
-    this.anims.push((dt) => {
-      time += dt;
-      v.y -= gravity * dt / FX_LIFE;
+    const L = this.fx.life, R = this.fx.rate; let time = 0; life *= L; v.multiplyScalar(1 / Math.sqrt(L)); // linger longer, drift a little slower
+    this.anims.push((d) => {
+      const dt = d * R; time += dt;
+      v.y -= gravity * dt / L;
       sp.position.addScaledVector(v, dt);
       m.rotation += spin * dt;
       m.opacity = Math.max(0, 1 - time / life);
