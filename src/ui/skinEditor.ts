@@ -74,7 +74,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   const holder = new THREE.Group(); holder.position.y = -CENTER_Y; pivot.add(holder);
   holder.add(av.root);
   const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 0.2, 32), new THREE.MeshLambertMaterial({ color: '#ffd23c' }));
-  pedestal.position.y = -0.1; holder.add(pedestal);
+  pedestal.position.y = -0.1; scene.add(pedestal); // the stand stays still; only the character turns
   let spin = 0.35, spinVel = 0, tilt = 0, tiltVel = 0, alive = true, last = performance.now();
 
   const resize = () => {
@@ -90,7 +90,6 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     spin += spinVel; spinVel *= 0.9;
     tilt = Math.min(1.57, Math.max(-1.57, tilt + tiltVel)); tiltVel *= 0.9;
     pivot.rotation.set(tilt, spin, 0); // spin first, then tip toward/away from you
-    pedestal.visible = tilt > -0.3; // looking from below: hide the stand so the shoe soles show
     av.update(dt, 0, true, 0);
     renderer.render(scene, cam);
     requestAnimationFrame(loop);
