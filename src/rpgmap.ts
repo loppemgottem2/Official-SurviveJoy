@@ -132,33 +132,86 @@ function build() {
   }
   order.forEach((p, i) => { if (p.hand) handId.set(p.hand, i + 1); });
   const n = order.length;
-  const levels: Level[] = order.map((p, i) => {
-    const id = i + 1, a = AREAS[p.area];
-    const t = i / (n - 1); // 0 = first level, 1 = last
-    const count = t < 0.12 ? 1 : t < 0.3 ? 2 : t < 0.5 ? 3 : t < 0.7 ? 4 : t < 0.86 ? 5 : 6;
-    const k = +(0.85 + 0.3 * t).toFixed(3);
-    const enemies: [string, number][] = [];
-    for (let j = 0; j < count; j++) enemies.push([a.pool[(i + j) % a.pool.length], k]);
-    const lastOfArea = !order[i + 1] || order[i + 1].area !== p.area;
-    if (lastOfArea && a.boss) enemies[0] = [a.boss, k]; // the last level of an area has its boss
-    return { id, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme, enemies, reward: 20 + Math.round(id * 1.7) };
-  });
-  // trails: each level joins the next one in its area, and areas join once each, so there are no loops
+  const pos = (id: number) => (id === 0 ? HOME : order[id - 1]);
+  const len = (a: number, b: number) => Math.hypot(pos(a).x - pos(b).x, pos(a).y - pos(b).y);
+
+  // ---- trails ----
+  // 1) a backbone so every level can be reached: each level joins the closest earlier level in its area,
+  //    and the areas join where the old roads joined them
   const roads: [number, number][] = [];
+  const has = (a: number, b: number) => roads.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
   const root = Array.from({ length: n + 1 }, (_, i) => i);
   const find = (x: number): number => (root[x] === x ? x : (root[x] = find(root[x])));
-  const add = (a: number, b: number) => { const A = find(a), B = find(b); if (A !== B) { root[A] = B; roads.push([a, b]); } };
-  // each level joins the closest earlier level in its area (short links, never a far jump)
+  const tree = (a: number, b: number) => { const A = find(a), B = find(b); if (A !== B) { root[A] = B; roads.push([a, b]); } };
   for (let i = 1; i < n; i++) {
-    const L = levels[i]; let best = -1, bd = L.area === 'meadow' ? Math.hypot(HOME.x - L.x, HOME.y - L.y) : Infinity; // meadow levels may join Home
-    for (let j = 0; j < i; j++) { const d = Math.hypot(levels[j].x - L.x, levels[j].y - L.y); if (levels[j].area === L.area && d < bd) { bd = d; best = j; } }
-    if (bd < Infinity) add(best + 1, i + 1); // best -1 means Home (id 0)
+    const L = order[i]; let best = -1, bd = L.area === 'meadow' ? len(0, i + 1) : Infinity; // meadow levels may join Home
+    for (let j = 0; j < i; j++) { const d = len(j + 1, i + 1); if (order[j].area === L.area && d < bd) { bd = d; best = j; } }
+    if (bd < Infinity) tree(best + 1, i + 1); // best -1 means Home (id 0)
   }
-  // between areas (and from Home): the same joins as the old roads, skipping any that would make a second way in
   for (const [a, b] of HAND_ROADS) {
     const A = a ? HAND[a - 1][2] : null, B = HAND[b - 1][2];
-    if (A !== B) add(a ? handId.get(a)! : 0, handId.get(b)!);
+    if (A !== B) tree(a ? handId.get(a)! : 0, handId.get(b)!);
   }
+  // 2) every two levels near each other are joined too (shortest first), unless the line would
+  //    cross another trail or pass over another level's dot
+  const cross = (a: number, b: number, c: number, d: number) => {
+    if (a === c || a === d || b === c || b === d) return false;
+    const P = pos(a), Q = pos(b), R = pos(c), S = pos(d);
+    const o = (A: { x: number; y: number }, B: { x: number; y: number }, C: { x: number; y: number }) => Math.sign((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x));
+    return o(P, Q, R) !== o(P, Q, S) && o(R, S, P) !== o(R, S, Q);
+  };
+  const overDot = (a: number, b: number) => {
+    const A = pos(a), B = pos(b), L2 = len(a, b) ** 2;
+    for (let k = 0; k <= n; k++) {
+      if (k === a || k === b) continue;
+      const P = pos(k), t = Math.max(0, Math.min(1, ((P.x - A.x) * (B.x - A.x) + (P.y - A.y) * (B.y - A.y)) / L2));
+      if (Math.hypot(A.x + (B.x - A.x) * t - P.x, A.y + (B.y - A.y) * t - P.y) < 6) return true;
+    }
+    return false;
+  };
+  const near: [number, number, number][] = [];
+  for (let a = 0; a <= n; a++) for (let b = a + 1; b <= n; b++) { const d = len(a, b); if (d < 30) near.push([a, b, d]); }
+  near.sort((x, y) => x[2] - y[2]);
+  for (const [a, b] of near) if (!has(a, b) && !overDot(a, b) && !roads.some(([c, d]) => cross(a, b, c, d))) roads.push([a, b]);
+
+  // ---- difficulty: how far you walk from Home to get there ----
+  const far = new Array(n + 1).fill(Infinity); far[0] = 0;
+  const todo = new Set(Array.from({ length: n + 1 }, (_, i) => i));
+  while (todo.size) {
+    let u = -1; for (const v of todo) if (u < 0 || far[v] < far[u]) u = v;
+    todo.delete(u);
+    for (const [a, b] of roads) if (a === u || b === u) { const v = a === u ? b : a; far[v] = Math.min(far[v], far[u] + len(a, b)); }
+  }
+  const maxFar = Math.max(...far.slice(1));
+  // the furthest level of each area holds its boss
+  const bossOf = new Map<AreaId, number>();
+  for (let i = 0; i < n; i++) { const a = order[i].area, c = bossOf.get(a); if (c === undefined || far[i + 1] > far[c + 1]) bossOf.set(a, i); }
+
+  // ---- enemies: every level gets its own team (the same unit can show up more than once) ----
+  const WEAK = ['peasant', 'farmer', 'goblin', 'skeleton'], MID = ['guard', 'archer', 'zombie', 'apprentice'], STRONG = ['knight', 'werewolf', 'wizard'];
+  const seen = new Set<string>();
+  const levels: Level[] = order.map((p, i) => {
+    const id = i + 1, a = AREAS[p.area];
+    const t = far[id] / maxFar; // 0 = next to Home, 1 = furthest away
+    const count = t < 0.1 ? 1 : t < 0.25 ? 2 : t < 0.42 ? 3 : t < 0.6 ? 4 : t < 0.8 ? 5 : 6;
+    const k = +(0.85 + 0.3 * t).toFixed(3);
+    const extra = t < 0.35 ? WEAK : t < 0.7 ? [...WEAK, ...MID] : [...MID, ...STRONG];
+    const pool = p.bridge ? ['goblin', 'goblin', ...a.pool] : a.pool; // trolls and goblins like bridges
+    const boss = bossOf.get(p.area) === i && a.boss;
+    let enemies: [string, number][] = [];
+    for (let tries = 0; tries < 200; tries++) {
+      const r = (j: number) => hash(id * 31 + tries, j * 7 + 3);
+      enemies = [];
+      for (let j = 0; j < count; j++) {
+        const from = r(j) < 0.7 ? pool : extra; // mostly the area's own kind, some wanderers
+        enemies.push([from[Math.floor(r(j + 50) * from.length)], k]);
+      }
+      if (boss) enemies[0] = [a.boss!, k];
+      const key = enemies.map((e) => e[0]).sort().join(',');
+      if (!seen.has(key)) { seen.add(key); break; }
+    }
+    return { id, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme, enemies, reward: 20 + Math.round(t * 150) };
+  });
   return { levels, roads, handId };
 }
 

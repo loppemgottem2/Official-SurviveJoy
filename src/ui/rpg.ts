@@ -9,7 +9,7 @@ import { ICONS } from './icons';
 import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, isWon, drawMap, areaName, upgradeWon } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
@@ -64,34 +64,27 @@ export function openRpg(ctx: RpgCtx) {
     const world = el('div', 'rpg-world');
     const cv = el('canvas'); drawMap(cv, won); world.append(cv);
     const vis = visible(won);
-    // thin white lines show which levels lead to which (only between dots you can see)
+    // thin white lines show which levels lead to which (only between dots you can see); they stop at each dot's edge
     const lines = ROADS.filter(([a, b]) => vis.has(a) && vis.has(b)).map(([a, b]) => {
-      const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y), r = 4 / d; // stop at each dot's outer edge
+      const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y), r = 4 / d;
       if (r >= 0.5) return '';
       return `<line x1="${A.x + (B.x - A.x) * r}" y1="${A.y + (B.y - A.y) * r}" x2="${B.x - (B.x - A.x) * r}" y2="${B.y - (B.y - A.y) * r}"/>`;
     }).join('');
-    // mask out every visible ball so no line is ever drawn on top of one
-    const holes = [...vis].map((id) => { const p = node(id); return `<circle cx="${p.x}" cy="${p.y}" r="4.3"/>`; }).join('');
-    world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}" preserveAspectRatio="none"><defs><mask id="rpg-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="${MW}" height="${MH}"><rect width="${MW}" height="${MH}" fill="#fff"/><g fill="#000">${holes}</g></mask></defs><g mask="url(#rpg-holes)">${lines}</g></svg>`);
-    for (const id of vis) {
-      const p = node(id);
-      const b = el('button', 'rpg-node' + (isWon(won, id) ? ' won' : ' open'), `<span>${id === 0 ? 'Home' : 'Lv ' + id}</span>`);
-      b.style.left = `${(p.x / MW) * 100}%`; b.style.top = `${(p.y / MH) * 100}%`;
-      b.dataset.id = String(id);
-      world.append(b);
-    }
+    world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines}</svg>`);
+    const svg = world.lastElementChild as SVGElement;
     page.append(world);
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
     // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
-    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8;
+    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8, lastS = 0;
+    world.style.width = `${MW}px`; world.style.height = `${MH}px`;
     const apply = () => {
       const W = page.clientWidth, H = page.clientHeight;
       s = Math.min(sMax, Math.max(sMin, s));
-      world.style.width = `${MW * s}px`; world.style.height = `${MH * s}px`;
       px = Math.min(0, Math.max(W - MW * s, px)); py = Math.min(0, Math.max(H - MH * s, py));
       if (MW * s < W) px = (W - MW * s) / 2; if (MH * s < H) py = (H - MH * s) / 2;
-      world.style.transform = `translate(${px}px, ${py}px)`;
+      world.style.transform = `translate(${px}px, ${py}px) scale(${s})`; // one cheap GPU move, no re-layout
+      if (s !== lastS) { lastS = s; svg.style.setProperty('--sw', `${1.5 / s}`); } // lines stay thin at any zoom
     };
     const zoomAt = (k: number, cx: number, cy: number) => {
       const r = page.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
@@ -133,12 +126,13 @@ export function openRpg(ctx: RpgCtx) {
     // open the level nearest to where the finger touched (anywhere on the dot or its label counts)
     const openAt = (x: number, y: number) => {
       if (ov.querySelector('.rpg-sheet-back')) return; // a level is already open
-      let hit: HTMLElement | undefined, best = Infinity;
-      for (const n of world.querySelectorAll<HTMLElement>('.rpg-node')) {
-        const r = n.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
-        if (d < Math.max(48, r.width * 0.8) && d < best) { best = d; hit = n; }
+      const r = page.getBoundingClientRect(), mx = (x - r.left - px) / s, my = (y - r.top - py) / s;
+      let hit = -1, best = Infinity;
+      for (const id of vis) {
+        const p = node(id), d = Math.hypot(p.x - mx, p.y - my) * s; // distance on screen
+        if (d < Math.max(40, 6 * s) && d < best) { best = d; hit = id; }
       }
-      if (hit) { const id = Number(hit.dataset.id); if (id > 0) { ctx.audio.play('click'); showLevel(LEVELS[id - 1]); } else ctx.audio.play('pop'); }
+      if (hit > 0) { ctx.audio.play('click'); showLevel(LEVELS[hit - 1]); } else if (hit === 0) ctx.audio.play('pop');
     };
     // backup: the phone's own "tap" (click) also opens a level, in case the finger moved a bit too much above
     page.onclick = (e) => { if (!dragged) openAt(e.clientX, e.clientY); };
@@ -158,7 +152,7 @@ export function openRpg(ctx: RpgCtx) {
     const back = el('div', 'rpg-sheet-back');
     const sheet = el('div', 'rpg-sheet');
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
-    sheet.innerHTML = `<h2>Level ${l.id} · ${l.name}</h2><p class="rpg-area">${areaName(l)}</p>
+    sheet.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)}</p>
       <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`).join('')}</div>
       <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 4) : l.reward}</p>`;
     const team = myTeam();
@@ -196,7 +190,7 @@ export function openRpg(ctx: RpgCtx) {
     const view = el('div', 'rpg-3d');
     const tags = el('div', 'rpg-tags');
     const banner = el('div', 'rpg-banner');
-    page.append(view, tags, el('div', 'rpg-title', `Level ${l.id} · ${l.name}`), banner);
+    page.append(view, tags, banner);
     const stage = new BattleStage(view, l.theme);
     let autoTimer = 0;
     stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stage.units.length = 0; stopBattle = null; };
