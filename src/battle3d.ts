@@ -359,7 +359,7 @@ export class BattleStage {
         break;
       case 'bone':
         this.swipe('arc', at, 1.6 * s, flip * 0.4, flip * -1.8, op * 0.8);
-        if (!miss) for (let i = 0; i < 7; i++) this.spark(at, '#ffffff', 1.25, 0.9, 'bone', 1.5); // bigger, brighter bones that hang around
+        if (!miss) for (let i = 0; i < 6; i++) this.spark(at, '#f1ecdc', 1, 0.6, 'bone', 3.5, undefined, t.home.y + 0.15); // bones fall like before, land and slowly fade
         break;
       case 'arrow':
         this.swipe('star', at, 1.0 * s, 0, 0.3, op);
@@ -526,7 +526,7 @@ export class BattleStage {
     }
   }
 
-  private spark(at: THREE.Vector3, color: string, size: number, life: number, kind: FxTex = 'spark', gravity = 0, vel?: THREE.Vector3) {
+  private spark(at: THREE.Vector3, color: string, size: number, life: number, kind: FxTex = 'spark', gravity = 0, vel?: THREE.Vector3, floor?: number) {
     const sp = this.sprite(kind, color, size); sp.position.copy(at);
     const m = sp.material as THREE.SpriteMaterial;
     const v = vel ? vel.clone() : new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3);
@@ -534,12 +534,13 @@ export class BattleStage {
     if (kind === 'bone') m.rotation = Math.random() * 6;
     const spin = kind === 'bone' ? (Math.random() - 0.5) * 20 : 0;
     this.particles(sp);
-    const L = this.fx.life, R = this.fx.rate; let time = 0; life *= L; v.multiplyScalar(1 / Math.sqrt(L)); // linger longer, drift a little slower
+    const L = this.fx.life, R = this.fx.rate; let time = 0; life *= L; const slow = kind === 'bone' ? 1 : L; v.multiplyScalar(1 / Math.sqrt(slow)); // linger longer, drift a little slower (bones keep their real fall)
     this.anims.push((d) => {
       const dt = d * R; time += dt;
-      v.y -= gravity * dt / L;
+      v.y -= gravity * dt / slow;
       sp.position.addScaledVector(v, dt);
-      m.rotation += spin * dt;
+      if (floor !== undefined && sp.position.y < floor) { sp.position.y = floor; v.set(0, 0, 0); } // landed: lie on the ground
+      if (v.lengthSq() > 0) m.rotation += spin * dt;
       m.opacity = L > 1 ? Math.min(1, Math.max(0, (1 - time / life) / 0.55)) : Math.max(0, 1 - time / life); // attack sparks stay solid, then fade
       if (time >= life) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
