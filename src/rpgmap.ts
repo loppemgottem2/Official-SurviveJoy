@@ -77,7 +77,7 @@ function areaAt(x: number, y: number): AreaId {
 export const riverX = (y: number) => 92 + y * 0.55 + Math.sin(y / 14) * 9;
 const seaY = (x: number) => (x > 210 ? 214 - Math.max(0, x - 220) * 0.12 + Math.sin(x / 7) * 1.5 : Infinity);
 /** Buildings and fields on the map: no level dot on top of them. */
-const SOLID: [number, number, number, number][] = [[164, 0, 36, 42], [344, 84, 56, 46], [182, 146, 22, 22], [116, 148, 22, 22], [148, 190, 30, 16], [176, 166, 26, 18], [118, 170, 20, 14]];
+const SOLID: [number, number, number, number][] = [[164, 0, 36, 42], [344, 84, 56, 46], [182, 146, 22, 22], [116, 148, 22, 22], [148, 190, 30, 16], [202, 168, 24, 16], [118, 170, 20, 14]];
 const nearRiver = (x: number, y: number) => Math.abs(x - riverX(y)) < 9;
 
 /** All 90 level spots: the hand-placed ones plus new ones that fit each area (bridges sit on the river). */
@@ -220,7 +220,7 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     for (let dx = -4; dx <= 4; dx++) { const X = cx + dx; put(X, y, Math.abs(dx) > 3 ? hex('#d8c48a') : hash(Math.round(X), y) > 0.9 ? hex('#a8e4ff') : hex('#3a8de0')); mark(X, y, 0); }
   }
   // farm fields
-  for (const [fx, fy, w, h] of [[150, 192, 26, 12], [178, 168, 22, 14], [120, 172, 16, 10]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { put(fx + i, fy + j, j % 3 === 0 ? hex('#8a5a30') : hex('#c8a44a')); mark(fx + i, fy + j, 0); }
+  for (const [fx, fy, w, h] of [[150, 192, 26, 12], [204, 170, 20, 12], [120, 172, 16, 10]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { put(fx + i, fy + j, j % 3 === 0 ? hex('#8a5a30') : hex('#c8a44a')); mark(fx + i, fy + j, 0); }
 
   // a little wooden bridge across the river at every bridge level
   for (const l of LEVELS) if (l.theme === 'bridge') {
@@ -250,7 +250,7 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   const boat = (x: number, y: number) => { rect(x, y, 16, 3, hex('#7a4a26')); rect(x + 2, y + 3, 12, 2, hex('#5a3418')); rect(x + 7, y - 10, 1, 10, hex('#5a3418')); rect(x + 8, y - 9, 6, 6, hex('#efe6d6')); };
   church(170, 14); castle(352, 98); barn(186, 150); barn(120, 152);
   boat(300, 210); boat(360, 206);
-  for (const [x, y] of [[150, 118], [164, 132], [138, 110], [196, 122]] as const) tent(x, y, hash(x, y) > 0.5 ? hex('#5e7a30') : hex('#8a5a2a'));
+  for (const [x, y] of [[150, 118], [148, 134], [138, 110], [196, 122]] as const) tent(x, y, hash(x, y) > 0.5 ? hex('#5e7a30') : hex('#8a5a2a'));
   for (let i = 0; i < 46; i++) { const x = 250 + hash(i, 1) * 140, y = 14 + hash(i, 2) * 74; if (area[Math.round(y) * MW + Math.round(x)] === 'cemetery' && !busy[Math.round(y) * MW + Math.round(x)]) grave(x, y); }
 
   // scenery that fits each area: trees, pines, dead trees, palms, rocks, flowers
