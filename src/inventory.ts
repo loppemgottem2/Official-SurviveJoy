@@ -18,8 +18,8 @@ const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catc
 
 export class Inventory {
   playerId: string;
-  coins = 1200;
-  gems = 15;
+  coins = 0;
+  gems = 0;
   /** Experience: your player level comes from this (see level / levelProgress). */
   xp = 0;
   skins: OwnedSkin[] = [];
@@ -72,7 +72,7 @@ export class Inventory {
       const old = get('sj.skin'); // keep a custom skin made before the Bag existed
       if (old && decodeSkin(old) && old !== this.skins[0].data) this.skins.push({ uid: newId(), name: 'My Outfit', data: encodeSkin(decodeSkin(old)!) });
       this.equipped = this.skins[this.skins.length - 1].uid;
-      this.coins = Number(get('sj.coins')) || 1200;
+      this.coins = Number(get('sj.coins')) || 0;
       this.units = [{ uid: newId(), type: 'peasant' }]; // everyone starts with one Peasant, already in the team
       this.team = [this.units[0].uid];
     }
