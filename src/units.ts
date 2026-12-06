@@ -17,13 +17,13 @@ const ATTRS: Record<string, UnitAttrs> = {
   // ---- common ----
   peasant:    { miss: 12, crit: 5,  leth: 20, armor: 0,  block: 5,  abilities: [], style: 'punch' },
   farmer:     { miss: 10, crit: 6,  leth: 40, armor: 5,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
-  goblin:     { miss: 14, crit: 14, leth: 28, armor: 0,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
+  goblin:     { miss: 14, crit: 14, leth: 50, armor: 0,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
   skeleton:   { miss: 30, crit: 8,  leth: 25, armor: 25, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
   guard:      { miss: 7,  crit: 8,  leth: 42, armor: 20, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
   archer:     { miss: 12, crit: 18, leth: 45, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
   zombie:     { miss: 30, crit: 5,  leth: 30, armor: 10, block: 0,  abilities: ['lifesteal'], style: 'bite' },
-  apprentice: { miss: 10, crit: 10, leth: 35, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
+  apprentice: { miss: 25, crit: 5, leth: 5, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   // ---- rare ----
   knight:     { miss: 5,  crit: 10, leth: 55, armor: 30, block: 25, abilities: ['piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 22, leth: 45, armor: 10, block: 5,  abilities: [], style: 'claw' },
@@ -147,7 +147,7 @@ export const UNITS: UnitDef[] = ([
     px(s, 1, FRONT, ['cccccccc', 'cc.cccce', 'ccccc.ee', 'c.ccccce', 'ccccc.cc', 'NNNNNNNN', 'N.NNNNN.', 'NN.N.NNN']);
     for (const p of [2, 3]) rows(s, p, SIDES, 0, 1, 'c');
     return s; } },
-  { id: 'apprentice', name: 'Apprentice', rarity: 'uncommon', crate: 'blue', hp: 75, atk: 20, acc: ['apprentice_hat'], make() {
+  { id: 'apprentice', name: 'Apprentice', rarity: 'uncommon', crate: 'blue', hp: 75, atk: 17, acc: ['apprentice_hat'], make() {
     const s = base({ skin: 10, hair: 14, shirt: 27, pants: 27, shoes: 26, accent: 28 });
     px(s, 0, FRONT, ['oooooooo', 'oooooooo', 'o......o', '........', '.w....w.', '.v....v.', '...nn...', '........']);
     px(s, 1, FRONT, ['vvvLLvvv', 'vvvLLvvv', 'vvvyyvvv', 'vvvLLvvv', 'vvvLLvvv', 'yyyyyyyy', 'vvvLLvvv', 'vvvLLvvv']);
@@ -162,7 +162,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { px(s, p, FRONT, ['........', '........', '........', '........', '........', '........', '........', 'w.w.w...']); fillFace(s, p, 3, K.k); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 3, 'N'); rows(s, p, SIDES, 4, 5, 'B'); rows(s, p, SIDES, 6, 7, 'B'); px(s, p, FRONT, ['........', '........', '........', '........', 'N.N.N.N.', '........', '........', 'w.w.w...']); }
     return s; } },
-  { id: 'wizard', name: 'Wizard', rarity: 'rare', crate: 'blue', hp: 120, atk: 34, acc: ['wizard_hat'], make() {
+  { id: 'wizard', name: 'Wizard', rarity: 'rare', crate: 'blue', hp: 120, atk: 20, acc: ['wizard_hat'], make() {
     const s = base({ skin: 10, hair: 4, shirt: 23, pants: 23, shoes: 26, accent: 15 });
     px(s, 0, FRONT, ['WWWWWWWW', 'W......W', 'W......W', '.dd..dd.', '.w....w.', '.u....u.', 'WWWWWWWW', '.WWWWWW.']);
     px(s, 1, FRONT, ['.WWWWWW.', 'NWWWWWWN', 'NNWWWWNN', 'NyNWWNNN', 'NNNWWNyN', 'yyyyyyyy', 'NNyNNNNN', 'NNNNNyNN']);
