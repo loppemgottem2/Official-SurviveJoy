@@ -302,8 +302,15 @@ export function openRpg(ctx: RpgCtx) {
         if (!stage.units.length) return;
         const p = stage.screen(f.u3!, 1.9);
         const d = el('div', 'rpg-pop ' + cls, html);
-        d.style.left = `${p.x}px`; d.style.top = `${p.y + row * 22}px`;
-        tags.append(d); setTimeout(() => d.remove(), 1300);
+        tags.append(d);
+        // keep it on screen: longer/bigger popups are pushed in from the edges (they grow up to ~1.5x
+        // while animating and float upward, so leave room for that too)
+        const W = tags.clientWidth, H = tags.clientHeight, grow = /big|crit/.test(cls) ? 1.5 : 1.2, pad = 8;
+        const half = (d.offsetWidth * grow) / 2, hh = d.offsetHeight * grow;
+        const x = Math.min(Math.max(p.x, half + pad), W - half - pad);
+        const y = Math.min(Math.max(p.y + row * 22, hh * 1.9 + pad), H - hh / 2 - pad);
+        d.style.left = `${half * 2 + pad * 2 > W ? W / 2 : x}px`; d.style.top = `${y}px`;
+        setTimeout(() => d.remove(), 1300);
       }, delay / speed);
     }
     const sfx = (n: SfxName, delay = 0) => { if (delay) setTimeout(() => ctx.audio.play(n), delay / speed); else ctx.audio.play(n); };

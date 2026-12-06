@@ -178,7 +178,7 @@ export class BattleStage {
     // high up and set back from the middle of the fight, looking down at it; it moves in as close as it
     // can while every unit (head to feet) still fits, so small fights get a tighter view than 6 vs 6
     for (let d = 3; d < 40; d += 0.2) {
-      this.camera.position.set(xMid, 1 + d * 0.9, zMid + d * 0.7);
+      this.camera.position.set(xMid, 1 + d * 0.78, zMid + d * 0.8);
       this.camera.lookAt(xMid, 0.9, zMid - 0.4);
       this.camera.updateMatrixWorld();
       if (pts.every((p) => { const q = p.clone().project(this.camera); return Math.abs(q.x) < 0.92 && q.y < 0.7 && q.y > -0.86; })) break;
