@@ -599,16 +599,3 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-sheet { position: relative; }
 .rpg-sheet-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; padding: 6px; color: #fff; }
 .rpg-sheet h2 { padding: 0 40px; }
-/* home-screen gate on the loading screen */
-#loader.gate .tap { display: none; }
-#loader.gate { cursor: default; }
-.gate-box { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; max-width: min(90vw, 520px); text-align: center; }
-.gate-ic { width: clamp(52px, 14vmin, 96px); height: auto; image-rendering: pixelated; border: 3px solid #fff; box-shadow: 0 5px 0 #2a0f70; }
-.gate-q { margin: 0; font-size: clamp(16px, 4vmin, 28px); }
-.gate-how { margin: 0; font-size: clamp(12px, 2.8vmin, 18px); opacity: .9; line-height: 1.4; }
-.gate-row { display: flex; gap: 3vmin; }
-.gate-row[hidden], .gate-how[hidden] { display: none; }
-.gate-row button { font: inherit; font-size: clamp(15px, 3.4vmin, 26px); color: #fff; padding: 1.2vmin 5vmin; border: 3px solid #fff; border-radius: 0; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,.35); }
-.gate-yes { background: #3fb43a; }
-.gate-leave { background: #d9304a; }
-.gate-sub { margin: 0; font-size: clamp(12px, 2.8vmin, 18px); opacity: .85; } .gate-sub[hidden] { display: none; }

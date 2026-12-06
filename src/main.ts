@@ -1,5 +1,4 @@
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness } from './brightness';
-import { installGate } from './install';
 import { openRpg, rpgOpen } from './ui/rpg';
 import * as THREE from 'three';
 import { findPath } from './path';
@@ -422,7 +421,9 @@ function start() {
 }
 setTimeout(() => {
   loader.classList.add('ready');
-  loader.addEventListener('pointerup', () => { audio.start(); installGate(loader, start, (n) => audio.play(n)); }, { once: true });
+  loader.addEventListener('pointerup', start, { once: true });
+  // the game used to register an install helper; remove it from phones that still have it
+  navigator.serviceWorker?.getRegistrations?.().then((rs) => rs.forEach((r) => r.unregister())).catch(() => { /* */ });
 }, 900);
 hud.setVisible(false);
 
