@@ -13,11 +13,11 @@ export type HitKind = 'hit' | 'miss' | 'crit' | 'block';
 // Arm x: 0 = hanging, -1.57 = pointing forward, -3 = straight up. Arm z: + swings the right arm out / left arm in.
 // wR/wL turn the wrist of whatever the hand holds. lean tips the body forward, lift raises the whole unit.
 interface Pose { aRx: number; aRz: number; aLx: number; aLz: number; wR: number; wL: number; lean: number; tilt: number; headX: number; lift: number; }
-const STRIKE = 0.22; // seconds from wind-up to the moment of impact / release
+const STRIKE = 0.34; // seconds from wind-up to the moment of impact / release (long enough to see the swing)
 /** Battle tempo at 1x (2x is double this): a bit slower than real time so every move is easy to follow. */
-const TEMPO = 0.75;
+const TEMPO = 1;
 /** Hit effects (slashes, bites, sparks…) stay this many times longer, so you can see them. */
-const FX_LIFE = 1.7;
+const FX_LIFE = 2.2;
 const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 function mix(a: Pose, b: Pose, k: number): Pose {
   const o = { ...a };
@@ -92,11 +92,11 @@ function fxTex(kind: FxTex) {
     switch (kind) {
       case 'arc': { // crescent swipe, thick in the middle, thin at the tips
         const r2 = Math.hypot(cx - 5, cy + 3);
-        if (r < 15 && r2 > 13 && cx > -14) px(x, y, r2 > 15 ? 1 : 0.55);
+        if (r < 15 && r2 > 13 && cx > -14) px(x, y, r2 > 15 ? 1 : 0.9);
         break;
       }
       case 'claw': // three parallel diagonal slashes, tapered
-        for (const o of [-8, 0, 8]) { const d = Math.abs(cx + cy - o * 1.4) / 1.41, along = (cx - cy) / 1.41; const w = 2.2 * (1 - Math.abs(along) / 15); if (d < w && Math.abs(along) < 14) px(x, y, d < w - 1 ? 1 : 0.6); }
+        for (const o of [-8, 0, 8]) { const d = Math.abs(cx + cy - o * 1.4) / 1.41, along = (cx - cy) / 1.41; const w = 2.2 * (1 - Math.abs(along) / 15); if (d < w && Math.abs(along) < 14) px(x, y, d < w - 1 ? 1 : 0.9); }
         break;
       case 'teeth': // a row of fangs pointing down, in the top half
         if (y >= 9 && y < 12 && x > 2 && x < 29) px(x, y);
@@ -108,9 +108,9 @@ function fxTex(kind: FxTex) {
         break;
       }
       case 'spike': { // a long point aimed right, thick at the back
-        const w = (16 - cx) / 32 * 7; if (cx > -15 && Math.abs(cy) < w) px(x, y, Math.abs(cy) < w - 1.5 ? 1 : 0.6); break;
+        const w = (16 - cx) / 32 * 7; if (cx > -15 && Math.abs(cy) < w) px(x, y, Math.abs(cy) < w - 1.5 ? 1 : 0.9); break;
       }
-      case 'ring': if (r > 12.5 && r < 15.5) px(x, y, r > 14.5 ? 0.6 : 1); break;
+      case 'ring': if (r > 12.5 && r < 15.5) px(x, y, r > 14.5 ? 0.9 : 1); break;
       case 'orb': if (r < 15) px(x, y, r < 6 ? 1 : r < 10 ? 0.7 : 0.3); break;
       case 'spark': if (Math.abs(cx) < 9 && Math.abs(cy) < 9) px(x, y); break;
       case 'plus': if ((Math.abs(cx) < 4 && Math.abs(cy) < 12) || (Math.abs(cy) < 4 && Math.abs(cx) < 12)) px(x, y); break;
@@ -256,7 +256,7 @@ export class BattleStage {
     let time = 0, hitDone = false;
     a.act = { move, at: -1 };
     // run up (T) → wind up and strike (impact at STRIKE) → hold (S) → run back (T)
-    const T = 0.32, S = 0.45;
+    const T = 0.32, S = 0.95; // the hold lets you see the swing land and its effect
     this.anims.push((dt) => {
       time += dt;
       let k: number;
@@ -313,7 +313,7 @@ export class BattleStage {
       }
       if (landed && (hit !== 'miss' || k > 1.5)) {
         shot.removeFromParent();
-        if (time > W + fly + 0.35) { a.act = undefined; a.av.root.rotation.y = a.face; done(); return false; }
+        if (time > W + fly + 0.6) { a.act = undefined; a.av.root.rotation.y = a.face; done(); return false; }
       }
       return true;
     });
@@ -325,7 +325,7 @@ export class BattleStage {
     const at = t.home.clone().setY(t.home.y + 1.35).addScaledVector(dir, -0.35);
     at.z += 0.3;
     const miss = hit === 'miss', crit = hit === 'crit';
-    const s = crit ? 1.35 : 1, op = miss ? 0.45 : 1;
+    const s = crit ? 1.35 : 1, op = miss ? 0.75 : 1;
     const flip = dir.x < 0 ? -1 : 1;
     switch (style) {
       case 'slash':
@@ -464,7 +464,7 @@ export class BattleStage {
     }
     if (act) {
       const m = MOVES[act.move];
-      const w = smooth(act.at / (STRIKE - 0.06)), s = smooth((act.at - (STRIKE - 0.06)) / 0.06), r = smooth((act.at - 0.5) / 0.25);
+      const w = smooth(act.at / (STRIKE - 0.06)), s = smooth((act.at - (STRIKE - 0.06)) / 0.06), r = smooth((act.at - 0.8) / 0.3);
       p = mix(mix(mix(p, { ...p, ...m.wind }, w), { ...p, ...m.hit }, s), p, r);
     }
     av.armR.rotation.x = p.aRx; av.armR.rotation.z = p.aRz;
@@ -490,14 +490,15 @@ export class BattleStage {
     const sp = this.sprite(kind, color, size * 0.6); sp.position.copy(at);
     const m = sp.material as THREE.SpriteMaterial; m.rotation = rot; m.opacity = 0;
     this.particles(sp);
-    let time = -delay; const L = this.fx.life, R = this.fx.rate;
+    let time = -delay; const L = this.fx.life, R = this.fx.rate, solid = L > 1;
     this.anims.push((dt) => {
       time += dt * R; if (time < 0) return true;
       const k = Math.min(1, time / 0.1);
       sp.scale.setScalar(size * (0.6 + 0.4 * k + time * 0.4 / L));
       m.rotation = rot + spin * Math.min(time, 0.15);
-      m.opacity = op * (time < 0.12 * L ? 1 : Math.max(0, 1 - (time - 0.12 * L) / (0.25 * L)));
-      if (time > 0.37 * L) { sp.removeFromParent(); m.dispose(); return false; }
+      const hold = solid ? 0.08 * L : 0.12, fade = solid ? 0.38 * L : 0.25; // attack hits fade out slowly
+      m.opacity = op * (time < hold ? 1 : Math.max(0, 1 - (time - hold) / fade));
+      if (time > hold + fade) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
     });
   }
@@ -509,7 +510,7 @@ export class BattleStage {
     let time = -delay; const L = this.fx.life, R = this.fx.rate;
     this.anims.push((dt) => {
       time += dt * R; if (time < 0) return true;
-      const k = Math.min(1, time / (0.35 * L));
+      const k = Math.min(1, time / (L > 1 ? 0.5 * L : 0.35));
       sp.scale.setScalar(size * (0.2 + 0.8 * Math.sqrt(k)));
       m.opacity = op * (1 - k);
       if (k >= 1) { sp.removeFromParent(); m.dispose(); return false; }
