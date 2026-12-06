@@ -7,19 +7,22 @@ import type { Audio } from '../audio';
 
 type Tool = 'pencil' | 'fill' | 'dropper' | 'noise';
 
-// For the noise tool: the nearest lighter and nearest darker colour in the palette for each colour.
-const RGB = PALETTE.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-const LUM = RGB.map(([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b);
-const shade = (i: number, up: boolean) => {
-  let best = i, bd = Infinity;
-  RGB.forEach((c, j) => {
-    if (up ? LUM[j] <= LUM[i] + 8 : LUM[j] >= LUM[i] - 8) return;
-    const d = Math.hypot(c[0] - RGB[i][0], c[1] - RGB[i][1], c[2] - RGB[i][2]);
-    if (d < bd) { bd = d; best = j; }
-  });
-  return bd < 170 ? best : i; // nothing close enough: keep it the same
-};
-const LIGHTER = PALETTE.map((_, i) => shade(i, true)), DARKER = PALETTE.map((_, i) => shade(i, false));
+// For the noise tool: skins can only use the 32 palette colours, so "a shade lighter/darker" means the
+// next colour in the same colour family (dark red -> red -> pink). Colours with no lighter/darker
+// shade in their family stay the same, so the noise never turns red into green.
+const FAMILIES = [
+  [0, 1, 2, 3, 4, 5],   // black .. greys .. white
+  [6, 7, 8, 9, 10],     // browns and skin tones
+  [11, 12, 13],         // dark red, red, pink
+  [15, 16],             // yellow, light yellow
+  [17, 18, 19],         // greens
+  [20, 21, 22],         // teals
+  [23, 24, 25],         // blues
+  [31, 26, 27, 28],     // purples
+  [29, 30],             // magenta, hot pink
+];
+const LIGHTER = PALETTE.map((_, i) => i), DARKER = PALETTE.map((_, i) => i);
+for (const f of FAMILIES) f.forEach((c, k) => { if (k > 0) DARKER[c] = f[k - 1]; if (k < f.length - 1) LIGHTER[c] = f[k + 1]; });
 const MAX_SIZE = 10;
 const MIRROR_PART = [0, 1, 3, 2, 5, 4];
 const MIRROR_FACE = [1, 0, 2, 3, 4, 5]; // right<->left
@@ -230,7 +233,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   const partTabs = $('.parts', root), faceTabs = $('.faces', root);
   PART_LABELS.forEach((l, i) => { const b = el('button', 'tab', l); b.onclick = () => { part = i; audio.play('click'); refreshTabs(); }; partTabs.append(b); });
   FACE_LABELS.forEach((l, i) => { const b = el('button', 'tab small', l); b.onclick = () => { face = i; audio.play('click'); refreshTabs(); }; faceTabs.append(b); });
-  function refreshEye() { toolBtns.eye?.classList.toggle('on', hidden.has(part)); }
+  function refreshEye() { toolBtns.eye?.classList.toggle('on', hidden.size > 0); }
   function refreshTabs() {
     [...partTabs.children].forEach((c, i) => c.classList.toggle('on', i === part));
     [...faceTabs.children].forEach((c, i) => c.classList.toggle('on', i === face));
@@ -254,8 +257,9 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   mk('noise', ICONS.dice, 'Noise: makes pixels randomly a bit lighter, darker or the same', () => setTool('noise'));
   // eye: hide the selected body part so the sides behind it are easy to paint (tap again to show it)
   const partMesh = (p: number) => av.meshes.find((m) => m.parent === [av.head, av.body, av.armL, av.armR, av.legL, av.legR][p]);
-  mk('eye', ICONS.eye, 'Hide / show the selected body part', () => {
-    if (hidden.has(part)) hidden.delete(part); else hidden.add(part);
+  // tap: hide the selected part. Tap again: every part shows again.
+  mk('eye', ICONS.eye, 'Hide the selected body part (tap again to show all)', () => {
+    if (hidden.size) hidden.clear(); else hidden.add(part);
     for (let p = 0; p < 6; p++) { const m = partMesh(p); if (m) m.visible = !hidden.has(p); }
     refreshEye();
   });
