@@ -1,4 +1,4 @@
-// The RPG world map: 30 levels in 8 areas joined by branching roads, drawn as pixel art.
+// The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
 
@@ -21,8 +21,8 @@ export interface MapNode { id: number; x: number; y: number; }
 export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number][]; reward: number; }
 export const HOME: MapNode = { id: 0, x: 24, y: 204 };
 
-// [x, y, area, name]
-const SPOTS: [number, number, AreaId, string][] = [
+// [x, y, area, name]: the hand-placed spots (kept), the generator adds more around them
+const HAND: [number, number, AreaId, string][] = [
   [52, 188, 'meadow', 'Daisy Field'], [84, 207, 'meadow', 'Windy Hill'], [72, 160, 'meadow', 'Flower Path'], [108, 183, 'meadow', 'Meadow Gate'],
   [138, 208, 'farm', 'Carrot Patch'], [166, 186, 'farm', 'Hay Barn'], [146, 160, 'farm', 'Old Mill'], [198, 206, 'farm', 'Farm Guard Post'],
   [42, 132, 'forest', 'Forest Edge'], [30, 92, 'forest', 'Mossy Trail'], [76, 108, 'forest', 'Howling Glade'], [60, 54, 'forest', 'Wolf Den'],
@@ -32,22 +32,8 @@ const SPOTS: [number, number, AreaId, string][] = [
   [256, 38, 'cemetery', 'Graveyard Gate'], [292, 66, 'cemetery', 'Crypt'], [334, 34, 'cemetery', 'Bone Hill'], [368, 64, 'cemetery', 'Haunted Tomb'],
   [326, 134, 'castle', 'Castle Walls'], [372, 146, 'castle', 'Throne Room'],
 ];
-
-/** Enemies have the same health and damage as your units of the same kind, nudged a little by
- *  level (85% at level 1 up to 115% at level 30). Later levels mostly get harder by having more of them. */
-export const LEVELS: Level[] = SPOTS.map(([x, y, area, name], i) => {
-  const n = i + 1, a = AREAS[area];
-  const count = n <= 4 ? 1 : n <= 9 ? 2 : n <= 15 ? 3 : n <= 21 ? 4 : n <= 26 ? 5 : 6;
-  const k = +(0.85 + (0.3 * (n - 1)) / 29).toFixed(3);
-  const enemies: [string, number][] = [];
-  for (let j = 0; j < count; j++) enemies.push([a.pool[(n - 1 + j) % a.pool.length], k]);
-  // the last level of an area has its boss
-  const lastOfArea = !SPOTS[i + 1] || SPOTS[i + 1][2] !== area;
-  if (lastOfArea && a.boss) enemies[0] = [a.boss, k];
-  return { id: n, x, y, name, area, theme: n === 15 ? 'bridge' : a.theme, enemies, reward: 20 + n * 5 };
-});
-
-export const ROADS: [number, number][] = [
+/** The old 30-level roads (ids 0-30), used to join the areas the same way as before. */
+const HAND_ROADS: [number, number][] = [
   [0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [3, 9], [4, 5], [4, 13],
   [5, 6], [6, 7], [6, 8], [7, 13], [7, 14],
   [9, 10], [9, 11], [10, 12], [11, 12], [11, 13], [12, 17],
@@ -57,19 +43,19 @@ export const ROADS: [number, number][] = [
   [20, 25], [25, 26], [26, 27], [27, 28],
   [24, 29], [26, 29], [28, 30], [29, 30],
 ];
+const ORDER: AreaId[] = ['meadow', 'farm', 'forest', 'hills', 'church', 'beach', 'cemetery', 'castle'];
+/** New spot names per area. Names with "Bridge" or "Ford" go on the river (a bridge battle). */
+const MORE: Record<AreaId, string[]> = {
+  meadow: ['Clover Patch', 'Sunny Slope', 'Bluebell Hollow', 'Butterfly Glen', 'Grassy Knoll', 'Lark Meadow'],
+  farm: ['Pumpkin Row', 'Wheat Field', 'Chicken Coop', 'Orchard Lane', 'Duck Pond', 'Scarecrow Hill', 'Mill Bridge', 'Silo Yard'],
+  forest: ['Fern Hollow', 'Old Oak', 'Pine Ridge', 'Shadow Thicket', "Hunter's Camp", 'Mushroom Ring', 'Fallen Log', 'Moonlit Clearing'],
+  hills: ['Pebble Path', 'Boulder Field', 'Sly Burrow', 'Lookout Rock', 'Muddy Ford', 'Rope Bridge', 'Spike Ridge', "Chieftain's Hut"],
+  church: ['Prayer Steps', 'Candle Hall', "Monk's Well", 'Choir Lawn', "Saint's Bridge", 'Abbey Gate', 'Herb Garden', 'Stained Glass'],
+  beach: ['Crab Bay', 'Driftwood Spit', 'Tide Pools', 'Seagull Point', 'Blue Lagoon', "Smugglers' Cave", 'Coral Reef', 'Lighthouse Rock'],
+  cemetery: ['Crooked Path', 'Raven Tree', 'Tombstone Row', 'Misty Moor', "Gravedigger's Hut", 'Lantern Way', 'Old Mausoleum', 'Wailing Well'],
+  castle: ['Outer Gate', 'Guard Tower', 'Royal Garden', 'Barracks', 'Knight Hall', 'Drawbridge'],
+};
 
-export const node = (id: number): MapNode => (id === 0 ? HOME : LEVELS[id - 1]);
-export const areaName = (l: Level) => AREAS[l.area].name;
-const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
-/** Level dots you can see: Home, beaten levels, and the levels right next to them. */
-export function visible(won: number[]) {
-  const v = new Set<number>([0]);
-  for (const id of [0, ...won]) for (const n of neighbours(id)) v.add(n);
-  return v;
-}
-export const isWon = (won: number[], id: number) => id === 0 || won.includes(id);
-
-// ---------------- drawing ----------------
 const hash = (x: number, y: number) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x: number, y: number, s: number) {
   const fx = x / s, fy = y / s, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
@@ -87,6 +73,112 @@ function areaAt(x: number, y: number): AreaId {
   for (const a of Object.values(AREAS)) { const d = Math.hypot(a.cx - wx, (a.cy - wy) * 1.15); if (d < bd) { bd = d; best = a.id; } }
   return best;
 }
+/** The river's middle at height y (it runs from the top down into the sea). */
+export const riverX = (y: number) => 92 + y * 0.55 + Math.sin(y / 14) * 9;
+const seaY = (x: number) => (x > 210 ? 214 - Math.max(0, x - 220) * 0.12 + Math.sin(x / 7) * 1.5 : Infinity);
+/** Buildings and fields on the map: no level dot on top of them. */
+const SOLID: [number, number, number, number][] = [[164, 0, 36, 42], [344, 84, 56, 46], [182, 146, 22, 22], [116, 148, 22, 22], [148, 190, 30, 16], [176, 166, 26, 18], [118, 170, 20, 14]];
+const nearRiver = (x: number, y: number) => Math.abs(x - riverX(y)) < 9;
+
+/** All 90 level spots: the hand-placed ones plus new ones that fit each area (bridges sit on the river). */
+function makeSpots() {
+  type Spot = { x: number; y: number; area: AreaId; name: string; hand: number; bridge: boolean };
+  const all: Spot[] = HAND.map(([x, y, area, name], i) => { const bridge = name.includes('Bridge'); return { x: bridge ? Math.round(riverX(y)) : x, y, area, name, hand: i + 1, bridge }; }); // a bridge sits on the river
+  const free = (x: number, y: number, gap: number) =>
+    x > 8 && x < MW - 8 && y > 9 && y < MH - 12 && y < seaY(x) - 7 && Math.hypot(x - HOME.x, y - HOME.y) > 16 &&
+    !SOLID.some(([bx, by, w, h]) => x > bx - 5 && x < bx + w + 5 && y > by - 5 && y < by + h + 5) &&
+    all.every((p) => Math.hypot(p.x - x, p.y - y) >= gap);
+  let seed = 1;
+  const rnd = () => hash(seed++, 77);
+  for (const area of ORDER) {
+    for (const name of MORE[area]) {
+      const bridge = /Bridge|Ford/.test(name) && name !== 'Drawbridge';
+      let spot: Spot | null = null;
+      if (bridge) { // somewhere on this area's stretch of river
+        const ys: number[] = [];
+        for (let y = 12; y < 206; y++) { const x = riverX(y); if (areaAt(x, y) === area && free(x, y, 14)) ys.push(y); }
+        if (ys.length) { const y = ys[Math.floor(rnd() * ys.length)]; spot = { x: Math.round(riverX(y)), y, area, name, hand: 0, bridge: true }; }
+      }
+      for (let gap = 15; !spot && gap >= 9; gap--) {
+        for (let t = 0; t < 400 && !spot; t++) {
+          const x = Math.round(8 + rnd() * (MW - 16)), y = Math.round(9 + rnd() * (MH - 21));
+          if (areaAt(x, y) === area && !nearRiver(x, y) && free(x, y, gap)) spot = { x, y, area, name, hand: 0, bridge: false };
+        }
+      }
+      if (spot) all.push(spot);
+    }
+  }
+  return all;
+}
+
+/** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
+function build() {
+  const spots = makeSpots();
+  const handId = new Map<number, number>(); // old level number -> new
+  const order: typeof spots = [];
+  for (const area of ORDER) {
+    const mine = spots.filter((p) => p.area === area);
+    // start at the hand-placed spot the old roads led into from an earlier area (or Home)
+    const earlier = new Set(order.map((p) => p.hand).filter(Boolean)); earlier.add(0);
+    const handHere = mine.filter((p) => p.hand).sort((a, b) => a.hand - b.hand);
+    let cur = handHere.find((p) => HAND_ROADS.some(([a, b]) => (a === p.hand && earlier.has(b)) || (b === p.hand && earlier.has(a)))) ?? handHere[0] ?? mine[0];
+    const left = new Set(mine);
+    while (cur) {
+      order.push(cur); left.delete(cur);
+      let next: (typeof spots)[number] | undefined, bd = Infinity;
+      for (const p of left) { const d = Math.hypot(p.x - cur.x, p.y - cur.y); if (d < bd) { bd = d; next = p; } }
+      cur = next!;
+    }
+  }
+  order.forEach((p, i) => { if (p.hand) handId.set(p.hand, i + 1); });
+  const n = order.length;
+  const levels: Level[] = order.map((p, i) => {
+    const id = i + 1, a = AREAS[p.area];
+    const t = i / (n - 1); // 0 = first level, 1 = last
+    const count = t < 0.12 ? 1 : t < 0.3 ? 2 : t < 0.5 ? 3 : t < 0.7 ? 4 : t < 0.86 ? 5 : 6;
+    const k = +(0.85 + 0.3 * t).toFixed(3);
+    const enemies: [string, number][] = [];
+    for (let j = 0; j < count; j++) enemies.push([a.pool[(i + j) % a.pool.length], k]);
+    const lastOfArea = !order[i + 1] || order[i + 1].area !== p.area;
+    if (lastOfArea && a.boss) enemies[0] = [a.boss, k]; // the last level of an area has its boss
+    return { id, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme, enemies, reward: 20 + Math.round(id * 1.7) };
+  });
+  // trails: each level joins the next one in its area, plus a few short side paths
+  const roads: [number, number][] = [];
+  const add = (a: number, b: number) => { if (a !== b && !roads.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) roads.push([a, b]); };
+  for (let i = 1; i < n; i++) if (levels[i].area === levels[i - 1].area) add(i, i + 1);
+  for (let i = 2; i < n; i++) {
+    const L = levels[i]; if (hash(i, 5) > 0.35) continue;
+    let best = -1, bd = 24;
+    for (let j = 0; j < i - 1; j++) { const d = Math.hypot(levels[j].x - L.x, levels[j].y - L.y); if (levels[j].area === L.area && d < bd) { bd = d; best = j; } }
+    if (best >= 0) add(best + 1, i + 1);
+  }
+  // between areas (and from Home): the same joins as the old roads
+  for (const [a, b] of HAND_ROADS) {
+    const A = a ? HAND[a - 1][2] : null, B = HAND[b - 1][2];
+    if (A !== B) add(a ? handId.get(a)! : 0, handId.get(b)!);
+  }
+  return { levels, roads, handId };
+}
+
+const BUILT = build();
+export const LEVELS: Level[] = BUILT.levels;
+export const ROADS: [number, number][] = BUILT.roads;
+/** Map progress saved before there were 90 levels: the same spots, new numbers. */
+export const upgradeWon = (old: number[]) => old.map((id) => BUILT.handId.get(id)).filter((id): id is number => !!id);
+
+export const node = (id: number): MapNode => (id === 0 ? HOME : LEVELS[id - 1]);
+export const areaName = (l: Level) => AREAS[l.area].name;
+const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
+/** Level dots you can see: Home, beaten levels, and the levels right next to them. */
+export function visible(won: number[]) {
+  const v = new Set<number>([0]);
+  for (const id of [0, ...won]) for (const n of neighbours(id)) v.add(n);
+  return v;
+}
+export const isWon = (won: number[], id: number) => id === 0 || won.includes(id);
+
+// ---------------- drawing ----------------
 const GROUND: Record<AreaId, [RGB, RGB, RGB]> = {
   meadow: [hex('#68ba4a'), hex('#5cae42'), hex('#76c656')],
   farm: [hex('#7cbf4a'), hex('#70b242'), hex('#88c858')],
@@ -122,7 +214,6 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     if (x > 210 && y > shore) { const d = y - shore; put(x, y, d < 1.5 ? hex('#ffffff') : d < 5 ? hex('#5cc6f0') : hex('#2f8fd8')); busy[y * MW + x] = 1; }
   }
   // river: from the top between forest and church, down past the goblin hills, ending in the sea
-  const riverX = (y: number) => 92 + y * 0.55 + Math.sin(y / 14) * 9;
   for (let y = 0; y < 214; y++) {
     const cx = riverX(y);
     for (let dx = -4; dx <= 4; dx++) { const X = cx + dx; put(X, y, Math.abs(dx) > 3 ? hex('#d8c48a') : hash(Math.round(X), y) > 0.9 ? hex('#a8e4ff') : hex('#3a8de0')); mark(X, y, 0); }
@@ -130,21 +221,12 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   // farm fields
   for (const [fx, fy, w, h] of [[150, 192, 26, 12], [178, 168, 22, 14], [120, 172, 16, 10]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { put(fx + i, fy + j, j % 3 === 0 ? hex('#8a5a30') : hex('#c8a44a')); mark(fx + i, fy + j, 0); }
 
-  // roads (all of them), with planks where they cross water
-  for (const [a, b] of ROADS) {
-    const A = node(a), B = node(b), steps = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) * 1.5);
-    const bend = (hash(a, b) - 0.5) * 10;
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps, x = A.x + (B.x - A.x) * t + Math.sin(t * Math.PI) * bend, y = A.y + (B.y - A.y) * t - Math.sin(t * Math.PI) * bend * 0.4;
-      const onWater = Math.abs(x - riverX(y)) < 4.5;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const edge = Math.max(Math.abs(dx), Math.abs(dy)) === 1 && (dx + dy) % 2 !== 0;
-        put(x + dx, y + dy, onWater ? (edge ? hex('#6a4020') : hex('#b07a44')) : edge ? hex('#a87e50') : hex('#d6b278'));
-      }
-      mark(x, y, 2);
-    }
+  // a little wooden bridge across the river at every bridge level
+  for (const l of LEVELS) if (l.theme === 'bridge') {
+    for (let dx = -7; dx <= 7; dx++) for (let dy = -2; dy <= 2; dy++) put(l.x + dx, l.y + dy, Math.abs(dy) === 2 ? hex('#6a4020') : dx % 2 ? hex('#b07a44') : hex('#9a6636'));
+    mark(l.x, l.y, 8);
   }
-  for (const id of [0, ...LEVELS.map((l) => l.id)]) { const p = node(id); mark(p.x, p.y, 9); }
+  for (const id of [0, ...LEVELS.map((l) => l.id)]) { const p = node(id); mark(p.x, p.y, 5); }
 
   // buildings
   const church = (x: number, y: number) => { // white church with a red roof, a steeple and a cross
@@ -191,16 +273,16 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   }
   g.putImageData(img, 0, 0);
 
-  // level dots: green = beaten (or Home), blue = not beaten yet; dots further away stay hidden
+  // level dots (small, so many fit): green = beaten (or Home), blue = not beaten yet; dots further away stay hidden
   for (const id of visible(won)) {
     const p = node(id), done = isWon(won, id);
     const fill = done ? '#3fc83a' : '#3a8dff', dark = done ? '#1d6e1a' : '#1b3a8f';
-    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+    for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
       const d = Math.hypot(dx + 0.5, dy + 0.5);
-      if (d > 6) continue;
-      g.fillStyle = d > 4.8 ? '#1a1030' : dy > 1 && d > 2.6 ? dark : fill;
+      if (d > 4) continue;
+      g.fillStyle = d > 3 ? '#1a1030' : dy > 0 && d > 1.8 ? dark : fill;
       g.fillRect(p.x + dx, p.y + dy, 1, 1);
     }
-    g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(p.x - 3, p.y - 3, 2, 2);
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(p.x - 2, p.y - 2, 1, 1);
   }
 }

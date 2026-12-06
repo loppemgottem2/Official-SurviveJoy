@@ -9,7 +9,7 @@ import { ICONS } from './icons';
 import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
-import { MW, MH, LEVELS, Level, node, visible, isWon, drawMap, areaName } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, isWon, drawMap, areaName, upgradeWon } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
@@ -17,10 +17,18 @@ export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
 const KEY = 'sj.rpg';
 // map progress (with a backup copy, like the rest of your save)
 function loadWon(): number[] {
-  for (const k of [KEY, KEY + '.bak']) { try { const d = JSON.parse(localStorage.getItem(k) || 'null'); if (d && Array.isArray(d.won)) return d.won; } catch { /* try the backup */ } }
+  for (const k of [KEY, KEY + '.bak']) {
+    try {
+      const d = JSON.parse(localStorage.getItem(k) || 'null');
+      if (d && Array.isArray(d.won)) {
+        if (d.v === 2) return d.won;
+        const won = upgradeWon(d.won); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
+      }
+    } catch { /* try the backup */ }
+  }
   return [];
 }
-function saveWon(won: number[]) { try { const j = JSON.stringify({ won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
+function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 2, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
 
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
@@ -56,6 +64,15 @@ export function openRpg(ctx: RpgCtx) {
     const world = el('div', 'rpg-world');
     const cv = el('canvas'); drawMap(cv, won); world.append(cv);
     const vis = visible(won);
+    // thin white lines show which levels lead to which (only between dots you can see)
+    const lines = ROADS.filter(([a, b]) => vis.has(a) && vis.has(b)).map(([a, b]) => {
+      const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y), r = 4 / d; // stop at each dot's outer edge
+      if (r >= 0.5) return '';
+      return `<line x1="${A.x + (B.x - A.x) * r}" y1="${A.y + (B.y - A.y) * r}" x2="${B.x - (B.x - A.x) * r}" y2="${B.y - (B.y - A.y) * r}"/>`;
+    }).join('');
+    // mask out every visible ball so no line is ever drawn on top of one
+    const holes = [...vis].map((id) => { const p = node(id); return `<circle cx="${p.x}" cy="${p.y}" r="4.3"/>`; }).join('');
+    world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}" preserveAspectRatio="none"><defs><mask id="rpg-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="${MW}" height="${MH}"><rect width="${MW}" height="${MH}" fill="#fff"/><g fill="#000">${holes}</g></mask></defs><g mask="url(#rpg-holes)">${lines}</g></svg>`);
     for (const id of vis) {
       const p = node(id);
       const b = el('button', 'rpg-node' + (isWon(won, id) ? ' won' : ' open'), `<span>${id === 0 ? 'Home' : 'Lv ' + id}</span>`);
