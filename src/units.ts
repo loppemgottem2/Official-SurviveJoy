@@ -29,8 +29,8 @@ const ATTRS: Record<string, UnitAttrs> = {
   werewolf:   { miss: 6,  crit: 22, leth: 45, armor: 10, block: 5,  abilities: [], style: 'claw' },
   wizard:     { miss: 6,  crit: 15, leth: 55, armor: 5,  block: 10, abilities: ['weaken', 'splash'], style: 'magic' },
   // ---- legendary ----
-  king:       { miss: 3,  crit: 15, leth: 70, armor: 25, block: 20, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
-  angel:      { miss: 3,  crit: 18, leth: 65, armor: 20, block: 25, abilities: ['blessed'], style: 'holy' },
+  king:       { miss: 3,  crit: 15, leth: 50, armor: 25, block: 20, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
+  angel:      { miss: 3,  crit: 18, leth: 50, armor: 20, block: 25, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
 export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel';
@@ -118,7 +118,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { fillPart(s, p, K.l); rows(s, p, SIDES, 0, 1, 'g'); rows(s, p, SIDES, 6, 7, 'd'); }
     for (const p of [4, 5]) { fillPart(s, p, K.g); rows(s, p, SIDES, 3, 3, 'l'); rows(s, p, SIDES, 6, 7, 'd'); }
     return s; } },
-  { id: 'king', name: 'King', rarity: 'legendary', crate: 'yellow', hp: 260, atk: 40, acc: ['crown', 'cape'], make() {
+  { id: 'king', name: 'King', rarity: 'legendary', crate: 'yellow', hp: 165, atk: 34, acc: ['crown', 'cape'], make() {
     const s = base({ skin: 9, hair: 4, shirt: 11, pants: 11, shoes: 15, accent: 15 });
     px(s, 0, FRONT, ['WWWWWWWW', 'WWWWWWWW', 'W......W', '........', '.w....w.', '.u....u.', 'WWWnnWWW', '.WWWWWW.']);
     px(s, 0, LEFT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWW....', 'WWW.....', 'WWW.....', 'WW......']);
@@ -169,7 +169,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'N'); rows(s, p, SIDES, 5, 5, 'y'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 5, 'N'); px(s, p, FRONT, ['........', '..y.....', '........', '.....y..', '........', '........', '........', '........']); }
     return s; } },
-  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 240, atk: 45, acc: ['halo', 'wings'], make() {
+  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 165, atk: 34, acc: ['halo', 'wings'], make() {
     const s = base({ skin: 10, hair: 15, shirt: 5, pants: 5, shoes: 15, eyes: 24, accent: 15 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yYyyyyYy', 'y......y', '........', '.w....w.', '.u....u.', '...nn...', '........']);
     rows(s, 0, [LEFT, RIGHT, BACK], 4, 6, 'y');
