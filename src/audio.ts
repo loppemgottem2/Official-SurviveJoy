@@ -39,12 +39,25 @@ const BAT_B = [
 const BAT_PA: [number, number[]][] = [[45, MIN], [43, MAJ], [41, MAJ], [40, MAJ]];
 const BAT_PB: [number, number[]][] = [[41, MAJ], [43, MAJ], [45, MIN], [40, MAJ]];
 
-export type Track = 'lobby' | 'map' | 'battle';
+// Theme "Paint Studio" (skin editor) — original, 96 BPM, G major, mellow music-box feel.
+const ED_A = [
+  79, -1, 83, -1, 81, 79, 76, -1,   74, -1, 76, 79, -1, -1, 0, 0,
+  79, -1, 83, 86, 84, -1, 83, 81,   83, -1, -1, -1, 0, 0, 0, 0,
+];
+const ED_B = [
+  76, -1, 79, 81, 83, -1, 81, 79,   78, -1, 76, 74, -1, 76, 78, -1,
+  79, -1, 76, -1, 74, -1, 71, 74,   79, -1, -1, -1, 0, 0, 0, 0,
+];
+const ED_PA: [number, number[]][] = [[55, MAJ], [52, MIN], [48, MAJ], [50, MAJ]];
+const ED_PB: [number, number[]][] = [[48, MAJ], [47, MIN], [45, MIN], [50, MAJ]];
+
+export type Track = 'lobby' | 'map' | 'battle' | 'editor';
 interface Song { bpm: number; a: number[]; b: number[]; pa: [number, number[]][]; pb: [number, number[]][]; }
 const SONGS: Record<Track, Song> = {
   lobby: { bpm: 124, a: MEL_A, b: MEL_B, pa: PROG_A, pb: PROG_B },
   map: { bpm: 100, a: MAP_A, b: MAP_B, pa: MAP_PA, pb: MAP_PB },
   battle: { bpm: 150, a: BAT_A, b: BAT_B, pa: BAT_PA, pb: BAT_PB },
+  editor: { bpm: 96, a: ED_A, b: ED_B, pa: ED_PA, pb: ED_PB },
 };
 
 export class Audio {
@@ -152,7 +165,10 @@ export class Audio {
       const n = mel[s];
       if (n > 0) {
         let len = 1; while (mel[(s + len) % 32] === -1 && s + len < 32) len++;
-        if (kind === 'map') { // soft flute-like lead
+        if (kind === 'editor') { // music-box lead: bright sine with a soft octave shimmer
+          this.tone(m, 'sine', NOTE(n), t, len * spb * 1.1, 0.17, { attack: 0.005 });
+          this.tone(m, 'triangle', NOTE(n + 12), t, spb * 0.5, 0.035);
+        } else if (kind === 'map') { // soft flute-like lead
           this.tone(m, 'triangle', NOTE(n), t, len * spb * 0.95, 0.16, { vib: len > 1, attack: 0.03 });
           this.tone(m, 'sine', NOTE(n + 12), t, len * spb * 0.7, 0.03);
         } else {
@@ -170,6 +186,15 @@ export class Audio {
       if (pos === 2 || pos === 6) this.hit(m, t, 0.14, 0.26, 1500);
       this.hit(m, t, 0.03, 0.07, 7000);
       if (s === 31) this.hit(m, t, 0.3, 0.14, 2500);
+      return;
+    }
+    if (kind === 'editor') {
+      // soft plucked bass on the beat, broken-chord plucks, a quiet brush on the off-beats
+      if (pos % 4 === 0) this.tone(m, 'triangle', NOTE(root - 12), t, spb * 3, 0.2);
+      if (pos % 4 === 2) this.tone(m, 'triangle', NOTE(root - 12 + 7), t, spb * 1.5, 0.12);
+      this.tone(m, 'triangle', NOTE(root + 12 + tones[[0, 2, 1, 2][pos % 4]]), t, spb * 0.8, 0.045);
+      if (pos === 0) this.tone(m, 'sine', 110, t, 0.15, 0.18, { slideTo: 55 });
+      if (pos % 4 === 2) this.hit(m, t, 0.06, 0.04, 5000);
       return;
     }
     if (kind === 'map') {

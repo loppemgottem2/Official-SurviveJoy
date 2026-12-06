@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Avatar } from '../avatar';
-import { ATLAS_W, ATLAS_H, FACE_LABELS, PALETTE, atlasPos, faceDims, PART_LABELS, PRESETS, Skin, fillFace, fillPart, idx, makeSkin, randomSkin } from '../skin';
+import { ATLAS_W, ATLAS_H, FACE_LABELS, PALETTE, atlasPos, faceDims, PART_LABELS, Skin, fillFace, fillPart, idx, randomSkin } from '../skin';
 import { ICONS } from './icons';
 import { el, $ } from './hud';
 import type { Audio } from '../audio';
@@ -12,7 +12,7 @@ const MIRROR_FACE = [1, 0, 2, 3, 4, 5]; // right<->left
 export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) => void, onClose?: () => void) {
   let skin = initial.slice();
   const history: Uint8Array[] = [];
-  let part = 0, face = 4, color = 12, tool: Tool = 'pencil', mirror = true;
+  let part = 0, face = 4, color = 12, tool: Tool = 'pencil', mirror = false;
 
   const root = el('div', 'editor');
   root.innerHTML = `
@@ -20,8 +20,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
       <button class="hb pill-btn ghost" data-a="cancel">Cancel</button>
       <button class="hb pill-btn" data-a="save">Save</button></div></div>
     <div class="ed-main">
-      <div class="ed-preview"><canvas></canvas><div class="ed-hint">Drag to spin · Paint on the model</div>
-        <div class="ed-presets"></div></div>
+      <div class="ed-preview"><canvas></canvas></div>
       <div class="ed-panel">
         <div class="tabs parts"></div>
         <div class="tabs faces"></div>
@@ -34,6 +33,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     </div>`;
   document.getElementById('ui')!.append(root);
   requestAnimationFrame(() => root.classList.add('open'));
+  audio.setTrack('editor');
 
   // ---------- 3D preview ----------
   const pcan = $<HTMLCanvasElement>('.ed-preview canvas', root);
@@ -43,7 +43,29 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 2.2));
   const dl = new THREE.DirectionalLight('#ffffff', 1.4); dl.position.set(2, 4, 5); scene.add(dl);
   const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-  cam.position.set(0, 1.4, 6.2); cam.lookAt(0, 1.2, 0);
+  // zoom: the camera looks straight at the model; pinch (or mouse wheel) moves it closer, toward the fingers
+  const FAR = 6.2, NEAR = 1.3, HOME_X = 0, HOME_Y = 1.25;
+  let camD = FAR, camX = HOME_X, camY = HOME_Y;
+  const tanH = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+  const placeCam = () => {
+    camD = Math.min(FAR, Math.max(NEAR, camD));
+    const k = (FAR - camD) / (FAR - NEAR); // 0 zoomed out .. 1 zoomed in: the further in, the further you can look around
+    camX = Math.min(HOME_X + 1.1 * k, Math.max(HOME_X - 1.1 * k, camX));
+    camY = Math.min(HOME_Y + 1.3 * k, Math.max(HOME_Y - 1.2 * k, camY));
+    cam.position.set(camX, camY, camD); cam.lookAt(camX, camY, 0);
+  };
+  placeCam();
+  const zoomAt = (f: number, sx: number, sy: number) => {
+    const r = pcan.getBoundingClientRect();
+    const nx = ((sx - r.left) / r.width) * 2 - 1, ny = -((sy - r.top) / r.height) * 2 + 1;
+    const wx = camX + nx * camD * tanH * cam.aspect, wy = camY + ny * camD * tanH; // point under the finger
+    camD = Math.min(FAR, Math.max(NEAR, camD / f));
+    camX = wx - nx * camD * tanH * cam.aspect; camY = wy - ny * camD * tanH; placeCam();
+  };
+  const panBy = (dx: number, dy: number) => {
+    const r = pcan.getBoundingClientRect(), u = (2 * camD * tanH) / r.height;
+    camX -= dx * u; camY += dy * u; placeCam();
+  };
   const av = new Avatar(skin);
   av.shadow.visible = false;
   scene.add(av.root);
@@ -85,17 +107,33 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     }
     return null;
   };
+  const fingers = new Map<number, { x: number; y: number }>(); let pinchD = 0, pinchMid = { x: 0, y: 0 };
+  pcan.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
   pcan.addEventListener('pointerdown', (e) => {
     pcan.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size >= 2) { // second finger: zoom/move instead of painting or spinning
+      if (dragging === 'paint' && strokeStarted) { const h = history.pop(); if (h) { skin = h; commit(); } }
+      dragging = null; const [a, b] = [...fingers.values()];
+      pinchD = Math.hypot(a.x - b.x, a.y - b.y); pinchMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return;
+    }
     const hit = hitModel(e);
     if (hit) { dragging = 'paint'; strokeStarted = false; part = hit.p; face = hit.f; refreshTabs(); applyAt(hit.p, hit.f, hit.x, hit.y, !strokeStarted); strokeStarted = true; }
     else { dragging = 'spin'; lastX = e.clientX; }
   });
   pcan.addEventListener('pointermove', (e) => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size >= 2) {
+      const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      if (pinchD > 0) zoomAt(d / pinchD, mid.x, mid.y);
+      panBy(mid.x - pinchMid.x, mid.y - pinchMid.y);
+      pinchD = d; pinchMid = mid; return;
+    }
     if (dragging === 'spin') { spinVel = (e.clientX - lastX) * 0.004; spin += (e.clientX - lastX) * 0.012; lastX = e.clientX; }
     else if (dragging === 'paint' && tool === 'pencil') { const h = hitModel(e); if (h) applyAt(h.p, h.f, h.x, h.y, false); }
   });
-  pcan.addEventListener('pointerup', () => { dragging = null; });
+  const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); if (fingers.size < 2) pinchD = 0; dragging = null; };
+  pcan.addEventListener('pointerup', lift); pcan.addEventListener('pointercancel', lift);
 
   // ---------- 2D grid ----------
   const grid = $<HTMLCanvasElement>('.grid', root);
@@ -172,15 +210,6 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   toolBtns.mirror.classList.toggle('on', mirror);
   setTool('pencil');
 
-  // presets
-  const presets = $('.ed-presets', root);
-  PRESETS.forEach((p, i) => {
-    const b = el('button', 'preset', `${i + 1}`);
-    b.style.background = `linear-gradient(${PALETTE[p.hair]} 0 30%, ${PALETTE[p.skin]} 30% 50%, ${PALETTE[p.shirt]} 50% 78%, ${PALETTE[p.pants]} 78%)`;
-    b.onclick = () => { pushHistory(); skin = makeSkin(p); commit(); audio.play('pop'); };
-    presets.append(b);
-  });
-
   // palette
   const pal = $('.palette', root);
   PALETTE.forEach((c, i) => {
@@ -192,7 +221,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
   refreshPalette(); refreshTabs();
 
   const close = (save: boolean) => {
-    if (save) onSave(skin); audio.play(save ? 'coin' : 'close');
+    if (save) onSave(skin); audio.play(save ? 'coin' : 'close'); audio.setTrack('lobby');
     alive = false; ro.disconnect();
     root.classList.remove('open');
     setTimeout(() => { root.remove(); av.dispose(); renderer.dispose(); onClose?.(); }, 250);
