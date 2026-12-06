@@ -278,16 +278,22 @@ export function openRpg(ctx: RpgCtx) {
     const rallyBonus = (side: Fighter['side']) => [...mine, ...foes].some((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('rally')) ? 0.1 : 0;
     const chance = (pct: number) => Math.random() * 100 < pct;
     function roll(a: Fighter, t: Fighter) {
-      if (chance(a.u.miss)) return { kind: 'miss' as HitKind, dmg: 0, armor: 0, blocked: 0 };
+      // piercing (weapons and arrows) cuts through armor, unless the target is Blessed
+      const pierceOn = a.u.abilities.includes('piercing');
+      const pierce = pierceOn && !t.u.abilities.includes('blessed');
+      const resist = pierceOn && !pierce;
+      if (chance(a.u.miss)) return { kind: 'miss' as HitKind, dmg: 0, armor: 0, blocked: 0, pierced: false, soft: false, resist: false };
       let d = a.atk * (1 + rallyBonus(a.side)) - a.weak;               // rally boost, weaken penalty
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
+      const soft = pierce && t.u.armor <= 15;
+      if (soft) d *= 1.5;                                               // piercing vs light armor: +50%
       const crit = chance(a.u.crit);
       if (crit) d *= 1.35 + Math.random() * 0.65;                       // critical: 35-100% more
-      const armor = d * t.u.armor / 100; d -= armor;                    // armor soaks a share
+      const armor = d * t.u.armor * (pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing)
       const block = chance(t.u.block); let blocked = 0;
       if (block) { blocked = d / 2; d -= blocked; }                     // block: half doesn't hurt
       const kind: HitKind = crit ? 'crit' : block ? 'block' : 'hit';
-      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked) };
+      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked), pierced: pierce, soft, resist };
     }
 
     // floating text over a unit; `row` stacks several lines (damage, then labels below it)
@@ -334,6 +340,8 @@ export function openRpg(ctx: RpgCtx) {
           stage.weakenFx(t.u3!); sfx('weaken', 200);
           pop(t, `${ICONS.weaken}WEAKENED -${w}`, 'weak', row++, 220);
         }
+        if (r.resist) shielded = true;
+        if (r.pierced) { sfx('pierce', 40); pop(t, `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
         if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
         if (t.hp <= 0) {
           stage.die(t.u3!); sfx('ko', 120);

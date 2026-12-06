@@ -70,10 +70,10 @@ const MOVES: Record<Move, { wind: Partial<Pose>; hit: Partial<Pose> }> = {
   pray:   { wind: { aRx: -2.7, aLx: -2.7, aRz: 0.45, aLz: -0.45, headX: -0.3 }, hit: { aRx: -1.6, aLx: -1.6, aRz: -0.1, aLz: 0.1, lean: 0.1 } },
 };
 const RANGED: AttackStyle[] = ['arrow', 'magic', 'holy'];
-const IMPACT_SFX: Record<AttackStyle, SfxName> = { punch: 'punch', slash: 'slash', claw: 'claw', bite: 'bite', bone: 'bone', arrow: 'arrow', magic: 'magic', holy: 'holy' };
+const IMPACT_SFX: Record<AttackStyle, SfxName> = { punch: 'punch', slash: 'slash', stab: 'stab', claw: 'claw', bite: 'bite', bone: 'bone', arrow: 'arrow', magic: 'magic', holy: 'holy' };
 
 // ---- pixel-art particle textures (white, tinted per use) ----
-type FxTex = 'arc' | 'claw' | 'teeth' | 'star' | 'ring' | 'spark' | 'orb' | 'bone' | 'streak' | 'plus' | 'shield';
+type FxTex = 'spike' | 'arc' | 'claw' | 'teeth' | 'star' | 'ring' | 'spark' | 'orb' | 'bone' | 'streak' | 'plus' | 'shield';
 const texCache = new Map<FxTex, THREE.Texture>();
 function fxTex(kind: FxTex) {
   let t = texCache.get(kind);
@@ -100,6 +100,9 @@ function fxTex(kind: FxTex) {
         const a = Math.abs(cx), b = Math.abs(cy);
         if ((a < 2 && b < 15 - a * 4) || (b < 2 && a < 15 - b * 4) || (Math.abs(a - b) < 1.2 && r < 9) || r < 3.5) px(x, y, r < 6 ? 1 : 0.85);
         break;
+      }
+      case 'spike': { // a long point aimed right, thick at the back
+        const w = (16 - cx) / 32 * 7; if (cx > -15 && Math.abs(cy) < w) px(x, y, Math.abs(cy) < w - 1.5 ? 1 : 0.6); break;
       }
       case 'ring': if (r > 12.5 && r < 15.5) px(x, y, r > 14.5 ? 0.6 : 1); break;
       case 'orb': if (r < 15) px(x, y, r < 6 ? 1 : r < 10 ? 0.7 : 0.3); break;
@@ -313,6 +316,10 @@ export class BattleStage {
     switch (style) {
       case 'slash':
         this.swipe('arc', at, 2.2 * s, flip * 0.5, flip * -2.2, op);
+        break;
+      case 'stab': // a straight white thrust line through the target and a small burst
+        this.swipe('spike', at, 2.4 * s, flip > 0 ? 0 : Math.PI, 0, op);
+        this.swipe('star', at.clone().addScaledVector(dir, 0.3), 0.9 * s, 0, 0.4, op, 0.04);
         break;
       case 'claw':
         this.swipe('claw', at, 2.1 * s, flip * 0.3, flip * -0.4, op, 0.04);

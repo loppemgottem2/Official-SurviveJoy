@@ -62,7 +62,7 @@ const SONGS: Record<Track, Song> = {
 
 export type SfxName = 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error'
   | 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'shoot' | 'arrow' | 'cast' | 'magic' | 'holy'
-  | 'miss' | 'crit' | 'block' | 'armor' | 'heal' | 'weaken' | 'rally' | 'ko' | 'bless';
+  | 'miss' | 'crit' | 'block' | 'armor' | 'heal' | 'weaken' | 'rally' | 'ko' | 'bless' | 'stab' | 'pierce';
 
 export class Audio {
   ctx: AudioContext | null = null;
@@ -267,6 +267,8 @@ export class Audio {
       case 'weaken': this.tone(d, 'sawtooth', 500, t, 0.4, 0.07, { slideTo: 120, vib: true }); this.tone(d, 'sine', 300, t + 0.05, 0.35, 0.08, { slideTo: 90 }); break;
       case 'rally': [392, 523, 659, 784].forEach((f, i) => this.tone(d, 'square', f, t + i * 0.08, i === 3 ? 0.3 : 0.1, 0.07)); break;
       case 'bless': [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(d, 'sine', f, t + i * 0.04, 0.5, 0.07, { vib: true })); this.tone(d, 'triangle', 523, t, 0.5, 0.06); break;
+      case 'stab': this.hit(d, t, 0.07, 0.4, 3500); this.thud(d, t + 0.02, 0.1, 0.45, 1300); this.tone(d, 'square', 700, t, 0.06, 0.06, { slideTo: 300 }); break;
+      case 'pierce': this.tone(d, 'square', 2200, t, 0.05, 0.06); this.tone(d, 'triangle', 1400, t + 0.03, 0.12, 0.06, { slideTo: 2800 }); this.hit(d, t, 0.05, 0.15, 6000); break;
       case 'ko': this.thud(d, t, 0.35, 0.6, 600); this.tone(d, 'square', 400, t, 0.4, 0.08, { slideTo: 80 }); break;
     }
   }

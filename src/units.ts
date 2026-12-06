@@ -3,9 +3,9 @@
 import { Rarity, RARITIES } from './items';
 import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx } from './skin';
 
-export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed';
+export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing';
 /** How a unit attacks: melee styles run up and hit; arrow/magic/holy shoot from where they stand. */
-export type AttackStyle = 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'arrow' | 'magic' | 'holy';
+export type AttackStyle = 'punch' | 'slash' | 'stab' | 'claw' | 'bite' | 'bone' | 'arrow' | 'magic' | 'holy';
 export const RANGED_STYLES: AttackStyle[] = ['arrow', 'magic', 'holy'];
 /** Battle attributes, all percentages (see Bag → Team → Info). */
 export interface UnitAttrs { miss: number; crit: number; leth: number; armor: number; block: number; abilities: Ability[]; style: AttackStyle; }
@@ -16,20 +16,20 @@ export interface UnitDef extends UnitAttrs { rig: Rig; id: string; name: string;
 const ATTRS: Record<string, UnitAttrs> = {
   // ---- common ----
   peasant:    { miss: 12, crit: 5,  leth: 20, armor: 0,  block: 5,  abilities: [], style: 'punch' },
-  farmer:     { miss: 10, crit: 6,  leth: 25, armor: 5,  block: 5,  abilities: [], style: 'slash' },       // pitchfork
-  goblin:     { miss: 14, crit: 14, leth: 20, armor: 0,  block: 0,  abilities: [], style: 'slash' },       // sneaky dagger: wild but lucky
+  farmer:     { miss: 10, crit: 6,  leth: 25, armor: 5,  block: 5,  abilities: ['piercing'], style: 'stab' },   // pitchfork
+  goblin:     { miss: 14, crit: 14, leth: 20, armor: 0,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
   skeleton:   { miss: 10, crit: 8,  leth: 25, armor: 10, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
-  guard:      { miss: 7,  crit: 8,  leth: 35, armor: 20, block: 20, abilities: [], style: 'slash' },       // shield and armour
-  archer:     { miss: 12, crit: 18, leth: 40, armor: 0,  block: 0,  abilities: [], style: 'arrow' },       // shoots from afar, aims for weak spots
+  guard:      { miss: 7,  crit: 8,  leth: 35, armor: 20, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
+  archer:     { miss: 12, crit: 18, leth: 40, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
   zombie:     { miss: 15, crit: 5,  leth: 30, armor: 10, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 10, crit: 10, leth: 35, armor: 0,  block: 5,  abilities: ['weaken'], style: 'magic' }, // hexes
   // ---- rare ----
-  knight:     { miss: 5,  crit: 10, leth: 50, armor: 30, block: 25, abilities: ['rally'], style: 'slash' },
+  knight:     { miss: 5,  crit: 10, leth: 50, armor: 30, block: 25, abilities: ['rally', 'piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 22, leth: 45, armor: 10, block: 5,  abilities: [], style: 'claw' },
   wizard:     { miss: 6,  crit: 15, leth: 55, armor: 5,  block: 10, abilities: ['weaken'], style: 'magic' },
   // ---- legendary ----
-  king:       { miss: 3,  crit: 15, leth: 65, armor: 25, block: 20, abilities: ['rally', 'weaken'], style: 'slash' },
+  king:       { miss: 3,  crit: 15, leth: 65, armor: 25, block: 20, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
   angel:      { miss: 3,  crit: 18, leth: 65, armor: 20, block: 25, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */

@@ -1,8 +1,8 @@
 import type { UnitDef } from '../units';
 import { ICONS } from './icons';
 
-const ABILITY_NAME = { lifesteal: 'Lifesteal', rally: 'Rally', weaken: 'Weaken', blessed: 'Blessed' } as const;
-const STYLE_NAME = { punch: 'Punch', slash: 'Slash', claw: 'Claw', bite: 'Bite', bone: 'Bone', arrow: 'Arrow (ranged)', magic: 'Magic (ranged)', holy: 'Holy (ranged)' } as const;
+const ABILITY_NAME = { lifesteal: 'Lifesteal', rally: 'Rally', weaken: 'Weaken', blessed: 'Blessed', piercing: 'Piercing' } as const;
+const STYLE_NAME = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw', bite: 'Bite', bone: 'Bone', arrow: 'Arrow (ranged)', magic: 'Magic (ranged)', holy: 'Holy (ranged)' } as const;
 
 /** Every attribute and ability of a unit as small icon chips (same icons as Bag → Team → Info). */
 export function unitAttrs(u: UnitDef) {
