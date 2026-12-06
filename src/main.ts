@@ -410,15 +410,8 @@ document.fonts?.load(`600 44px ${WORLD_FONT}`).then(() => {
 
 // ---------- loading / start ----------
 const loader = $('#loader');
-// Loading-screen music: browsers only allow sound after the first touch/click/key on the page,
-// so try right away (works where autoplay is allowed) and otherwise start it on the first touch.
-audio.setTrack('loading');
-try { audio.start(); } catch { /* no audio */ }
-const unlock = () => { audio.start(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
-window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
 function start() {
   audio.start();
-  audio.setTrack('lobby');
   loader.classList.add('gone');
   setTimeout(() => loader.remove(), 600);
   hud.setVisible(true);
