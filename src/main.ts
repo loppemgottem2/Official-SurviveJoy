@@ -122,7 +122,10 @@ function updateNpcs(dt: number) {
 
 // ---------- HUD ----------
 const hud = new Hud({ click: () => audio.play('click'), menu: (id) => openMenu(id), jump: () => { jumpQueued = true; } }, myName);
-inv.onChange = () => hud.bumpCoins(inv.coins);
+inv.onChange = () => { hud.bumpCoins(inv.coins); hud.setStats(inv.level, inv.levelProgress, inv.gems); };
+hud.setStats(inv.level, inv.levelProgress, inv.gems);
+// ask the browser to keep this game's saved data (so it isn't cleared to free up space)
+try { navigator.storage?.persist?.(); } catch { /* not supported */ }
 let jumpQueued = false;
 const chat = new ChatBox(hud.root, (t) => sendChat(t));
 function addChat(name: string, m: string, mine = false) { chat.add(name, m, mine, name === '★'); }

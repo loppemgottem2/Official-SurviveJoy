@@ -34,7 +34,7 @@ export class Hud {
     };
 
     // top-left profile
-    const prof = el('div', 'profile', `<div class="pf-ava">★</div><div class="pf-info"><div class="pf-name"></div><div class="pf-lvl"><b>Lv 1</b><i><s style="width:35%"></s></i></div></div>`);
+    const prof = el('div', 'profile', `<div class="pf-ava">★</div><div class="pf-info"><div class="pf-name"></div><div class="pf-lvl"><b class="pf-lv">Lv 1</b><i><s class="pf-xp" style="width:0%"></s></i></div></div>`);
     prof.addEventListener('click', () => { this.h.click(); this.h.menu('settings'); });
     this.nameEl = $('.pf-name', prof); this.setName(name);
     r.append(prof);
@@ -42,7 +42,7 @@ export class Hud {
 
     // top-right currency
     const cur = el('div', 'currency');
-    cur.innerHTML = `<div class="pill"><span class="coin"></span><b class="coins">1,200</b></div><div class="pill"><span class="gem"></span><b>15</b></div>`;
+    cur.innerHTML = `<div class="pill"><span class="coin"></span><b class="coins">1,200</b></div><div class="pill"><span class="gem"></span><b class="gems">15</b></div>`;
     const plus = btn('shop', 'plus', 'plus'); cur.append(plus);
     this.coinsEl = $('.coins', cur);
     r.append(cur);
@@ -71,6 +71,13 @@ export class Hud {
   }
 
   setName(n: string) { this.nameEl.textContent = n; }
+  /** Show your saved level, progress bar and gems. */
+  setStats(level: number, progress: number, gems: number) {
+    const lv = $('.pf-lv'), xp = $('.pf-xp'), g = $('.gems');
+    if (lv) lv.textContent = 'Lv ' + level;
+    if (xp) xp.style.width = `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`;
+    if (g) g.textContent = gems.toLocaleString();
+  }
 
   bumpCoins(v: number) {
     this.coinsEl.textContent = v.toLocaleString();

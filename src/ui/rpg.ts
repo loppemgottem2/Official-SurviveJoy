@@ -14,8 +14,12 @@ import { el, $ } from './hud';
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
 
 const KEY = 'sj.rpg';
-function loadWon(): number[] { try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); return Array.isArray(d.won) ? d.won : []; } catch { return []; } }
-function saveWon(won: number[]) { try { localStorage.setItem(KEY, JSON.stringify({ won })); } catch { /* storage unavailable */ } }
+// map progress (with a backup copy, like the rest of your save)
+function loadWon(): number[] {
+  for (const k of [KEY, KEY + '.bak']) { try { const d = JSON.parse(localStorage.getItem(k) || 'null'); if (d && Array.isArray(d.won)) return d.won; } catch { /* try the backup */ } }
+  return [];
+}
+function saveWon(won: number[]) { try { const j = JSON.stringify({ won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
 
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
@@ -299,13 +303,17 @@ export function openRpg(ctx: RpgCtx) {
       const won = loadWon(); const first = win && !won.includes(l.id);
       const coins = win ? (first ? l.reward : Math.ceil(l.reward / 4)) : 0;
       if (win) { ctx.inv.earn(coins); if (first) saveWon([...won, l.id]); }
+      // player XP: more for harder levels, less for replays, a little even for losing
+      const xp = win ? (first ? 40 + 10 * l.id : 10 + 2 * l.id) : 5;
+      const ups = ctx.inv.addXp(xp);
       setTimeout(() => {
         ctx.audio.jingle(win ? 'win' : 'lose');
         const back = el('div', 'rpg-sheet-back');
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
         sheet.innerHTML = win
-          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins</p>${first ? '<p>New levels revealed on the map!</p>' : ''}`
-          : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>`;
+          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins · +${xp} XP</p>${first ? '<p>New levels revealed on the map!</p>' : ''}`
+          : `<h2>Defeated</h2><p>Your team was knocked out. Try again! (+${xp} XP)</p>`;
+        if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${5 * ups} gems</p>`);
         const row = el('div', 'rpg-row');
         const map = el('button', 'hb ' + (win ? 'pill-btn' : 'rpg-ghost'), 'Map');
         map.onclick = () => { ctx.audio.play('click'); showMap(l.id); };

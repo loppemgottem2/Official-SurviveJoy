@@ -8,7 +8,10 @@ export interface OwnedSkin { uid: string; name: string; data: string; from?: str
 export const SELL_FEE = 0.1; // 10% of every sale is removed as a market fee
 export const MIN_PRICE = 10, MAX_PRICE = 99999;
 
-const KEY = 'sj.inv2';
+// Your save lives in this browser's storage, which stays the same when the game updates.
+// Keep this key forever: changing it would make every player start over. A backup copy is
+// written next to it, and anything a newer/older version doesn't recognise is kept, not deleted.
+const KEY = 'sj.inv2', BACKUP = 'sj.inv2.bak', SAVE_VERSION = 3;
 const newId = () => Math.random().toString(36).slice(2, 10);
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
@@ -16,6 +19,9 @@ const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catc
 export class Inventory {
   playerId: string;
   coins = 1200;
+  gems = 15;
+  /** Experience: your player level comes from this (see level / levelProgress). */
+  xp = 0;
   skins: OwnedSkin[] = [];
   equipped = '';
   acc: string[] = [];
@@ -26,14 +32,28 @@ export class Inventory {
   /** Unit types you have owned at least once (shown in crate previews). */
   seen: string[] = [];
   onChange?: () => void;
+  /** Saved things this version doesn't know (e.g. a unit from another version): kept so they come back. */
+  private kept: { units: OwnedUnit[]; acc: string[]; skins: OwnedSkin[] } = { units: [], acc: [], skins: [] };
 
   constructor() {
     this.playerId = get('sj.uid') || newId() + newId();
     set('sj.uid', this.playerId);
-    let data: Partial<Inventory> | null = null;
-    try { data = JSON.parse(get(KEY) || 'null'); } catch { data = null; }
-    if (data && Array.isArray(data.skins) && data.skins.length) {
+    type Saved = Partial<Inventory> & { kept?: Inventory['kept'] };
+    const read = (k: string): Saved | null => { try { const d = JSON.parse(get(k) || 'null'); return d && Array.isArray(d.skins) && d.skins.length ? d : null; } catch { return null; } };
+    const data = read(KEY) ?? read(BACKUP); // if the main save is ever damaged, use the backup
+    if (data) {
+      const k = data.kept;
+      if (k) this.kept = { units: Array.isArray(k.units) ? k.units : [], acc: Array.isArray(k.acc) ? k.acc : [], skins: Array.isArray(k.skins) ? k.skins : [] };
+      // bring back anything kept from before that this version now knows again
+      data.units = [...(data.units || []), ...this.kept.units]; data.acc = [...(data.acc || []), ...this.kept.acc]; data.skins = [...(data.skins || []), ...this.kept.skins];
+      this.kept = {
+        units: data.units.filter((u) => !UNIT_BY_ID.has(u.type)),
+        acc: data.acc.filter((id) => !ACC_BY_ID.has(id)),
+        skins: data.skins.filter((s) => !decodeSkin(s.data)),
+      };
       this.coins = Number(data.coins) || 0;
+      this.gems = Number.isFinite(Number(data.gems)) && data.gems !== undefined ? Number(data.gems) : 15;
+      this.xp = Math.max(0, Number(data.xp) || 0);
       this.skins = data.skins.filter((s) => decodeSkin(s.data));
       // upgrade skins saved in the old 8x8 format to the new pixel size
       for (const k of this.skins) if (!k.data.startsWith('h1')) k.data = encodeSkin(decodeSkin(k.data)!);
@@ -62,7 +82,8 @@ export class Inventory {
   }
 
   save() {
-    set(KEY, JSON.stringify({ coins: this.coins, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, units: this.units, team: this.team, seen: this.seen }));
+    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, units: this.units, team: this.team, seen: this.seen, kept: this.kept });
+    set(KEY, json); set(BACKUP, json);
     this.onChange?.();
   }
 
@@ -73,6 +94,13 @@ export class Inventory {
 
   spend(n: number) { if (this.coins < n) return false; this.coins -= n; this.save(); return true; }
   earn(n: number) { this.coins += n; this.save(); }
+  /** XP needed to go from level n to n+1: 100, 150, 200, ... */
+  static need(n: number) { return 100 + 50 * (n - 1); }
+  get level() { let n = 1, x = this.xp; while (x >= Inventory.need(n)) { x -= Inventory.need(n); n++; } return n; }
+  /** 0..1 of the way to the next level */
+  get levelProgress() { let n = 1, x = this.xp; while (x >= Inventory.need(n)) { x -= Inventory.need(n); n++; } return x / Inventory.need(n); }
+  /** Add XP; returns how many levels you went up (each level up also gives 5 gems). */
+  addXp(n: number) { const before = this.level; this.xp += Math.max(0, Math.round(n)); const up = this.level - before; if (up > 0) this.gems += 5 * up; this.save(); return up; }
 
   addSkin(name: string, data: string, from?: string) {
     const s: OwnedSkin = { uid: newId(), name: name.slice(0, 24), data, from };
