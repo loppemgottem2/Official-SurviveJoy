@@ -5,6 +5,7 @@ import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
 import type { Listing } from '../net';
 import type { Audio } from '../audio';
+import { unitAttrs } from './unitStats';
 import { ICONS } from './icons';
 import { el, modal, $ } from './hud';
 
@@ -122,7 +123,7 @@ function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, af
   const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate'));
   ov.innerHTML = `${crate ? `<div class="co-crate">${crateHtml(crate)}</div>` : '<div class="co-crate co-merge"><i></i><i></i><i></i><i></i></div>'}
     <div class="co-reward" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 640)}"></div>
-    <div class="co-info">${rarTag(u.rarity)}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div><p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`;
+    <div class="co-info">${rarTag(u.rarity)}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`;
   document.getElementById('ui')!.append(ov);
   let shakes = 0;
   const rattle = setInterval(() => { ctx.audio.play('click'); if (++shakes > 6) clearInterval(rattle); }, 180);
@@ -202,7 +203,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
 
   const unitCard = (uid: string, u: UnitDef, extra: Partial<Card> = {}): Card => ({
     key: uid, img: unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), ...extra,
-    select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>`); },
+    select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`); },
   });
   // ---- team: 6 slots on top, your whole collection below ----
   const team = () => {

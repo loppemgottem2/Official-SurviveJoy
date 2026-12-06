@@ -4,6 +4,56 @@ import * as THREE from 'three';
 import { Avatar } from './avatar';
 import type { Skin } from './skin';
 import { lightBoost, onBrightness } from './brightness';
+import type { SfxName } from './audio';
+import type { AttackStyle } from './units';
+
+export type HitKind = 'hit' | 'miss' | 'crit' | 'block';
+const RANGED: AttackStyle[] = ['arrow', 'magic', 'holy'];
+const IMPACT_SFX: Record<AttackStyle, SfxName> = { punch: 'punch', slash: 'slash', claw: 'claw', bite: 'bite', bone: 'bone', arrow: 'arrow', magic: 'magic', holy: 'holy' };
+
+// ---- pixel-art particle textures (white, tinted per use) ----
+type FxTex = 'arc' | 'claw' | 'teeth' | 'star' | 'ring' | 'spark' | 'orb' | 'bone' | 'streak' | 'plus' | 'shield';
+const texCache = new Map<FxTex, THREE.Texture>();
+function fxTex(kind: FxTex) {
+  let t = texCache.get(kind);
+  if (t) return t;
+  const N = 32, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  const px = (x: number, y: number, a = 1) => { g.fillStyle = `rgba(255,255,255,${a})`; g.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const cx = x + 0.5 - 16, cy = y + 0.5 - 16, r = Math.hypot(cx, cy);
+    switch (kind) {
+      case 'arc': { // crescent swipe, thick in the middle, thin at the tips
+        const r2 = Math.hypot(cx - 5, cy + 3);
+        if (r < 15 && r2 > 13 && cx > -14) px(x, y, r2 > 15 ? 1 : 0.55);
+        break;
+      }
+      case 'claw': // three parallel diagonal slashes, tapered
+        for (const o of [-8, 0, 8]) { const d = Math.abs(cx + cy - o * 1.4) / 1.41, along = (cx - cy) / 1.41; const w = 2.2 * (1 - Math.abs(along) / 15); if (d < w && Math.abs(along) < 14) px(x, y, d < w - 1 ? 1 : 0.6); }
+        break;
+      case 'teeth': // a row of fangs pointing down, in the top half
+        if (y >= 9 && y < 12 && x > 2 && x < 29) px(x, y);
+        else if (y >= 12 && y < 18) { const k = ((x - 3) % 6 + 6) % 6, w = 2.5 - (y - 12) * 0.45; if (x > 2 && x < 29 && Math.abs(k - 2.5) < w) px(x, y); }
+        break;
+      case 'star': { // 4-point burst with diagonal rays
+        const a = Math.abs(cx), b = Math.abs(cy);
+        if ((a < 2 && b < 15 - a * 4) || (b < 2 && a < 15 - b * 4) || (Math.abs(a - b) < 1.2 && r < 9) || r < 3.5) px(x, y, r < 6 ? 1 : 0.85);
+        break;
+      }
+      case 'ring': if (r > 12.5 && r < 15.5) px(x, y, r > 14.5 ? 0.6 : 1); break;
+      case 'orb': if (r < 15) px(x, y, r < 6 ? 1 : r < 10 ? 0.7 : 0.3); break;
+      case 'spark': if (Math.abs(cx) < 9 && Math.abs(cy) < 9) px(x, y); break;
+      case 'plus': if ((Math.abs(cx) < 4 && Math.abs(cy) < 12) || (Math.abs(cy) < 4 && Math.abs(cx) < 12)) px(x, y); break;
+      case 'streak': if (Math.abs(cy) < 2 && Math.abs(cx) < 15) px(x, y, 1 - Math.abs(cx) / 18); break;
+      case 'bone': if ((Math.abs(cy) < 2.5 && Math.abs(cx) < 9) || Math.hypot(Math.abs(cx) - 10, Math.abs(cy) - 3) < 3.5) px(x, y); break;
+      case 'shield': { const top = cy < 0 ? 13 : 13 - cy * 0.9; if (Math.abs(cx) < top && cy > -13 && cy < 14) px(x, y, Math.abs(cx) > top - 2.5 || cy < -10.5 ? 1 : 0.35); break; }
+    }
+  }
+  t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  texCache.set(kind, t);
+  return t;
+}
 
 export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle';
 
@@ -19,7 +69,7 @@ const geo = new THREE.BoxGeometry(1, 1, 1);
 let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; }
+export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; /** ranged units hold their arm up while shooting */ aim?: number; }
 
 export class BattleStage {
   readonly renderer: THREE.WebGLRenderer;
@@ -104,18 +154,32 @@ export class BattleStage {
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
   }
 
-  /** Attacker runs up to the target, hits it, and runs back. `onHit` fires at the moment of impact. */
-  attack(a: Unit3D, t: Unit3D, onHit: () => void, done: () => void) {
+  /** Fired for every battle sound the stage makes (set by the battle screen). */
+  onSfx?: (name: SfxName) => void;
+
+  /**
+   * One attack. Melee styles run up and strike; ranged styles (arrow, magic, holy) stay home and fire a
+   * projectile. `hit` decides the look: a miss makes the target dodge, a crit adds a boom and camera shake,
+   * a block flashes a shield. `onHit` fires at the moment of impact.
+   */
+  attack(a: Unit3D, t: Unit3D, style: AttackStyle, hit: HitKind, onHit: () => void, done: () => void) {
     const dir = new THREE.Vector3().subVectors(t.home, a.home); const dist = dir.length(); dir.normalize();
+    a.av.root.rotation.y = Math.atan2(dir.x, dir.z);
+    const impact = () => {
+      this.onSfx?.(IMPACT_SFX[style]);
+      this.impactFx(t, style, hit, dir);
+      if (hit === 'miss') this.dodge(t, dir); else this.recoil(t, dir, hit === 'crit' ? 1.6 : hit === 'block' ? 0.5 : 1);
+      onHit();
+    };
+    if (RANGED.includes(style)) { this.shoot(a, t, style, hit, dir, dist, impact, done); return; }
     const reach = a.home.clone().addScaledVector(dir, Math.max(0, dist - 1.3));
     let time = 0, hitDone = false;
-    a.av.root.rotation.y = Math.atan2(dir.x, dir.z);
     this.anims.push((dt) => {
       time += dt;
-      const T = 0.32, H = 0.18;
+      const T = 0.32, H = 0.2;
       let k: number;
       if (time < T) k = time / T;
-      else if (time < T + H) { k = 1; if (!hitDone) { hitDone = true; onHit(); this.recoil(t, dir); a.av.armR.rotation.x = -2.2; } }
+      else if (time < T + H) { k = 1; if (!hitDone) { hitDone = true; impact(); a.av.armR.rotation.x = -2.2; if (style === 'claw') a.av.armL.rotation.x = -2.2; } }
       else k = Math.max(0, 1 - (time - T - H) / T);
       const e = k * k * (3 - 2 * k);
       a.av.root.position.lerpVectors(a.home, reach, e);
@@ -125,16 +189,237 @@ export class BattleStage {
     });
   }
 
-  private recoil(t: Unit3D, dir: THREE.Vector3) {
-    let time = 0;
-    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
-    flash.position.copy(t.home).add(new THREE.Vector3(0, 1.3, 0)); this.scene.add(flash);
+  /** Ranged attack: raise the arm, fire, the shot flies to the target (and past it on a miss). */
+  private shoot(a: Unit3D, t: Unit3D, style: AttackStyle, hit: HitKind, dir: THREE.Vector3, dist: number, impact: () => void, done: () => void) {
+    a.aim = -1.7;
+    const from = a.home.clone().addScaledVector(dir, 0.7).setY(a.home.y + 1.55);
+    const to = t.home.clone().setY(t.home.y + 1.35);
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    if (hit === 'miss') to.addScaledVector(side, 0.9).y += 0.5;
+    const fly = dist / (style === 'arrow' ? 16 : 11);
+    let shot: THREE.Object3D;
+    if (style === 'arrow') {
+      shot = new THREE.Group();
+      const shaft = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#8a5a2b' })); shaft.scale.set(0.06, 0.06, 0.9);
+      const tip = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#d9dde3' })); tip.scale.set(0.13, 0.13, 0.16); tip.position.z = 0.5; tip.rotation.z = Math.PI / 4;
+      const fl = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#f4f1ea' })); fl.scale.set(0.02, 0.2, 0.2); fl.position.z = -0.4;
+      const fl2 = fl.clone(); fl2.rotation.z = Math.PI / 2;
+      shot.add(shaft, tip, fl, fl2);
+    } else {
+      shot = this.sprite('orb', style === 'holy' ? '#ffe680' : '#c48bff', 0.75);
+    }
+    this.scene.add(shot);
+    const pos = new THREE.Vector3(), prev = from.clone();
+    let time = 0, fired = false, landed = false, trail = 0;
     this.anims.push((dt) => {
       time += dt;
-      const k = Math.sin(Math.min(1, time / 0.3) * Math.PI);
+      const W = 0.22; // wind-up
+      if (time < W) return true;
+      if (!fired) { fired = true; this.onSfx?.(style === 'arrow' ? 'shoot' : 'cast'); this.burst(from, style === 'arrow' ? '#ffffff' : style === 'holy' ? '#fff2a8' : '#d9b3ff', 6, 2.5, 0.25); }
+      const k = (time - W) / fly;
+      const kk = landed ? k : Math.min(1, k);
+      pos.lerpVectors(from, to, kk); pos.y += Math.sin(Math.min(1, kk) * Math.PI) * (style === 'arrow' ? dist * 0.06 : 0.25);
+      if (landed) pos.addScaledVector(dir, (k - 1) * 4);
+      shot.position.copy(pos);
+      if (style === 'arrow') shot.lookAt(pos.clone().add(pos.clone().sub(prev)));
+      else { shot.scale.setScalar(0.75 + Math.sin(time * 40) * 0.08); trail -= dt; if (trail <= 0) { trail = 0.02; this.spark(pos, style === 'holy' ? '#fff6c4' : '#e2c6ff', 0.6, 0.35); } }
+      prev.copy(pos);
+      if (!landed && k >= 1) {
+        landed = true; impact();
+        if (hit !== 'miss') { shot.removeFromParent(); }
+      }
+      if (landed && (hit !== 'miss' || k > 1.5)) {
+        shot.removeFromParent();
+        if (time > W + fly + 0.35) { a.aim = undefined; a.av.root.rotation.y = a.face; done(); return false; }
+      }
+      return true;
+    });
+  }
+
+  /** The hit effect at the target, different for every attack style. */
+  private impactFx(t: Unit3D, style: AttackStyle, hit: HitKind, dir: THREE.Vector3) {
+    const at = t.home.clone().setY(t.home.y + 1.35).addScaledVector(dir, -0.35);
+    at.z += 0.3;
+    const miss = hit === 'miss', crit = hit === 'crit';
+    const s = crit ? 1.35 : 1, op = miss ? 0.45 : 1;
+    const flip = dir.x < 0 ? -1 : 1;
+    switch (style) {
+      case 'slash':
+        this.swipe('arc', at, 2.2 * s, flip * 0.5, flip * -2.2, op);
+        break;
+      case 'claw':
+        this.swipe('claw', at, 2.1 * s, flip * 0.3, flip * -0.4, op, 0.04);
+        break;
+      case 'bite': {
+        const top = this.sprite('teeth', '#ffffff', 1.4 * s), bot = this.sprite('teeth', '#ffffff', 1.4 * s);
+        (bot.material as THREE.SpriteMaterial).rotation = Math.PI;
+        let tm = 0;
+        this.particles(top, bot);
+        this.anims.push((dt) => {
+          tm += dt; const k = Math.min(1, tm / 0.12), f = Math.max(0, 1 - (tm - 0.2) / 0.2);
+          top.position.copy(at).y += 0.55 * (1 - k); bot.position.copy(at).y -= 0.55 * (1 - k);
+          (top.material as THREE.SpriteMaterial).opacity = (bot.material as THREE.SpriteMaterial).opacity = f * op;
+          if (tm > 0.4) { top.removeFromParent(); bot.removeFromParent(); return false; }
+          return true;
+        });
+        if (!miss) this.burst(at, '#9be36b', 5, 2, 0.4); // zombie slime
+        break;
+      }
+      case 'punch':
+        this.swipe('star', at, 1.4 * s, 0, 0.6, op);
+        this.ringFx(at, '#ffffff', 1.3 * s, op);
+        break;
+      case 'bone':
+        this.swipe('arc', at, 1.6 * s, flip * 0.4, flip * -1.8, op * 0.8);
+        if (!miss) for (let i = 0; i < 6; i++) this.spark(at, '#f1ecdc', 1, 0.6, 'bone', 3.5);
+        break;
+      case 'arrow':
+        this.swipe('star', at, 1.0 * s, 0, 0.3, op);
+        break;
+      case 'magic':
+        this.ringFx(at, '#c48bff', 1.8 * s, op);
+        this.swipe('star', at, 1.4 * s, 0, 1.5, op, 0, '#e8d4ff');
+        this.burst(at, '#b67dff', miss ? 4 : 12, 3.5, 0.55);
+        break;
+      case 'holy':
+        this.ringFx(at, '#ffe680', 2 * s, op);
+        this.swipe('star', at, 1.7 * s, 0, 0.8, op, 0, '#fff6c4');
+        this.burst(at, '#ffe680', miss ? 4 : 12, 3, 0.6, -2);
+        break;
+    }
+    if (miss) {
+      // whoosh lines where the target used to be
+      for (let i = 0; i < 3; i++) this.spark(at.clone().add(new THREE.Vector3(0, (i - 1) * 0.4, 0)), '#ffffff', 0.9, 0.3, 'streak', 0, new THREE.Vector3(-dir.x * 4, 0, 0));
+    } else if (crit) {
+      // BOOM: shockwave rings, a big star, red and yellow embers, and the camera shakes
+      this.ringFx(at, '#ffd84a', 3.2, 1);
+      this.ringFx(at, '#ff4b2b', 2.4, 1, 0.08);
+      this.swipe('star', at, 3, 0, 1.2, 1, 0, '#ffe066');
+      this.burst(at, '#ff4b2b', 14, 6, 0.7);
+      this.burst(at, '#ffd84a', 14, 5, 0.6);
+      this.shake = 0.4;
+    } else if (hit === 'block') {
+      this.swipe('shield', at.clone().addScaledVector(dir, -0.25), 1.5, 0, 0, 0.9, 0, '#9fd8ff');
+      this.burst(at, '#cfeaff', 6, 3, 0.3);
+    } else {
+      this.burst(at, '#ffffff', 5, 2.5, 0.3);
+    }
+  }
+
+  /** Lifesteal: green sparkles rise around a unit. */
+  healFx(u: Unit3D) {
+    const at = u.home.clone().setY(u.home.y + 0.6);
+    for (let i = 0; i < 12; i++) {
+      const p = at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, Math.random() * 1.2, (Math.random() - 0.5) * 1.2));
+      this.spark(p, i % 3 ? '#57e36b' : '#c8ffb0', 0.35, 0.9, 'plus', 0, new THREE.Vector3(0, 1.6 + Math.random(), 0));
+    }
+  }
+
+  /** Weaken: purple wisps sink down over a unit. */
+  weakenFx(u: Unit3D) {
+    const at = u.home.clone().setY(u.home.y + 2.4);
+    this.ringFx(at.clone().setY(u.home.y + 1.3), '#9b5cff', 1.6, 0.8);
+    for (let i = 0; i < 12; i++) {
+      const p = at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, Math.random() * 0.4, (Math.random() - 0.5) * 1.2));
+      this.spark(p, i % 2 ? '#9b5cff' : '#5c2aa8', 0.4, 0.9, 'spark', 0, new THREE.Vector3(0, -1.8 - Math.random(), 0));
+    }
+  }
+
+  /** Rally: golden sparks burst up from a unit. */
+  rallyFx(u: Unit3D) {
+    const at = u.home.clone().setY(u.home.y + 1.3);
+    this.ringFx(at, '#ffd84a', 2, 0.9);
+    this.burst(at, '#ffd84a', 14, 3, 0.8, -3);
+  }
+
+  /** Target hops sideways out of the way and back. */
+  private dodge(t: Unit3D, dir: THREE.Vector3) {
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    let time = 0;
+    this.anims.push((dt) => {
+      time += dt;
+      const k = Math.sin(Math.min(1, time / 0.4) * Math.PI);
+      if (!t.dead) t.av.root.position.copy(t.home).addScaledVector(side, -k * 0.9).setY(t.home.y + k * 0.35);
+      return time < 0.4;
+    });
+  }
+
+  private recoil(t: Unit3D, dir: THREE.Vector3, power = 1) {
+    let time = 0;
+    this.anims.push((dt) => {
+      time += dt;
+      const k = Math.sin(Math.min(1, time / 0.3) * Math.PI) * power;
       if (!t.dead) t.av.root.position.copy(t.home).addScaledVector(dir, k * 0.45).setY(t.home.y + k * 0.25);
-      flash.scale.setScalar(1 + time * 3); (flash.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.3 - time);
-      if (time > 0.3) { flash.removeFromParent(); flash.geometry.dispose(); (flash.material as THREE.Material).dispose(); return false; }
+      return time <= 0.3;
+    });
+  }
+
+  // ---------------- particles ----------------
+  private shake = 0;
+
+  private sprite(kind: FxTex, color: string, size: number) {
+    const m = new THREE.SpriteMaterial({ map: fxTex(kind), color, transparent: true, depthTest: false, depthWrite: false });
+    const sp = new THREE.Sprite(m); sp.scale.setScalar(size); sp.renderOrder = 10;
+    return sp;
+  }
+  private particles(...o: THREE.Object3D[]) { this.scene.add(...o); }
+
+  /** A big flat shape (swipe arc, claw marks, star) that pops in, turns a little and fades. */
+  private swipe(kind: FxTex, at: THREE.Vector3, size: number, rot: number, spin: number, op = 1, delay = 0, color = '#ffffff') {
+    const sp = this.sprite(kind, color, size * 0.6); sp.position.copy(at);
+    const m = sp.material as THREE.SpriteMaterial; m.rotation = rot; m.opacity = 0;
+    this.particles(sp);
+    let time = -delay;
+    this.anims.push((dt) => {
+      time += dt; if (time < 0) return true;
+      const k = Math.min(1, time / 0.1);
+      sp.scale.setScalar(size * (0.6 + 0.4 * k + time * 0.4));
+      m.rotation = rot + spin * Math.min(time, 0.15);
+      m.opacity = op * (time < 0.12 ? 1 : Math.max(0, 1 - (time - 0.12) / 0.25));
+      if (time > 0.4) { sp.removeFromParent(); m.dispose(); return false; }
+      return true;
+    });
+  }
+
+  private ringFx(at: THREE.Vector3, color: string, size: number, op = 1, delay = 0) {
+    const sp = this.sprite('ring', color, 0.2); sp.position.copy(at);
+    const m = sp.material as THREE.SpriteMaterial; m.opacity = 0;
+    this.particles(sp);
+    let time = -delay;
+    this.anims.push((dt) => {
+      time += dt; if (time < 0) return true;
+      const k = Math.min(1, time / 0.35);
+      sp.scale.setScalar(size * (0.2 + 0.8 * Math.sqrt(k)));
+      m.opacity = op * (1 - k);
+      if (k >= 1) { sp.removeFromParent(); m.dispose(); return false; }
+      return true;
+    });
+  }
+
+  /** n pixel sparks flying out in all directions. gravity < 0 floats them up. */
+  private burst(at: THREE.Vector3, color: string, n: number, speed: number, life: number, gravity = 9) {
+    for (let i = 0; i < n; i++) {
+      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.5 + Math.random() * 0.7));
+      this.spark(at, color, 0.18 + Math.random() * 0.12, life * (0.7 + Math.random() * 0.5), 'spark', gravity, v);
+    }
+  }
+
+  private spark(at: THREE.Vector3, color: string, size: number, life: number, kind: FxTex = 'spark', gravity = 0, vel?: THREE.Vector3) {
+    const sp = this.sprite(kind, color, size); sp.position.copy(at);
+    const m = sp.material as THREE.SpriteMaterial;
+    const v = vel ? vel.clone() : new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3);
+    if (kind === 'streak') m.rotation = 0;
+    if (kind === 'bone') m.rotation = Math.random() * 6;
+    const spin = kind === 'bone' ? (Math.random() - 0.5) * 20 : 0;
+    this.particles(sp);
+    let time = 0;
+    this.anims.push((dt) => {
+      time += dt;
+      v.y -= gravity * dt;
+      sp.position.addScaledVector(v, dt);
+      m.rotation += spin * dt;
+      m.opacity = Math.max(0, 1 - time / life);
+      if (time >= life) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
     });
   }
@@ -158,9 +443,12 @@ export class BattleStage {
     // animations can start new ones (a hit starts the recoil/knockout), so keep those too
     const running = this.anims; this.anims = [];
     this.anims = running.filter((f) => f(dt * this.speed)).concat(this.anims); // attacks play faster at 2x
-    for (const u of this.units) if (!u.dead && u.av.root.position.distanceTo(u.home) < 0.01) u.av.update(dt, 0, true, 0);
+    for (const u of this.units) if (!u.dead && u.av.root.position.distanceTo(u.home) < 0.01) { u.av.update(dt, 0, true, 0); if (u.aim !== undefined) u.av.armR.rotation.x = u.aim; }
     for (const f of this.updaters) f(t);
+    const cam = this.camera.position, base = cam.clone();
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * this.speed); const k = this.shake * 0.5; cam.x += (Math.random() - 0.5) * k; cam.y += (Math.random() - 0.5) * k; }
     this.renderer.render(this.scene, this.camera);
+    cam.copy(base);
     this.onFrame?.();
   }
 

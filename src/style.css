@@ -549,3 +549,46 @@ button, input, textarea, select { font-family: inherit; }
 .info-h { margin: calc(var(--u) * .4) 0 0; font-size: calc(var(--u) * 1.4); color: #fff; text-shadow: 0 2px 0 #2a0f70; background: var(--violet, #7b4dff); padding: calc(var(--u) * .3) calc(var(--u) * .8); }
 .info-row b { font-size: calc(var(--u) * 1.3); }
 .info-row p { margin: 2px 0 0; font-size: calc(var(--u) * 1); }
+
+/* ---- battle popups: damage, critical, lifesteal, miss, block, armor, weaken, rally ---- */
+.rpg-tags .rpg-pop { position: absolute; top: 0; left: 0; transform: translate(-50%, -50%); line-height: 1; z-index: 999; white-space: nowrap; pointer-events: none;
+  --o: #1b0f2a; text-shadow: 2px 0 0 var(--o), -2px 0 0 var(--o), 0 2px 0 var(--o), 0 -2px 0 var(--o), 2px 2px 0 var(--o), -2px 2px 0 var(--o), 2px -2px 0 var(--o), -2px -2px 0 var(--o);
+  font-size: clamp(14px, 4.2vmin, 24px); color: #fff; animation: popUp 1.2s steps(12) forwards; display: flex; align-items: center; gap: 4px; }
+.rpg-pop svg { width: 1em; height: 1em; filter: drop-shadow(1px 0 0 var(--o)) drop-shadow(-1px 0 0 var(--o)) drop-shadow(0 1px 0 var(--o)) drop-shadow(0 -1px 0 var(--o)); }
+@keyframes popUp { 0% { transform: translate(-50%, -50%) scale(.5); opacity: 0 } 12% { transform: translate(-50%, -60%) scale(1.15); opacity: 1 } 25% { transform: translate(-50%, -70%) scale(1) } 75% { opacity: 1 } 100% { transform: translate(-50%, -190%) scale(1); opacity: 0 } }
+.rpg-pop.dmg { font-size: clamp(34px, 12vmin, 72px); color: #ff2a3a; --o: #3a0008; animation-name: dmgBig; animation-duration: 1s; animation-timing-function: steps(10); }
+.rpg-pop.dmg.big { font-size: clamp(48px, 18vmin, 110px); color: #ffe14a; --o: #a0100c; animation: critNum 1.25s steps(14) forwards; }
+@keyframes critNum { 0% { transform: translate(-50%, -50%) scale(.3) rotate(-8deg) } 10% { transform: translate(-50%, -60%) scale(1.5) rotate(4deg) } 22% { transform: translate(-50%, -65%) scale(1) rotate(0) ; color: #ff3b1f } 34% { color: #ffe14a } 46% { color: #ff3b1f } 58% { color: #ffe14a } 80% { opacity: 1 } 100% { transform: translate(-50%, -150%) scale(1); opacity: 0 } }
+.rpg-pop.crit-label { font-size: clamp(20px, 6.5vmin, 38px); --o: #5a0000; animation: critWord 1.25s steps(14) forwards; }
+.crit-word { background: linear-gradient(#fff36a 0 45%, #ff9a1a 45% 70%, #ff2a1a 70%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(2px 0 0 #5a0000) drop-shadow(-2px 0 0 #5a0000) drop-shadow(0 2px 0 #5a0000) drop-shadow(0 -2px 0 #5a0000); text-shadow: none; }
+@keyframes critWord { 0% { transform: translate(-50%, -50%) scale(2.4); opacity: 0 } 12% { transform: translate(-50%, -50%) scale(.9); opacity: 1 } 20% { transform: translate(-50%, -50%) scale(1.1) } 30% { transform: translate(-50%, -55%) scale(1) } 80% { opacity: 1 } 100% { transform: translate(-50%, -120%); opacity: 0 } }
+.rpg-pop.heal { font-size: clamp(26px, 9vmin, 54px); color: #4dff6a; --o: #053a10; }
+.rpg-pop.miss { font-size: clamp(22px, 7vmin, 42px); color: #e8ecf5; --o: #2b3140; animation-name: missPop; }
+@keyframes missPop { 0% { transform: translate(-50%, -50%) scale(.5); opacity: 0 } 15% { transform: translate(-30%, -60%) scale(1.1); opacity: 1 } 30% { transform: translate(-50%, -70%) scale(1) rotate(-6deg) } 75% { opacity: 1 } 100% { transform: translate(-70%, -170%) rotate(-6deg); opacity: 0 } }
+.rpg-pop.block { color: #8fd3ff; --o: #062a4a; }
+.rpg-pop.armor { color: #c9ced8; --o: #22262e; }
+.rpg-pop.weak { color: #c79bff; --o: #250a4a; }
+.rpg-pop.rally { color: #ffd84a; --o: #4a3200; }
+.rpg-pop.rally-end { color: #b8a77a; --o: #2e2410; }
+/* weakened units show a purple arrow over their health bar */
+.rpg-tag .rpg-weak { display: none; position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 16px; height: 16px; color: #c79bff; filter: drop-shadow(0 0 1px #250a4a) drop-shadow(0 0 1px #250a4a); animation: weakBob .8s steps(4) infinite alternate; }
+.rpg-tag.weak .rpg-weak { display: block; }
+.rpg-tag .rpg-weak svg { width: 100%; height: 100%; }
+@keyframes weakBob { from { margin-top: -2px } to { margin-top: 2px } }
+.rpg-tag { position: absolute; }
+.unit-attrs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin: 4px 0; }
+.ua { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; line-height: 1; }
+.ua svg { width: 14px; height: 14px; }
+.ua b { color: #2a2a3a; font-weight: normal; }
+.ua.ab b { color: inherit; }
+.ua.st { color: #6a6a80; }
+.rpg-mini .unit-attrs { gap: 2px 5px; } .rpg-mini .ua { font-size: 11px; } .rpg-mini .ua svg { width: 11px; height: 11px; }
+.rpg-mini .ua b { color: #ece8f8; } .rpg-mini .ua.ab b { color: inherit; }
+.rpg-mini .ic-lethality, .rpg-mini .ic-miss { color: #b9b9cc; } .rpg-mini .ic-armor { color: #a9b6d4; } .rpg-mini .ic-blocking { color: #7fa6ff; }
+.rpg-mini .ic-lifesteal { color: #ff5a78; } .rpg-mini .ic-rally { color: #ff7a8c; } .rpg-mini .ic-weaken { color: #b98cff; } .rpg-mini .ua.st { color: #b9b9cc; }
+.sd-status .unit-attrs { width: 100%; justify-content: flex-start; }
+.ua.ic-miss svg { color: #8a8aa0; } .ua.ic-critical svg { color: #ff9e2c; } .ua.ic-lethality svg { color: #3b3b46; } .ua.ic-armor svg { color: #6e7a96; }
+.ua.ic-blocking svg { color: #3a6df0; } .ua.ic-lifesteal svg { color: #b0102e; } .ua.ic-rally svg { color: #d9304a; } .ua.ic-weaken svg { color: #8a52e0; } .ua.st svg { color: #6a6a80; }
+.rpg-mini .ua.ic-lethality svg, .rpg-mini .ua.ic-miss svg, .rpg-mini .ua.st svg { color: #b9b9cc; } .rpg-mini .ua.ic-armor svg { color: #a9b6d4; } .rpg-mini .ua.ic-blocking svg { color: #7fa6ff; }
+.rpg-mini .ua.ic-lifesteal svg { color: #ff5a78; } .rpg-mini .ua.ic-rally svg { color: #ff7a8c; } .rpg-mini .ua.ic-weaken svg { color: #b98cff; }

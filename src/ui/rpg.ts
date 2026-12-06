@@ -4,10 +4,11 @@ import { Inventory } from '../inventory';
 import { UNIT_BY_ID, UnitDef } from '../units';
 import { encodeSkin } from '../skin';
 import { thumbs } from '../thumbs';
-import type { Audio } from '../audio';
+import type { Audio, SfxName } from '../audio';
 import { ICONS } from './icons';
+import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
-import { BattleStage, Unit3D } from '../battle3d';
+import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { MW, MH, LEVELS, Level, node, visible, isWon, drawMap, areaName } from '../rpgmap';
 import { el, $ } from './hud';
 
@@ -140,7 +141,7 @@ export function openRpg(ctx: RpgCtx) {
     const sheet = el('div', 'rpg-sheet');
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
     sheet.innerHTML = `<h2>Level ${l.id} · ${l.name}</h2><p class="rpg-area">${areaName(l)}</p>
-      <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small></div>`).join('')}</div>
+      <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`).join('')}</div>
       <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 4) : l.reward}</p>`;
     const team = myTeam();
     const go = el('button', 'hb pill-btn', 'Fight!');
@@ -161,10 +162,10 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   // ---- battle ----
-  interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean; img: string; card?: HTMLElement; u3?: Unit3D; }
+  interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
   function fighter(u: UnitDef, k: number, side: 'me' | 'foe'): Fighter {
     const max = Math.max(1, Math.round(u.hp * k)), atk = Math.max(1, Math.round(u.atk * k));
-    return { u, side, max, hp: max, atk, used: false, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
+    return { u, side, max, hp: max, atk, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
   }
 
   function battle(l: Level) {
@@ -179,7 +180,8 @@ export function openRpg(ctx: RpgCtx) {
     page.append(view, tags, el('div', 'rpg-title', `Level ${l.id} · ${l.name}`), banner);
     const stage = new BattleStage(view, l.theme);
     let autoTimer = 0;
-    stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stopBattle = null; };
+    stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stage.units.length = 0; stopBattle = null; };
+    stage.onSfx = (n) => ctx.audio.play(n);
     // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
     // 2x: everything (attacks, waits, enemy turns) happens twice as fast. Both start off in every battle.
     let auto = false, speed = 1; stage.speed = speed;
@@ -199,7 +201,7 @@ export function openRpg(ctx: RpgCtx) {
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length);
-      const tag = el('button', 'rpg-tag ' + f.side, '<div class="rpg-hp"><i></i></div>');
+      const tag = el('button', 'rpg-tag ' + f.side, `<span class="rpg-weak">${ICONS.weaken}</span><div class="rpg-hp"><i></i></div>`);
       tag.onclick = () => tap(f);
       f.card = tag; tags.append(tag);
     });
@@ -232,6 +234,7 @@ export function openRpg(ctx: RpgCtx) {
         c.classList.toggle('ready', ready);
         c.classList.toggle('used', f.side === 'me' && f.used && f.hp > 0);
         c.classList.toggle('picked', f === picked);
+        c.classList.toggle('weak', f.weak > 0 && f.hp > 0);
         const ring = f.u3!.ring, m = ring.material as THREE.MeshBasicMaterial;
         m.color.set(f === picked ? RING.picked : f.side === 'foe' ? RING.target : ready ? RING.ready : RING.used);
         ring.visible = f.hp > 0 && (f.side === 'foe' ? turn === 'me' : true);
@@ -253,7 +256,7 @@ export function openRpg(ctx: RpgCtx) {
       hit(who, f, () => {
         busy = false;
         if (!alive(foes).length) return end(true);
-        if (alive(mine).every((m) => m.used)) { turn = 'foe'; paint(); wait(enemyTurn, 500); } else paint();
+        if (alive(mine).every((m) => m.used)) { turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else paint();
       });
     }
 
@@ -270,24 +273,83 @@ export function openRpg(ctx: RpgCtx) {
     }
     function autoSoon() { clearTimeout(autoTimer); if (auto && turn === 'me' && !busy) autoTimer = window.setTimeout(autoMove, 450 / speed); }
 
+    // ---- the attack math (see Bag → Team → Info) ----
+    const rallyBonus = (side: Fighter['side']) => 0.1 * [...mine, ...foes].filter((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('rally')).length;
+    const chance = (pct: number) => Math.random() * 100 < pct;
+    function roll(a: Fighter, t: Fighter) {
+      if (chance(a.u.miss)) return { kind: 'miss' as HitKind, dmg: 0, armor: 0, blocked: 0 };
+      let d = a.atk * (1 + rallyBonus(a.side)) - a.weak;               // rally boost, weaken penalty
+      if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
+      const crit = chance(a.u.crit);
+      if (crit) d *= 1.35 + Math.random() * 0.65;                       // critical: 35-100% more
+      const armor = d * t.u.armor / 100; d -= armor;                    // armor soaks a share
+      const block = chance(t.u.block); let blocked = 0;
+      if (block) { blocked = d / 2; d -= blocked; }                     // block: half doesn't hurt
+      const kind: HitKind = crit ? 'crit' : block ? 'block' : 'hit';
+      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked) };
+    }
+
+    // floating text over a unit; `row` stacks several lines (damage, then labels below it)
+    function pop(f: Fighter, html: string, cls: string, row = 0, delay = 0) {
+      setTimeout(() => {
+        if (!stage.units.length) return;
+        const p = stage.screen(f.u3!, 1.9);
+        const d = el('div', 'rpg-pop ' + cls, html);
+        d.style.left = `${p.x}px`; d.style.top = `${p.y + row * 22}px`;
+        tags.append(d); setTimeout(() => d.remove(), 1300);
+      }, delay / speed);
+    }
+    const sfx = (n: SfxName, delay = 0) => { if (delay) setTimeout(() => ctx.audio.play(n), delay / speed); else ctx.audio.play(n); };
+
     function hit(a: Fighter, t: Fighter, then: () => void) {
-      stage.attack(a.u3!, t.u3!, () => {
-        t.hp = Math.max(0, t.hp - a.atk);
-        ctx.audio.play('land');
-        const p = stage.screen(t.u3!, 1.8);
-        const pop = el('div', 'rpg-dmg', `-${a.atk}`); pop.style.left = `${p.x}px`; pop.style.top = `${p.y}px`;
-        tags.append(pop); setTimeout(() => pop.remove(), 1000);
-        if (t.hp <= 0) stage.die(t.u3!);
+      const r = roll(a, t);
+      stage.attack(a.u3!, t.u3!, a.u.style, r.kind, () => {
+        if (r.kind === 'miss') { sfx('miss'); pop(t, 'MISS', 'miss'); paint(); return; }
+        const before = t.hp;
+        t.hp = Math.max(0, t.hp - r.dmg);
+        const dealt = before - t.hp;
+        let row = 1;
+        if (r.kind === 'crit') {
+          sfx('crit');
+          pop(t, `<span class="crit-word">CRITICAL!</span>`, 'crit-label', -2.6);
+          pop(t, `-${r.dmg}`, 'dmg big');
+        } else pop(t, `-${r.dmg}`, 'dmg');
+        if (r.blocked) { sfx('block', 60); pop(t, `${ICONS.blocking}BLOCK ${r.blocked}`, 'block', row++, 80); }
+        if (r.armor) { if (!r.blocked) sfx('armor', 60); pop(t, `${ICONS.armor}ARMOR ${r.armor}`, 'armor', row++, 140); }
+        if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0) {
+          const heal = Math.min(a.max - a.hp, Math.max(1, Math.round(dealt * 0.5)));
+          if (heal > 0) {
+            a.hp += heal; stage.healFx(a.u3!); sfx('heal', 150);
+            pop(a, `+${heal}`, 'heal', 0, 150);
+          }
+        }
+        if (a.u.abilities.includes('weaken') && t.hp > 0) {
+          const w = Math.max(1, Math.round(a.atk * 0.5));
+          t.weak = Math.max(t.weak, w);                 // weakened again: refreshed, not stacked
+          stage.weakenFx(t.u3!); sfx('weaken', 200);
+          pop(t, `${ICONS.weaken}WEAKENED -${w}`, 'weak', row++, 220);
+        }
+        if (t.hp <= 0) {
+          stage.die(t.u3!); sfx('ko', 120);
+          if (t.u.abilities.includes('rally')) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300);
+        }
         paint();
       }, then);
     }
+
+    // ralliers cheer at the start of the battle
+    setTimeout(() => {
+      let any = false;
+      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); pop(f, `${ICONS.rally}RALLY +10%`, 'rally'); }
+      if (any) sfx('rally');
+    }, 500);
 
     function enemyTurn() {
       const queue = alive(foes);
       const step = () => {
         if (turn === 'over') return;
         const f = queue.shift();
-        if (!f) { turn = 'me'; for (const m of mine) m.used = false; paint(); return; }
+        if (!f) { turn = 'me'; for (const m of mine) m.used = false; for (const e of foes) e.weak = 0; paint(); return; }
         if (f.hp <= 0) return step();
         const targets = alive(mine);
         hit(f, targets[Math.floor(Math.random() * targets.length)], () => { // enemies pick who to hit at random

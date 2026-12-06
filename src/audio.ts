@@ -60,6 +60,10 @@ const SONGS: Record<Track, Song> = {
   editor: { bpm: 96, a: ED_A, b: ED_B, pa: ED_PA, pb: ED_PB },
 };
 
+export type SfxName = 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error'
+  | 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'shoot' | 'arrow' | 'cast' | 'magic' | 'holy'
+  | 'miss' | 'crit' | 'block' | 'armor' | 'heal' | 'weaken' | 'rally' | 'ko';
+
 export class Audio {
   ctx: AudioContext | null = null;
   private music!: GainNode; private sfx!: GainNode; private noise!: AudioBuffer;
@@ -220,7 +224,16 @@ export class Audio {
     if (s === 31) this.hit(m, t, 0.25, 0.12, 3000);
   }
 
-  play(name: 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error') {
+  /** Low thump: band-passed noise, for punches, bites and explosions. */
+  private thud(dest: AudioNode, t: number, dur: number, vol: number, freq: number) {
+    const c = this.ctx!;
+    const s = c.createBufferSource(); s.buffer = this.noise;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.3), t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(dest); s.start(t); s.stop(t + dur);
+  }
+
+  play(name: SfxName) {
     if (!this.ctx || !this.sfxOn) return;
     const t = this.ctx.currentTime, d = this.sfx;
     switch (name) {
@@ -234,6 +247,26 @@ export class Audio {
       case 'join': [523, 659, 784, 1047].forEach((f, i) => this.tone(d, 'triangle', f, t + i * 0.07, 0.15, 0.15)); break;
       case 'paint': this.tone(d, 'sine', 1400 + Math.random() * 300, t, 0.04, 0.08); break;
       case 'error': this.tone(d, 'square', 200, t, 0.15, 0.12, { slideTo: 140 }); break;
+      // ---- battle: one per attack style ----
+      case 'punch': this.thud(d, t, 0.14, 0.7, 900); this.tone(d, 'sine', 160, t, 0.12, 0.3, { slideTo: 70 }); break;
+      case 'slash': this.hit(d, t, 0.16, 0.35, 2500); this.tone(d, 'sawtooth', 1800, t, 0.12, 0.05, { slideTo: 500 }); break;
+      case 'claw': [0, 0.05, 0.1].forEach(k => this.hit(d, t + k, 0.08, 0.3, 3200)); this.tone(d, 'sawtooth', 220, t, 0.18, 0.08, { slideTo: 110 }); break;
+      case 'bite': this.thud(d, t, 0.1, 0.6, 1500); this.thud(d, t + 0.09, 0.12, 0.6, 1100); this.tone(d, 'square', 140, t + 0.09, 0.1, 0.08, { slideTo: 80 }); break;
+      case 'bone': [0, 0.04, 0.08].forEach((k, i) => this.tone(d, 'square', 900 - i * 150, t + k, 0.05, 0.08)); this.hit(d, t, 0.06, 0.25, 4000); break;
+      case 'shoot': this.hit(d, t, 0.18, 0.18, 5000); this.tone(d, 'triangle', 1200, t, 0.15, 0.08, { slideTo: 400 }); break;
+      case 'arrow': this.thud(d, t, 0.08, 0.5, 2000); this.tone(d, 'square', 300, t, 0.05, 0.06); break;
+      case 'cast': this.tone(d, 'sine', 500, t, 0.25, 0.12, { slideTo: 1500, vib: true }); this.tone(d, 'triangle', 750, t + 0.03, 0.22, 0.06, { slideTo: 2200 }); break;
+      case 'magic': [1047, 1319, 1568].forEach((f, i) => this.tone(d, 'triangle', f, t + i * 0.035, 0.18, 0.08)); this.thud(d, t, 0.1, 0.35, 1200); break;
+      case 'holy': [784, 988, 1175, 1568].forEach((f, i) => this.tone(d, 'sine', f, t + i * 0.05, 0.35, 0.09)); this.hit(d, t, 0.2, 0.08, 6000); break;
+      // ---- battle: outcomes ----
+      case 'miss': this.hit(d, t, 0.22, 0.12, 3500); this.tone(d, 'sine', 700, t, 0.2, 0.05, { slideTo: 350 }); break;
+      case 'crit': this.thud(d, t, 0.45, 0.9, 1400); this.tone(d, 'square', 220, t, 0.3, 0.12, { slideTo: 55 }); this.hit(d, t, 0.3, 0.2, 2000); this.tone(d, 'square', 1319, t + 0.02, 0.12, 0.06); break;
+      case 'block': this.tone(d, 'square', 1500, t, 0.09, 0.08); this.tone(d, 'triangle', 2400, t, 0.25, 0.07); this.hit(d, t, 0.05, 0.2, 5000); break;
+      case 'armor': this.tone(d, 'triangle', 1100, t, 0.16, 0.07); this.tone(d, 'triangle', 1650, t, 0.14, 0.04); break;
+      case 'heal': [659, 880, 1175].forEach((f, i) => this.tone(d, 'sine', f, t + i * 0.06, 0.2, 0.1)); break;
+      case 'weaken': this.tone(d, 'sawtooth', 500, t, 0.4, 0.07, { slideTo: 120, vib: true }); this.tone(d, 'sine', 300, t + 0.05, 0.35, 0.08, { slideTo: 90 }); break;
+      case 'rally': [392, 523, 659, 784].forEach((f, i) => this.tone(d, 'square', f, t + i * 0.08, i === 3 ? 0.3 : 0.1, 0.07)); break;
+      case 'ko': this.thud(d, t, 0.35, 0.6, 600); this.tone(d, 'square', 400, t, 0.4, 0.08, { slideTo: 80 }); break;
     }
   }
 
