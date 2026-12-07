@@ -81,7 +81,7 @@ function fight(myNames, foe, k) {
 const TIERS = [['peasant', 'farmer', 'goblin', 'skeleton'], ['guard', 'archer', 'zombie', 'apprentice'], ['crossbowman', 'knight', 'werewolf', 'wizard'], ['king', 'angel']];
 const SEEDS = Array.from({ length: 4000 }, () => Array.from({ length: 6 }, () => [R(), R()]));
 let CUR_T = 0; // where on the trail the level being tested sits (0 = portal, 1 = Castle Door)
-const playerSize = (t) => 1 + t * 15; // how many units a player likely has by then
+const playerSize = (t) => 1 + t * 22; // how many units a player likely has by then
 function teamAt(i, t) {
   // a real player starts with one Peasant and buys more from crates: ~2 units by Level 10, 3-4 by Level 30, 6 by mid-trail
   const size = Math.max(1, Math.min(6, Math.round(playerSize(t) + (SEEDS[i][0][0] - 0.5) * 1.6)));
