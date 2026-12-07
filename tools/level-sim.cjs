@@ -104,7 +104,10 @@ const last = L.findIndex((l) => l.name === 'Castle Door');
 if (last !== n - 1) throw new Error('Castle Door must be the last level');
 const kFinal = 1; // no boost: enemies have the same stats as your units
 out[last] = { units: FINAL, k: kFinal }; seen.add(key(FINAL));
-out[0] = { units: ['peasant'], k: 1, w: 1, want: 1 }; seen.add(key(['peasant'])); // Level 1: one Peasant
+// the first levels step up one small bit at a time (you start with a single Peasant)
+const START = [['peasant'], ['peasant', 'peasant'], ['farmer'], ['peasant', 'peasant', 'peasant'], ['peasant', 'farmer'], ['farmer', 'farmer'],
+  ['peasant', 'peasant', 'farmer'], ['peasant', 'peasant', 'peasant', 'peasant']];
+START.forEach((u, i) => { CUR_T = tOf[i]; out[i] = { units: u, k: 1, w: rate(u, 1, 400), want: target(tOf[i]) }; seen.add(key(u)); });
 // special squads, each where it fits: 3 Farmers on the farm, 4 Werewolves in the forest, 6 Zombies on the beach or in the cemetery
 const SPECIAL = [[0.12, ['farm'], ['farmer', 'farmer', 'farmer']], [0.4, ['forest'], ['werewolf', 'werewolf', 'werewolf', 'werewolf']],
   [0.62, ['cemetery', 'beach'], ['zombie', 'zombie', 'zombie', 'zombie', 'zombie', 'zombie']]];
@@ -174,7 +177,6 @@ CUR_T = 1; out[last].w = rate(FINAL, kFinal, 1000); out[last].want = target(1);
   out[last] = { units: team, k: kFinal, w, want: 0 };
   console.log('castle door', team.join(' '), 'wins', Math.round(w * 1000) / 10 + '%', 'hardest other', Math.round(hardest * 1000) / 10 + '%');
 }
-CUR_T = 0; out[0].w = rate(['peasant'], 1, 300);
 const lines = L.map((l, i) => `  [${out[i].k}, ${out[i].units.map((u) => `'${u}'`).join(', ')}], // Lv ${l.id} ${l.area}: wins ${Math.round(out[i].w * 100)}% (aim ${Math.round(out[i].want * 100)}%)`);
 fs.writeFileSync(OUT, `// Made by a battle simulator: each level was played against thousands of random 6-unit teams and given\n// a unique enemy team made of units that fit its area: easy near the portal, getting harder along the trail,\n// hardest by the castle.\n// [stat scale, ...enemy units] by level number (1-${L.length}).\nexport const LEVEL_TEAMS: [number, ...string[]][] = [\n${lines.join('\n')}\n];\n/** How often a random 6-unit team beat each level in the simulator (0-100), by level number. */\nexport const LEVEL_WIN: number[] = [${out.map((o) => Math.round(o.w * 100)).join(', ')}];\n`);
 const byT = order.map((i) => [L[i].id, L[i].area, Math.round(out[i].w * 100), Math.round(out[i].want * 100), out[i].units.join(' ')]);
