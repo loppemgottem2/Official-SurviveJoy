@@ -9,7 +9,7 @@ import { ICONS } from './icons';
 import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
@@ -21,14 +21,15 @@ function loadWon(): number[] {
     try {
       const d = JSON.parse(localStorage.getItem(k) || 'null');
       if (d && Array.isArray(d.won)) {
-        if (d.v === 2) return d.won;
-        const won = upgradeWon(d.won); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
+        if (d.v === 3) return d.won;
+        if (d.v === 2) { const won = renumberWon(d.won); saveWon(won); return won; } // numbered before the portal trail: same spots, new numbers
+        const won = renumberWon(upgradeWon(d.won)); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
       }
     } catch { /* try the backup */ }
   }
   return [];
 }
-function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 2, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
+function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 3, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
 
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
@@ -72,6 +73,8 @@ export function openRpg(ctx: RpgCtx) {
     }).join('');
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines}</svg>`);
     const svg = world.lastElementChild as SVGElement;
+    const portal = el('div', 'rpg-portal'); portal.style.left = `${node(0).x}px`; portal.style.top = `${node(0).y}px`;
+    portal.innerHTML = '<svg viewBox="-6 -6 12 12"><path d="M0.60,0.00 L0.68,0.12 L0.74,0.26 L0.76,0.42 L0.75,0.60 L0.70,0.78 L0.61,0.96 L0.48,1.13 L0.30,1.29 L0.09,1.41 L-0.16,1.49 L-0.43,1.53 L-0.72,1.52 L-1.01,1.45 L-1.30,1.33 L-1.58,1.15 L-1.83,0.91 L-2.04,0.62 L-2.20,0.28 L-2.31,-0.10 L-2.35,-0.50 L-2.32,-0.92 L-2.21,-1.34 L-2.02,-1.74 L-1.76,-2.13 L-1.42,-2.47 L-1.02,-2.76 L-0.57,-2.98 L-0.07,-3.12 L0.47,-3.18 L1.02,-3.14 L1.57,-3.00 L2.10,-2.77 L2.60,-2.44 L3.05,-2.03 L3.43,-1.53 L3.72,-0.95 L3.92,-0.33 L4.01,0.34 L3.98,1.02 L3.84,1.71 L3.57,2.37 L3.19,3.00 L2.70,3.56 L2.11,4.04 L1.44,4.42 L0.69,4.69 L-0.10,4.83 L-0.92,4.83 L-1.75,4.70 L-2.55,4.42 L-3.31,4.00 L-4.00,3.45 L-4.59,2.78 L-5.08,2.01 L-5.43,1.15 L-5.64,0.24 L-5.68,-0.72 L-5.57,-1.68 L-5.29,-2.63 L-4.85,-3.53"/><path d="M-0.60,0.00 L-0.68,-0.12 L-0.74,-0.26 L-0.76,-0.42 L-0.75,-0.60 L-0.70,-0.78 L-0.61,-0.96 L-0.48,-1.13 L-0.30,-1.29 L-0.09,-1.41 L0.16,-1.49 L0.43,-1.53 L0.72,-1.52 L1.01,-1.45 L1.30,-1.33 L1.58,-1.15 L1.83,-0.91 L2.04,-0.62 L2.20,-0.28 L2.31,0.10 L2.35,0.50 L2.32,0.92 L2.21,1.34 L2.02,1.74 L1.76,2.13 L1.42,2.47 L1.02,2.76 L0.57,2.98 L0.07,3.12 L-0.47,3.18 L-1.02,3.14 L-1.57,3.00 L-2.10,2.77 L-2.60,2.44 L-3.05,2.03 L-3.43,1.53 L-3.72,0.95 L-3.92,0.33 L-4.01,-0.34 L-3.98,-1.02 L-3.84,-1.71 L-3.57,-2.37 L-3.19,-3.00 L-2.70,-3.56 L-2.11,-4.04 L-1.44,-4.42 L-0.69,-4.69 L0.10,-4.83 L0.92,-4.83 L1.75,-4.70 L2.55,-4.42 L3.31,-4.00 L4.00,-3.45 L4.59,-2.78 L5.08,-2.01 L5.43,-1.15 L5.64,-0.24 L5.68,0.72 L5.57,1.68 L5.29,2.63 L4.85,3.53"/></svg>'; world.append(portal); // a purple spiral that spins
     page.append(world);
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.

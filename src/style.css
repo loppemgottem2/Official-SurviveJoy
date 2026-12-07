@@ -611,3 +611,13 @@ button, input, textarea, select { font-family: inherit; }
 /* level difficulty label */
 .rpg-diff { padding: 0 6px; color: #fff; }
 .rpg-diff.easy { background: #3a9a3a; } .rpg-diff.medium { background: #c99a1a; } .rpg-diff.hard { background: #d0502a; } .rpg-diff.extreme { background: #9a1a3a; }
+
+/* the glowing purple spiral portal where the map trail starts */
+.rpg-portal { position: absolute; width: 11px; height: 15px; margin: -7.5px 0 0 -5.5px; border-radius: 50%; pointer-events: none; overflow: hidden;
+  background: radial-gradient(closest-side, rgba(230,200,255,.95), rgba(140,70,240,.6) 45%, rgba(60,10,140,.2) 100%);
+  box-shadow: 0 0 5px 2px rgba(180,110,255,.85); animation: rpg-glow 1.6s ease-in-out infinite alternate; }
+.rpg-portal svg { width: 100%; height: 100%; animation: rpg-spin 2.4s linear infinite; }
+.rpg-portal path { fill: none; stroke: #f0dcff; stroke-width: 1.1; stroke-linecap: round; }
+.rpg-portal path + path { stroke: #b070ff; }
+@keyframes rpg-spin { to { transform: rotate(-360deg); } }
+@keyframes rpg-glow { from { box-shadow: 0 0 3px 1px rgba(180,110,255,.6); } to { box-shadow: 0 0 7px 3px rgba(200,140,255,.95); } }

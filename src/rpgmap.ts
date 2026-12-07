@@ -21,7 +21,8 @@ const AREAS: Record<AreaId, Area> = {
 export interface MapNode { id: number; x: number; y: number; }
 export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
 export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number][]; reward: number; difficulty: Difficulty; }
-export const HOME: MapNode = { id: 0, x: 24, y: 204 };
+export const HOME: MapNode = { id: 0, x: 12, y: 210 }; // the glowing portal where the trail starts
+const OLD_HOME = { x: 24, y: 204 }; // where the dots were spaced around (keeps every level on its spot)
 
 // [x, y, area, name]: the hand-placed spots (kept), the generator adds more around them
 const HAND: [number, number, AreaId, string][] = [
@@ -110,7 +111,7 @@ function makeSpots() {
   type Spot = { x: number; y: number; area: AreaId; name: string; hand: number; bridge: boolean; fixed?: boolean };
   const all: Spot[] = HAND.map(([x, y, area, name], i) => { const bridge = name.includes('Bridge'); return { x: bridge ? Math.round(riverX(y)) : x, y, area, name, hand: i + 1, bridge }; }); // a bridge sits on the river
   const free = (x: number, y: number, gap: number) =>
-    x > 8 && x < MW - 8 && y > 9 && y < MH - 12 && y < seaY(x) - 7 && Math.hypot(x - HOME.x, y - HOME.y) > 16 &&
+    x > 8 && x < MW - 8 && y > 9 && y < MH - 12 && y < seaY(x) - 7 && Math.hypot(x - OLD_HOME.x, y - OLD_HOME.y) > 16 &&
     !SOLID.some(([bx, by, w, h]) => x > bx - 5 && x < bx + w + 5 && y > by - 5 && y < by + h + 5) &&
     all.every((p) => Math.hypot(p.x - x, p.y - y) >= gap);
   let seed = 1;
@@ -148,7 +149,7 @@ function makeSpots() {
   // spread the dots out so they look tidy: each one is gently pushed away from dots that are too close,
   // staying in its own area, off the river, out of buildings and the sea (bridge levels stay on their bridge)
   const ok = (x: number, y: number, area: AreaId) =>
-    x > 8 && x < MW - 8 && y > 9 && y < MH - 12 && y < seaY(x) - 7 && Math.hypot(x - HOME.x, y - HOME.y) > 14 &&
+    x > 8 && x < MW - 8 && y > 9 && y < MH - 12 && y < seaY(x) - 7 && Math.hypot(x - OLD_HOME.x, y - OLD_HOME.y) > 14 &&
     areaAt(x, y) === area && !nearRiver(x, y) && !SOLID.some(([bx, by, w, h]) => x > bx - 5 && x < bx + w + 5 && y > by - 5 && y < by + h + 5);
   const D = 24;
   for (let it = 0; it < 80; it++) {
@@ -160,7 +161,7 @@ function makeSpots() {
         const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 0.01;
         if (d < D) { fx += (dx / d) * (D - d); fy += (dy / d) * (D - d); }
       }
-      const hx = p.x - HOME.x, hy = p.y - HOME.y, hd = Math.hypot(hx, hy) || 0.01;
+      const hx = p.x - OLD_HOME.x, hy = p.y - OLD_HOME.y, hd = Math.hypot(hx, hy) || 0.01;
       if (hd < D) { fx += (hx / hd) * (D - hd); fy += (hy / hd) * (D - hd); }
       const len = Math.hypot(fx, fy); if (len < 0.01) continue;
       const step = Math.min(1.5, len * 0.12), nx = p.x + (fx / len) * step, ny = p.y + (fy / len) * step;
@@ -181,7 +182,7 @@ function build() {
   const { all: spots, first } = makeSpots();
   const extras = spots.slice(first);
   const handId = new Map<number, number>(); // old level number -> new
-  const order: typeof spots = [];
+  let order: typeof spots = [];
   for (const area of ORDER) {
     const mine = spots.slice(0, first).filter((p) => p.area === area);
     // start at the hand-placed spot the old roads led into from an earlier area (or Home)
@@ -199,6 +200,9 @@ function build() {
   order.push(...extras); // levels 91-110
   order.forEach((p, i) => { if (p.hand) handId.set(p.hand, i + 1); });
   const n = order.length;
+  // each spot keeps its own team and rating, whatever number it ends up with
+  const team = order.map((_, i) => LEVEL_TEAMS[i] ?? [1, 'peasant']), win = order.map((_, i) => LEVEL_WIN[i] ?? 100);
+  const skel = order[9]; if (Math.hypot(skel.x - HOME.x, skel.y - HOME.y) < 12) { skel.x = OLD_HOME.x + 2; skel.y = OLD_HOME.y - 2; } // the portal took its spot
   const pos = (id: number) => (id === 0 ? HOME : order[id - 1]);
   const len = (a: number, b: number) => Math.hypot(pos(a).x - pos(b).x, pos(a).y - pos(b).y);
 
@@ -256,20 +260,33 @@ function build() {
     roads.push(pick!);
   }
 
+  // ---- numbers ----
+  // Renumber every level as one trail from the portal to the Castle Door: fewer steps along the trails
+  // from the portal = lower number (ties: closer to the portal, then further from the castle).
+  const CASTLE = { x: 352, y: 128 };
+  const hops = new Array<number>(n + 1).fill(Infinity); hops[0] = 0;
+  for (const q = [0]; q.length;) { const a = q.shift()!; for (const [x, y] of roads) { const b = x === a ? y : y === a ? x : -1; if (b >= 0 && hops[b] === Infinity) { hops[b] = hops[a] + 1; q.push(b); } } }
+  const progOf = (p: { x: number; y: number }) => { const dh = Math.hypot(p.x - HOME.x, p.y - HOME.y), dc = Math.hypot(p.x - CASTLE.x, p.y - CASTLE.y); return dh / (dh + dc); };
+  const ids = Array.from({ length: n }, (_, i) => i + 1).sort((a, b) => (order[a - 1].fixed ? 1 : 0) - (order[b - 1].fixed ? 1 : 0) || hops[a] - hops[b] || progOf(order[a - 1]) - progOf(order[b - 1]));
+  const newOf = new Array<number>(n + 1); newOf[0] = 0; ids.forEach((old, r) => { newOf[old] = r + 1; });
+  order = ids.map((old) => order[old - 1]);
+  const team2 = ids.map((old) => team[old - 1]), win2 = ids.map((old) => win[old - 1]);
+  for (const r of roads) { r[0] = newOf[r[0]]; r[1] = newOf[r[1]]; }
+  for (const [k, v] of handId) handId.set(k, newOf[v]);
+
   // ---- enemies ----
   // Each level's team comes from LEVEL_TEAMS (made by tools/level-sim.cjs, which plays every level against
   // thousands of random 6-unit teams): easy near Home, about even mid-map, hardest by the castle.
   // Rewards follow the same order: the closer to the castle, the more coins.
-  const CASTLE = { x: 352, y: 128 };
   const prog = order.map((p) => { const dh = Math.hypot(p.x - HOME.x, p.y - HOME.y), dc = Math.hypot(p.x - CASTLE.x, p.y - CASTLE.y); return dh / (dh + dc); });
   const tOf = new Array<number>(n);
   Array.from({ length: n }, (_, i) => i).sort((a, b) => prog[a] - prog[b]).forEach((i, r) => { tOf[i] = r / (n - 1); });
   const levels: Level[] = order.map((p, i) => {
-    const a = AREAS[p.area], [k, ...units] = LEVEL_TEAMS[i] ?? [1, 'peasant'];
+    const a = AREAS[p.area], [k, ...units] = team2[i];
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
-      enemies: units.map((u) => [u, k] as [string, number]), reward: 20 + Math.round(tOf[i] * 230), difficulty: difficultyOf(LEVEL_WIN[i] ?? 100) };
+      enemies: units.map((u) => [u, k] as [string, number]), reward: 20 + Math.round(tOf[i] * 230), difficulty: difficultyOf(win2[i]) };
   });
-  return { levels, roads, handId };
+  return { levels, roads, handId, newOf };
 }
 
 const BUILT = build();
@@ -277,6 +294,8 @@ export const LEVELS: Level[] = BUILT.levels;
 export const ROADS: [number, number][] = BUILT.roads;
 /** Map progress saved before there were 90 levels: the same spots, new numbers. */
 export const upgradeWon = (old: number[]) => old.map((id) => BUILT.handId.get(id)).filter((id): id is number => !!id);
+/** Map progress saved before the levels were numbered along the trail: the same spots, new numbers. */
+export const renumberWon = (old: number[]) => old.map((id) => BUILT.newOf[id]).filter((id): id is number => !!id);
 
 export const node = (id: number): MapNode => (id === 0 ? HOME : LEVELS[id - 1]);
 export const areaName = (l: Level) => AREAS[l.area].name;
@@ -385,7 +404,15 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   g.putImageData(img, 0, 0);
 
   // level dots (small, so many fit): green = beaten (or Home), blue = not beaten yet; dots further away stay hidden
+  // the portal where the trail starts: a purple oval ring (the spinning spiral is drawn over it)
+  for (let dy = -7; dy <= 7; dy++) for (let dx = -5; dx <= 5; dx++) {
+    const e = Math.hypot(dx / 5.2, dy / 7.2);
+    if (e > 1) continue;
+    g.fillStyle = e > 0.8 ? (dx < 0 ? '#c88cff' : '#7a3ad8') : '#2a0a5a'; // the spiral spins on top of this
+    g.fillRect(HOME.x + dx, HOME.y + dy, 1, 1);
+  }
   for (const id of visible(won)) {
+    if (id === 0) continue;
     const p = node(id), done = isWon(won, id);
     const fill = done ? '#3fc83a' : '#3a8dff', dark = done ? '#1d6e1a' : '#1b3a8f';
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
