@@ -177,11 +177,8 @@ function makeSpots() {
 /** How often random 6-unit teams won it in the simulator decides the label. */
 const difficultyOf = (win: number): Difficulty => (win >= 80 ? 'Easy' : win >= 45 ? 'Medium' : win >= 12 ? 'Hard' : 'Extreme');
 
-/** Coins for beating a level the first time: grows about 3.2% a level (~33 at Level 10, ~1,000 past Level 120). */
-const coinsFor = (id: number) => { const c = 25 * Math.pow(1.032, id - 1); return c < 100 ? Math.round(c) : Math.round(c / 5) * 5; };
-/** Gems for beating a level the first time: Extreme levels 5; the toughest 30-60 (more the closer to the end); the Castle Door 60. */
-const gemsFor = (id: number, n: number, win: number) =>
-  id === n ? 60 : win <= 3 || id > n - 6 ? Math.min(60, Math.max(30, 30 + 5 * (id - (n - 7)))) : win < 12 ? 5 : 0;
+/** Coins for beating a level the first time: grows 4.5% a level (~37 at Level 10, ~340 at 60, ~1,950 at 100, ~7,500 at the end). */
+const coinsFor = (id: number) => { const c = 25 * Math.pow(1.045, id - 1); return c < 100 ? Math.round(c) : c < 1000 ? Math.round(c / 5) * 5 : Math.round(c / 50) * 50; };
 
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
 function build() {
@@ -316,8 +313,13 @@ function build() {
   const levels: Level[] = order.map((p, i) => {
     const a = AREAS[p.area], [k, ...units] = team2[i];
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
-      enemies: units.map((u) => [u, k] as [string, number]), reward: coinsFor(i + 1), gems: gemsFor(i + 1, n, win2[i]), difficulty: difficultyOf(win2[i]) };
+      enemies: units.map((u) => [u, k] as [string, number]), reward: coinsFor(i + 1), gems: 0, difficulty: difficultyOf(win2[i]) };
   });
+  // gems for the first win: Hard levels 5; Extreme levels 10 rising to 100 the further along the trail; the Castle Door 120
+  const ext = levels.filter((l, i) => l.difficulty === 'Extreme' && i !== n - 1);
+  ext.forEach((l, k) => { l.gems = Math.round((10 + 90 * Math.pow(k / Math.max(1, ext.length - 1), 1.5)) / 5) * 5; });
+  for (const l of levels) if (l.difficulty === 'Hard') l.gems = 5;
+  levels[n - 1].gems = 120;
   return { levels, roads, handId, newOf };
 }
 

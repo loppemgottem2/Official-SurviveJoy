@@ -170,7 +170,7 @@ export function openRpg(ctx: RpgCtx) {
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
     sheet.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`).join('')}</div>
-      <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 4) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
+      <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
     const team = myTeam();
     const go = el('button', 'hb pill-btn', 'Fight!');
     const cancel = el('button', 'hb rpg-ghost', 'Back');
@@ -439,7 +439,7 @@ export function openRpg(ctx: RpgCtx) {
     function end(win: boolean) {
       turn = 'over'; paint();
       const won = loadWon(); const first = win && !won.includes(l.id);
-      const coins = win ? (first ? l.reward : Math.ceil(l.reward / 4)) : 0;
+      const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 0;
       const gems = win && first ? l.gems : 0;
       if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first) saveWon([...won, l.id]); }
       // player XP: more for harder levels, less for replays, a little even for losing
