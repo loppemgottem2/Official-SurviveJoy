@@ -120,12 +120,18 @@ export const ACCESSORIES: Accessory[] = [
   // gear worn only by team units
   { id: 'straw_hat', name: 'Straw Hat', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 1.3, 0.06, 1.3, 0, 0.88, 0, '#e8c35a'); bx(g, 0.8, 0.3, 0.8, 0, 1.05, 0, '#e8c35a'); bx(g, 0.82, 0.08, 0.82, 0, 0.94, 0, '#c47a4a'); return g; } },
-  { id: 'shell_band', name: 'Shell Headband', slot: 'head', price: 0, unitOnly: true, build() {
-    // a mud-and-stick headband with sea shells, sticks poking up
-    const g = new THREE.Group(); bx(g, 1.0, 0.14, 1.0, 0, 0.66, 0, '#6a4a2a');
-    for (const [x, c] of [[-0.3, '#ffe0d0'], [0, '#ffb8c8'], [0.3, '#fff1dc']] as [number, string][]) { bx(g, 0.2, 0.18, 0.06, x, 0.68, 0.5, c); bx(g, 0.12, 0.06, 0.07, x, 0.62, 0.5, '#e09a8a'); }
-    for (const [x, z, r] of [[-0.35, -0.2, 0.25], [0.05, -0.4, -0.1], [0.38, -0.1, -0.3], [-0.1, 0.2, 0.15]]) { const st = bx(g, 0.06, 0.45, 0.06, x, 0.92, z, '#8a6238'); st.rotation.z = r; }
-    bx(g, 0.18, 0.12, 0.12, 0.42, 0.7, -0.3, '#8a8a96'); // a little rock
+  { id: 'shell_band', name: 'Shell Crown', slot: 'head', price: 0, unitOnly: true, build() {
+    // a mud headband covered in sea shells, with a big fan shell standing up at the front
+    const g = new THREE.Group(); bx(g, 1.02, 0.16, 1.02, 0, 0.66, 0, '#6a4a2a');
+    const C = ['#ffe0d0', '#ffb8c8', '#fff1dc', '#f4c89a'];
+    const shell = (x: number, z: number, ry: number, k: number, c: string) => { // a scallop: fan of ridges standing up
+      const s = new THREE.Group(); s.position.set(x, 0.78, z); s.rotation.y = ry; g.add(s);
+      for (let i = -2; i <= 2; i++) { const r = bx(s, 0.07 * k, 0.3 * k * (1 - Math.abs(i) * 0.12), 0.05, i * 0.065 * k, 0.1 * k, 0, i % 2 ? c : '#e09a8a'); r.rotation.z = -i * 0.22; }
+      bx(s, 0.12 * k, 0.07 * k, 0.06, 0, -0.06 * k, 0, '#c8786a');
+    };
+    shell(0, 0.52, 0, 1.6, '#ffb8c8'); // big front shell
+    for (const [x, z, ry, i] of [[-0.36, 0.52, 0, 0], [0.36, 0.52, 0, 2], [0.52, 0.15, Math.PI / 2, 1], [0.52, -0.3, Math.PI / 2, 3], [-0.52, 0.15, -Math.PI / 2, 2], [-0.52, -0.3, -Math.PI / 2, 0], [-0.25, -0.52, Math.PI, 1], [0.25, -0.52, Math.PI, 3]]) shell(x, z, ry, 1, C[i]);
+    for (const [x, z] of [[-0.18, 0.53], [0.18, 0.53], [0.53, -0.08], [-0.53, -0.08], [0, -0.53]]) bx(g, 0.1, 0.1, 0.08, x, 0.62, z, '#d8d0e8'); // little snail shells
     return g; } },
   { id: 'guard_helm', name: 'Guard Helmet', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 0.96, 0.36, 0.96, 0, 0.74, 0, '#a8a8b4'); bx(g, 1.1, 0.06, 1.1, 0, 0.6, 0, '#6e6e7a'); bx(g, 0.1, 0.22, 0.1, 0, 1.0, 0, '#d9304a'); return g; } },
@@ -251,9 +257,9 @@ const WEAPONS: Accessory[] = [
     // a driftwood stick lashed to a big crab claw
     const g = held(-0.9);
     bx(g, 0.08, 0.08, 1.0, 0, 0, 0.3, '#9a7a52'); bx(g, 0.1, 0.1, 0.08, 0, 0, 0.62, '#5a3418'); bx(g, 0.1, 0.1, 0.08, 0, 0, 0.72, '#5a3418');
-    bx(g, 0.34, 0.22, 0.3, 0, 0, 0.9, '#e0542e'); bx(g, 0.3, 0.18, 0.1, 0, 0.02, 1.07, '#f07a4a'); // claw
-    bx(g, 0.08, 0.1, 0.3, 0.1, 0.04, 1.2, '#e0542e'); bx(g, 0.07, 0.08, 0.22, -0.1, 0.04, 1.16, '#c8402a'); // pincers
-    bx(g, 0.06, 0.06, 0.06, 0.1, 0.04, 1.36, '#fff1dc'); bx(g, 0.05, 0.05, 0.05, -0.1, 0.04, 1.28, '#fff1dc');
+    bx(g, 0.22, 0.34, 0.3, 0, 0, 0.9, '#e0542e'); bx(g, 0.18, 0.3, 0.1, 0, 0, 1.07, '#f07a4a'); // claw, standing straight
+    bx(g, 0.1, 0.08, 0.3, 0, 0.1, 1.2, '#e0542e'); bx(g, 0.08, 0.07, 0.22, 0, -0.1, 1.16, '#c8402a'); // pincers, top and bottom
+    bx(g, 0.06, 0.06, 0.06, 0, 0.1, 1.36, '#fff1dc'); bx(g, 0.05, 0.05, 0.05, 0, -0.1, 1.28, '#fff1dc');
     return g; } },
   { id: 'w_shield_guard', name: 'Guard Shield', slot: 'handL', price: 0, unitOnly: true, build() {
     const g = held(0, -0.21, -0.36);
