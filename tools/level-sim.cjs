@@ -15,12 +15,12 @@ const NAMES = Object.keys(U);
 // Units that fit each area of the map (repeats = more likely). Only these show up there.
 const POOL = {
   meadow: ['peasant', 'peasant', 'farmer', 'farmer', 'goblin'],
-  farm: ['farmer', 'farmer', 'farmer', 'peasant', 'peasant', 'archer'], // barns and fields: farm folk
+  farm: ['farmer', 'farmer', 'farmer', 'peasant', 'peasant', 'archer', 'werewolf'], // barns and fields: farm folk (and the odd wolf raiding them)
   forest: ['werewolf', 'werewolf', 'archer', 'archer', 'peasant', 'goblin'],
-  hills: ['goblin', 'goblin', 'goblin', 'archer', 'archer', 'skeleton'],
+  hills: ['goblin', 'goblin', 'goblin', 'archer', 'archer', 'skeleton', 'werewolf'],
   church: ['apprentice', 'apprentice', 'wizard', 'wizard', 'angel', 'peasant'],
-  beach: ['zombie', 'zombie', 'skeleton', 'skeleton', 'peasant', 'peasant'],
-  cemetery: ['skeleton', 'skeleton', 'skeleton', 'zombie', 'zombie', 'zombie', 'werewolf', 'werewolf', 'wizard', 'apprentice'], // only sometimes magic
+  beach: ['zombie', 'zombie', 'skeleton', 'skeleton', 'peasant', 'peasant', 'crossbowman'], // (and the odd pirate with a crossbow)
+  cemetery: ['skeleton', 'skeleton', 'skeleton', 'zombie', 'zombie', 'zombie', 'werewolf', 'werewolf', 'wizard', 'apprentice', 'knight'], // only sometimes magic (or a cursed knight)
   castle: ['guard', 'guard', 'knight', 'knight', 'crossbowman', 'crossbowman', 'archer', 'king', 'angel'],
 };
 // strong units only show up once you're far enough along the trail (0 = portal, 1 = Castle Door)
@@ -72,9 +72,17 @@ function fight(myNames, foe, k) {
   }
   return false;
 }
-const rteam = () => Array.from({ length: 6 }, () => NAMES[Math.floor(R() * NAMES.length)]);
-const TEAMS = Array.from({ length: 4000 }, rteam); // the same random player teams for every test
-function rate(foe, k, n) { let w = 0; for (let i = 0; i < n; i++) if (fight(TEAMS[(i * 7919) % TEAMS.length], foe, k)) w++; return w / n; }
+// The test teams are what a player might have at that point on the trail: commons and uncommons near the
+// portal, rares coming in mid-way, legendaries only near the castle. Same random numbers for every test.
+const TIERS = [['peasant', 'farmer', 'goblin', 'skeleton'], ['guard', 'archer', 'zombie', 'apprentice'], ['crossbowman', 'knight', 'werewolf', 'wizard'], ['king', 'angel']];
+const SEEDS = Array.from({ length: 4000 }, () => Array.from({ length: 6 }, () => [R(), R()]));
+let CUR_T = 0; // where on the trail the level being tested sits (0 = portal, 1 = Castle Door)
+function teamAt(i, t) {
+  const w = [1, Math.min(1, 0.4 + t * 2), Math.min(1, Math.max(0, (t - 0.15) * 2.2)), Math.min(0.75, Math.max(0, (t - 0.45) * 1.6))];
+  const tot = w.reduce((a, b) => a + b, 0);
+  return SEEDS[i].map(([a, b]) => { let x = a * tot, k = 0; while (x >= w[k]) { x -= w[k]; k++; } return TIERS[k][Math.floor(b * TIERS[k].length)]; });
+}
+function rate(foe, k, n) { let w = 0; for (let i = 0; i < n; i++) if (fight(teamAt((i * 7919) % SEEDS.length, CUR_T), foe, k)) w++; return w / n; }
 
 const L = m.LEVELS; // already numbered along the trail from the portal (Level 1) to the Castle Door
 const n = L.length;
@@ -97,6 +105,7 @@ for (const [at, areas, sq] of SPECIAL) {
   let bi = -1, bd = Infinity;
   for (let i = 1; i < n - 1; i++) { if (out[i] || !areas.includes(L[i].area)) continue; const d = Math.abs(tOf[i] - at); if (d < bd) { bd = d; bi = i; } }
   if (bi < 0) continue;
+  CUR_T = tOf[bi];
   out[bi] = { units: sq, k: 1, w: rate(sq, 1, 400), want: target(tOf[bi]) }; seen.add(key(sq));
 }
 // a little randomness: about a quarter of levels are a bit easier or harder than where they sit
@@ -104,7 +113,7 @@ const jit = L.map((_, i) => { const h = Math.sin(i * 12.9898) * 43758.5453; cons
 const aim = (i) => 1 / (1 + Math.exp(8 * (tOf[i] - 0.68) + jit[i]));
 for (const i of order) {
   if (out[i]) continue; // fixed levels
-  const t = tOf[i], lv = L[i], want = aim(i);
+  const t = tOf[i], lv = L[i], want = aim(i); CUR_T = t;
   const pool0 = lv.theme === 'bridge' ? ['goblin', ...POOL[lv.area]] : POOL[lv.area];
   let pool = pool0.filter((u) => t >= (GATE[u] ?? 0));
   if (!pool.length) pool = ['peasant'];
@@ -136,7 +145,7 @@ for (const i of order) {
   }
   seen.add(best.kk); out[i] = { units: best.team, k: 1, w: best.w, want };
 }
-out[last].w = rate(FINAL, kFinal, 1000); out[last].want = target(1);
+CUR_T = 1; out[last].w = rate(FINAL, kFinal, 1000); out[last].want = target(1);
 // the castle door must be the hardest level: if anything else came out harder, make its team tougher
 {
   const hardest = Math.min(...out.filter((_, i) => i !== last).map((o) => o.w));
@@ -150,7 +159,7 @@ out[last].w = rate(FINAL, kFinal, 1000); out[last].want = target(1);
   out[last] = { units: team, k: kFinal, w, want: 0 };
   console.log('castle door', team.join(' '), 'wins', Math.round(w * 1000) / 10 + '%', 'hardest other', Math.round(hardest * 1000) / 10 + '%');
 }
-out[0].w = rate(['peasant'], 1, 300);
+CUR_T = 0; out[0].w = rate(['peasant'], 1, 300);
 const lines = L.map((l, i) => `  [${out[i].k}, ${out[i].units.map((u) => `'${u}'`).join(', ')}], // Lv ${l.id} ${l.area}: wins ${Math.round(out[i].w * 100)}% (aim ${Math.round(out[i].want * 100)}%)`);
 fs.writeFileSync(OUT, `// Made by a battle simulator: each level was played against thousands of random 6-unit teams and given\n// a unique enemy team made of units that fit its area: easy near the portal, getting harder along the trail,\n// hardest by the castle.\n// [stat scale, ...enemy units] by level number (1-${L.length}).\nexport const LEVEL_TEAMS: [number, ...string[]][] = [\n${lines.join('\n')}\n];\n/** How often a random 6-unit team beat each level in the simulator (0-100), by level number. */\nexport const LEVEL_WIN: number[] = [${out.map((o) => Math.round(o.w * 100)).join(', ')}];\n`);
 const byT = order.map((i) => [L[i].id, L[i].area, Math.round(out[i].w * 100), Math.round(out[i].want * 100), out[i].units.join(' ')]);
