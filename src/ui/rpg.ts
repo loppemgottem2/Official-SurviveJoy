@@ -170,7 +170,7 @@ export function openRpg(ctx: RpgCtx) {
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
     sheet.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`).join('')}</div>
-      <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 4) : l.reward}</p>`;
+      <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 4) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
     const team = myTeam();
     const go = el('button', 'hb pill-btn', 'Fight!');
     const cancel = el('button', 'hb rpg-ghost', 'Back');
@@ -440,7 +440,8 @@ export function openRpg(ctx: RpgCtx) {
       turn = 'over'; paint();
       const won = loadWon(); const first = win && !won.includes(l.id);
       const coins = win ? (first ? l.reward : Math.ceil(l.reward / 4)) : 0;
-      if (win) { ctx.inv.earn(coins); if (first) saveWon([...won, l.id]); }
+      const gems = win && first ? l.gems : 0;
+      if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first) saveWon([...won, l.id]); }
       // player XP: more for harder levels, less for replays, a little even for losing
       const xp = win ? (first ? 40 + 10 * l.id : 10 + 2 * l.id) : 5;
       const ups = ctx.inv.addXp(xp);
@@ -449,7 +450,7 @@ export function openRpg(ctx: RpgCtx) {
         const back = el('div', 'rpg-sheet-back');
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
         sheet.innerHTML = win
-          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins · +${xp} XP</p>${first ? '<p>New levels revealed on the map!</p>' : ''}`
+          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? '<p>New levels revealed on the map!</p>' : ''}`
           : `<h2>Defeated</h2><p>Your team was knocked out. Try again! (+${xp} XP)</p>`;
         if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${5 * ups} gems</p>`);
         const row = el('div', 'rpg-row');

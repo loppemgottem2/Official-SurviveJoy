@@ -20,7 +20,7 @@ const AREAS: Record<AreaId, Area> = {
 
 export interface MapNode { id: number; x: number; y: number; }
 export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
-export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number][]; reward: number; difficulty: Difficulty; }
+export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number][]; reward: number; gems: number; difficulty: Difficulty; }
 export const HOME: MapNode = { id: 0, x: 20, y: 202 }; // the glowing portal where the trail starts
 const OLD_HOME = { x: 24, y: 204 }; // where the dots were spaced around (keeps every level on its spot)
 
@@ -177,6 +177,12 @@ function makeSpots() {
 /** How often random 6-unit teams won it in the simulator decides the label. */
 const difficultyOf = (win: number): Difficulty => (win >= 80 ? 'Easy' : win >= 45 ? 'Medium' : win >= 12 ? 'Hard' : 'Extreme');
 
+/** Coins for beating a level the first time: grows about 3.2% a level (~33 at Level 10, ~1,000 past Level 120). */
+const coinsFor = (id: number) => { const c = 25 * Math.pow(1.032, id - 1); return c < 100 ? Math.round(c) : Math.round(c / 5) * 5; };
+/** Gems for beating a level the first time: Extreme levels 5; the toughest 30-60 (more the closer to the end); the Castle Door 60. */
+const gemsFor = (id: number, n: number, win: number) =>
+  id === n ? 60 : win <= 3 || id > n - 6 ? Math.min(60, Math.max(30, 30 + 5 * (id - (n - 7)))) : win < 12 ? 5 : 0;
+
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
 function build() {
   const { all: spots, first } = makeSpots();
@@ -307,13 +313,10 @@ function build() {
   // Each level's team comes from LEVEL_TEAMS (made by tools/level-sim.cjs, which plays every level against
   // thousands of random 6-unit teams): easy near Home, about even mid-map, hardest by the castle.
   // Rewards follow the same order: the closer to the castle, the more coins.
-  const prog = order.map((p) => { const dh = Math.hypot(p.x - HOME.x, p.y - HOME.y), dc = Math.hypot(p.x - CASTLE.x, p.y - CASTLE.y); return dh / (dh + dc); });
-  const tOf = new Array<number>(n);
-  Array.from({ length: n }, (_, i) => i).sort((a, b) => prog[a] - prog[b]).forEach((i, r) => { tOf[i] = r / (n - 1); });
   const levels: Level[] = order.map((p, i) => {
     const a = AREAS[p.area], [k, ...units] = team2[i];
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
-      enemies: units.map((u) => [u, k] as [string, number]), reward: 20 + Math.round(tOf[i] * 230), difficulty: difficultyOf(win2[i]) };
+      enemies: units.map((u) => [u, k] as [string, number]), reward: coinsFor(i + 1), gems: gemsFor(i + 1, n, win2[i]), difficulty: difficultyOf(win2[i]) };
   });
   return { levels, roads, handId, newOf };
 }
