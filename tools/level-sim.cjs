@@ -75,7 +75,7 @@ const FINAL = ['knight', 'knight', 'knight', 'knight', 'king', 'angel']; // at t
 const last = L.findIndex((l) => l.name === 'Castle Door'); // the final level sits at the castle door
 if (last < 0) throw new Error('no Castle Door level');
 const kOf = (t) => +(1 + 0.25 * t).toFixed(3);
-const kFinal = 1.05; // health boost is at most +5%
+const kFinal = 1; // no boost: enemies have the same stats as your units
 const finalW = rate(FINAL, kFinal, 1000);
 out[last] = { units: FINAL, k: kFinal }; seen.add(key(FINAL));
 const first0 = 0; out[first0] = { units: ['peasant'], k: 1, w: 1, want: 1 }; seen.add(key(['peasant'])); // Level 1: one Peasant
@@ -86,7 +86,7 @@ for (const [at, sq] of SPECIAL) {
   for (let i = 0; i < L.length; i++) { if (out[i]) continue; const d = Math.abs(tOf[i] - at); if (d < bd) { bd = d; bi = i; } }
   const want = target(tOf[bi]); let k = 1, w = rate(sq, k, 400);
   if (want > 0.9) { k = 1; w = rate(sq, k, 400); } // early on: normal stats
-  else while (w > want && k < 1.05) { k = +(k + 0.01).toFixed(2); w = rate(sq, k, 400); } // stronger stats until it fits its spot
+  else while (w > want && k < 1) { k = +(k + 0.01).toFixed(2); w = rate(sq, k, 400); } // stronger stats until it fits its spot
   out[bi] = { units: sq, k, w, want }; seen.add(key(sq));
 }
 // a little randomness: about a third of levels are a bit easier or harder than where they sit
@@ -108,7 +108,7 @@ for (let r = 0; r < order.length; r++) {
     const team = [];
     if (R() < 0.22) { const u = pick(); for (let j = 0; j < size; j++) team.push(u); } else for (let j = 0; j < size; j++) team.push(pick());
     const kk = key(team); if (seen.has(kk) || cands.some((x) => x.kk === kk)) continue;
-    const kc = +(1 + R() * 0.05 * Math.min(1, t * 1.6)).toFixed(2); // at most +5% health: the team itself makes it hard
+    const kc = 1; // no boost: the team itself makes it hard
     cands.push({ team, kk, k: kc, w: rate(team, kc, 50) });
   }
   cands.sort((a, b) => Math.abs(a.w - want) - Math.abs(b.w - want));
