@@ -81,7 +81,7 @@ function fight(myNames, foe, k) {
 const TIERS = [['peasant', 'farmer', 'goblin', 'skeleton'], ['guard', 'archer', 'zombie', 'apprentice'], ['crossbowman', 'knight', 'werewolf', 'wizard'], ['king', 'angel']];
 const SEEDS = Array.from({ length: 4000 }, () => Array.from({ length: 6 }, () => [R(), R()]));
 let CUR_T = 0; // where on the trail the level being tested sits (0 = portal, 1 = Castle Door)
-const playerSize = (t) => 1 + t * 12; // how many units a player likely has by then
+const playerSize = (t) => 1 + t * 15; // how many units a player likely has by then
 function teamAt(i, t) {
   // a real player starts with one Peasant and buys more from crates: ~2 units by Level 10, 3-4 by Level 30, 6 by mid-trail
   const size = Math.max(1, Math.min(6, Math.round(playerSize(t) + (SEEDS[i][0][0] - 0.5) * 1.6)));
@@ -139,8 +139,13 @@ for (const i of order) {
   cands.sort((a, b) => Math.abs(a.w - want) - Math.abs(b.w - want));
   const top = cands.slice(0, 6).map((c) => ({ ...c, w: rate(c.team, c.k, 500) })).sort((a, b) => Math.abs(a.w - want) - Math.abs(b.w - want));
   let best = top[0];
-  if (!best) { // every small team here is used: grow one
-    const team = Array.from({ length: 6 }, () => pool[Math.floor(R() * pool.length)]); best = { team, kk: key(team), k: 1, w: rate(team, 1, 400) };
+  if (!best) { // every small team that fits here is used already: early on, a level may repeat one (better than an unbeatable stack)
+    for (let c = 0; c < 200; c++) {
+      const size = 1 + Math.floor(R() * maxSize), team = Array.from({ length: size }, pick);
+      if (!fits(team) || cands.some((x) => x.kk === key(team))) continue;
+      cands.push({ team, kk: key(team), k: 1, w: rate(team, 1, 300) });
+    }
+    cands.sort((a, b) => Math.abs(a.w - want) - Math.abs(b.w - want)); best = cands[0];
   }
   // then keep swapping or adding units (from this area only) until the team fits its spot
   const err = (w) => Math.abs(w - want);
