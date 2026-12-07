@@ -81,9 +81,10 @@ function fight(myNames, foe, k) {
 const TIERS = [['peasant', 'farmer', 'goblin', 'skeleton'], ['guard', 'archer', 'zombie', 'apprentice'], ['crossbowman', 'knight', 'werewolf', 'wizard'], ['king', 'angel']];
 const SEEDS = Array.from({ length: 4000 }, () => Array.from({ length: 6 }, () => [R(), R()]));
 let CUR_T = 0; // where on the trail the level being tested sits (0 = portal, 1 = Castle Door)
+const playerSize = (t) => 1 + t * 12; // how many units a player likely has by then
 function teamAt(i, t) {
   // a real player starts with one Peasant and buys more from crates: ~2 units by Level 10, 3-4 by Level 30, 6 by mid-trail
-  const size = Math.max(1, Math.min(6, Math.round(1 + t * 11 + (SEEDS[i][0][0] - 0.5) * 1.6)));
+  const size = Math.max(1, Math.min(6, Math.round(playerSize(t) + (SEEDS[i][0][0] - 0.5) * 1.6)));
   const w = [1, Math.min(1, 0.3 + t * 1.6), Math.min(0.7, Math.max(0, (t - 0.3) * 1.4)), Math.min(0.3, Math.max(0, (t - 0.65) * 0.9))]; // rares and legendaries come slowly (crates)
   const tot = w.reduce((a, b) => a + b, 0);
   return SEEDS[i].slice(0, size).map(([a, b], j) => { if (j === 0 && t < 0.2) return 'peasant'; let x = a * tot, k = 0; while (x >= w[k]) { x -= w[k]; k++; } return TIERS[k][Math.floor(b * TIERS[k].length)]; });
@@ -120,6 +121,7 @@ const aim = (i) => 1 / (1 + Math.exp(7 * (tOf[i] - 0.66) + jit[i]));
 for (const i of order) {
   if (out[i]) continue; // fixed levels
   const t = tOf[i], lv = L[i], want = aim(i); CUR_T = t;
+  const maxSize = Math.max(1, Math.min(6, Math.floor(playerSize(t)))); // never more enemies than you'd likely have
   const pool0 = lv.theme === 'bridge' ? ['goblin', ...POOL[lv.area]] : POOL[lv.area];
   let pool = pool0.filter((u) => t >= (GATE[u] ?? 0));
   if (!pool.length) pool = ['peasant'];
@@ -128,7 +130,7 @@ for (const i of order) {
   const fits = (team) => team.filter((u) => extra.includes(u) && !pool.includes(u)).length <= cap;
   const cands = [];
   for (let c = 0; c < 700; c++) {
-    const size = Math.max(1, Math.min(6, Math.round(1 + 6.5 * Math.pow(t, 0.7) + (R() - 0.5) * 2.4))); // full teams of 6 from about mid-trail
+    const size = Math.max(1, Math.min(maxSize, Math.round(1 + 6.5 * Math.pow(t, 0.7) + (R() - 0.5) * 2.4))); // full teams of 6 from about mid-trail
     const team = [];
     if (R() < 0.22) { const u = pick(); for (let j = 0; j < size; j++) team.push(u); } else for (let j = 0; j < size; j++) team.push(pick());
     const kk = key(team); if (!fits(team) || seen.has(kk) || cands.some((x) => x.kk === kk)) continue;
@@ -144,7 +146,7 @@ for (const i of order) {
   const err = (w) => Math.abs(w - want);
   for (let step = 0; step < 160 && err(best.w) > 0.04; step++) {
     const team = [...best.team], r0 = R();
-    if (best.w > want && team.length < 6 && r0 < 0.6) team.push(pick()); // too easy: more units first
+    if (best.w > want && team.length < maxSize && r0 < 0.6) team.push(pick()); // too easy: more units first
     else if (best.w < want && team.length > 1 && r0 < 0.35) team.splice(Math.floor(R() * team.length), 1);
     else team[Math.floor(R() * team.length)] = pick();
     const kk = key(team); if (!fits(team) || seen.has(kk)) continue;
