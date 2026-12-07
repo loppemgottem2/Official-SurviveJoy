@@ -12,17 +12,21 @@ const U = { // hp, atk, miss, crit, leth, armor, block, abilities
   wizard: [75, 18, 6, 15, 80, 5, 10, ['weaken', 'splash']], king: [115, 22, 3, 15, 86, 17, 20, ['rally', 'weaken', 'piercing']], angel: [115, 20, 3, 18, 75, 5, 25, ['blessed']],
 };
 const NAMES = Object.keys(U);
-// Units that fit each area of the map (repeats = more likely). Only these show up there.
+// Units that fit each area of the map (repeats = more likely). The core units make up most of a team;
+// the extras are the odd surprise (at most CAP of them in one team), so every team still fits its area.
 const POOL = {
   meadow: ['peasant', 'peasant', 'farmer', 'farmer', 'goblin'],
-  farm: ['farmer', 'farmer', 'farmer', 'peasant', 'peasant', 'archer', 'werewolf'], // barns and fields: farm folk (and the odd wolf raiding them)
+  farm: ['farmer', 'farmer', 'farmer', 'peasant', 'peasant', 'archer'], // barns and fields: farm folk
   forest: ['werewolf', 'werewolf', 'archer', 'archer', 'peasant', 'goblin'],
-  hills: ['goblin', 'goblin', 'goblin', 'archer', 'archer', 'skeleton', 'werewolf'],
+  hills: ['goblin', 'goblin', 'goblin', 'archer', 'archer', 'skeleton'],
   church: ['apprentice', 'apprentice', 'wizard', 'wizard', 'angel', 'peasant'],
-  beach: ['zombie', 'zombie', 'skeleton', 'skeleton', 'peasant', 'peasant', 'crossbowman'], // (and the odd pirate with a crossbow)
-  cemetery: ['skeleton', 'skeleton', 'skeleton', 'zombie', 'zombie', 'zombie', 'werewolf', 'werewolf', 'wizard', 'apprentice', 'knight'], // only sometimes magic (or a cursed knight)
+  beach: ['zombie', 'zombie', 'skeleton', 'skeleton', 'peasant'],
+  cemetery: ['skeleton', 'skeleton', 'zombie', 'zombie', 'werewolf'],
   castle: ['guard', 'guard', 'knight', 'knight', 'crossbowman', 'crossbowman', 'archer', 'king', 'angel'],
 };
+const EXTRA = { meadow: ['archer'], farm: ['werewolf'], forest: ['crossbowman'], hills: ['werewolf'], church: ['king'],
+  beach: ['crossbowman', 'goblin'], cemetery: ['wizard', 'apprentice', 'knight'], castle: [] }; // wolves raid the farm, a pirate on the beach, magic or a cursed knight in the graves
+const CAP = { meadow: 1, farm: 2, forest: 1, hills: 2, church: 1, beach: 1, cemetery: 1, castle: 0 };
 // strong units only show up once you're far enough along the trail (0 = portal, 1 = Castle Door)
 const GATE = { goblin: 0.04, skeleton: 0.06, archer: 0.1, apprentice: 0.14, zombie: 0.18, werewolf: 0.26, guard: 0.3, wizard: 0.38,
   crossbowman: 0.45, knight: 0.55, angel: 0.7, king: 0.75 };
@@ -117,20 +121,22 @@ for (const i of order) {
   const pool0 = lv.theme === 'bridge' ? ['goblin', ...POOL[lv.area]] : POOL[lv.area];
   let pool = pool0.filter((u) => t >= (GATE[u] ?? 0));
   if (!pool.length) pool = ['peasant'];
-  const pick = () => pool[Math.floor(R() * pool.length)];
+  const extra = EXTRA[lv.area].filter((u) => t >= (GATE[u] ?? 0)), cap = CAP[lv.area];
+  const pick = () => (extra.length && R() < 0.18 ? extra[Math.floor(R() * extra.length)] : pool[Math.floor(R() * pool.length)]);
+  const fits = (team) => team.filter((u) => extra.includes(u) && !pool.includes(u)).length <= cap;
   const cands = [];
   for (let c = 0; c < 700; c++) {
     const size = Math.max(1, Math.min(6, Math.round(1 + 5.2 * Math.pow(t, 0.8) + (R() - 0.5) * 2.4)));
     const team = [];
     if (R() < 0.22) { const u = pick(); for (let j = 0; j < size; j++) team.push(u); } else for (let j = 0; j < size; j++) team.push(pick());
-    const kk = key(team); if (seen.has(kk) || cands.some((x) => x.kk === kk)) continue;
+    const kk = key(team); if (!fits(team) || seen.has(kk) || cands.some((x) => x.kk === kk)) continue;
     cands.push({ team, kk, k: 1, w: rate(team, 1, 50) });
   }
   cands.sort((a, b) => Math.abs(a.w - want) - Math.abs(b.w - want));
   const top = cands.slice(0, 6).map((c) => ({ ...c, w: rate(c.team, c.k, 500) })).sort((a, b) => Math.abs(a.w - want) - Math.abs(b.w - want));
   let best = top[0];
   if (!best) { // every small team here is used: grow one
-    const team = Array.from({ length: 6 }, pick); best = { team, kk: key(team), k: 1, w: rate(team, 1, 400) };
+    const team = Array.from({ length: 6 }, () => pool[Math.floor(R() * pool.length)]); best = { team, kk: key(team), k: 1, w: rate(team, 1, 400) };
   }
   // then keep swapping or adding units (from this area only) until the team fits its spot
   const err = (w) => Math.abs(w - want);
@@ -139,7 +145,7 @@ for (const i of order) {
     if (best.w > want && team.length < 6 && r0 < 0.35) team.push(pick());
     else if (best.w < want && team.length > 1 && r0 < 0.35) team.splice(Math.floor(R() * team.length), 1);
     else team[Math.floor(R() * team.length)] = pick();
-    const kk = key(team); if (seen.has(kk)) continue;
+    const kk = key(team); if (!fits(team) || seen.has(kk)) continue;
     const w = rate(team, 1, 120);
     if (err(w) < err(best.w)) { const w2 = rate(team, 1, 400); if (err(w2) < err(best.w)) best = { team, kk, k: 1, w: w2 }; }
   }
