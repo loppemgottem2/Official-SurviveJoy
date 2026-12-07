@@ -52,9 +52,10 @@ export class PlayerBody {
       this.stuck = moved < 0.6 ? this.stuck + dt : 0;
       if (this.stuck > 0.6) { this.target = null; this.stuck = 0; }
     }
-    // world bounds
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -60, 60);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -60, 60);
+    // invisible box around the lobby: you stay on the tiled plaza (it's 52 wide, so ±26) and never reach the grass
+    const B = 26 - RADIUS;
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -B, B);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -B, B);
   }
 
   private overlaps(b: AABB, p: THREE.Vector3) {

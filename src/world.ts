@@ -28,16 +28,28 @@ function grassTexture() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+/** The lobby portal: its glowing pink-to-purple swirl with four white arms, drawn as chunky pixel art
+ *  with banded (muddy) shading like the little portal on the map. Redrawn in steps so it spins in pixels. */
+const PORTAL_PX = 48;
+const PORTAL_RAMP = ['#2b0d6b', '#3e1488', '#5a20b4', '#7a34d8', '#a24cff', '#c870f8', '#ffb3f0', '#ffd8f6', '#ffffff'];
+function drawLobbyPortal(g: CanvasRenderingContext2D, spin: number, frame: number) {
+  const N = PORTAL_PX, c = (N - 1) / 2;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = (x - c) / c, dy = (y - c) / c, r = Math.hypot(dx, dy);
+    let v = (1 - Math.min(1, r)) * 6.2; // white in the middle, pink, purple, deep purple at the edge
+    const ph = (((Math.atan2(dy, dx) - spin - r * 64 * 0.09) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2); // four swirl arms
+    const arc = Math.min(ph, Math.PI / 2 - ph) * r * c; // distance to the nearest arm, in pixels
+    if (r > 0.04 && r < 1) v += arc < 0.9 ? 2.2 : arc < 1.8 ? 1 : 0;
+    v += (((x * 7 + y * 13 + frame) % 5) === 0 ? 0.6 : 0) * (r < 1 ? 1 : 0); // a little pixel grit, like the map's
+    g.fillStyle = PORTAL_RAMP[Math.max(0, Math.min(PORTAL_RAMP.length - 1, Math.floor(v)))];
+    g.fillRect(x, y, 1, 1);
+  }
+}
 function portalTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const grd = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-  grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.25, '#ffb3f0'); grd.addColorStop(0.6, '#a24cff'); grd.addColorStop(1, '#2b0d6b');
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 5;
-  for (let a = 0; a < 4; a++) { g.beginPath(); for (let r = 2; r < 64; r += 2) { const th = a * Math.PI / 2 + r * 0.09; g.lineTo(64 + Math.cos(th) * r, 64 + Math.sin(th) * r); } g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  const cv = document.createElement('canvas'); cv.width = cv.height = PORTAL_PX;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; // crisp pixels
+  return { t, g: cv.getContext('2d')! };
 }
 
 export class World {
@@ -165,11 +177,12 @@ export class World {
     this.box(x, 6.4, z, 7.4, 1, 1.6, stone, true);
     this.box(x, 7.1, z, 4, 0.5, 1.2, trim);
     this.box(x, 7.7, z, 1, 1, 1, 0xff5fa8);
-    const tex = portalTexture();
+    const { t: tex, g: pg } = portalTexture();
+    let spin = 0, frame = 0, next = 0;
+    drawLobbyPortal(pg, 0, 0);
     const disc = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 5.8), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
     disc.position.set(x, 3, z);
     this.scene.add(disc);
-    tex.center.set(0.5, 0.5);
     const light = new THREE.PointLight('#c77dff', 25, 14, 1.6);
     light.position.set(x, 3, z + 1.5);
     this.scene.add(light);
@@ -178,7 +191,7 @@ export class World {
     this.scene.add(spk);
     const m = new THREE.Matrix4();
     this.updaters.push((t) => {
-      tex.rotation = t * 1.2;
+      if (t >= next) { next = t + 0.1; spin += 0.12; frame++; drawLobbyPortal(pg, spin, frame); tex.needsUpdate = true; } // spins in chunky pixel steps
       light.intensity = 22 + Math.sin(t * 4) * 6;
       for (let i = 0; i < 24; i++) {
         const p = (t * 0.4 + i / 24) % 1;

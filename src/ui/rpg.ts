@@ -9,6 +9,7 @@ import { ICONS } from './icons';
 import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
+import { drawPortalPixels } from '../portalArt';
 import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon } from '../rpgmap';
 import { el, $ } from './hud';
 
@@ -76,36 +77,14 @@ export function openRpg(ctx: RpgCtx) {
     const svg = world.lastElementChild as SVGElement;
     // the portal: a pixel-art purple spiral, redrawn a few times a second so it spins in chunky pixels.
     // A bright core, two swirling arms shaded through a purple ramp, a lit rim and twinkling sparkles.
-    const PW = 19, PH = 23, RAMP = ['#160430', '#3c0c96', '#6a1ef0', '#9c4aff', '#cc7cff', '#f4b8ff', '#ffffff'];
+    const PW = 19, PH = 23;
     const portal = el('canvas', 'rpg-portal') as HTMLCanvasElement; portal.width = PW; portal.height = PH;
     portal.style.left = `${node(0).x}px`; portal.style.top = `${node(0).y}px`; world.append(portal);
     const pg = portal.getContext('2d')!;
     let spin = 0, frame = 0, shown = false;
     const drawPortal = () => {
       if (portal.isConnected) shown = true; else if (shown) return; // stop once the map is closed
-      pg.clearRect(0, 0, PW, PH);
-      for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
-        const dx = (x - 9) / 6.4, dy = (y - 11) / 8.4, r = Math.hypot(dx, dy);
-        if (r > 1.2) continue;
-        if (r > 1) { pg.fillStyle = r < 1.1 ? 'rgba(200,110,255,.55)' : 'rgba(200,110,255,.25)'; pg.fillRect(x, y, 1, 1); continue; } // pixel halo
-        let c: string;
-        if (r > 0.9) c = '#3a0a78'; // outline
-        else if (r > 0.76) c = dx + dy < -0.3 ? '#ffd6ff' : dx + dy < 0.4 ? '#e08cff' : '#9a44ff'; // bright rim lit from the top left
-        else {
-          const arm = 0.5 + 0.5 * Math.cos(2 * (Math.atan2(dy, dx) + spin - r * 7)); // two spiral arms
-          const v = arm * (1.1 - r * 0.45) + Math.pow(1 - r, 3) * 1.2; // brighter towards the core
-          c = RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.floor(v * 5.2)))];
-        }
-        pg.fillStyle = c; pg.fillRect(x, y, 1, 1);
-      }
-      // sparkles that twinkle around the edge
-      for (let i = 0; i < 4; i++) {
-        const t = frame * 0.9 + i * 2.7, ph = (frame + i * 3) % 8;
-        if (ph > 3) continue;
-        const ang = t * 0.6 + i * 1.57, sx = Math.round(9 + Math.cos(ang) * 8), sy = Math.round(11 + Math.sin(ang) * 10);
-        pg.fillStyle = ph === 1 ? '#ffffff' : '#e8c8ff'; pg.fillRect(sx, sy, 1, 1);
-        if (ph === 1) { pg.fillStyle = 'rgba(232,200,255,.8)'; pg.fillRect(sx - 1, sy, 1, 1); pg.fillRect(sx + 1, sy, 1, 1); pg.fillRect(sx, sy - 1, 1, 1); pg.fillRect(sx, sy + 1, 1, 1); }
-      }
+      drawPortalPixels(pg, PW, PH, spin, frame);
       spin += 0.45; frame++; setTimeout(drawPortal, 100);
     };
     drawPortal();
