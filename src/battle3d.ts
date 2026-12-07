@@ -36,6 +36,8 @@ function idlePose(kind: Idle, t: number, rR: number, rL: number): Pose {
       p.aRx = -0.25; p.aLx = -0.35; p.headX = -0.04; p.lift = Math.max(0, b) * 0.01; break;
     case 'archer': // bow held low and ready, sways
       p.aLx = -0.45; p.wL = rL + 0.35; p.aRx = -0.15; p.tilt = b2 * 0.05; break;
+    case 'crossbow': // holds the crossbow in front of his chest like a gun, both hands on it, aiming
+      p.aLx = -1.4 + b2 * 0.03; p.aLz = 0.42; p.wL = 0; p.aRx = -1.25 + b2 * 0.03; p.aRz = -0.32; p.headX = 0.05; p.tilt = b2 * 0.02; break;
     case 'knight': // sword up, shield forward, light bounce
       p.aRx = -0.55 + b * 0.04; p.aLx = -0.6; p.wR = rR - 0.15; p.lift = Math.abs(Math.sin(t * 3)) * 0.03; break;
     case 'king': // proud: chest out, sword resting, looks around
@@ -71,6 +73,7 @@ const MOVES: Record<Move, { wind: Partial<Pose>; hit: Partial<Pose> }> = {
   bite:   { wind: { aRx: -1.9, aLx: -1.9, aRz: 0.5, aLz: -0.5, lean: -0.2, headX: -0.35 }, hit: { aRx: -1.4, aLx: -1.4, aRz: -0.25, aLz: 0.25, lean: 0.55, headX: 0.35 } },
   throw:  { wind: { aRx: -2.9, lean: -0.2, aLx: -0.8 }, hit: { aRx: -0.9, lean: 0.3, aLx: -0.2 } },
   bow:    { wind: { aLx: -1.55, wL: 0, aRx: -1.45, aRz: -0.35, lean: 0 }, hit: { aLx: -1.55, wL: 0, aRx: -1.2, aRz: 0.45 } },
+  crossbow: { wind: { aLx: -1.52, aLz: 0.42, wL: 0, aRx: -1.35, aRz: -0.32, headX: 0.1, lean: 0.05 }, hit: { aLx: -1.52, aLz: 0.42, wL: 0, aRx: -1.35, aRz: -0.32, headX: 0.1, lean: 0.05 } }, // aims and fires, no kick
   wand:   { wind: { aRx: -2.5, wR: -0.3, headX: -0.15 }, hit: { aRx: -1.55, wR: 0, lean: 0.12 } },
   staff:  { wind: { aRx: -2.6, wR: -0.4, aLx: -1.2, headX: -0.2 }, hit: { aRx: -1.75, wR: 0.15, aLx: -1.5, lean: 0.15 } },
   pray:   { wind: { aRx: -2.7, aLx: -2.7, aRz: 0.45, aLz: -0.45, headX: -0.3 }, hit: { aRx: -1.6, aLx: -1.6, aRz: -0.1, aLz: 0.1, lean: 0.1 } },

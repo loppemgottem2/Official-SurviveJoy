@@ -34,9 +34,9 @@ const ATTRS: Record<string, UnitAttrs> = {
   angel:      { miss: 3,  crit: 18, leth: 75, armor: 5, block: 25, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
-export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel';
+export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel';
 /** The body motion of its attack. */
-export type Move = 'jab' | 'chop' | 'stab' | 'thrust' | 'claw' | 'bite' | 'throw' | 'bow' | 'wand' | 'staff' | 'pray';
+export type Move = 'jab' | 'chop' | 'stab' | 'thrust' | 'claw' | 'bite' | 'throw' | 'bow' | 'crossbow' | 'wand' | 'staff' | 'pray';
 export interface Rig { weapons: string[]; idle: Idle; move: Move; }
 // Who holds what (zombie, werewolf, skeleton and peasant fight bare-handed).
 const RIGS: Record<string, Rig> = {
@@ -46,7 +46,7 @@ const RIGS: Record<string, Rig> = {
   skeleton:   { weapons: [], idle: 'skeleton', move: 'throw' },
   guard:      { weapons: ['w_spear', 'w_shield_guard'], idle: 'sentry', move: 'thrust' },
   archer:     { weapons: ['w_bow'], idle: 'archer', move: 'bow' },
-  crossbowman: { weapons: ['w_crossbow'], idle: 'archer', move: 'bow' },
+  crossbowman: { weapons: ['w_crossbow'], idle: 'crossbow', move: 'crossbow' },
   zombie:     { weapons: [], idle: 'zombie', move: 'bite' },
   apprentice: { weapons: ['w_wand'], idle: 'apprentice', move: 'wand' },
   knight:     { weapons: ['w_sword', 'w_shield_knight'], idle: 'knight', move: 'chop' },
