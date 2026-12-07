@@ -67,9 +67,10 @@ export function openRpg(ctx: RpgCtx) {
     const vis = visible(won);
     // thin white lines show which levels lead to which (only between dots you can see); they stop at each dot's edge
     const lines = ROADS.filter(([a, b]) => vis.has(a) && vis.has(b)).map(([a, b]) => {
-      const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y), r = (a === 0 ? 7 : 4) / d; // the portal is a bit bigger
-      if (r >= 0.5) return '';
-      return `<line x1="${A.x + (B.x - A.x) * r}" y1="${A.y + (B.y - A.y) * r}" x2="${B.x - (B.x - A.x) * r}" y2="${B.y - (B.y - A.y) * r}"/>`;
+      const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y);
+      const ra = (a === 0 ? 6 : 4) / d, rb = (b === 0 ? 6 : 4) / d; // each end stops at its own dot's edge (the portal is a bit bigger)
+      if (ra + rb >= 1) return '';
+      return `<line x1="${A.x + (B.x - A.x) * ra}" y1="${A.y + (B.y - A.y) * ra}" x2="${B.x - (B.x - A.x) * rb}" y2="${B.y - (B.y - A.y) * rb}"/>`;
     }).join('');
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines}</svg>`);
     const svg = world.lastElementChild as SVGElement;
