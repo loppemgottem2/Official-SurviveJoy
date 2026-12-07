@@ -221,6 +221,14 @@ const WEAPONS: Accessory[] = [
     for (let i = -5; i <= 5; i++) { const k = i / 5; bx(g, 0.07, 0.08, 0.14, 0, 0.2 * k * k, i * 0.12, Math.abs(i) <= 1 ? '#3a2412' : WOOD).rotation.x = -k * 0.55; }
     bx(g, 0.02, 0.02, 1.24, 0, 0.21, 0, '#f2efe6');
     return g; } },
+  { id: 'w_crossbow', name: 'Crossbow', slot: 'handL', price: 0, unitOnly: true, build() {
+    const g = held(-1.4);
+    bx(g, 0.1, 0.12, 0.95, 0, 0.12, 0.05, WOOD); bx(g, 0.12, 0.14, 0.22, 0, 0.12, -0.42, DARKWOOD); // stock and butt
+    for (let i = -4; i <= 4; i++) { const k = i / 4; bx(g, 0.07, 0.07, 0.12, 0, 0.12 + 0.12 * k * k, i * 0.11 + 0.48, STEELD).rotation.x = -k * 0.4; } // steel bow across the front
+    bx(g, 0.02, 0.02, 0.9, 0, 0.26, 0.4, '#f2efe6'); // string
+    bx(g, 0.04, 0.04, 0.5, 0, 0.2, 0.42, '#8a5a2b'); bx(g, 0.07, 0.07, 0.08, 0, 0.2, 0.7, STEEL); // a bolt ready to fire
+    bx(g, 0.05, 0.12, 0.05, 0, -0.01, -0.05, STEELD); // trigger
+    return g; } },
   { id: 'w_shield_guard', name: 'Guard Shield', slot: 'handL', price: 0, unitOnly: true, build() {
     const g = held(0, -0.21, -0.36);
     bx(g, 0.06, 0.66, 0.52, 0, 0, 0, '#2f5fb0'); bx(g, 0.07, 0.7, 0.06, 0, 0, 0.27, '#d9b23a'); bx(g, 0.07, 0.7, 0.06, 0, 0, -0.27, '#d9b23a');

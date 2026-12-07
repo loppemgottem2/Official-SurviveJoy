@@ -75,8 +75,8 @@ const MOVES: Record<Move, { wind: Partial<Pose>; hit: Partial<Pose> }> = {
   staff:  { wind: { aRx: -2.6, wR: -0.4, aLx: -1.2, headX: -0.2 }, hit: { aRx: -1.75, wR: 0.15, aLx: -1.5, lean: 0.15 } },
   pray:   { wind: { aRx: -2.7, aLx: -2.7, aRz: 0.45, aLz: -0.45, headX: -0.3 }, hit: { aRx: -1.6, aLx: -1.6, aRz: -0.1, aLz: 0.1, lean: 0.1 } },
 };
-const RANGED: AttackStyle[] = ['arrow', 'magic', 'holy'];
-const IMPACT_SFX: Record<AttackStyle, SfxName> = { punch: 'punch', slash: 'slash', stab: 'stab', claw: 'claw', bite: 'bite', bone: 'bone', arrow: 'arrow', magic: 'magic', holy: 'holy' };
+const RANGED: AttackStyle[] = ['arrow', 'bolt', 'magic', 'holy'];
+const IMPACT_SFX: Record<AttackStyle, SfxName> = { punch: 'punch', slash: 'slash', stab: 'stab', claw: 'claw', bite: 'bite', bone: 'bone', arrow: 'arrow', bolt: 'bolt', magic: 'magic', holy: 'holy' };
 
 // ---- pixel-art particle textures (white, tinted per use) ----
 type FxTex = 'spike' | 'arc' | 'claw' | 'teeth' | 'star' | 'ring' | 'spark' | 'orb' | 'bone' | 'streak' | 'plus' | 'shield';
@@ -278,9 +278,17 @@ export class BattleStage {
     const to = t.home.clone().setY(t.home.y + 1.35);
     const side = new THREE.Vector3(-dir.z, 0, dir.x);
     if (hit === 'miss') to.addScaledVector(side, 0.9).y += 0.5;
-    const fly = dist / (style === 'arrow' ? 16 : 11);
+    const bolt = style === 'bolt', pointy = style === 'arrow' || bolt; // crossbow bolts fly faster and flatter
+    const fly = dist / (bolt ? 24 : style === 'arrow' ? 16 : 11);
     let shot: THREE.Object3D;
-    if (style === 'arrow') {
+    if (bolt) {
+      shot = new THREE.Group();
+      const shaft = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#5a3a1e' })); shaft.scale.set(0.08, 0.08, 0.55);
+      const tip = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#b9c0cc' })); tip.scale.set(0.15, 0.15, 0.16); tip.position.z = 0.32; tip.rotation.z = Math.PI / 4;
+      const fl = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#c8202e' })); fl.scale.set(0.02, 0.16, 0.14); fl.position.z = -0.22;
+      const fl2 = fl.clone(); fl2.rotation.z = Math.PI / 2;
+      shot.add(shaft, tip, fl, fl2);
+    } else if (style === 'arrow') {
       shot = new THREE.Group();
       const shaft = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#8a5a2b' })); shaft.scale.set(0.06, 0.06, 0.9);
       const tip = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#d9dde3' })); tip.scale.set(0.13, 0.13, 0.16); tip.position.z = 0.5; tip.rotation.z = Math.PI / 4;
@@ -300,13 +308,13 @@ export class BattleStage {
       const W = STRIKE; // wind-up
       if (a.act) a.act.at = time;
       if (time < W) return true;
-      if (!fired) { fired = true; shot.visible = true; this.onSfx?.(style === 'arrow' ? 'shoot' : 'cast'); this.asAttack(() => this.burst(from, style === 'arrow' ? '#ffffff' : style === 'holy' ? '#fff2a8' : '#d9b3ff', 6, 2.5, 0.25)); }
+      if (!fired) { fired = true; shot.visible = true; this.onSfx?.(bolt ? 'crossbow' : style === 'arrow' ? 'shoot' : 'cast'); this.asAttack(() => this.burst(from, pointy ? '#ffffff' : style === 'holy' ? '#fff2a8' : '#d9b3ff', 6, 2.5, 0.25)); }
       const k = (time - W) / fly;
       const kk = landed ? k : Math.min(1, k);
-      pos.lerpVectors(from, to, kk); pos.y += Math.sin(Math.min(1, kk) * Math.PI) * (style === 'arrow' ? dist * 0.06 : 0.25);
+      pos.lerpVectors(from, to, kk); pos.y += Math.sin(Math.min(1, kk) * Math.PI) * (bolt ? dist * 0.015 : style === 'arrow' ? dist * 0.06 : 0.25);
       if (landed) pos.addScaledVector(dir, (k - 1) * 4);
       shot.position.copy(pos);
-      if (style === 'arrow') shot.lookAt(pos.clone().add(pos.clone().sub(prev)));
+      if (pointy) shot.lookAt(pos.clone().add(pos.clone().sub(prev)));
       else { shot.scale.setScalar(0.75 + Math.sin(time * 40) * 0.08); trail -= dt; if (trail <= 0) { trail = 0.02; this.asAttack(() => this.spark(pos, style === 'holy' ? '#fff6c4' : '#e2c6ff', 0.6, 0.35)); } }
       prev.copy(pos);
       if (!landed && k >= 1) {
@@ -366,6 +374,10 @@ export class BattleStage {
         break;
       case 'arrow':
         this.swipe('star', at, 1.0 * s, 0, 0.3, op);
+        break;
+      case 'bolt':
+        this.swipe('star', at, 1.2 * s, 0, 0.3, op);
+        this.ringFx(at, '#ffffff', 0.9 * s, op * 0.7);
         break;
       case 'magic':
         this.ringFx(at, '#c48bff', 1.8 * s, op);

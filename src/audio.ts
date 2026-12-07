@@ -61,7 +61,7 @@ const SONGS: Record<Track, Song> = {
 };
 
 export type SfxName = 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error'
-  | 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'shoot' | 'arrow' | 'cast' | 'magic' | 'holy'
+  | 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'shoot' | 'arrow' | 'crossbow' | 'bolt' | 'cast' | 'magic' | 'holy'
   | 'miss' | 'crit' | 'block' | 'armor' | 'heal' | 'weaken' | 'rally' | 'ko' | 'bless' | 'stab' | 'pierce';
 
 export class Audio {
@@ -255,6 +255,8 @@ export class Audio {
       case 'bone': [0, 0.04, 0.08].forEach((k, i) => this.tone(d, 'square', 900 - i * 150, t + k, 0.05, 0.08)); this.hit(d, t, 0.06, 0.25, 4000); break;
       case 'shoot': this.hit(d, t, 0.18, 0.18, 5000); this.tone(d, 'triangle', 1200, t, 0.15, 0.08, { slideTo: 400 }); break;
       case 'arrow': this.thud(d, t, 0.08, 0.5, 2000); this.tone(d, 'square', 300, t, 0.05, 0.06); break;
+      case 'crossbow': this.hit(d, t, 0.04, 0.35, 3000); this.tone(d, 'square', 220, t, 0.04, 0.1); this.hit(d, t + 0.03, 0.12, 0.22, 5500); this.tone(d, 'triangle', 900, t + 0.03, 0.12, 0.08, { slideTo: 250 }); break; // click of the trigger, then a hard twang
+      case 'bolt': this.thud(d, t, 0.1, 0.65, 1600); this.hit(d, t, 0.05, 0.3, 2800); this.tone(d, 'square', 240, t, 0.06, 0.08, { slideTo: 150 }); break; // heavier thunk than an arrow
       case 'cast': this.tone(d, 'sine', 500, t, 0.25, 0.12, { slideTo: 1500, vib: true }); this.tone(d, 'triangle', 750, t + 0.03, 0.22, 0.06, { slideTo: 2200 }); break;
       case 'magic': [1047, 1319, 1568].forEach((f, i) => this.tone(d, 'triangle', f, t + i * 0.035, 0.18, 0.08)); this.thud(d, t, 0.1, 0.35, 1200); break;
       case 'holy': [784, 988, 1175, 1568].forEach((f, i) => this.tone(d, 'sine', f, t + i * 0.05, 0.35, 0.09)); this.hit(d, t, 0.2, 0.08, 6000); break;

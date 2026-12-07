@@ -188,8 +188,8 @@ function build() {
   // the same unit more than once (6 Peasants, 4 Skeletons...). Teams lean towards the area's own kind of units
   // but anything can show up, so every unit is met somewhere.
   const POWER: Record<string, number> = { // roughly health x attack / 100
-    peasant: 6, farmer: 10, goblin: 10, skeleton: 9, apprentice: 11, archer: 14, wizard: 18,
-    zombie: 20, guard: 22, knight: 27, werewolf: 34, angel: 33, king: 36,
+    peasant: 7, farmer: 10, goblin: 11, skeleton: 10, apprentice: 11, wizard: 14, archer: 14, crossbowman: 16,
+    zombie: 20, guard: 20, knight: 25, werewolf: 26, angel: 23, king: 25,
   };
   const ALL = Object.keys(POWER);
   const FINAL = ['king', 'king', 'angel', 'angel', 'skeleton', 'skeleton'];
