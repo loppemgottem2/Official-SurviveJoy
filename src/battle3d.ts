@@ -58,6 +58,15 @@ function idlePose(kind: Idle, t: number, rR: number, rL: number): Pose {
       p.lean = 0.3 + b * 0.04; p.headX = -0.25; p.aRx = -0.75 + b * 0.08; p.aLx = -0.75 + b * 0.08; p.aRz = 0.28; p.aLz = -0.28; break;
     case 'wizard': // staff planted, free hand hovering
       p.aRx = -0.35; p.aLx = -0.95 + b * 0.1; p.aLz = -0.15; p.lift = b2 * 0.02; break;
+    case 'forager': // stands easy with the basket, glancing down at the apples
+      p.aRx = -0.2 + b * 0.04; p.aLx = -0.05; p.aLz = -0.12; p.tilt = b2 * 0.03; p.headX = 0.12 + b2 * 0.04; break;
+    case 'dance': { // a lively stomping dance: bounces, sways and throws one arm up then the other
+      const k = t * 3.2, up = Math.abs(Math.sin(k)), side = Math.sin(k);
+      p.lift = up * 0.14; p.lean = 0.1 + up * 0.06; p.tilt = side * 0.12; p.headX = -0.08 + up * 0.1;
+      p.aRz = 0.45 + side * 0.3; p.aLz = -0.45 + side * 0.3;
+      p.aRx = -0.5 - Math.max(0, side) * 1.1; p.aLx = -0.5 - Math.max(0, -side) * 1.1; p.wR = rR + side * 0.3;
+      break;
+    }
     case 'angel': // floats, arms open
       p.lift = 0.28 + Math.sin(t * 2) * 0.1; p.aRz = 0.35 + b * 0.06; p.aLz = -0.35 - b * 0.06; p.headX = -0.06; break;
   }

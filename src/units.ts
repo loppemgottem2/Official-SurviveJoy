@@ -25,6 +25,8 @@ const ATTRS: Record<string, UnitAttrs> = {
   crossbowman: { miss: 5, crit: 30, leth: 95, armor: 15, block: 5,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
   zombie:     { miss: 15, crit: 15,  leth: 55, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 25, crit: 5, leth: 40, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
+  forager:    { miss: 12, crit: 4, leth: 45, armor: 0,  block: 3,  abilities: [], style: 'punch' }, // weaker than a Peasant in everything
+  shellwarrior: { miss: 9, crit: 5, leth: 50, armor: 5, block: 5,  abilities: [], style: 'punch' }, // a Peasant with a harder hit and a little armour
   // ---- rare ----
   knight:     { miss: 5,  crit: 20, leth: 87, armor: 40, block: 25, abilities: ['piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 17, leth: 70, armor: 10, block: 5,  abilities: [], style: 'claw' },
@@ -34,7 +36,7 @@ const ATTRS: Record<string, UnitAttrs> = {
   angel:      { miss: 3,  crit: 18, leth: 75, armor: 5, block: 25, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
-export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel';
+export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel' | 'forager' | 'dance';
 /** The body motion of its attack. */
 export type Move = 'jab' | 'chop' | 'stab' | 'thrust' | 'claw' | 'bite' | 'throw' | 'bow' | 'crossbow' | 'wand' | 'staff' | 'pray';
 export interface Rig { weapons: string[]; idle: Idle; move: Move; }
@@ -54,6 +56,8 @@ const RIGS: Record<string, Rig> = {
   wizard:     { weapons: ['w_staff'], idle: 'wizard', move: 'staff' },
   king:       { weapons: ['w_royal'], idle: 'king', move: 'chop' },
   angel:      { weapons: ['w_holy_orb'], idle: 'angel', move: 'pray' },
+  forager:    { weapons: ['w_basket'], idle: 'forager', move: 'jab' },
+  shellwarrior: { weapons: ['w_claw_hammer'], idle: 'dance', move: 'chop' },
 };
 
 const DEFAULT_ATTRS: UnitAttrs = { miss: 10, crit: 5, leth: 25, armor: 0, block: 0, abilities: [], style: 'punch' };
@@ -135,6 +139,22 @@ export const UNITS: UnitDef[] = ([
     px(s, 0, RIGHT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', '....WWWW', '.....WWW', '.....WWW', '......WW']);
     px(s, 1, FRONT, ['wwwwwwww', 'wRRRRRRw', 'wRRyyRRw', 'wRyRRyRw', 'wRRyyRRw', 'yyyyyyyy', 'wRRRRRRw', 'wwwwwwww']);
     for (const p of [2, 3]) { fillPart(s, p, K.R); rows(s, p, SIDES, 5, 5, 'w'); rows(s, p, SIDES, 6, 7, 's'); fillFace(s, p, 3, K.s); }
+    return s; } },
+  { id: 'forager', name: 'Forager', rarity: 'common', crate: 'yellow', hp: 60, atk: 8, acc: [], make() {
+    // a woodsman in a mossy tunic with a strap over his shoulder for the apple basket
+    const s = base({ hair: 6, shirt: 17, pants: 7, shoes: 6, accent: 7 });
+    px(s, 0, FRONT, ['BBBBBBBB', 'BBBBBBBB', 'B......B', '........', '.w....w.', '.k....k.', '........', '...nn...']);
+    px(s, 1, FRONT, ['GGGGGGbb', 'GGGGGbbG', 'GGGGbbGG', 'GGGbbGGG', 'GGbbGGGG', 'bbbbtbbb', 'GGGGGGGG', 'GeGGGeGG']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'G'); rows(s, p, SIDES, 4, 7, 's'); }
+    for (const p of [4, 5]) rows(s, p, SIDES, 5, 7, 'B');
+    return s; } },
+  { id: 'shellwarrior', name: 'Shell Warrior', rarity: 'common', crate: 'blue', hp: 70, atk: 13, acc: ['shell_band'], make() {
+    // lives on the beach: mud-caked skin with white clay marks, a rock-and-mud chest piece and a shell necklace
+    const s = base({ skin: 7, hair: 0, shirt: 6, pants: 6, shoes: 6, eyes: 0, accent: 4 });
+    px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', 'W......W', '.W.BB.W.', '........']);
+    px(s, 1, FRONT, ['WnWtWnWt', '.W.n.W..', 'BBgBBBlB', 'BlgBBgBB', 'BBBBlBBB', 'bbbbbbbb', 'BgBBBBgB', 'b.b.b.b.']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 2, 2, 'W'); rows(s, p, SIDES, 5, 5, 'b'); }
+    for (const p of [4, 5]) { rows(s, p, SIDES, 0, 1, 'b'); rows(s, p, SIDES, 2, 5, 'B'); rows(s, p, SIDES, 3, 3, 'b'); }
     return s; } },
   // ---------- blue crate: mystic creatures ----------
   { id: 'goblin', name: 'Goblin', rarity: 'common', crate: 'blue', hp: 80, atk: 14, acc: ['goblin_ears'], make() {

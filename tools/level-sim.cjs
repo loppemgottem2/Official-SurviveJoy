@@ -9,6 +9,7 @@ const U = { // hp, atk, miss, crit, leth, armor, block, abilities
   skeleton: [85, 12, 15, 8, 69, 25, 0, []], guard: [100, 20, 7, 17, 85, 15, 20, ['piercing']], archer: [80, 18, 12, 18, 50, 0, 0, ['piercing']],
   zombie: [120, 17, 15, 15, 55, 15, 0, ['lifesteal']], apprentice: [75, 15, 25, 5, 40, 0, 5, ['weaken', 'splash']],
   crossbowman: [85, 22, 5, 30, 95, 15, 5, ['piercing']], knight: [100, 25, 5, 20, 87, 40, 25, ['piercing']], werewolf: [130, 20, 6, 17, 70, 10, 5, []],
+  forager: [60, 8, 12, 4, 45, 0, 3, []], shellwarrior: [70, 13, 9, 5, 50, 5, 5, []],
   wizard: [75, 18, 6, 15, 80, 5, 10, ['weaken', 'splash']], king: [115, 22, 3, 15, 86, 17, 20, ['rally', 'weaken', 'piercing']], angel: [115, 20, 3, 18, 75, 5, 25, ['blessed']],
 };
 const NAMES = Object.keys(U);
@@ -16,16 +17,16 @@ const NAMES = Object.keys(U);
 // the extras are the odd surprise (at most CAP of them in one team), so every team still fits its area.
 const POOL = {
   meadow: ['peasant', 'peasant', 'farmer', 'farmer'], // Peasants, then Farmers
-  farm: ['farmer', 'farmer', 'farmer', 'peasant', 'peasant', 'archer'], // barns and fields: farm folk
-  forest: ['werewolf', 'werewolf', 'archer', 'archer', 'peasant', 'goblin'],
+  farm: ['farmer', 'farmer', 'farmer', 'peasant', 'peasant', 'archer', 'forager'], // barns and fields: farm folk and foragers
+  forest: ['werewolf', 'werewolf', 'archer', 'archer', 'peasant', 'goblin', 'forager', 'forager'],
   hills: ['goblin', 'goblin', 'goblin', 'archer', 'archer', 'skeleton'],
   church: ['apprentice', 'apprentice', 'wizard', 'wizard', 'angel', 'peasant'],
-  beach: ['zombie', 'zombie', 'skeleton', 'skeleton', 'peasant'],
+  beach: ['shellwarrior', 'shellwarrior', 'shellwarrior', 'zombie', 'zombie', 'skeleton', 'skeleton', 'peasant'], // Shell Warriors live here
   cemetery: ['skeleton', 'skeleton', 'zombie', 'zombie', 'werewolf'],
   castle: ['guard', 'guard', 'knight', 'knight', 'crossbowman', 'crossbowman', 'archer', 'king', 'angel'],
 };
 const EXTRA = { meadow: ['goblin'], farm: ['werewolf'], forest: ['crossbowman'], hills: ['werewolf'], church: ['king'],
-  beach: ['crossbowman', 'goblin'], cemetery: ['wizard', 'apprentice', 'knight'], castle: [] }; // wolves raid the farm, a pirate on the beach, magic or a cursed knight in the graves
+  beach: ['crossbowman', 'goblin', 'forager'], cemetery: ['wizard', 'apprentice', 'knight'], castle: [] }; // wolves raid the farm, a pirate on the beach, magic or a cursed knight in the graves
 const CAP = { meadow: 1, farm: 2, forest: 1, hills: 2, church: 1, beach: 1, cemetery: 1, castle: 0 };
 // strong units only show up once you're far enough along the trail (0 = portal, 1 = Castle Door)
 const GATE = { farmer: 0.04, goblin: 0.06, archer: 0.1, skeleton: 0.18, apprentice: 0.25, zombie: 0.3, werewolf: 0.32, guard: 0.35, wizard: 0.4,
@@ -78,7 +79,7 @@ function fight(myNames, foe, k) {
 }
 // The test teams are what a player might have at that point on the trail: commons and uncommons near the
 // portal, rares coming in mid-way, legendaries only near the castle. Same random numbers for every test.
-const TIERS = [['peasant', 'farmer', 'goblin', 'skeleton'], ['guard', 'archer', 'zombie', 'apprentice'], ['crossbowman', 'knight', 'werewolf', 'wizard'], ['king', 'angel']];
+const TIERS = [['peasant', 'farmer', 'goblin', 'skeleton', 'forager', 'shellwarrior'], ['guard', 'archer', 'zombie', 'apprentice'], ['crossbowman', 'knight', 'werewolf', 'wizard'], ['king', 'angel']];
 const SEEDS = Array.from({ length: 4000 }, () => Array.from({ length: 6 }, () => [R(), R()]));
 let CUR_T = 0; // where on the trail the level being tested sits (0 = portal, 1 = Castle Door)
 const playerSize = (t) => 1 + t * 22; // how many units a player likely has by then

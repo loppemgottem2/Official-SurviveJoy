@@ -120,6 +120,13 @@ export const ACCESSORIES: Accessory[] = [
   // gear worn only by team units
   { id: 'straw_hat', name: 'Straw Hat', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 1.3, 0.06, 1.3, 0, 0.88, 0, '#e8c35a'); bx(g, 0.8, 0.3, 0.8, 0, 1.05, 0, '#e8c35a'); bx(g, 0.82, 0.08, 0.82, 0, 0.94, 0, '#c47a4a'); return g; } },
+  { id: 'shell_band', name: 'Shell Headband', slot: 'head', price: 0, unitOnly: true, build() {
+    // a mud-and-stick headband with sea shells, sticks poking up
+    const g = new THREE.Group(); bx(g, 1.0, 0.14, 1.0, 0, 0.66, 0, '#6a4a2a');
+    for (const [x, c] of [[-0.3, '#ffe0d0'], [0, '#ffb8c8'], [0.3, '#fff1dc']] as [number, string][]) { bx(g, 0.2, 0.18, 0.06, x, 0.68, 0.5, c); bx(g, 0.12, 0.06, 0.07, x, 0.62, 0.5, '#e09a8a'); }
+    for (const [x, z, r] of [[-0.35, -0.2, 0.25], [0.05, -0.4, -0.1], [0.38, -0.1, -0.3], [-0.1, 0.2, 0.15]]) { const st = bx(g, 0.06, 0.45, 0.06, x, 0.92, z, '#8a6238'); st.rotation.z = r; }
+    bx(g, 0.18, 0.12, 0.12, 0.42, 0.7, -0.3, '#8a8a96'); // a little rock
+    return g; } },
   { id: 'guard_helm', name: 'Guard Helmet', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 0.96, 0.36, 0.96, 0, 0.74, 0, '#a8a8b4'); bx(g, 1.1, 0.06, 1.1, 0, 0.6, 0, '#6e6e7a'); bx(g, 0.1, 0.22, 0.1, 0, 1.0, 0, '#d9304a'); return g; } },
   { id: 'hood', name: 'Ranger Hood', slot: 'head', price: 0, unitOnly: true, build() {
@@ -231,6 +238,22 @@ const WEAPONS: Accessory[] = [
     bx(g, 0.05, 0.6, 0.05, 0, -0.42, 0.11, '#5a3a1e'); bx(g, 0.08, 0.09, 0.08, 0, -0.76, 0.11, STEEL); bx(g, 0.12, 0.07, 0.02, 0, -0.16, 0.11, '#c8202e'); // loaded bolt
     bx(g, 0.05, 0.07, 0.16, 0, 0.1, -0.13, STEELD); // trigger
     bx(g, 0.18, 0.05, 0.05, 0.12, 0.16, 0.08, STEELD); bx(g, 0.08, 0.08, 0.08, 0.23, 0.16, 0.08, STEEL); // bolt-action lever with a knob
+    return g; } },
+  { id: 'w_basket', name: 'Apple Basket', slot: 'handL', price: 0, unitOnly: true, build() {
+    // a wicker basket hanging from the hand by its handle, full of red apples
+    const g = held(0, 0, -0.66);
+    bx(g, 0.05, 0.3, 0.05, 0, 0.0, -0.2, '#a8743a'); bx(g, 0.05, 0.3, 0.05, 0, 0.0, 0.2, '#a8743a'); bx(g, 0.05, 0.05, 0.45, 0, 0.14, 0, '#a8743a'); // handle
+    bx(g, 0.44, 0.3, 0.52, 0, -0.3, 0, '#b8823e'); bx(g, 0.46, 0.06, 0.54, 0, -0.17, 0, '#8a5a26'); bx(g, 0.46, 0.05, 0.54, 0, -0.33, 0, '#8a5a26'); // wicker
+    for (const [x, z] of [[-0.1, -0.12], [0.1, 0.02], [-0.08, 0.15], [0.09, -0.16], [0, 0]]) { bx(g, 0.15, 0.15, 0.15, x, -0.1, z, '#d9302e'); bx(g, 0.03, 0.06, 0.03, x, 0.0, z, '#4a2c16'); }
+    bx(g, 0.06, 0.03, 0.08, 0.04, 0.0, 0.05, '#58c23c');
+    return g; } },
+  { id: 'w_claw_hammer', name: 'Crab Claw Hammer', slot: 'handR', price: 0, unitOnly: true, build() {
+    // a driftwood stick lashed to a big crab claw
+    const g = held(-0.9);
+    bx(g, 0.08, 0.08, 1.0, 0, 0, 0.3, '#9a7a52'); bx(g, 0.1, 0.1, 0.08, 0, 0, 0.62, '#5a3418'); bx(g, 0.1, 0.1, 0.08, 0, 0, 0.72, '#5a3418');
+    bx(g, 0.34, 0.22, 0.3, 0, 0, 0.9, '#e0542e'); bx(g, 0.3, 0.18, 0.1, 0, 0.02, 1.07, '#f07a4a'); // claw
+    bx(g, 0.08, 0.1, 0.3, 0.1, 0.04, 1.2, '#e0542e'); bx(g, 0.07, 0.08, 0.22, -0.1, 0.04, 1.16, '#c8402a'); // pincers
+    bx(g, 0.06, 0.06, 0.06, 0.1, 0.04, 1.36, '#fff1dc'); bx(g, 0.05, 0.05, 0.05, -0.1, 0.04, 1.28, '#fff1dc');
     return g; } },
   { id: 'w_shield_guard', name: 'Guard Shield', slot: 'handL', price: 0, unitOnly: true, build() {
     const g = held(0, -0.21, -0.36);
