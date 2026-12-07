@@ -37,8 +37,8 @@ function drawLobbyPortal(g: CanvasRenderingContext2D, spin: number, frame: numbe
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const dx = (x - c) / c, dy = (y - c) / c, r = Math.hypot(dx, dy);
     let v = Math.pow(1 - Math.min(1, r), 0.65) * 6.4; // a big bright swirl: white middle, pink, purple, deep purple at the edge
-    const ph = (((Math.atan2(dy, dx) - spin - r * 4.2) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2); // four swirl arms
-    const arc = Math.min(ph, Math.PI / 2 - ph) * r * c; // distance to the nearest arm, in pixels
+    const ph = (((Math.atan2(dy, dx) - spin - r * 7.5) % Math.PI) + Math.PI) % Math.PI; // two long curving galaxy arms
+    const arc = Math.min(ph, Math.PI - ph) * r * c; // distance to the nearest arm, in pixels
     const thin = Math.min(1, r / 0.35); // arms get thinner towards the middle so they swirl into a point instead of a block
     if (r < 1) v += arc < 1.3 * thin ? 2 : arc < 2.6 * thin ? 1 : 0;
     if (r < 1) v += 0.7 * Math.sin(r * 16 + time * 4); // soft rings that flow in towards the middle
