@@ -270,7 +270,36 @@ function build() {
   const ids = Array.from({ length: n }, (_, i) => i + 1).sort((a, b) => (order[a - 1].fixed ? 1 : 0) - (order[b - 1].fixed ? 1 : 0) || hops[a] - hops[b] || progOf(order[a - 1]) - progOf(order[b - 1]));
   const newOf = new Array<number>(n + 1); newOf[0] = 0; ids.forEach((old, r) => { newOf[old] = r + 1; });
   order = ids.map((old) => order[old - 1]);
-  const team2 = ids.map((old) => team[old - 1]), win2 = ids.map((old) => win[old - 1]);
+  // Hand the enemy teams out along the trail: easiest next to the portal, hardest by the castle
+  // (fewer random 6-unit teams beat it = harder; ties go by raw strength, so Level 1 can be won with one Peasant).
+  // Each level takes, from the few next-easiest teams left, the one that best fits its area.
+  // The Castle Door keeps its own team; the lone Skeleton lives mid-trail in the cemetery.
+  const POW: Record<string, number> = { peasant: 700, farmer: 1050, goblin: 1300, skeleton: 1350, apprentice: 1200, archer: 1450, zombie: 2400,
+    guard: 2800, crossbowman: 2300, wizard: 1750, werewolf: 2600, knight: 4500, king: 4000, angel: 3500 };
+  const POOL: Record<AreaId, string[]> = { meadow: ['peasant', 'farmer'], farm: ['farmer', 'peasant', 'guard'], forest: ['werewolf', 'archer', 'peasant'],
+    hills: ['goblin', 'archer'], church: ['apprentice', 'wizard', 'angel'], beach: ['skeleton', 'goblin', 'zombie'],
+    cemetery: ['zombie', 'skeleton', 'werewolf', 'wizard'], castle: ['guard', 'knight', 'crossbowman', 'archer', 'king'] };
+  const power = (t: [number, ...string[]]) => (t.slice(1) as string[]).reduce((a: number, u) => a + (POW[u] ?? 1500), 0);
+  const door = ids.findIndex((old) => order[old - 1].fixed); // Castle Door, last
+  const pool = order.map((_, i) => i).filter((i) => i !== ids[door] - 1)
+    .sort((a, b) => win[b] - win[a] || power(team[a]) - power(team[b]));
+  const pick: number[] = new Array(n);
+  pick[door] = ids[door] - 1;
+  for (let i = 0; i < n; i++) {
+    if (i === door) continue;
+    const want = POOL[order[i].area], win5 = pool.slice(0, i === 0 ? 1 : 5);
+    const fit = (k: number) => team[k].slice(1).filter((u) => want.includes(u as string)).length / (team[k].length - 1);
+    let best = win5[0];
+    for (const k of win5) if (fit(k) > fit(best) + 0.34) best = k; // only trade a little difficulty for a good fit
+    pick[i] = best; pool.splice(pool.indexOf(best), 1);
+  }
+  const lone = pick.findIndex((k) => team[k].length === 2 && team[k][1] === 'skeleton');
+  const graves = order.map((p, i) => i).filter((i) => order[i].area === 'cemetery');
+  if (lone >= 0 && graves.length) {
+    const mid = graves.reduce((a, b) => (Math.abs(b - n / 2) < Math.abs(a - n / 2) ? b : a));
+    [pick[lone], pick[mid]] = [pick[mid], pick[lone]];
+  }
+  const team2 = pick.map((k) => team[k]), win2 = pick.map((k) => win[k]);
   for (const r of roads) { r[0] = newOf[r[0]]; r[1] = newOf[r[1]]; }
   for (const [k, v] of handId) handId.set(k, newOf[v]);
 
