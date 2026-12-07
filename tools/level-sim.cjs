@@ -15,7 +15,7 @@ const NAMES = Object.keys(U);
 // Units that fit each area of the map (repeats = more likely). The core units make up most of a team;
 // the extras are the odd surprise (at most CAP of them in one team), so every team still fits its area.
 const POOL = {
-  meadow: ['peasant', 'peasant', 'farmer', 'farmer', 'goblin'],
+  meadow: ['peasant', 'peasant', 'peasant', 'goblin'], // farmers live on the farm, not here
   farm: ['farmer', 'farmer', 'farmer', 'peasant', 'peasant', 'archer'], // barns and fields: farm folk
   forest: ['werewolf', 'werewolf', 'archer', 'archer', 'peasant', 'goblin'],
   hills: ['goblin', 'goblin', 'goblin', 'archer', 'archer', 'skeleton'],
@@ -24,7 +24,7 @@ const POOL = {
   cemetery: ['skeleton', 'skeleton', 'zombie', 'zombie', 'werewolf'],
   castle: ['guard', 'guard', 'knight', 'knight', 'crossbowman', 'crossbowman', 'archer', 'king', 'angel'],
 };
-const EXTRA = { meadow: ['archer'], farm: ['werewolf'], forest: ['crossbowman'], hills: ['werewolf'], church: ['king'],
+const EXTRA = { meadow: ['skeleton'], farm: ['werewolf'], forest: ['crossbowman'], hills: ['werewolf'], church: ['king'],
   beach: ['crossbowman', 'goblin'], cemetery: ['wizard', 'apprentice', 'knight'], castle: [] }; // wolves raid the farm, a pirate on the beach, magic or a cursed knight in the graves
 const CAP = { meadow: 1, farm: 2, forest: 1, hills: 2, church: 1, beach: 1, cemetery: 1, castle: 0 };
 // strong units only show up once you're far enough along the trail (0 = portal, 1 = Castle Door)
@@ -82,9 +82,11 @@ const TIERS = [['peasant', 'farmer', 'goblin', 'skeleton'], ['guard', 'archer', 
 const SEEDS = Array.from({ length: 4000 }, () => Array.from({ length: 6 }, () => [R(), R()]));
 let CUR_T = 0; // where on the trail the level being tested sits (0 = portal, 1 = Castle Door)
 function teamAt(i, t) {
+  // a real player starts with one Peasant and buys more from crates: ~2 units by Level 10, 3-4 by Level 30, 6 by mid-trail
+  const size = Math.max(1, Math.min(6, Math.round(1 + t * 11 + (SEEDS[i][0][0] - 0.5) * 1.6)));
   const w = [1, Math.min(1, 0.3 + t * 1.6), Math.min(0.7, Math.max(0, (t - 0.3) * 1.4)), Math.min(0.3, Math.max(0, (t - 0.65) * 0.9))]; // rares and legendaries come slowly (crates)
   const tot = w.reduce((a, b) => a + b, 0);
-  return SEEDS[i].map(([a, b]) => { let x = a * tot, k = 0; while (x >= w[k]) { x -= w[k]; k++; } return TIERS[k][Math.floor(b * TIERS[k].length)]; });
+  return SEEDS[i].slice(0, size).map(([a, b], j) => { if (j === 0 && t < 0.2) return 'peasant'; let x = a * tot, k = 0; while (x >= w[k]) { x -= w[k]; k++; } return TIERS[k][Math.floor(b * TIERS[k].length)]; });
 }
 function rate(foe, k, n) { let w = 0; for (let i = 0; i < n; i++) if (fight(teamAt((i * 7919) % SEEDS.length, CUR_T), foe, k)) w++; return w / n; }
 
@@ -93,7 +95,7 @@ const n = L.length;
 const order = L.map((_, i) => i);
 const tOf = L.map((_, i) => i / (n - 1));
 // slow, then steeper: about half the trail Easy, a long Medium stretch, then Hard and a few Extreme by the castle
-const target = (t) => 1 / (1 + Math.exp(8 * (t - 0.68)));
+const target = (t) => 1 / (1 + Math.exp(7 * (t - 0.66)));
 const key = (t) => [...t].sort().join(',');
 const seen = new Set(), out = [];
 const FINAL = ['knight', 'knight', 'knight', 'knight', 'king', 'angel']; // at the castle door
@@ -103,7 +105,7 @@ const kFinal = 1; // no boost: enemies have the same stats as your units
 out[last] = { units: FINAL, k: kFinal }; seen.add(key(FINAL));
 out[0] = { units: ['peasant'], k: 1, w: 1, want: 1 }; seen.add(key(['peasant'])); // Level 1: one Peasant
 // special squads, each where it fits: 3 Farmers on the farm, 4 Werewolves in the forest, 6 Zombies on the beach or in the cemetery
-const SPECIAL = [[0.12, ['farm', 'meadow'], ['farmer', 'farmer', 'farmer']], [0.4, ['forest'], ['werewolf', 'werewolf', 'werewolf', 'werewolf']],
+const SPECIAL = [[0.12, ['farm'], ['farmer', 'farmer', 'farmer']], [0.4, ['forest'], ['werewolf', 'werewolf', 'werewolf', 'werewolf']],
   [0.62, ['cemetery', 'beach'], ['zombie', 'zombie', 'zombie', 'zombie', 'zombie', 'zombie']]];
 for (const [at, areas, sq] of SPECIAL) {
   let bi = -1, bd = Infinity;
@@ -114,7 +116,7 @@ for (const [at, areas, sq] of SPECIAL) {
 }
 // a little randomness: about a quarter of levels are a bit easier or harder than where they sit
 const jit = L.map((_, i) => { const h = Math.sin(i * 12.9898) * 43758.5453; const r = h - Math.floor(h); return r < 0.25 ? (r < 0.125 ? -1 : 1) * (0.3 + r * 2.4) : 0; });
-const aim = (i) => 1 / (1 + Math.exp(8 * (tOf[i] - 0.68) + jit[i]));
+const aim = (i) => 1 / (1 + Math.exp(7 * (tOf[i] - 0.66) + jit[i]));
 for (const i of order) {
   if (out[i]) continue; // fixed levels
   const t = tOf[i], lv = L[i], want = aim(i); CUR_T = t;
@@ -126,7 +128,7 @@ for (const i of order) {
   const fits = (team) => team.filter((u) => extra.includes(u) && !pool.includes(u)).length <= cap;
   const cands = [];
   for (let c = 0; c < 700; c++) {
-    const size = Math.max(1, Math.min(6, Math.round(1 + 5.2 * Math.pow(t, 0.8) + (R() - 0.5) * 2.4)));
+    const size = Math.max(1, Math.min(6, Math.round(1 + 6.5 * Math.pow(t, 0.7) + (R() - 0.5) * 2.4))); // full teams of 6 from about mid-trail
     const team = [];
     if (R() < 0.22) { const u = pick(); for (let j = 0; j < size; j++) team.push(u); } else for (let j = 0; j < size; j++) team.push(pick());
     const kk = key(team); if (!fits(team) || seen.has(kk) || cands.some((x) => x.kk === kk)) continue;
@@ -142,7 +144,7 @@ for (const i of order) {
   const err = (w) => Math.abs(w - want);
   for (let step = 0; step < 160 && err(best.w) > 0.04; step++) {
     const team = [...best.team], r0 = R();
-    if (best.w > want && team.length < 6 && r0 < 0.35) team.push(pick());
+    if (best.w > want && team.length < 6 && r0 < 0.6) team.push(pick()); // too easy: more units first
     else if (best.w < want && team.length > 1 && r0 < 0.35) team.splice(Math.floor(R() * team.length), 1);
     else team[Math.floor(R() * team.length)] = pick();
     const kk = key(team); if (!fits(team) || seen.has(kk)) continue;
