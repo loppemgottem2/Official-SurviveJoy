@@ -24,6 +24,7 @@ export interface StoreCtx {
 }
 
 const coin = (n: number) => `<span class="mini-coin"></span>${n.toLocaleString()}`;
+const gem = (n: number) => `<span class="mini-gem"></span>${n.toLocaleString()}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const RAR_LABEL: Record<Rarity, string> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
 const rarTag = (r: Rarity) => `<span class="rar" style="--rar:${RARITY_COLOR[r]}">${RAR_LABEL[r]}</span>`;
@@ -76,7 +77,7 @@ function shell(title: string, ctx: StoreCtx) {
   const coins = el('div', 'store-coins'); card.querySelector('.modal-head')!.insertBefore(coins, card.querySelector('.close'));
   const tabsRow = el('div', 'store-tabs'); card.querySelector('.modal-head h2')!.after(tabsRow);
   const prevChange = ctx.inv.onChange;
-  const showCoins = () => { coins.innerHTML = coin(ctx.inv.coins); };
+  const showCoins = () => { coins.innerHTML = `${coin(ctx.inv.coins)} &nbsp;${gem(ctx.inv.gems)}`; };
   ctx.inv.onChange = () => { prevChange?.(); showCoins(); };
   showCoins();
   body.innerHTML = `<div class="store-sub"></div><div class="store-main"><div class="store-left"><div class="store-extra"></div><div class="store-grid"></div></div><div class="store-detail"><div class="sd-view"><div class="sd-crate"></div></div><div class="sd-info"></div></div></div>`;
@@ -335,22 +336,22 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     },
   })), '');
 
-  const crates = () => s.fill(CRATES.map((c) => ({
-    key: c.id, html: `<div class="crate-ico">${crateHtml(c)}</div>`, name: c.name, badge: coin(c.price), select: () => {
+  const crates = () => s.fill(CRATES.map((c) => { const cost = c.gems ? gem(c.price) : coin(c.price), have = c.gems ? inv.gems : inv.coins; return {
+    key: c.id, html: `<div class="crate-ico">${crateHtml(c)}</div>`, name: c.name, badge: cost, select: () => {
       s.showCrate(c);
       const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('');
-      const row = s.detailHtml(c.name, undefined, `${coin(c.price)} · one random team unit`, `<ul class="odds">${odds}</ul>`);
+      const row = s.detailHtml(c.name, undefined, `${cost} · one random team unit`, `<ul class="odds">${odds}</ul>`);
       const all = crateUnits(c), known = all.filter((u) => inv.seen.includes(u.id)).length;
       s.extra.innerHTML = `<div class="roster"><div class="ro-head">Units in this crate <span>${known}/${all.length} found</span></div><div class="ro-row">${all.map((u) => inv.seen.includes(u.id)
         ? `<div class="ro-u" style="--rar:${RARITY_COLOR[u.rarity]}" title="${esc(u.name)}"><img alt="" src="${unitImg(u)}"><span>${esc(u.name)}</span></div>`
         : `<div class="ro-u locked" style="--rar:${RARITY_COLOR[u.rarity]}" title="???"><i>?</i><span>???</span></div>`).join('')}</div></div>`;
-      s.action(row, `Open ${coin(c.price)}`, 'go', () => {
-        if (!inv.spend(c.price)) { ctx.audio.play('error'); return; }
+      s.action(row, `Open ${cost}`, 'go', () => {
+        if (!(c.gems ? inv.spendGems(c.price) : inv.spend(c.price))) { ctx.audio.play('error'); return; }
         const u = rollCrate(c); inv.addUnit(u.id);
         reveal(ctx, u, c, 'New team unit! Find it in Bag → Team.', () => { s.setSel(c.id); crates(); });
-      }, inv.coins < c.price, inv.coins < c.price ? 'Not enough coins' : '');
+      }, have < c.price, have < c.price ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '');
     },
-  })), '');
+  }; }), '');
 
   render();
 }

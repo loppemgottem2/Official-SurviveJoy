@@ -94,6 +94,7 @@ export class Inventory {
 
   spend(n: number) { if (this.coins < n) return false; this.coins -= n; this.save(); return true; }
   earn(n: number) { this.coins += n; this.save(); }
+  spendGems(n: number) { if (this.gems < n) return false; this.gems -= n; this.save(); return true; }
   /** XP needed to go from level n to n+1: 100, 150, 200, ... */
   static need(n: number) { return 100 + 50 * (n - 1); }
   get level() { let n = 1, x = this.xp; while (x >= Inventory.need(n)) { x -= Inventory.need(n); n++; } return n; }
