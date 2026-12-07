@@ -177,8 +177,8 @@ function makeSpots() {
 /** How often random 6-unit teams won it in the simulator decides the label. */
 const difficultyOf = (win: number): Difficulty => (win >= 80 ? 'Easy' : win >= 45 ? 'Medium' : win >= 12 ? 'Hard' : 'Extreme');
 
-/** Coins for beating a level the first time: grows 4.5% a level (~37 at Level 10, ~340 at 60, ~1,950 at 100, ~7,500 at the end). */
-const coinsFor = (id: number) => { const c = 25 * Math.pow(1.045, id - 1); return c < 100 ? Math.round(c) : c < 1000 ? Math.round(c / 5) * 5 : Math.round(c / 50) * 50; };
+/** Coins for beating a level the first time: at least 80, then grows 4.5% a level (~340 at 60, ~1,950 at 100, ~7,500 at the end). */
+const coinsFor = (id: number) => { const c = Math.max(80, 25 * Math.pow(1.045, id - 1)); /* never less than 80 */ return c < 100 ? Math.round(c) : c < 1000 ? Math.round(c / 5) * 5 : Math.round(c / 50) * 50; };
 
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
 function build() {
