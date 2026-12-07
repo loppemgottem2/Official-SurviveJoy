@@ -152,7 +152,7 @@ export function openRpg(ctx: RpgCtx) {
     const back = el('div', 'rpg-sheet-back');
     const sheet = el('div', 'rpg-sheet');
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
-    sheet.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)}</p>
+    sheet.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`).join('')}</div>
       <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 4) : l.reward}</p>`;
     const team = myTeam();
@@ -177,7 +177,7 @@ export function openRpg(ctx: RpgCtx) {
   // ---- battle ----
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
   function fighter(u: UnitDef, k: number, side: 'me' | 'foe'): Fighter {
-    const max = Math.max(1, Math.round(u.hp * k)), atk = Math.max(1, Math.round(u.atk * k));
+    const max = Math.max(1, Math.round(u.hp * k)), atk = u.atk; // level scaling only adds health: every other stat is the same as yours
     return { u, side, max, hp: max, atk, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
   }
 

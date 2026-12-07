@@ -608,3 +608,6 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-pop.splash { color: #e2a6ff; --o: #3a0a4a; font-size: .8em; }
 .rpg-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .rpg-links line { stroke: rgba(255,255,255,.7); stroke-width: var(--sw, 0.5); }
+/* level difficulty label */
+.rpg-diff { padding: 0 6px; color: #fff; }
+.rpg-diff.easy { background: #3a9a3a; } .rpg-diff.medium { background: #c99a1a; } .rpg-diff.hard { background: #d0502a; } .rpg-diff.extreme { background: #9a1a3a; }

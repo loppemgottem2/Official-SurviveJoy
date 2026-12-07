@@ -1,7 +1,7 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
-import { LEVEL_TEAMS } from './levelTeams';
+import { LEVEL_TEAMS, LEVEL_WIN } from './levelTeams';
 
 export const MW = 400, MH = 225; // map size in map pixels
 
@@ -19,7 +19,8 @@ const AREAS: Record<AreaId, Area> = {
 };
 
 export interface MapNode { id: number; x: number; y: number; }
-export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number][]; reward: number; }
+export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
+export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number][]; reward: number; difficulty: Difficulty; }
 export const HOME: MapNode = { id: 0, x: 24, y: 204 };
 
 // [x, y, area, name]: the hand-placed spots (kept), the generator adds more around them
@@ -106,7 +107,7 @@ const blocked = (A: { x: number; y: number }, B: { x: number; y: number }) => {
 
 /** All 90 level spots: the hand-placed ones plus new ones that fit each area (bridges sit on the river). */
 function makeSpots() {
-  type Spot = { x: number; y: number; area: AreaId; name: string; hand: number; bridge: boolean };
+  type Spot = { x: number; y: number; area: AreaId; name: string; hand: number; bridge: boolean; fixed?: boolean };
   const all: Spot[] = HAND.map(([x, y, area, name], i) => { const bridge = name.includes('Bridge'); return { x: bridge ? Math.round(riverX(y)) : x, y, area, name, hand: i + 1, bridge }; }); // a bridge sits on the river
   const free = (x: number, y: number, gap: number) =>
     x > 8 && x < MW - 8 && y > 9 && y < MH - 12 && y < seaY(x) - 7 && Math.hypot(x - HOME.x, y - HOME.y) > 16 &&
@@ -143,6 +144,7 @@ function makeSpots() {
     }
     if (spot) all.push(spot);
   }
+  all.push({ x: 372, y: 137, area: 'castle', name: 'Castle Door', hand: 0, bridge: false, fixed: true }); // the last level, right at the castle door
   // spread the dots out so they look tidy: each one is gently pushed away from dots that are too close,
   // staying in its own area, off the river, out of buildings and the sea (bridge levels stay on their bridge)
   const ok = (x: number, y: number, area: AreaId) =>
@@ -151,7 +153,7 @@ function makeSpots() {
   const D = 24;
   for (let it = 0; it < 80; it++) {
     for (const p of all) {
-      if (p.bridge) continue;
+      if (p.bridge || p.fixed) continue;
       let fx = 0, fy = 0;
       for (const q of all) {
         if (q === p) continue;
@@ -170,6 +172,9 @@ function makeSpots() {
   for (const p of all) { p.x = Math.round(p.x); p.y = Math.round(p.y); }
   return { all, first };
 }
+
+/** How often random 6-unit teams won it in the simulator decides the label. */
+const difficultyOf = (win: number): Difficulty => (win >= 80 ? 'Easy' : win >= 45 ? 'Medium' : win >= 12 ? 'Hard' : 'Extreme');
 
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
 function build() {
@@ -262,7 +267,7 @@ function build() {
   const levels: Level[] = order.map((p, i) => {
     const a = AREAS[p.area], [k, ...units] = LEVEL_TEAMS[i] ?? [1, 'peasant'];
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
-      enemies: units.map((u) => [u, k] as [string, number]), reward: 20 + Math.round(tOf[i] * 230) };
+      enemies: units.map((u) => [u, k] as [string, number]), reward: 20 + Math.round(tOf[i] * 230), difficulty: difficultyOf(LEVEL_WIN[i] ?? 100) };
   });
   return { levels, roads, handId };
 }
