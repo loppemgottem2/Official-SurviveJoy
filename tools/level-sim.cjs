@@ -82,7 +82,7 @@ const TIERS = [['peasant', 'farmer', 'goblin', 'skeleton'], ['guard', 'archer', 
 const SEEDS = Array.from({ length: 4000 }, () => Array.from({ length: 6 }, () => [R(), R()]));
 let CUR_T = 0; // where on the trail the level being tested sits (0 = portal, 1 = Castle Door)
 function teamAt(i, t) {
-  const w = [1, Math.min(1, 0.4 + t * 2), Math.min(1, Math.max(0, (t - 0.15) * 2.2)), Math.min(0.75, Math.max(0, (t - 0.45) * 1.6))];
+  const w = [1, Math.min(1, 0.3 + t * 1.6), Math.min(0.7, Math.max(0, (t - 0.3) * 1.4)), Math.min(0.3, Math.max(0, (t - 0.65) * 0.9))]; // rares and legendaries come slowly (crates)
   const tot = w.reduce((a, b) => a + b, 0);
   return SEEDS[i].map(([a, b]) => { let x = a * tot, k = 0; while (x >= w[k]) { x -= w[k]; k++; } return TIERS[k][Math.floor(b * TIERS[k].length)]; });
 }
