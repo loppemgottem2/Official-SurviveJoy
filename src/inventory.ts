@@ -72,9 +72,10 @@ export class Inventory {
       const old = get('sj.skin'); // keep a custom skin made before the Bag existed
       if (old && decodeSkin(old) && old !== this.skins[0].data) this.skins.push({ uid: newId(), name: 'My Outfit', data: encodeSkin(decodeSkin(old)!) });
       this.equipped = this.skins[this.skins.length - 1].uid;
-      this.coins = Number(get('sj.coins')) || 0;
-      this.units = [{ uid: newId(), type: 'peasant' }]; // everyone starts with one Peasant, already in the team
-      this.team = [this.units[0].uid];
+      this.coins = 400 + (Number(get('sj.coins')) || 0); // a new player starts with 400 coins and 20 gems
+      this.gems = 20;
+      this.units = [{ uid: newId(), type: 'peasant' }, { uid: newId(), type: 'archer' }]; // and a Peasant and an Archer, both in the team
+      this.team = this.units.map((u) => u.uid);
     }
     for (const u of this.units) if (!this.seen.includes(u.type)) this.seen.push(u.type);
     if (!this.skins.some((s) => s.uid === this.equipped)) this.equipped = this.skins[0].uid;
