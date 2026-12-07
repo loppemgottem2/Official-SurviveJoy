@@ -76,8 +76,23 @@ const last = order[order.length - 1];
 const kOf = (t) => +(1 + 0.25 * t).toFixed(3);
 let kFinal = 1.25; while (rate(FINAL, kFinal, 600) > 0.01 && kFinal < 3) kFinal = +(kFinal + 0.05).toFixed(2);
 out[last] = { units: FINAL, k: kFinal }; seen.add(key(FINAL));
+const first0 = 0; out[first0] = { units: ['peasant'], k: 1, w: 1, want: 1 }; seen.add(key(['peasant'])); // Level 1: one Peasant
+// special squads, placed along the way: 3 Farmers early, 4 Werewolves mid-map, 6 Zombies a bit further
+const SPECIAL = [[0.15, ['farmer', 'farmer', 'farmer']], [0.45, ['werewolf', 'werewolf', 'werewolf', 'werewolf']], [0.6, ['zombie', 'zombie', 'zombie', 'zombie', 'zombie', 'zombie']]];
+for (const [at, sq] of SPECIAL) {
+  let bi = -1, bd = Infinity;
+  for (let i = 0; i < L.length; i++) { if (out[i]) continue; const d = Math.abs(tOf[i] - at); if (d < bd) { bd = d; bi = i; } }
+  const want = target(tOf[bi]); let k = 0.8, w = rate(sq, k, 400);
+  if (want > 0.9) { k = 1; w = rate(sq, k, 400); } // early on: normal stats
+  else while (w > want && k < 3) { k = +(k + 0.05).toFixed(2); w = rate(sq, k, 400); } // stronger stats until it fits its spot
+  out[bi] = { units: sq, k, w, want }; seen.add(key(sq));
+}
+// a little randomness: about a third of levels are a bit easier or harder than where they sit
+const jit = L.map((_, i) => { const h = Math.sin(i * 12.9898) * 43758.5453; const r = h - Math.floor(h); return r < 0.33 ? (r < 0.165 ? -1 : 1) * (0.5 + r * 3) : 0; });
+const aim = (i) => { const t = tOf[i]; return 1 / (1 + Math.exp(9 * (t - 0.52) + jit[i])); };
 for (let r = 0; r < order.length - 1; r++) {
-  const i = order[r], t = tOf[i], lv = L[i], k = kOf(t), want = target(t);
+  if (out[order[r]]) continue; // fixed levels
+  const i = order[r], t = tOf[i], lv = L[i], k = kOf(t), want = aim(i);
   // stronger units only further out: commons first, then uncommons, rares, and legendaries near the castle
   const TIER = [['peasant', 'farmer', 'goblin', 'skeleton'], ['guard', 'archer', 'zombie', 'apprentice'], ['crossbowman', 'knight', 'werewolf', 'wizard'], ['king', 'angel']];
   const open = TIER.slice(0, t < 0.12 ? 1 : t < 0.3 ? 2 : t < 0.55 ? 3 : 4).flat();
@@ -99,6 +114,7 @@ for (let r = 0; r < order.length - 1; r++) {
   const best = top[0]; seen.add(best.kk); out[i] = { units: best.team, k: best.k, w: best.w, want };
 }
 out[last].w = rate(FINAL, kFinal, 1000); out[last].want = target(1);
+out[first0].w = rate(['peasant'], 1, 300);
 const lines = L.map((l, i) => `  [${out[i].k}, ${out[i].units.map((u) => `'${u}'`).join(', ')}], // Lv ${l.id} ${l.area}: wins ${Math.round(out[i].w * 100)}% (aim ${Math.round(out[i].want * 100)}%)`);
 fs.writeFileSync(OUT, `// Made by a battle simulator: each level was played against thousands of random 6-unit teams and given\n// a unique enemy team so it's easy near Home, about even mid-map and hardest by the castle.\n// [stat scale, ...enemy units] by level number (1-${L.length}).\nexport const LEVEL_TEAMS: [number, ...string[]][] = [\n${lines.join('\n')}\n];\n`);
 const byT = order.map((i) => [Math.round(tOf[i] * 100), L[i].id, L[i].area, Math.round(out[i].w * 100), Math.round(out[i].want * 100), out[i].units.join(' ')]);

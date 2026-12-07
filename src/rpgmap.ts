@@ -62,6 +62,11 @@ const EXTRA: [AreaId, string][] = [
   ['hills', 'Cave Mouth'], ['hills', 'Goblin Market'], ['church', 'Bell Rope Yard'], ['church', 'Pilgrim Path'],
   ['beach', 'Shell Beach'], ['beach', 'Broken Pier'], ['beach', 'Sunken Rowboat'], ['cemetery', 'Bat Cave'], ['cemetery', 'Skull Gate'],
   ['cemetery', 'Ghost Chapel'], ['castle', 'Armory'], ['castle', 'Moat Bank'], ['castle', 'Royal Stables'], ['castle', 'Watch Wall'], ['castle', 'King\'s Road'],
+  // and 20 more (levels 111-130)
+  ['meadow', 'Poppy Field'], ['meadow', 'Rabbit Warren'], ['farm', 'Cider Press'], ['farm', 'Turnip Field'], ['forest', 'Wolf Tracks'],
+  ['forest', 'Birch Grove'], ['hills', 'Goblin Lookout'], ['hills', 'Stone Arch'], ['church', 'Graveled Path'], ['church', 'Old Belfry'],
+  ['beach', 'Pirate Camp'], ['beach', 'Message Bottle'], ['cemetery', 'Bone Pit'], ['cemetery', 'Cursed Oak'], ['cemetery', 'Coffin Cart'],
+  ['castle', 'Throne Hall'], ['castle', 'Royal Kitchens'], ['castle', 'Training Yard'], ['castle', 'Gatehouse'], ['castle', 'Tower Top'],
 ];
 
 const hash = (x: number, y: number) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -87,6 +92,17 @@ const seaY = (x: number) => (x > 210 ? 214 - Math.max(0, x - 220) * 0.12 + Math.
 /** Buildings and fields on the map: no level dot on top of them. */
 const SOLID: [number, number, number, number][] = [[164, 0, 36, 42], [344, 84, 56, 46], [182, 146, 22, 22], [116, 148, 22, 22], [148, 190, 30, 16], [202, 168, 24, 16], [118, 170, 20, 14]];
 const nearRiver = (x: number, y: number) => Math.abs(x - riverX(y)) < 9;
+const TENTS: [number, number][] = [[150, 118], [148, 134], [138, 110], [196, 122]];
+/** Everything a link line must not cross: buildings, fields and tents. */
+const STRUCT: [number, number, number, number][] = [...SOLID, ...TENTS.map(([x, y]) => [x - 7, y - 2, 14, 10] as [number, number, number, number])];
+const blocked = (A: { x: number; y: number }, B: { x: number; y: number }) => {
+  const steps = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y));
+  for (let i = 0; i <= steps; i++) {
+    const x = A.x + ((B.x - A.x) * i) / steps, y = A.y + ((B.y - A.y) * i) / steps;
+    if (STRUCT.some(([bx, by, w, h]) => x > bx - 1 && x < bx + w + 1 && y > by - 1 && y < by + h + 1)) return true;
+  }
+  return false;
+};
 
 /** All 90 level spots: the hand-placed ones plus new ones that fit each area (bridges sit on the river). */
 function makeSpots() {
@@ -127,6 +143,31 @@ function makeSpots() {
     }
     if (spot) all.push(spot);
   }
+  // spread the dots out so they look tidy: each one is gently pushed away from dots that are too close,
+  // staying in its own area, off the river, out of buildings and the sea (bridge levels stay on their bridge)
+  const ok = (x: number, y: number, area: AreaId) =>
+    x > 8 && x < MW - 8 && y > 9 && y < MH - 12 && y < seaY(x) - 7 && Math.hypot(x - HOME.x, y - HOME.y) > 14 &&
+    areaAt(x, y) === area && !nearRiver(x, y) && !SOLID.some(([bx, by, w, h]) => x > bx - 5 && x < bx + w + 5 && y > by - 5 && y < by + h + 5);
+  const D = 24;
+  for (let it = 0; it < 80; it++) {
+    for (const p of all) {
+      if (p.bridge) continue;
+      let fx = 0, fy = 0;
+      for (const q of all) {
+        if (q === p) continue;
+        const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 0.01;
+        if (d < D) { fx += (dx / d) * (D - d); fy += (dy / d) * (D - d); }
+      }
+      const hx = p.x - HOME.x, hy = p.y - HOME.y, hd = Math.hypot(hx, hy) || 0.01;
+      if (hd < D) { fx += (hx / hd) * (D - hd); fy += (hy / hd) * (D - hd); }
+      const len = Math.hypot(fx, fy); if (len < 0.01) continue;
+      const step = Math.min(1.5, len * 0.12), nx = p.x + (fx / len) * step, ny = p.y + (fy / len) * step;
+      if (ok(nx, ny, p.area)) { p.x = nx; p.y = ny; }
+      else if (ok(nx, p.y, p.area)) p.x = nx;
+      else if (ok(p.x, ny, p.area)) p.y = ny;
+    }
+  }
+  for (const p of all) { p.x = Math.round(p.x); p.y = Math.round(p.y); }
   return { all, first };
 }
 
@@ -165,13 +206,14 @@ function build() {
   const find = (x: number): number => (root[x] === x ? x : (root[x] = find(root[x])));
   const tree = (a: number, b: number) => { const A = find(a), B = find(b); if (A !== B) { root[A] = B; roads.push([a, b]); } };
   for (let i = 1; i < n; i++) {
-    const L = order[i]; let best = -1, bd = L.area === 'meadow' ? len(0, i + 1) : Infinity; // meadow levels may join Home
-    for (let j = 0; j < i; j++) { const d = len(j + 1, i + 1); if (order[j].area === L.area && d < bd) { bd = d; best = j; } }
+    const L = order[i]; let best = -1, bd = L.area === 'meadow' && !blocked(HOME, L) ? len(0, i + 1) : Infinity; // meadow levels may join Home
+    for (let j = 0; j < i; j++) { const d = len(j + 1, i + 1); if (order[j].area === L.area && d < bd && !blocked(order[j], L)) { bd = d; best = j; } } // never across a building
     if (bd < Infinity) tree(best + 1, i + 1); // best -1 means Home (id 0)
   }
   for (const [a, b] of HAND_ROADS) {
     const A = a ? HAND[a - 1][2] : null, B = HAND[b - 1][2];
-    if (A !== B) tree(a ? handId.get(a)! : 0, handId.get(b)!);
+    const x = a ? handId.get(a)! : 0, y = handId.get(b)!;
+    if (A !== B && len(x, y) < 34 && !blocked(pos(x), pos(y))) tree(x, y); // long jumps are left out; step 3 joins by the nearest link
   }
   // 2) every two levels near each other are joined too (shortest first), unless the line would
   //    cross another trail or pass over another level's dot
@@ -193,7 +235,21 @@ function build() {
   const near: [number, number, number][] = [];
   for (let a = 0; a <= n; a++) for (let b = a + 1; b <= n; b++) { const d = len(a, b); if (d < 30) near.push([a, b, d]); }
   near.sort((x, y) => x[2] - y[2]);
-  for (const [a, b] of near) if (!has(a, b) && !overDot(a, b) && !roads.some(([c, d]) => cross(a, b, c, d))) roads.push([a, b]);
+  for (const [a, b] of near) if (!has(a, b) && !overDot(a, b) && !blocked(pos(a), pos(b)) && !roads.some(([c, d]) => cross(a, b, c, d))) roads.push([a, b]);
+  // 3) anything still cut off joins the rest by its shortest clear link
+  for (;;) {
+    const grp = Array.from({ length: n + 1 }, (_, i) => i);
+    const g = (x: number): number => (grp[x] === x ? x : (grp[x] = g(grp[x])));
+    for (const [a, b] of roads) grp[g(a)] = g(b);
+    if (new Set(Array.from({ length: n + 1 }, (_, i) => g(i))).size === 1) break;
+    let pick: [number, number] | null = null, pd = Infinity;
+    for (let a = 0; a <= n; a++) for (let b = a + 1; b <= n; b++) {
+      if (g(a) === g(b)) continue;
+      const d = len(a, b) + (blocked(pos(a), pos(b)) ? 1000 : 0) + (overDot(a, b) ? 200 : 0);
+      if (d < pd) { pd = d; pick = [a, b]; }
+    }
+    roads.push(pick!);
+  }
 
   // ---- enemies ----
   // Each level's team comes from LEVEL_TEAMS (made by tools/level-sim.cjs, which plays every level against
@@ -299,7 +355,7 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   const boat = (x: number, y: number) => { rect(x, y, 16, 3, hex('#7a4a26')); rect(x + 2, y + 3, 12, 2, hex('#5a3418')); rect(x + 7, y - 10, 1, 10, hex('#5a3418')); rect(x + 8, y - 9, 6, 6, hex('#efe6d6')); };
   church(170, 14); castle(352, 98); barn(186, 150); barn(120, 152);
   boat(300, 210); boat(360, 206);
-  for (const [x, y] of [[150, 118], [148, 134], [138, 110], [196, 122]] as const) tent(x, y, hash(x, y) > 0.5 ? hex('#5e7a30') : hex('#8a5a2a'));
+  for (const [x, y] of TENTS) tent(x, y, hash(x, y) > 0.5 ? hex('#5e7a30') : hex('#8a5a2a'));
   for (let i = 0; i < 46; i++) { const x = 250 + hash(i, 1) * 140, y = 14 + hash(i, 2) * 74; if (area[Math.round(y) * MW + Math.round(x)] === 'cemetery' && !busy[Math.round(y) * MW + Math.round(x)]) grave(x, y); }
 
   // scenery that fits each area: trees, pines, dead trees, palms, rocks, flowers
