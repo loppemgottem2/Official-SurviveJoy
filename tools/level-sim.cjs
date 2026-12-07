@@ -121,7 +121,7 @@ for (const i of order) {
   const pool0 = lv.theme === 'bridge' ? ['goblin', ...POOL[lv.area]] : POOL[lv.area];
   let pool = pool0.filter((u) => t >= (GATE[u] ?? 0));
   if (!pool.length) pool = ['peasant'];
-  const extra = EXTRA[lv.area].filter((u) => t >= (GATE[u] ?? 0)), cap = CAP[lv.area];
+  const extra = EXTRA[lv.area].filter((u) => t >= (GATE[u] ?? 0)), cap = CAP[lv.area] && CAP[lv.area] + (t > 0.6 ? 1 : 0) + (t > 0.8 ? 1 : 0); // a few more surprises further along
   const pick = () => (extra.length && R() < 0.18 ? extra[Math.floor(R() * extra.length)] : pool[Math.floor(R() * pool.length)]);
   const fits = (team) => team.filter((u) => extra.includes(u) && !pool.includes(u)).length <= cap;
   const cands = [];
