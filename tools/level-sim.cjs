@@ -15,7 +15,7 @@ const NAMES = Object.keys(U);
 // Units that fit each area of the map (repeats = more likely). The core units make up most of a team;
 // the extras are the odd surprise (at most CAP of them in one team), so every team still fits its area.
 const POOL = {
-  meadow: ['peasant', 'peasant', 'peasant', 'goblin'], // farmers live on the farm, not here
+  meadow: ['peasant', 'peasant', 'farmer', 'farmer'], // Peasants, then Farmers
   farm: ['farmer', 'farmer', 'farmer', 'peasant', 'peasant', 'archer'], // barns and fields: farm folk
   forest: ['werewolf', 'werewolf', 'archer', 'archer', 'peasant', 'goblin'],
   hills: ['goblin', 'goblin', 'goblin', 'archer', 'archer', 'skeleton'],
@@ -24,12 +24,12 @@ const POOL = {
   cemetery: ['skeleton', 'skeleton', 'zombie', 'zombie', 'werewolf'],
   castle: ['guard', 'guard', 'knight', 'knight', 'crossbowman', 'crossbowman', 'archer', 'king', 'angel'],
 };
-const EXTRA = { meadow: ['skeleton'], farm: ['werewolf'], forest: ['crossbowman'], hills: ['werewolf'], church: ['king'],
+const EXTRA = { meadow: ['goblin'], farm: ['werewolf'], forest: ['crossbowman'], hills: ['werewolf'], church: ['king'],
   beach: ['crossbowman', 'goblin'], cemetery: ['wizard', 'apprentice', 'knight'], castle: [] }; // wolves raid the farm, a pirate on the beach, magic or a cursed knight in the graves
 const CAP = { meadow: 1, farm: 2, forest: 1, hills: 2, church: 1, beach: 1, cemetery: 1, castle: 0 };
 // strong units only show up once you're far enough along the trail (0 = portal, 1 = Castle Door)
-const GATE = { goblin: 0.04, skeleton: 0.06, archer: 0.1, apprentice: 0.14, zombie: 0.18, werewolf: 0.26, guard: 0.3, wizard: 0.38,
-  crossbowman: 0.45, knight: 0.55, angel: 0.7, king: 0.75 };
+const GATE = { farmer: 0.04, goblin: 0.06, archer: 0.1, skeleton: 0.18, apprentice: 0.25, zombie: 0.3, werewolf: 0.32, guard: 0.35, wizard: 0.4,
+  crossbowman: 0.45, knight: 0.55, angel: 0.7, king: 0.75 }; // the first levels are Peasants, then Farmers join
 
 let seed = 12345; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const ch = (p) => R() * 100 < p;
