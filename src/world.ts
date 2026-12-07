@@ -39,9 +39,10 @@ function drawLobbyPortal(g: CanvasRenderingContext2D, spin: number, frame: numbe
     let v = Math.pow(1 - Math.min(1, r), 0.65) * 6.4; // a big bright swirl: white middle, pink, purple, deep purple at the edge
     const ph = (((Math.atan2(dy, dx) - spin - r * 4.2) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2); // four swirl arms
     const arc = Math.min(ph, Math.PI / 2 - ph) * r * c; // distance to the nearest arm, in pixels
-    const fade = Math.min(1, Math.max(0, (r - 0.1) / 0.15)); // arms and rings fade out at the core, so the middle is a round glow
-    if (r < 1) v += fade * (arc < 1.3 ? 2 : arc < 2.6 ? 1 : 0);
-    if (r < 1) v += fade * 0.7 * Math.sin(r * 16 + time * 4); // soft rings that flow in towards the middle
+    const thin = Math.min(1, r / 0.35); // arms get thinner towards the middle so they swirl into a point instead of a block
+    if (r < 1) v += arc < 1.3 * thin ? 2 : arc < 2.6 * thin ? 1 : 0;
+    if (r < 1) v += 0.7 * Math.sin(r * 16 + time * 4); // soft rings that flow in towards the middle
+    v = Math.min(v, 6.4 + (r < 0.07 ? 2 : r < 0.13 ? 1 : 0)); // only a tiny bright spot at the very centre
     g.fillStyle = PORTAL_RAMP[Math.max(0, Math.min(PORTAL_RAMP.length - 1, Math.floor(v)))];
     g.fillRect(x, y, 1, 1);
   }
