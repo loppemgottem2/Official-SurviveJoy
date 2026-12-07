@@ -68,29 +68,44 @@ export function openRpg(ctx: RpgCtx) {
     // thin white lines show which levels lead to which (only between dots you can see); they stop at each dot's edge
     const lines = ROADS.filter(([a, b]) => vis.has(a) && vis.has(b)).map(([a, b]) => {
       const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y);
-      const ra = (a === 0 ? 6 : 4) / d, rb = (b === 0 ? 6 : 4) / d; // each end stops at its own dot's edge (the portal is a bit bigger)
+      const ra = (a === 0 ? 7.5 : 4) / d, rb = (b === 0 ? 7.5 : 4) / d; // each end stops at its own dot's edge (the portal is a bit bigger)
       if (ra + rb >= 1) return '';
       return `<line x1="${A.x + (B.x - A.x) * ra}" y1="${A.y + (B.y - A.y) * ra}" x2="${B.x - (B.x - A.x) * rb}" y2="${B.y - (B.y - A.y) * rb}"/>`;
     }).join('');
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines}</svg>`);
     const svg = world.lastElementChild as SVGElement;
-    // the portal: a pixel-art purple spiral, redrawn a few times a second so it spins in chunky pixels
-    const portal = el('canvas', 'rpg-portal') as HTMLCanvasElement; portal.width = 11; portal.height = 15;
+    // the portal: a pixel-art purple spiral, redrawn a few times a second so it spins in chunky pixels.
+    // A bright core, two swirling arms shaded through a purple ramp, a lit rim and twinkling sparkles.
+    const PW = 19, PH = 23;
+    const portal = el('canvas', 'rpg-portal') as HTMLCanvasElement; portal.width = PW; portal.height = PH;
     portal.style.left = `${node(0).x}px`; portal.style.top = `${node(0).y}px`; world.append(portal);
     const pg = portal.getContext('2d')!;
-    let spin = 0, shown = false;
+    let spin = 0, frame = 0, shown = false;
     const drawPortal = () => {
       if (portal.isConnected) shown = true; else if (shown) return; // stop once the map is closed
-      pg.clearRect(0, 0, 11, 15);
-      for (let y = 0; y < 15; y++) for (let x = 0; x < 11; x++) {
-        const dx = (x - 5) / 5.4, dy = (y - 7) / 7.4, r = Math.hypot(dx, dy);
-        if (r > 1) continue;
-        const arm = ((Math.atan2(dy, dx) + spin - r * 7) / Math.PI) % 1; // two spiral arms
-        const on = ((arm + 1) % 1) < 0.42;
-        pg.fillStyle = r > 0.82 ? (x < 5 ? '#c88cff' : '#7a3ad8') : r < 0.2 ? '#f6ecff' : on ? (r < 0.5 ? '#e0c4ff' : '#a868ff') : '#3a1080';
-        pg.fillRect(x, y, 1, 1);
+      pg.clearRect(0, 0, PW, PH);
+      for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+        const dx = (x - 9) / 6.4, dy = (y - 11) / 8.4, r = Math.hypot(dx, dy);
+        if (r > 1.2) continue;
+        if (r > 1) { pg.fillStyle = r < 1.1 ? 'rgba(200,110,255,.55)' : 'rgba(200,110,255,.25)'; pg.fillRect(x, y, 1, 1); continue; } // pixel halo
+        let c: string;
+        if (r > 0.9) c = '#3a0a78'; // outline
+        else if (r > 0.76) c = dx + dy < -0.3 ? '#ffd6ff' : dx + dy < 0.4 ? '#e08cff' : '#9a44ff'; // bright rim lit from the top left
+        else {
+          const arm = 0.5 + 0.5 * Math.cos(2 * (Math.atan2(dy, dx) + spin - r * 6.5)); // two spiral arms
+          c = r < 0.16 ? '#ffffff' : r < 0.3 ? '#f6d0ff' : arm > 0.86 ? '#f6d0ff' : arm > 0.55 ? '#c06cff' : arm > 0.3 ? '#6c22e8' : '#260660'; // clean bands, bright core
+        }
+        pg.fillStyle = c; pg.fillRect(x, y, 1, 1);
       }
-      spin += 0.5; setTimeout(drawPortal, 110);
+      // sparkles that twinkle around the edge
+      for (let i = 0; i < 4; i++) {
+        const t = frame * 0.9 + i * 2.7, ph = (frame + i * 3) % 8;
+        if (ph > 3) continue;
+        const ang = t * 0.6 + i * 1.57, sx = Math.round(9 + Math.cos(ang) * 8), sy = Math.round(11 + Math.sin(ang) * 10);
+        pg.fillStyle = ph === 1 ? '#ffffff' : '#e8c8ff'; pg.fillRect(sx, sy, 1, 1);
+        if (ph === 1) { pg.fillStyle = 'rgba(232,200,255,.8)'; pg.fillRect(sx - 1, sy, 1, 1); pg.fillRect(sx + 1, sy, 1, 1); pg.fillRect(sx, sy - 1, 1, 1); pg.fillRect(sx, sy + 1, 1, 1); }
+      }
+      spin += 0.45; frame++; setTimeout(drawPortal, 100);
     };
     drawPortal();
     page.append(world);

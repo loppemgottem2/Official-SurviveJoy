@@ -21,7 +21,7 @@ const AREAS: Record<AreaId, Area> = {
 export interface MapNode { id: number; x: number; y: number; }
 export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
 export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number][]; reward: number; difficulty: Difficulty; }
-export const HOME: MapNode = { id: 0, x: 12, y: 210 }; // the glowing portal where the trail starts
+export const HOME: MapNode = { id: 0, x: 20, y: 202 }; // the glowing portal where the trail starts
 const OLD_HOME = { x: 24, y: 204 }; // where the dots were spaced around (keeps every level on its spot)
 
 // [x, y, area, name]: the hand-placed spots (kept), the generator adds more around them
@@ -202,7 +202,7 @@ function build() {
   const n = order.length;
   // each spot keeps its own team and rating, whatever number it ends up with
   const team = order.map((_, i) => LEVEL_TEAMS[i] ?? [1, 'peasant']), win = order.map((_, i) => LEVEL_WIN[i] ?? 100);
-  const skel = order[9]; if (Math.hypot(skel.x - HOME.x, skel.y - HOME.y) < 12) { skel.x = OLD_HOME.x + 2; skel.y = OLD_HOME.y - 2; } // the portal took its spot
+  const skel = order[9]; skel.x = 36; skel.y = 212; // the portal took its spot
   const pos = (id: number) => (id === 0 ? HOME : order[id - 1]);
   const len = (a: number, b: number) => Math.hypot(pos(a).x - pos(b).x, pos(a).y - pos(b).y);
 
