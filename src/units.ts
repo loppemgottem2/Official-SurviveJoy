@@ -15,22 +15,22 @@ export interface UnitDef extends UnitAttrs { rig: Rig; id: string; name: string;
 // more armor/blocking) and the abilities fit the character.
 const ATTRS: Record<string, UnitAttrs> = {
   // ---- common ----
-  peasant:    { miss: 12, crit: 5,  leth: 20, armor: 0,  block: 5,  abilities: [], style: 'punch' },
-  farmer:     { miss: 10, crit: 6,  leth: 40, armor: 5,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
-  goblin:     { miss: 14, crit: 14, leth: 50, armor: 0,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
+  peasant:    { miss: 9, crit: 5,  leth: 60, armor: 0,  block: 5,  abilities: [], style: 'punch' },
+  farmer:     { miss: 5, crit: 6,  leth: 70, armor: 5,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
+  goblin:     { miss: 5, crit: 14, leth: 95, armor: 15,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
   skeleton:   { miss: 15, crit: 8,  leth: 25, armor: 25, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
-  guard:      { miss: 7,  crit: 8,  leth: 42, armor: 20, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
-  archer:     { miss: 12, crit: 18, leth: 45, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
-  zombie:     { miss: 15, crit: 5,  leth: 30, armor: 10, block: 0,  abilities: ['lifesteal'], style: 'bite' },
-  apprentice: { miss: 25, crit: 5, leth: 5, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
+  guard:      { miss: 7,  crit: 17,  leth: 95, armor: 15, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
+  archer:     { miss: 12, crit: 18, leth: 60, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
+  zombie:     { miss: 15, crit: 15,  leth: 65, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
+  apprentice: { miss: 25, crit: 5, leth: 50, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   // ---- rare ----
-  knight:     { miss: 5,  crit: 10, leth: 55, armor: 30, block: 25, abilities: ['piercing'], style: 'slash' },
-  werewolf:   { miss: 6,  crit: 22, leth: 45, armor: 10, block: 5,  abilities: [], style: 'claw' },
-  wizard:     { miss: 6,  crit: 15, leth: 55, armor: 5,  block: 10, abilities: ['weaken', 'splash'], style: 'magic' },
+  knight:     { miss: 5,  crit: 20, leth: 97, armor: 30, block: 25, abilities: ['piercing'], style: 'slash' },
+  werewolf:   { miss: 6,  crit: 17, leth: 80, armor: 10, block: 5,  abilities: [], style: 'claw' },
+  wizard:     { miss: 6,  crit: 15, leth: 90, armor: 5,  block: 10, abilities: ['weaken', 'splash'], style: 'magic' },
   // ---- legendary ----
-  king:       { miss: 3,  crit: 15, leth: 50, armor: 25, block: 20, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
-  angel:      { miss: 3,  crit: 18, leth: 50, armor: 20, block: 25, abilities: ['blessed'], style: 'holy' },
+  king:       { miss: 3,  crit: 15, leth: 96, armor: 17, block: 20, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
+  angel:      { miss: 3,  crit: 18, leth: 85, armor: 5, block: 25, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
 export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel';
@@ -85,20 +85,20 @@ const DETAIL: Record<string, (s: Skin) => void> = {
 // make() here draws an old-style (legacy) skin; catalogSkin below turns each into a full skin.
 export const UNITS: UnitDef[] = ([
   // ---------- yellow crate: the kingdom ----------
-  { id: 'peasant', name: 'Peasant', rarity: 'common', crate: 'yellow', hp: 60, atk: 8, acc: [], make() {
+  { id: 'peasant', name: 'Peasant', rarity: 'common', crate: 'yellow', hp: 60, atk: 10, acc: [], make() {
     const s = base({ hair: 7, shirt: 7, pants: 6, shoes: 6, accent: 7 });
     px(s, 0, FRONT, ['bbbbbbbb', 'bbbbbbbb', 'b.bb.b.b', '........', '.w....w.', '.k....k.', '..t..t..', '...BB...']);
     rows(s, 1, SIDES, 5, 5, 't');
     px(s, 1, FRONT, ['........', '........', '.....t..', '..B.....', '........', '........', '........', '........']);
     px(s, 4, FRONT, ['........', '...t....', '........', '........', '........', '........', '........', '........']);
     return s; } },
-  { id: 'farmer', name: 'Farmer', rarity: 'common', crate: 'yellow', hp: 70, atk: 10, acc: ['straw_hat'], make() {
+  { id: 'farmer', name: 'Farmer', rarity: 'common', crate: 'yellow', hp: 70, atk: 14, acc: ['straw_hat'], make() {
     const s = base({ hair: 15, shirt: 24, pants: 24, shoes: 6, accent: 24 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yyyyyyyy', 'y......y', '........', '.w....w.', '.k....k.', '..rrrr..', '........']);
     px(s, 1, FRONT, ['rrrrrrrr', 'ru....ur', 'ru....ur', 'uuuuuuuu', 'uu.yy.uu', 'uuuuuuuu', 'uuuuuuuu', 'NNNNNNNN']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'r'); px(s, p, FRONT, ['........', '.R..R...', '........', 'R..R....', '........', '........', '........', '........']); }
     return s; } },
-  { id: 'guard', name: 'Castle Guard', rarity: 'uncommon', crate: 'yellow', hp: 110, atk: 12, acc: ['guard_helm'], make() {
+  { id: 'guard', name: 'Castle Guard', rarity: 'uncommon', crate: 'yellow', hp: 110, atk: 20, acc: ['guard_helm'], make() {
     const s = base({ hair: 6, shirt: 12, pants: 1, shoes: 0, accent: 15 });
     px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', '.u....u.', '..BBBB..', '..B..B..']);
     px(s, 1, FRONT, ['llllllll', 'lrrrrrrl', '.rryyrr.', '.ryyyyr.', '.rryyrr.', 'ddddoddd', '.rrrrrr.', 'dddddddd']);
@@ -112,13 +112,13 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'G'); rows(s, p, SIDES, 5, 6, 'b'); }
     for (const p of [4, 5]) rows(s, p, SIDES, 4, 7, 'b');
     return s; } },
-  { id: 'knight', name: 'Knight', rarity: 'rare', crate: 'yellow', hp: 160, atk: 24, acc: ['knight_helm', 'cape'], make() {
+  { id: 'knight', name: 'Knight', rarity: 'rare', crate: 'yellow', hp: 110, atk: 25, acc: ['knight_helm', 'cape'], make() {
     const s = base({ skin: 3, hair: 3, shirt: 3, pants: 2, shoes: 1, accent: 12 });
     px(s, 1, FRONT, ['dddddddd', 'llllllll', 'lllrrlll', 'lrrrrrrl', 'lllrrlll', 'lllrrlll', 'dddyyddd', 'gggggggg']);
     for (const p of [2, 3]) { fillPart(s, p, K.l); rows(s, p, SIDES, 0, 1, 'g'); rows(s, p, SIDES, 6, 7, 'd'); }
     for (const p of [4, 5]) { fillPart(s, p, K.g); rows(s, p, SIDES, 3, 3, 'l'); rows(s, p, SIDES, 6, 7, 'd'); }
     return s; } },
-  { id: 'king', name: 'King', rarity: 'legendary', crate: 'yellow', hp: 165, atk: 34, acc: ['crown', 'cape'], make() {
+  { id: 'king', name: 'King', rarity: 'legendary', crate: 'yellow', hp: 165, atk: 22, acc: ['crown', 'cape'], make() {
     const s = base({ skin: 9, hair: 4, shirt: 11, pants: 11, shoes: 15, accent: 15 });
     px(s, 0, FRONT, ['WWWWWWWW', 'WWWWWWWW', 'W......W', '........', '.w....w.', '.u....u.', 'WWWnnWWW', '.WWWWWW.']);
     px(s, 0, LEFT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWW....', 'WWW.....', 'WWW.....', 'WW......']);
@@ -127,34 +127,34 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { fillPart(s, p, K.R); rows(s, p, SIDES, 5, 5, 'w'); rows(s, p, SIDES, 6, 7, 's'); fillFace(s, p, 3, K.s); }
     return s; } },
   // ---------- blue crate: mystic creatures ----------
-  { id: 'goblin', name: 'Goblin', rarity: 'common', crate: 'blue', hp: 55, atk: 10, acc: ['goblin_ears'], make() {
+  { id: 'goblin', name: 'Goblin', rarity: 'common', crate: 'blue', hp: 80, atk: 12, acc: ['goblin_ears'], make() {
     const s = base({ skin: 18, hair: 17, shirt: 6, pants: 7, shoes: 6, accent: 6 });
     fillFace(s, 0, TOP, K.G);
     px(s, 0, FRONT, ['GGGGGGGG', 'G.GG.GGG', '........', '.kk..kk.', '.Yr..Yr.', '...ee...', '.wkkkkw.', '........']);
     px(s, 1, FRONT, ['BBBBBBBB', 'B.BBBB.B', 'BBBbBBBB', 'BBBBBBbB', 'B.BBBBBB', 'tttttttt', 'BBBB.BBB', 'B.B.B.B.']);
     return s; } },
-  { id: 'skeleton', name: 'Skeleton', rarity: 'common', crate: 'blue', hp: 50, atk: 11, acc: [], make() {
+  { id: 'skeleton', name: 'Skeleton', rarity: 'common', crate: 'blue', hp: 85, atk: 11, acc: [], make() {
     const s = base({ skin: 4, hair: 4, shirt: 0, pants: 0, shoes: 3, eyes: 0, accent: 0 });
     for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (s[idx(p, f, x, y)] === K.s) s[idx(p, f, x, y)] = K.W;
     px(s, 0, FRONT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW']);
     px(s, 1, FRONT, ['kkkkkkkk', 'kWWWWWWk', 'kkkWWkkk', 'kWWWWWWk', 'kkkWWkkk', 'kWWWWWWk', 'kkkWWkkk', 'kkkWWkkk']);
     for (const p of [2, 3, 4, 5]) { fillPart(s, p, K.W); for (const f of SIDES) for (let y = 0; y < N; y += 3) for (let x = 0; x < N; x++) s[idx(p, f, x, y)] = K.l; }
     return s; } },
-  { id: 'zombie', name: 'Zombie', rarity: 'uncommon', crate: 'blue', hp: 120, atk: 12, acc: [], make() {
+  { id: 'zombie', name: 'Zombie', rarity: 'uncommon', crate: 'blue', hp: 120, atk: 17, acc: [], make() {
     const s = base({ skin: 19, hair: 17, shirt: 21, pants: 23, shoes: 1, eyes: 0, accent: 21 });
     for (let p = 0; p < 6; p++) for (let f = 0; f < 6; f++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (s[idx(p, f, x, y)] === K.s) s[idx(p, f, x, y)] = K.e;
     px(s, 0, FRONT, ['GGGGGGGG', 'GG.GGG.G', 'e.......', '........', '.kk..kk.', '.kr..kr.', '..kkkk..', '..k..k..']);
     px(s, 1, FRONT, ['cccccccc', 'cc.cccce', 'ccccc.ee', 'c.ccccce', 'ccccc.cc', 'NNNNNNNN', 'N.NNNNN.', 'NN.N.NNN']);
     for (const p of [2, 3]) rows(s, p, SIDES, 0, 1, 'c');
     return s; } },
-  { id: 'apprentice', name: 'Apprentice', rarity: 'uncommon', crate: 'blue', hp: 75, atk: 17, acc: ['apprentice_hat'], make() {
+  { id: 'apprentice', name: 'Apprentice', rarity: 'uncommon', crate: 'blue', hp: 75, atk: 15, acc: ['apprentice_hat'], make() {
     const s = base({ skin: 10, hair: 14, shirt: 27, pants: 27, shoes: 26, accent: 28 });
     px(s, 0, FRONT, ['oooooooo', 'oooooooo', 'o......o', '........', '.w....w.', '.v....v.', '...nn...', '........']);
     px(s, 1, FRONT, ['vvvLLvvv', 'vvvLLvvv', 'vvvyyvvv', 'vvvLLvvv', 'vvvLLvvv', 'yyyyyyyy', 'vvvLLvvv', 'vvvLLvvv']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'v'); rows(s, p, SIDES, 5, 5, 'L'); }
     for (const p of [4, 5]) rows(s, p, SIDES, 0, 5, 'v');
     return s; } },
-  { id: 'werewolf', name: 'Werewolf', rarity: 'rare', crate: 'blue', hp: 170, atk: 30, acc: ['wolf_ears'], make() {
+  { id: 'werewolf', name: 'Werewolf', rarity: 'rare', crate: 'blue', hp: 170, atk: 20, acc: ['wolf_ears'], make() {
     const s = base({ skin: 6, hair: 6, shirt: 6, pants: 23, shoes: 6, eyes: 15, accent: 6 });
     for (const p of [0, 1, 2, 3]) fillPart(s, p, K.B);
     px(s, 0, FRONT, ['BBBBBBBB', 'BbBBBBbB', 'BBBBBBBB', 'ByyBByyB', 'BykBBkyB', 'BBttttBB', 'BBtkktBB', 'BwBttBwB']);
@@ -162,14 +162,14 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { px(s, p, FRONT, ['........', '........', '........', '........', '........', '........', '........', 'w.w.w...']); fillFace(s, p, 3, K.k); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 3, 'N'); rows(s, p, SIDES, 4, 5, 'B'); rows(s, p, SIDES, 6, 7, 'B'); px(s, p, FRONT, ['........', '........', '........', '........', 'N.N.N.N.', '........', '........', 'w.w.w...']); }
     return s; } },
-  { id: 'wizard', name: 'Wizard', rarity: 'rare', crate: 'blue', hp: 120, atk: 20, acc: ['wizard_hat'], make() {
+  { id: 'wizard', name: 'Wizard', rarity: 'rare', crate: 'blue', hp: 100, atk: 18, acc: ['wizard_hat'], make() {
     const s = base({ skin: 10, hair: 4, shirt: 23, pants: 23, shoes: 26, accent: 15 });
     px(s, 0, FRONT, ['WWWWWWWW', 'W......W', 'W......W', '.dd..dd.', '.w....w.', '.u....u.', 'WWWWWWWW', '.WWWWWW.']);
     px(s, 1, FRONT, ['.WWWWWW.', 'NWWWWWWN', 'NNWWWWNN', 'NyNWWNNN', 'NNNWWNyN', 'yyyyyyyy', 'NNyNNNNN', 'NNNNNyNN']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'N'); rows(s, p, SIDES, 5, 5, 'y'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 5, 'N'); px(s, p, FRONT, ['........', '..y.....', '........', '.....y..', '........', '........', '........', '........']); }
     return s; } },
-  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 165, atk: 34, acc: ['halo', 'wings'], make() {
+  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 165, atk: 20, acc: ['halo', 'wings'], make() {
     const s = base({ skin: 10, hair: 15, shirt: 5, pants: 5, shoes: 15, eyes: 24, accent: 15 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yYyyyyYy', 'y......y', '........', '.w....w.', '.u....u.', '...nn...', '........']);
     rows(s, 0, [LEFT, RIGHT, BACK], 4, 6, 'y');
