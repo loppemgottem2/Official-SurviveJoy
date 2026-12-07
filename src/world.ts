@@ -32,17 +32,27 @@ function grassTexture() {
  *  with banded (muddy) shading like the little portal on the map. Redrawn in steps so it spins in pixels. */
 const PORTAL_PX = 48;
 const PORTAL_RAMP = ['#2b0d6b', '#3e1488', '#5a20b4', '#7a34d8', '#a24cff', '#c870f8', '#ffb3f0', '#ffd8f6', '#ffffff'];
-function drawLobbyPortal(g: CanvasRenderingContext2D, spin: number, frame: number) {
+function drawLobbyPortal(g: CanvasRenderingContext2D, spin: number, frame: number, time: number) {
   const N = PORTAL_PX, c = (N - 1) / 2;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const dx = (x - c) / c, dy = (y - c) / c, r = Math.hypot(dx, dy);
-    let v = (1 - Math.min(1, r)) * 6.2; // white in the middle, pink, purple, deep purple at the edge
-    const ph = (((Math.atan2(dy, dx) - spin - r * 64 * 0.09) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2); // four swirl arms
+    let v = Math.pow(1 - Math.min(1, r), 0.65) * 6.4; // a big bright swirl: white middle, pink, purple, deep purple at the edge
+    const ph = (((Math.atan2(dy, dx) - spin - r * 4.2) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2); // four swirl arms
     const arc = Math.min(ph, Math.PI / 2 - ph) * r * c; // distance to the nearest arm, in pixels
-    if (r > 0.04 && r < 1) v += arc < 0.9 ? 2.2 : arc < 1.8 ? 1 : 0;
-    v += (((x * 7 + y * 13 + frame) % 5) === 0 ? 0.6 : 0) * (r < 1 ? 1 : 0); // a little pixel grit, like the map's
+    if (r > 0.04 && r < 1) v += arc < 1.3 ? 2 : arc < 2.6 ? 1 : 0;
+    if (r < 1) v += 0.7 * Math.sin(r * 16 + time * 4); // soft rings that flow in towards the middle
     g.fillStyle = PORTAL_RAMP[Math.max(0, Math.min(PORTAL_RAMP.length - 1, Math.floor(v)))];
     g.fillRect(x, y, 1, 1);
+  }
+  // a few soft lavender twinkles that pop up now and then and fade
+  for (let i = 0; i < 5; i++) {
+    const life = (frame + i * 11) % 37; // each twinkle shows for a few frames, then waits a while
+    if (life > 3) continue;
+    const seed = Math.floor((frame + i * 11) / 37) * 7 + i * 13, a = (seed * 2.399) % 6.283, rr = 0.35 + ((seed * 0.618) % 1) * 0.55;
+    const sx = Math.round(c + Math.cos(a) * rr * c), sy = Math.round(c + Math.sin(a) * rr * c);
+    g.fillStyle = life === 1 || life === 2 ? '#d6a8ff' : '#9a5ae8';
+    g.fillRect(sx, sy, 1, 1);
+    if (life === 1 || life === 2) { g.fillStyle = '#9a5ae8'; g.fillRect(sx - 1, sy, 1, 1); g.fillRect(sx + 1, sy, 1, 1); g.fillRect(sx, sy - 1, 1, 1); g.fillRect(sx, sy + 1, 1, 1); }
   }
 }
 function portalTexture() {
@@ -178,8 +188,8 @@ export class World {
     this.box(x, 7.1, z, 4, 0.5, 1.2, trim);
     this.box(x, 7.7, z, 1, 1, 1, 0xff5fa8);
     const { t: tex, g: pg } = portalTexture();
-    let spin = 0, frame = 0, next = 0;
-    drawLobbyPortal(pg, 0, 0);
+    let frame = 0, next = 0;
+    drawLobbyPortal(pg, 0, 0, 0);
     const disc = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 5.8), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
     disc.position.set(x, 3, z);
     this.scene.add(disc);
@@ -187,16 +197,17 @@ export class World {
     light.position.set(x, 3, z + 1.5);
     this.scene.add(light);
     // sparkles
-    const spk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshBasicMaterial({ color: '#ffe6ff' }), 24);
+    const spk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshBasicMaterial({ color: '#a868e8' }), 24);
     this.scene.add(spk);
     const m = new THREE.Matrix4();
     this.updaters.push((t) => {
-      if (t >= next) { next = t + 0.1; spin += 0.12; frame++; drawLobbyPortal(pg, spin, frame); tex.needsUpdate = true; } // spins in chunky pixel steps
+      if (t >= next) { next = t + 0.05; frame++; drawLobbyPortal(pg, t * 1.2, frame, t); tex.needsUpdate = true; } // flows and swirls smoothly, in chunky pixels
       light.intensity = 22 + Math.sin(t * 4) * 6;
       for (let i = 0; i < 24; i++) {
         const p = (t * 0.4 + i / 24) % 1;
         const a = i * 1.7 + t;
-        m.makeTranslation(x + Math.cos(a) * (2.6 - p * 2), 0.5 + p * 5.5, z + 0.6 + Math.sin(a) * 0.4);
+        const on = Math.sin(t * 0.9 + i * 2.3) > 0.55; // each sparkle only shows now and then
+        m.makeScale(on ? 1 : 0, on ? 1 : 0, on ? 1 : 0).setPosition(x + Math.cos(a) * (2.6 - p * 2), 0.5 + p * 5.5, z + 0.6 + Math.sin(a) * 0.4);
         spk.setMatrixAt(i, m);
       }
       spk.instanceMatrix.needsUpdate = true;
