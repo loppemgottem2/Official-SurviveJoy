@@ -105,9 +105,9 @@ if (last !== n - 1) throw new Error('Castle Door must be the last level');
 const kFinal = 1; // no boost: enemies have the same stats as your units
 out[last] = { units: FINAL, k: kFinal }; seen.add(key(FINAL));
 // the first levels step up one small bit at a time (you start with a single Peasant)
-const START = [['peasant'], ['peasant', 'peasant'], ['farmer'], ['peasant', 'peasant', 'peasant'], ['peasant', 'farmer'], ['farmer', 'farmer'],
+const START = [['peasant'], ['peasant'], ['peasant', 'peasant'], ['farmer'], ['peasant', 'peasant', 'peasant'], ['peasant', 'farmer'], ['farmer', 'farmer'],
   ['peasant', 'peasant', 'farmer'], ['peasant', 'peasant', 'peasant', 'peasant']];
-START.forEach((u, i) => { CUR_T = tOf[i]; out[i] = { units: u, k: 1, w: rate(u, 1, 400), want: target(tOf[i]) }; seen.add(key(u)); });
+START.forEach((u, i) => { CUR_T = tOf[i]; out[i] = { units: u, k: 1, w: rate(u, 1, 400), want: target(tOf[i]) }; seen.add(key(u)); }); // (a second single Peasant on purpose)
 // special squads, each where it fits: 3 Farmers on the farm, 4 Werewolves in the forest, 6 Zombies on the beach or in the cemetery
 const SPECIAL = [[0.12, ['farm'], ['farmer', 'farmer', 'farmer']], [0.4, ['forest'], ['werewolf', 'werewolf', 'werewolf', 'werewolf']],
   [0.62, ['cemetery', 'beach'], ['zombie', 'zombie', 'zombie', 'zombie', 'zombie', 'zombie']]];
