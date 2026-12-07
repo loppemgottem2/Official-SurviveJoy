@@ -434,8 +434,8 @@ export class BattleStage {
   /** Rally: golden sparks burst up from a unit. */
   rallyFx(u: Unit3D) {
     const at = u.home.clone().setY(u.home.y + 1.3);
-    this.ringFx(at, '#ffd84a', 2, 0.9);
-    this.burst(at, '#ffd84a', 14, 3, 0.8, -3);
+    this.ringFx(at, '#ffd84a', 2, 0.9); this.ringFx(at, '#ffd84a', 2, 0.7, 0.45); this.ringFx(at, '#ffd84a', 2, 0.5, 0.9); // rally glow lingers
+    this.burst(at, '#ffd84a', 14, 3, 1.6, -3);
   }
 
   /** Target hops sideways out of the way and back. */

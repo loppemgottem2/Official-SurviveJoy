@@ -567,12 +567,16 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-pop.block { color: #8fd3ff; --o: #062a4a; }
 .rpg-pop.armor { color: #c9ced8; --o: #22262e; }
 .rpg-pop.weak { color: #c79bff; --o: #250a4a; }
-.rpg-pop.rally { color: #ffd84a; --o: #4a3200; }
-.rpg-pop.rally-end { color: #b8a77a; --o: #2e2410; }
+.rpg-pop.rally { color: #ffd84a; --o: #4a3200; animation-duration: 2.6s; } /* rally news stays up longer */
+.rpg-pop.rally-end { color: #b8a77a; --o: #2e2410; animation-duration: 2.2s; }
 /* weakened units show a purple arrow over their health bar */
-.rpg-tag .rpg-weak { display: none; position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 16px; height: 16px; color: #c79bff; filter: drop-shadow(0 0 1px #250a4a) drop-shadow(0 0 1px #250a4a); animation: weakBob .8s steps(4) infinite alternate; }
-.rpg-tag.weak .rpg-weak { display: block; }
-.rpg-tag .rpg-weak svg { width: 100%; height: 100%; }
+/* status arrows over the health bar: purple down = weakened, yellow up = rallied; more effects stack upward */
+.rpg-tag .rpg-fx { position: absolute; left: 50%; bottom: calc(100% - 8px); transform: translateX(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; pointer-events: none; }
+.rpg-tag .rpg-weak, .rpg-tag .rpg-strong { display: none; width: 16px; height: 16px; animation: weakBob .8s steps(4) infinite alternate; }
+.rpg-tag .rpg-weak { color: #c79bff; filter: drop-shadow(0 0 1px #250a4a) drop-shadow(0 0 1px #250a4a); }
+.rpg-tag .rpg-strong { color: #ffd84a; filter: drop-shadow(0 0 1px #4a3200) drop-shadow(0 0 1px #4a3200); animation-direction: alternate-reverse; }
+.rpg-tag.weak .rpg-weak, .rpg-tag.strong .rpg-strong { display: block; }
+.rpg-tag .rpg-weak svg, .rpg-tag .rpg-strong svg { width: 100%; height: 100%; }
 @keyframes weakBob { from { margin-top: -2px } to { margin-top: 2px } }
 .rpg-tag { position: absolute; }
 .unit-attrs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin: 4px 0; }

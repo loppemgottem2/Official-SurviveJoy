@@ -182,35 +182,50 @@ function build() {
     todo.delete(u);
     for (const [a, b] of roads) if (a === u || b === u) { const v = a === u ? b : a; far[v] = Math.min(far[v], far[u] + len(a, b)); }
   }
-  const maxFar = Math.max(...far.slice(1));
-  // the furthest level of each area holds its boss
-  const bossOf = new Map<AreaId, number>();
-  for (let i = 0; i < n; i++) { const a = order[i].area, c = bossOf.get(a); if (c === undefined || far[i + 1] > far[c + 1]) bossOf.set(a, i); }
-
-  // ---- enemies: every level gets its own team (the same unit can show up more than once) ----
-  const WEAK = ['peasant', 'farmer', 'goblin', 'skeleton'], MID = ['guard', 'archer', 'zombie', 'apprentice'], STRONG = ['knight', 'werewolf', 'wizard'];
+  // ---- enemies ----
+  // Levels get harder the further they are from Home, steeply: the closest is one Peasant, the furthest is
+  // 2 Kings, 2 Angels and 2 Skeletons. Every level has its own team (no two the same), and a team can have
+  // the same unit more than once (6 Peasants, 4 Skeletons...). Teams lean towards the area's own kind of units
+  // but anything can show up, so every unit is met somewhere.
+  const POWER: Record<string, number> = { // roughly health x attack / 100
+    peasant: 6, farmer: 10, goblin: 10, skeleton: 9, apprentice: 11, archer: 14, wizard: 18,
+    zombie: 20, guard: 22, knight: 27, werewolf: 34, angel: 33, king: 36,
+  };
+  const ALL = Object.keys(POWER);
+  const FINAL = ['king', 'king', 'angel', 'angel', 'skeleton', 'skeleton'];
+  const top = FINAL.reduce((x, u) => x + POWER[u], 0);
+  const rank = Array.from({ length: n }, (_, i) => i).sort((x, y) => far[x + 1] - far[y + 1]); // nearest first
+  const tOf = new Array<number>(n);
+  rank.forEach((i, r) => { tOf[i] = r / (n - 1); });
+  const teams = new Array<string[]>(n);
   const seen = new Set<string>();
-  const levels: Level[] = order.map((p, i) => {
-    const id = i + 1, a = AREAS[p.area];
-    const t = far[id] / maxFar; // 0 = next to Home, 1 = furthest away
-    const count = t < 0.1 ? 1 : t < 0.25 ? 2 : t < 0.42 ? 3 : t < 0.6 ? 4 : t < 0.8 ? 5 : 6;
-    const k = +(0.85 + 0.3 * t).toFixed(3);
-    const extra = t < 0.35 ? WEAK : t < 0.7 ? [...WEAK, ...MID] : [...MID, ...STRONG];
-    const pool = p.bridge ? ['goblin', 'goblin', ...a.pool] : a.pool; // trolls and goblins like bridges
-    const boss = bossOf.get(p.area) === i && a.boss;
-    let enemies: [string, number][] = [];
-    for (let tries = 0; tries < 200; tries++) {
-      const r = (j: number) => hash(id * 31 + tries, j * 7 + 3);
-      enemies = [];
-      for (let j = 0; j < count; j++) {
-        const from = r(j) < 0.7 ? pool : extra; // mostly the area's own kind, some wanderers
-        enemies.push([from[Math.floor(r(j + 50) * from.length)], k]);
-      }
-      if (boss) enemies[0] = [a.boss!, k];
-      const key = enemies.map((e) => e[0]).sort().join(',');
-      if (!seen.has(key)) { seen.add(key); break; }
+  const keyOf = (team: string[]) => [...team].sort().join(',');
+  const lastI = rank[n - 1];
+  teams[lastI] = FINAL; seen.add(keyOf(FINAL));
+  for (let r = 0; r < n - 1; r++) {
+    const i = rank[r], p = order[i], t = tOf[i];
+    const budget = POWER.peasant * (top / POWER.peasant) ** (t ** 1.15); // grows steeply towards the end
+    const home = p.bridge ? ['goblin', ...AREAS[p.area].pool] : AREAS[p.area].pool;
+    let best: string[] = ['peasant'], bestScore = Infinity;
+    for (let tries = 0; tries < 400; tries++) {
+      const rnd = (j: number) => hash(i * 977 + tries * 13, j * 31 + 7);
+      const size = Math.max(1, Math.min(6, Math.round(1 + 5 * t + (rnd(1) - 0.5) * 2.4)));
+      const pick = (j: number) => { const from = rnd(j + 10) < 0.55 ? home : ALL; return from[Math.floor(rnd(j + 40) * from.length)]; };
+      const team: string[] = [];
+      if (rnd(2) < 0.22) { const u = pick(0); for (let j = 0; j < size; j++) team.push(u); } // a whole squad of one kind
+      else for (let j = 0; j < size; j++) team.push(pick(j));
+      if (seen.has(keyOf(team))) continue;
+      const sum = team.reduce((x, u) => x + POWER[u], 0);
+      const score = Math.abs(Math.log(sum / budget)) + rnd(3) * 0.08; // close to the budget, a little random
+      if (score < bestScore) { bestScore = score; best = team; }
     }
-    return { id, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme, enemies, reward: 20 + Math.round(t * 150) };
+    teams[i] = best; seen.add(keyOf(best));
+  }
+  const levels: Level[] = order.map((p, i) => {
+    const a = AREAS[p.area], t = tOf[i];
+    const k = +(0.9 + 0.3 * t).toFixed(3); // stats grow a bit too
+    return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
+      enemies: teams[i].map((u) => [u, k] as [string, number]), reward: 20 + Math.round(t * 180) };
   });
   return { levels, roads, handId };
 }

@@ -217,7 +217,7 @@ export function openRpg(ctx: RpgCtx) {
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig);
-      const tag = el('button', 'rpg-tag ' + f.side, `<span class="rpg-weak">${ICONS.weaken}</span><div class="rpg-hp"><i></i></div>`);
+      const tag = el('button', 'rpg-tag ' + f.side, `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span></div><div class="rpg-hp"><i></i></div>`);
       tag.onclick = () => tap(f);
       f.card = tag; tags.append(tag);
     });
@@ -251,6 +251,7 @@ export function openRpg(ctx: RpgCtx) {
         c.classList.toggle('used', f.side === 'me' && f.used && f.hp > 0);
         c.classList.toggle('picked', f === picked);
         c.classList.toggle('weak', f.weak > 0 && f.hp > 0);
+        c.classList.toggle('strong', f.hp > 0 && [...mine, ...foes].some((r) => r.side === f.side && r.hp > 0 && r.u.abilities.includes('rally'))); // rally: yellow up arrows
         const ring = f.u3!.ring, m = ring.material as THREE.MeshBasicMaterial;
         m.color.set(f === picked ? RING.picked : f.side === 'foe' ? RING.target : ready ? RING.ready : RING.used);
         ring.visible = f.hp > 0 && (f.side === 'foe' ? turn === 'me' : true);
