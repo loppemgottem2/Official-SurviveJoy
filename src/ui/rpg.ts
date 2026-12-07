@@ -76,7 +76,7 @@ export function openRpg(ctx: RpgCtx) {
     const svg = world.lastElementChild as SVGElement;
     // the portal: a pixel-art purple spiral, redrawn a few times a second so it spins in chunky pixels.
     // A bright core, two swirling arms shaded through a purple ramp, a lit rim and twinkling sparkles.
-    const PW = 19, PH = 23;
+    const PW = 19, PH = 23, RAMP = ['#160430', '#3c0c96', '#6a1ef0', '#9c4aff', '#cc7cff', '#f4b8ff', '#ffffff'];
     const portal = el('canvas', 'rpg-portal') as HTMLCanvasElement; portal.width = PW; portal.height = PH;
     portal.style.left = `${node(0).x}px`; portal.style.top = `${node(0).y}px`; world.append(portal);
     const pg = portal.getContext('2d')!;
@@ -92,8 +92,9 @@ export function openRpg(ctx: RpgCtx) {
         if (r > 0.9) c = '#3a0a78'; // outline
         else if (r > 0.76) c = dx + dy < -0.3 ? '#ffd6ff' : dx + dy < 0.4 ? '#e08cff' : '#9a44ff'; // bright rim lit from the top left
         else {
-          const arm = 0.5 + 0.5 * Math.cos(2 * (Math.atan2(dy, dx) + spin - r * 6.5)); // two spiral arms
-          c = r < 0.16 ? '#ffffff' : r < 0.3 ? '#f6d0ff' : arm > 0.86 ? '#f6d0ff' : arm > 0.55 ? '#c06cff' : arm > 0.3 ? '#6c22e8' : '#260660'; // clean bands, bright core
+          const arm = 0.5 + 0.5 * Math.cos(2 * (Math.atan2(dy, dx) + spin - r * 7)); // two spiral arms
+          const v = arm * (1.1 - r * 0.45) + Math.pow(1 - r, 3) * 1.2; // brighter towards the core
+          c = RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.floor(v * 5.2)))];
         }
         pg.fillStyle = c; pg.fillRect(x, y, 1, 1);
       }
