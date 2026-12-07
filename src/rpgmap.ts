@@ -1,6 +1,7 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
+import { LEVEL_TEAMS } from './levelTeams';
 
 export const MW = 400, MH = 225; // map size in map pixels
 
@@ -55,6 +56,13 @@ const MORE: Record<AreaId, string[]> = {
   cemetery: ['Crooked Path', 'Raven Tree', 'Tombstone Row', 'Misty Moor', "Gravedigger's Hut", 'Lantern Way', 'Old Mausoleum', 'Wailing Well'],
   castle: ['Outer Gate', 'Guard Tower', 'Royal Garden', 'Barracks', 'Knight Hall', 'Drawbridge'],
 };
+/** 20 more spots added later. They come after the first 90 (as levels 91-110), so saved progress keeps its numbers. */
+const EXTRA: [AreaId, string][] = [
+  ['meadow', 'Honeybee Hill'], ['farm', 'Goat Pen'], ['farm', 'Hayloft'], ['forest', 'Bramble Path'], ['forest', 'Owl Hollow'],
+  ['hills', 'Cave Mouth'], ['hills', 'Goblin Market'], ['church', 'Bell Rope Yard'], ['church', 'Pilgrim Path'],
+  ['beach', 'Shell Beach'], ['beach', 'Broken Pier'], ['beach', 'Sunken Rowboat'], ['cemetery', 'Bat Cave'], ['cemetery', 'Skull Gate'],
+  ['cemetery', 'Ghost Chapel'], ['castle', 'Armory'], ['castle', 'Moat Bank'], ['castle', 'Royal Stables'], ['castle', 'Watch Wall'], ['castle', 'King\'s Road'],
+];
 
 const hash = (x: number, y: number) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x: number, y: number, s: number) {
@@ -108,16 +116,28 @@ function makeSpots() {
       if (spot) all.push(spot);
     }
   }
-  return all;
+  const first = all.length; // the extra spots come last and keep out of the way of the others
+  for (const [area, name] of EXTRA) {
+    let spot: Spot | null = null;
+    for (let gap = 14; !spot && gap >= 8; gap--) {
+      for (let t = 0; t < 600 && !spot; t++) {
+        const x = Math.round(8 + rnd() * (MW - 16)), y = Math.round(9 + rnd() * (MH - 21));
+        if (areaAt(x, y) === area && !nearRiver(x, y) && free(x, y, gap)) spot = { x, y, area, name, hand: 0, bridge: false };
+      }
+    }
+    if (spot) all.push(spot);
+  }
+  return { all, first };
 }
 
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
 function build() {
-  const spots = makeSpots();
+  const { all: spots, first } = makeSpots();
+  const extras = spots.slice(first);
   const handId = new Map<number, number>(); // old level number -> new
   const order: typeof spots = [];
   for (const area of ORDER) {
-    const mine = spots.filter((p) => p.area === area);
+    const mine = spots.slice(0, first).filter((p) => p.area === area);
     // start at the hand-placed spot the old roads led into from an earlier area (or Home)
     const earlier = new Set(order.map((p) => p.hand).filter(Boolean)); earlier.add(0);
     const handHere = mine.filter((p) => p.hand).sort((a, b) => a.hand - b.hand);
@@ -130,6 +150,7 @@ function build() {
       cur = next!;
     }
   }
+  order.push(...extras); // levels 91-110
   order.forEach((p, i) => { if (p.hand) handId.set(p.hand, i + 1); });
   const n = order.length;
   const pos = (id: number) => (id === 0 ? HOME : order[id - 1]);
@@ -174,58 +195,18 @@ function build() {
   near.sort((x, y) => x[2] - y[2]);
   for (const [a, b] of near) if (!has(a, b) && !overDot(a, b) && !roads.some(([c, d]) => cross(a, b, c, d))) roads.push([a, b]);
 
-  // ---- difficulty: how far you walk from Home to get there ----
-  const far = new Array(n + 1).fill(Infinity); far[0] = 0;
-  const todo = new Set(Array.from({ length: n + 1 }, (_, i) => i));
-  while (todo.size) {
-    let u = -1; for (const v of todo) if (u < 0 || far[v] < far[u]) u = v;
-    todo.delete(u);
-    for (const [a, b] of roads) if (a === u || b === u) { const v = a === u ? b : a; far[v] = Math.min(far[v], far[u] + len(a, b)); }
-  }
   // ---- enemies ----
-  // Levels get harder the further they are from Home, steeply: the closest is one Peasant, the furthest is
-  // 2 Kings, 2 Angels and 2 Skeletons. Every level has its own team (no two the same), and a team can have
-  // the same unit more than once (6 Peasants, 4 Skeletons...). Teams lean towards the area's own kind of units
-  // but anything can show up, so every unit is met somewhere.
-  const POWER: Record<string, number> = { // roughly health x attack / 100
-    peasant: 7, farmer: 10, goblin: 11, skeleton: 10, apprentice: 11, wizard: 14, archer: 14, crossbowman: 16,
-    zombie: 20, guard: 20, knight: 25, werewolf: 26, angel: 23, king: 25,
-  };
-  const ALL = Object.keys(POWER);
-  const FINAL = ['king', 'king', 'angel', 'angel', 'skeleton', 'skeleton'];
-  const top = FINAL.reduce((x, u) => x + POWER[u], 0);
-  const rank = Array.from({ length: n }, (_, i) => i).sort((x, y) => far[x + 1] - far[y + 1]); // nearest first
+  // Each level's team comes from LEVEL_TEAMS (made by tools/level-sim.cjs, which plays every level against
+  // thousands of random 6-unit teams): easy near Home, about even mid-map, hardest by the castle.
+  // Rewards follow the same order: the closer to the castle, the more coins.
+  const CASTLE = { x: 352, y: 128 };
+  const prog = order.map((p) => { const dh = Math.hypot(p.x - HOME.x, p.y - HOME.y), dc = Math.hypot(p.x - CASTLE.x, p.y - CASTLE.y); return dh / (dh + dc); });
   const tOf = new Array<number>(n);
-  rank.forEach((i, r) => { tOf[i] = r / (n - 1); });
-  const teams = new Array<string[]>(n);
-  const seen = new Set<string>();
-  const keyOf = (team: string[]) => [...team].sort().join(',');
-  const lastI = rank[n - 1];
-  teams[lastI] = FINAL; seen.add(keyOf(FINAL));
-  for (let r = 0; r < n - 1; r++) {
-    const i = rank[r], p = order[i], t = tOf[i];
-    const budget = POWER.peasant * (top / POWER.peasant) ** (t ** 1.15); // grows steeply towards the end
-    const home = p.bridge ? ['goblin', ...AREAS[p.area].pool] : AREAS[p.area].pool;
-    let best: string[] = ['peasant'], bestScore = Infinity;
-    for (let tries = 0; tries < 400; tries++) {
-      const rnd = (j: number) => hash(i * 977 + tries * 13, j * 31 + 7);
-      const size = Math.max(1, Math.min(6, Math.round(1 + 5 * t + (rnd(1) - 0.5) * 2.4)));
-      const pick = (j: number) => { const from = rnd(j + 10) < 0.55 ? home : ALL; return from[Math.floor(rnd(j + 40) * from.length)]; };
-      const team: string[] = [];
-      if (rnd(2) < 0.22) { const u = pick(0); for (let j = 0; j < size; j++) team.push(u); } // a whole squad of one kind
-      else for (let j = 0; j < size; j++) team.push(pick(j));
-      if (seen.has(keyOf(team))) continue;
-      const sum = team.reduce((x, u) => x + POWER[u], 0);
-      const score = Math.abs(Math.log(sum / budget)) + rnd(3) * 0.08; // close to the budget, a little random
-      if (score < bestScore) { bestScore = score; best = team; }
-    }
-    teams[i] = best; seen.add(keyOf(best));
-  }
+  Array.from({ length: n }, (_, i) => i).sort((a, b) => prog[a] - prog[b]).forEach((i, r) => { tOf[i] = r / (n - 1); });
   const levels: Level[] = order.map((p, i) => {
-    const a = AREAS[p.area], t = tOf[i];
-    const k = +(0.9 + 0.3 * t).toFixed(3); // stats grow a bit too
+    const a = AREAS[p.area], [k, ...units] = LEVEL_TEAMS[i] ?? [1, 'peasant'];
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
-      enemies: teams[i].map((u) => [u, k] as [string, number]), reward: 20 + Math.round(t * 180) };
+      enemies: units.map((u) => [u, k] as [string, number]), reward: 20 + Math.round(tOf[i] * 230) };
   });
   return { levels, roads, handId };
 }

@@ -22,7 +22,7 @@ const ATTRS: Record<string, UnitAttrs> = {
   // ---- uncommon ----
   guard:      { miss: 7,  crit: 17,  leth: 85, armor: 15, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
   archer:     { miss: 12, crit: 18, leth: 50, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
-  crossbowman: { miss: 5, crit: 18, leth: 75, armor: 5,  block: 0,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
+  crossbowman: { miss: 5, crit: 30, leth: 75, armor: 15, block: 5,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
   zombie:     { miss: 15, crit: 15,  leth: 55, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 25, crit: 5, leth: 40, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   // ---- rare ----
@@ -114,7 +114,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'G'); rows(s, p, SIDES, 5, 6, 'b'); }
     for (const p of [4, 5]) rows(s, p, SIDES, 4, 7, 'b');
     return s; } },
-  { id: 'crossbowman', name: 'Crossbowman', rarity: 'rare', crate: 'yellow', hp: 80, atk: 20, acc: ['guard_helm', 'quiver'], make() {
+  { id: 'crossbowman', name: 'Crossbowman', rarity: 'rare', crate: 'yellow', hp: 85, atk: 21, acc: ['guard_helm', 'quiver'], make() {
     // a castle guard dressed a little like an archer: steel helm and shoulders, green tunic, leather belt
     const s = base({ hair: 6, shirt: 17, pants: 6, shoes: 0, accent: 15 });
     px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', '.e....e.', '..BBBB..', '........']);
