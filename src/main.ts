@@ -9,7 +9,6 @@ import { openFriends, openMail, showPlayerCard, socialChanged, closePlayerCard, 
 import { World } from './world';
 import { Avatar, Emote, WORLD_FONT } from './avatar';
 import { PlayerBody, RADIUS } from './player';
-import { warmThumbs } from './thumbs';
 import { Input } from './input';
 import { Audio } from './audio';
 import { Net, PlayerInfo, Snap, Listing, ServerInfo } from './net';
@@ -38,7 +37,7 @@ const canvas = $<HTMLCanvasElement>('#game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = shadows;
-renderer.shadowMap.type = THREE.PCFShadowMap; // cheaper than soft shadows, looks almost the same
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 260);
 const world = new World();
 world.setLightBoost(lightBoost()); onBrightness(() => world.setLightBoost(lightBoost()));
@@ -449,13 +448,8 @@ function start() {
   spawnNpcs();
   if (store.get('sj.offline', '') !== '1') net.start();
   setTimeout(() => hud.toast('Welcome to the plaza!'), 700);
-  setTimeout(warmThumbs, 6000); // get the Bag and Shop pictures ready slowly in the background, once you've settled in
 }
 setTimeout(() => {
-  // do the heavy first-time setup behind the loading screen, not in your first seconds of play:
-  // make the bots and get every 3D material ready (compiling them on the fly stutters the first frames)
-  spawnNpcs();
-  renderer.compile(scene, camera);
   loader.classList.add('ready');
   loader.addEventListener('pointerup', start, { once: true });
   // the game used to register an install helper; remove it from phones that still have it
