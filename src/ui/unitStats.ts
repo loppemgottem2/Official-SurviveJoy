@@ -1,4 +1,5 @@
 import type { UnitDef } from '../units';
+import { RARITY_COLOR } from '../items';
 import { ICONS } from './icons';
 
 const ABILITY_NAME = { lifesteal: 'Lifesteal', rally: 'Rally', weaken: 'Weaken', blessed: 'Blessed', piercing: 'Piercing', splash: 'Splash' } as const;
@@ -13,4 +14,26 @@ export function unitAttrs(u: UnitDef) {
   ].join('');
   const abil = u.abilities.map((a) => `<span class="ua ab ic-${a}">${ICONS[a]}<b>${ABILITY_NAME[a]}</b></span>`).join('');
   return `<div class="unit-attrs">${attrs}</div><div class="unit-attrs">${abil}<span class="ua st">${ICONS.sword}<b>${STYLE_NAME[u.style]}</b></span></div>`;
+}
+
+const RAR_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 } as const;
+const RAR_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' } as const;
+const STYLE_SHORT = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw', bite: 'Bite', bone: 'Bone', arrow: 'Arrow', bolt: 'Bolt', magic: 'Magic', holy: 'Holy' } as const;
+
+/** Bag → Team → Stats: every unit's stats in one table, rarest last. `img` gives a picture of the unit (its head is shown). */
+export function statsTable(units: UnitDef[], img: (u: UnitDef) => string) {
+  const cols: [keyof typeof ICONS, string][] = [['heart', 'Health'], ['sword', 'Attack'], ['miss', 'Miss'], ['critical', 'Crit'], ['lethality', 'Lethality'], ['armor', 'Armor'], ['blocking', 'Block']];
+  const head = `<tr><th>Unit</th><th>Rarity</th>${cols.map(([ic, n]) => `<th><span class="st-h ic-${ic}">${ICONS[ic]}<b>${n}</b></span></th>`).join('')}<th><span class="st-h ic-type">${ICONS.sword}<b>Attack Type</b></span></th><th><span class="st-h ic-abil">${ICONS.strong}<b>Abilities</b></span></th></tr>`;
+  const list = [...units].sort((a, b) => RAR_ORDER[a.rarity] - RAR_ORDER[b.rarity]);
+  const rows = list.map((u) => {
+    const c = RARITY_COLOR[u.rarity];
+    const v = (ic: string, x: string) => `<td class="st-v ic-${ic}">${x}</td>`;
+    const ranged = ['arrow', 'bolt', 'magic', 'holy'].includes(u.style);
+    const abil = u.abilities.length ? u.abilities.map((a) => `<span class="st-ab ic-${a}">${ICONS[a]}<b>${ABILITY_NAME[a]}</b></span>`).join('') : '<span class="st-none">–</span>';
+    return `<tr style="--rar:${c}"><td><span class="st-unit"><span class="st-head" style="background-image:url(${img(u)})"></span><b>${u.name}</b></span></td>`
+      + `<td><span class="st-rar">${RAR_NAME[u.rarity]}</span></td>`
+      + v('heart', String(u.hp)) + v('sword', String(u.atk)) + v('miss', u.miss + '%') + v('critical', u.crit + '%') + v('lethality', u.leth + '%') + v('armor', u.armor + '%') + v('blocking', u.block + '%')
+      + `<td class="st-type${ranged ? ' ranged' : ''}">${STYLE_SHORT[u.style]}${ranged ? ' <i>ranged</i>' : ''}</td><td><span class="st-abils">${abil}</span></td></tr>`;
+  }).join('');
+  return `<div class="stats-wrap"><table class="stats-table"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 }

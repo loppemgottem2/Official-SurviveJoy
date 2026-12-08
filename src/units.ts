@@ -16,24 +16,24 @@ export interface UnitDef extends UnitAttrs { rig: Rig; id: string; name: string;
 const ATTRS: Record<string, UnitAttrs> = {
   // ---- common ----
   peasant:    { miss: 9, crit: 5,  leth: 50, armor: 0,  block: 5,  abilities: [], style: 'punch' },
-  farmer:     { miss: 5, crit: 6,  leth: 60, armor: 5,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
+  farmer:     { miss: 5, crit: 6,  leth: 60, armor: 0,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
   goblin:     { miss: 5, crit: 14, leth: 85, armor: 15,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
-  skeleton:   { miss: 15, crit: 8,  leth: 69, armor: 25, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
+  skeleton:   { miss: 10, crit: 8,  leth: 69, armor: 25, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
-  guard:      { miss: 7,  crit: 17,  leth: 85, armor: 15, block: 20, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
+  guard:      { miss: 2,  crit: 17,  leth: 85, armor: 15, block: 15, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
   archer:     { miss: 12, crit: 18, leth: 50, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
-  crossbowman: { miss: 5, crit: 30, leth: 95, armor: 15, block: 5,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
-  zombie:     { miss: 15, crit: 15,  leth: 55, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
-  apprentice: { miss: 25, crit: 5, leth: 40, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
-  forager:    { miss: 12, crit: 4, leth: 45, armor: 0,  block: 3,  abilities: [], style: 'punch' }, // weaker than a Peasant in everything
-  shellwarrior: { miss: 9, crit: 5, leth: 50, armor: 5, block: 5,  abilities: [], style: 'punch' }, // a Peasant with a harder hit and a little armour
+  crossbowman: { miss: 2, crit: 30, leth: 95, armor: 15, block: 5,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
+  zombie:     { miss: 10, crit: 15,  leth: 55, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
+  apprentice: { miss: 25, crit: 5, leth: 50, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
+  forager:    { miss: 10, crit: 4, leth: 45, armor: 0,  block: 5,  abilities: [], style: 'punch' }, // a little weaker than a Peasant
+  shellwarrior: { miss: 9, crit: 5, leth: 70, armor: 5, block: 20,  abilities: [], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
   // ---- rare ----
-  knight:     { miss: 5,  crit: 20, leth: 87, armor: 40, block: 25, abilities: ['piercing'], style: 'slash' },
+  knight:     { miss: 5,  crit: 20, leth: 87, armor: 40, block: 7, abilities: ['piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 17, leth: 70, armor: 10, block: 5,  abilities: [], style: 'claw' },
-  wizard:     { miss: 6,  crit: 15, leth: 80, armor: 5,  block: 10, abilities: ['weaken', 'splash'], style: 'magic' },
+  wizard:     { miss: 6,  crit: 15, leth: 80, armor: 5,  block: 15, abilities: ['weaken', 'splash'], style: 'magic' },
   // ---- legendary ----
-  king:       { miss: 3,  crit: 15, leth: 86, armor: 17, block: 20, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
-  angel:      { miss: 3,  crit: 18, leth: 75, armor: 5, block: 25, abilities: ['blessed'], style: 'holy' },
+  king:       { miss: 3,  crit: 15, leth: 86, armor: 17, block: 13, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
+  angel:      { miss: 3,  crit: 18, leth: 75, armor: 5, block: 17, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
 export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel' | 'forager' | 'dance';
@@ -104,14 +104,14 @@ export const UNITS: UnitDef[] = ([
     px(s, 1, FRONT, ['rrrrrrrr', 'ru....ur', 'ru....ur', 'uuuuuuuu', 'uu.yy.uu', 'uuuuuuuu', 'uuuuuuuu', 'NNNNNNNN']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'r'); px(s, p, FRONT, ['........', '.R..R...', '........', 'R..R....', '........', '........', '........', '........']); }
     return s; } },
-  { id: 'guard', name: 'Castle Guard', rarity: 'uncommon', crate: 'yellow', hp: 100, atk: 20, acc: ['guard_helm'], make() {
+  { id: 'guard', name: 'Castle Guard', rarity: 'uncommon', crate: 'yellow', hp: 78, atk: 20, acc: ['guard_helm'], make() {
     const s = base({ hair: 6, shirt: 12, pants: 1, shoes: 0, accent: 15 });
     px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', '.u....u.', '..BBBB..', '..B..B..']);
     px(s, 1, FRONT, ['llllllll', 'lrrrrrrl', '.rryyrr.', '.ryyyyr.', '.rryyrr.', 'ddddoddd', '.rrrrrr.', 'dddddddd']);
     for (const p of [2, 3]) rows(s, p, SIDES, 0, 2, 'l');
     for (const p of [4, 5]) rows(s, p, SIDES, 5, 7, 'g');
     return s; } },
-  { id: 'archer', name: 'Archer', rarity: 'uncommon', crate: 'yellow', hp: 80, atk: 18, acc: ['hood', 'quiver'], make() {
+  { id: 'archer', name: 'Archer', rarity: 'uncommon', crate: 'yellow', hp: 75, atk: 18, acc: ['hood', 'quiver'], make() {
     const s = base({ hair: 15, shirt: 17, pants: 6, shoes: 6, accent: 17 });
     px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', '.e....e.', '...BB...', '........']);
     px(s, 1, FRONT, ['GGGGGGGG', 'G.GGGGBG', 'GG.GGBGG', 'GGG.BGGG', 'GGGBGGGG', 'bbbbybbb', 'GGGGGGGG', 'BBBBBBBB']);
@@ -126,13 +126,13 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 2, 'l'); rows(s, p, SIDES, 5, 6, 'b'); }
     for (const p of [4, 5]) rows(s, p, SIDES, 5, 7, 'b');
     return s; } },
-  { id: 'knight', name: 'Knight', rarity: 'rare', crate: 'yellow', hp: 100, atk: 25, acc: ['knight_helm', 'cape'], make() {
+  { id: 'knight', name: 'Knight', rarity: 'rare', crate: 'yellow', hp: 75, atk: 25, acc: ['knight_helm', 'cape'], make() {
     const s = base({ skin: 3, hair: 3, shirt: 3, pants: 2, shoes: 1, accent: 12 });
     px(s, 1, FRONT, ['dddddddd', 'llllllll', 'lllrrlll', 'lrrrrrrl', 'lllrrlll', 'lllrrlll', 'dddyyddd', 'gggggggg']);
     for (const p of [2, 3]) { fillPart(s, p, K.l); rows(s, p, SIDES, 0, 1, 'g'); rows(s, p, SIDES, 6, 7, 'd'); }
     for (const p of [4, 5]) { fillPart(s, p, K.g); rows(s, p, SIDES, 3, 3, 'l'); rows(s, p, SIDES, 6, 7, 'd'); }
     return s; } },
-  { id: 'king', name: 'King', rarity: 'legendary', crate: 'yellow', hp: 115, atk: 22, acc: ['crown', 'cape'], make() {
+  { id: 'king', name: 'King', rarity: 'legendary', crate: 'yellow', hp: 75, atk: 22, acc: ['crown', 'cape'], make() {
     const s = base({ skin: 9, hair: 4, shirt: 11, pants: 11, shoes: 15, accent: 15 });
     px(s, 0, FRONT, ['WWWWWWWW', 'WWWWWWWW', 'W......W', '........', '.w....w.', '.u....u.', 'WWWnnWWW', '.WWWWWW.']);
     px(s, 0, LEFT, ['WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWW....', 'WWW.....', 'WWW.....', 'WW......']);
@@ -140,15 +140,17 @@ export const UNITS: UnitDef[] = ([
     px(s, 1, FRONT, ['wwwwwwww', 'wRRRRRRw', 'wRRyyRRw', 'wRyRRyRw', 'wRRyyRRw', 'yyyyyyyy', 'wRRRRRRw', 'wwwwwwww']);
     for (const p of [2, 3]) { fillPart(s, p, K.R); rows(s, p, SIDES, 5, 5, 'w'); rows(s, p, SIDES, 6, 7, 's'); fillFace(s, p, 3, K.s); }
     return s; } },
-  { id: 'forager', name: 'Forager', rarity: 'common', crate: 'yellow', hp: 60, atk: 8, acc: [], make() {
-    // a woodsman in a mossy tunic with a strap over his shoulder for the apple basket
+  { id: 'forager', name: 'Forager', rarity: 'common', crate: 'yellow', hp: 65, atk: 8, acc: [], make() {
+    // a woman with long brown hair in a mossy dress, a strap over her shoulder for the apple basket
     const s = base({ hair: 6, shirt: 17, pants: 7, shoes: 6, accent: 7 });
-    px(s, 0, FRONT, ['BBBBBBBB', 'BBBBBBBB', 'B......B', '........', '.w....w.', '.k....k.', '........', '...nn...']);
-    px(s, 1, FRONT, ['GGGGGGbb', 'GGGGGbbG', 'GGGGbbGG', 'GGGbbGGG', 'GGbbGGGG', 'bbbbtbbb', 'GGGGGGGG', 'GeGGGeGG']);
+    px(s, 0, FRONT, ['BBBBBBBB', 'BBBBBBBB', 'BB....BB', 'B......B', 'Bw....wB', 'Bk....kB', 'B......B', 'B..pp..B']);
+    rows(s, 0, [LEFT, RIGHT, BACK], 0, 7, 'B'); // long hair down the sides and back
+    px(s, 1, FRONT, ['BGGGGGbB', 'BGGGGbbG', 'GGGGbbGG', 'GGGbbGGG', 'GGbbGGGG', 'bbbbtbbb', 'GGGGGGGG', 'GeGGGeGG']);
+    rows(s, 1, [BACK], 0, 3, 'B'); // hair falling over the shoulders
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'G'); rows(s, p, SIDES, 4, 7, 's'); }
-    for (const p of [4, 5]) rows(s, p, SIDES, 5, 7, 'B');
+    for (const p of [4, 5]) { rows(s, p, SIDES, 0, 3, 'G'); rows(s, p, SIDES, 5, 7, 'B'); } // dress down to the knees
     return s; } },
-  { id: 'shellwarrior', name: 'Shell Warrior', rarity: 'common', crate: 'blue', hp: 70, atk: 13, acc: ['shell_band'], make() {
+  { id: 'shellwarrior', name: 'Shell Warrior', rarity: 'common', crate: 'blue', hp: 78, atk: 13, acc: ['shell_band'], make() {
     // lives on the beach: mud-caked skin with white clay marks, a rock-and-mud chest piece and a shell necklace
     const s = base({ skin: 7, hair: 0, shirt: 6, pants: 6, shoes: 6, eyes: 0, accent: 4 });
     px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', 'W......W', '.W.BB.W.', '........']);
@@ -199,7 +201,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'N'); rows(s, p, SIDES, 5, 5, 'y'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 5, 'N'); px(s, p, FRONT, ['........', '..y.....', '........', '.....y..', '........', '........', '........', '........']); }
     return s; } },
-  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 115, atk: 20, acc: ['halo', 'wings'], make() {
+  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 100, atk: 20, acc: ['halo', 'wings'], make() {
     const s = base({ skin: 10, hair: 15, shirt: 5, pants: 5, shoes: 15, eyes: 24, accent: 15 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yYyyyyYy', 'y......y', '........', '.w....w.', '.u....u.', '...nn...', '........']);
     rows(s, 0, [LEFT, RIGHT, BACK], 4, 6, 'y');
