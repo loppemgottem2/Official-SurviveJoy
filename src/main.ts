@@ -36,7 +36,10 @@ let shadows = store.get('sj.shadows', '1') === '1';
 // ---------- renderer / scene ----------
 const canvas = $<HTMLCanvasElement>('#game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // sharp enough on phones, far fewer pixels to draw than 2x or 3x
+// drawing resolution (Settings → Resolution): lower = smoother on slow phones, higher = sharper. Default 1.5x
+// sharp enough on phones, far fewer pixels to draw than 2x or 3x
+let resScale = Number(store.get('sj.res', '')) || 1.5;
+renderer.setPixelRatio(resScale);
 renderer.shadowMap.enabled = shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap; // cheaper than soft shadows, looks almost the same
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 260);
@@ -281,6 +284,7 @@ function openSettings() {
     <div class="toggles"><label><input type="checkbox" class="f-music" id="f-music"> Music</label><label><input type="checkbox" class="f-sfx" id="f-sfx"> Sound FX</label><label><input type="checkbox" class="f-shadow" id="f-shadow"> Shadows</label></div>
     <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
     <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
+    <label class="field res"><span>Resolution</span><input type="range" class="f-res" id="f-res" min="0.5" max="2" step="0.25"><b class="f-res-v"></b></label>
     <div class="srv-card save-card"><div class="srv-head"><b>Save data</b></div>
       <p class="muted">Save makes a backup file and code of everything: coins, gems, level, skins, items, units, team, map progress and name. If your data is ever cleared, Load save brings it all back.</p>
       <div class="row"><button class="hb pill-btn f-save">Save</button><button class="hb pill-btn ghost f-load">Load save</button></div>
@@ -369,6 +373,9 @@ function openSettings() {
   const fw = $<HTMLInputElement>('.f-blue', b), fwv = $('.f-blue-v', b);
   fw.value = String(Math.round(getBlueLight() * 100)); fwv.textContent = fw.value + '%';
   fw.oninput = () => { setBlueLight(Number(fw.value) / 100); fwv.textContent = fw.value + '%'; }; // lower = warmer
+  const fr = $<HTMLInputElement>('.f-res', b), frv = $('.f-res-v', b);
+  fr.value = String(resScale); frv.textContent = resScale + 'x';
+  fr.oninput = () => { resScale = Number(fr.value); frv.textContent = resScale + 'x'; store.set('sj.res', String(resScale)); renderer.setPixelRatio(resScale); resize(); };
   const fm = $<HTMLInputElement>('.f-music', b), fx = $<HTMLInputElement>('.f-sfx', b), fsh = $<HTMLInputElement>('.f-shadow', b);
   fm.checked = audio.musicOn; fx.checked = audio.sfxOn; fsh.checked = shadows;
   fm.onchange = () => audio.setMusic(fm.checked);
