@@ -1,7 +1,7 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
-import { LEVEL_TEAMS, LEVEL_WIN } from './levelTeams';
+import { LEVEL_TEAMS, LEVEL_START, LEVEL_RANDOM } from './levelTeams';
 
 export const MW = 400, MH = 225; // map size in map pixels
 
@@ -175,7 +175,9 @@ function makeSpots() {
 }
 
 /** How often random 6-unit teams won it in the simulator decides the label. */
-const difficultyOf = (win: number): Difficulty => (win >= 80 ? 'Easy' : win >= 45 ? 'Medium' : win >= 12 ? 'Hard' : 'Extreme');
+// start = how often the starting team (Peasant + Archer) wins, full = how often a random 6-unit team wins (0-100)
+const difficultyOf = (start: number, full: number): Difficulty =>
+  start >= 70 ? 'Easy' : start >= 25 || full >= 90 ? 'Medium' : full >= 50 ? 'Hard' : 'Extreme';
 
 /** Coins for beating a level the first time: 80 at Level 1, growing about 3.6% every level to ~7,650 at the Castle Door. */
 const coinsFor = (id: number) => { const c = 80 * Math.pow(1.0357, id - 1); /* 80 at Level 1, rising evenly to ~7,650 at the Castle Door */ return c < 100 ? Math.round(c) : c < 1000 ? Math.round(c / 5) * 5 : Math.round(c / 50) * 50; };
@@ -272,7 +274,7 @@ function build() {
   const newOf = new Array<number>(n + 1); newOf[0] = 0; ids.forEach((old, r) => { newOf[old] = r + 1; });
   order = ids.map((old) => order[old - 1]);
   // each level's team was made for its number along the trail (tools/level-sim.cjs)
-  const team2 = order.map((_, i) => LEVEL_TEAMS[i] ?? [1, 'peasant']), win2 = order.map((_, i) => LEVEL_WIN[i] ?? 100);
+  const team2 = order.map((_, i) => LEVEL_TEAMS[i] ?? [1, 'peasant']), win2 = order.map((_, i) => [LEVEL_START[i] ?? 100, LEVEL_RANDOM[i] ?? 100]);
   for (const r of roads) { r[0] = newOf[r[0]]; r[1] = newOf[r[1]]; }
   for (const [k, v] of handId) handId.set(k, newOf[v]);
 
@@ -283,7 +285,7 @@ function build() {
   const levels: Level[] = order.map((p, i) => {
     const a = AREAS[p.area], [k, ...units] = team2[i];
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
-      enemies: units.map((u) => [u, k] as [string, number]), reward: coinsFor(i + 1), gems: 0, difficulty: difficultyOf(win2[i]) };
+      enemies: units.map((u) => [u, k] as [string, number]), reward: coinsFor(i + 1), gems: 0, difficulty: difficultyOf(win2[i][0], win2[i][1]) };
   });
   // gems for the first win: Hard levels 5; Extreme levels 10 rising to 100 the further along the trail; the Castle Door 120
   const ext = levels.filter((l, i) => l.difficulty === 'Extreme' && i !== n - 1);
