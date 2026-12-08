@@ -338,6 +338,9 @@ const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) =
 export function visible(won: number[]) {
   const v = new Set<number>([0]);
   for (const id of [0, ...won]) { v.add(id); for (const n of neighbours(id)) v.add(n); } // beaten levels always show
+  // never get stuck: the next level along the trail (the lowest number you haven't beaten) is always open,
+  // even if none of its trails touch a level you've beaten
+  const next = LEVELS.find((l) => !won.includes(l.id)); if (next) v.add(next.id);
   return v;
 }
 export const isWon = (won: number[], id: number) => id === 0 || won.includes(id);
