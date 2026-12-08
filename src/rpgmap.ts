@@ -278,6 +278,34 @@ function build() {
   for (const r of roads) { r[0] = newOf[r[0]]; r[1] = newOf[r[1]]; }
   for (const [k, v] of handId) handId.set(k, newOf[v]);
 
+  // 4) the farm sits right beside the meadow, so join them directly (the backbone only reached the farm
+  //    through the hills): a few short clear links. Added after numbering so every level keeps its number.
+  {
+    const P = (id: number): { x: number; y: number } => (id === 0 ? HOME : order[id - 1]);
+    const X = (a: number, b: number, c: number, d: number) => {
+      if (a === c || a === d || b === c || b === d) return false;
+      const o = (A: { x: number; y: number }, B: { x: number; y: number }, C: { x: number; y: number }) => Math.sign((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x));
+      return o(P(a), P(b), P(c)) !== o(P(a), P(b), P(d)) && o(P(c), P(d), P(a)) !== o(P(c), P(d), P(b));
+    };
+    const over = (a: number, b: number) => order.some((q, i) => {
+      const k = i + 1; if (k === a || k === b) return false;
+      const A = P(a), B = P(b), L2 = (B.x - A.x) ** 2 + (B.y - A.y) ** 2, t = Math.max(0, Math.min(1, ((q.x - A.x) * (B.x - A.x) + (q.y - A.y) * (B.y - A.y)) / L2));
+      return Math.hypot(A.x + (B.x - A.x) * t - q.x, A.y + (B.y - A.y) * t - q.y) < 6;
+    });
+    const pairs: [number, number, number][] = [];
+    order.forEach((f, i) => { if (f.area !== 'farm') return; order.forEach((o, j) => {
+      if (o.area !== 'meadow' && o.area !== 'forest') return;
+      const d = Math.hypot(f.x - o.x, f.y - o.y); if (d < 40) pairs.push([j + 1, i + 1, d]);
+    }); });
+    pairs.sort((a, b) => a[2] - b[2]);
+    let added = 0;
+    for (const [a, b] of pairs) {
+      if (added >= 3) break;
+      if (roads.some(([c, d]) => (c === a && d === b) || (c === b && d === a) || X(a, b, c, d)) || over(a, b) || blocked(P(a), P(b))) continue;
+      roads.push([a, b]); added++;
+    }
+  }
+
   // ---- enemies ----
   // Each level's team comes from LEVEL_TEAMS (made by tools/level-sim.cjs, which plays every level against
   // thousands of random 6-unit teams): easy near Home, about even mid-map, hardest by the castle.
