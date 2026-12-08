@@ -82,7 +82,8 @@ class Thumbs {
   /** Draw pictures ahead of time while the game is idle, so pages open with them ready. */
   warm(jobs: (() => unknown)[]) {
     const idle = (fn: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));
-    const next = () => { const j = jobs.shift(); if (!j) return; j(); idle(next); };
+    // one picture at a time with a gap between, so it never adds up to a stutter while you play
+    const next = () => { const j = jobs.shift(); if (!j) return; j(); setTimeout(() => idle(next), 250); };
     idle(next);
   }
 
@@ -109,9 +110,9 @@ export const unitSkin = (u: UnitDef) => { let d = skinOf.get(u.id); if (!d) skin
 /** While the game sits idle after starting, get the Bag/Shop's 3D view and every unit and accessory picture ready. */
 export function warmThumbs() {
   thumbs.warm([
-    () => Preview.warm(),
     ...UNITS.flatMap((u) => [() => thumbs.skin(unitSkin(u), u.acc), () => thumbs.skin(unitSkin(u), u.acc, 128, true)]),
     ...ACCESSORIES.filter((a) => !a.unitOnly).map((a) => () => thumbs.accessory(a.id)),
+    () => Preview.warm(), // the biggest step, last
   ]);
 }
 

@@ -456,9 +456,13 @@ function start() {
   spawnNpcs();
   if (store.get('sj.offline', '') !== '1') net.start();
   setTimeout(() => hud.toast('Welcome to the plaza!'), 700);
-  setTimeout(warmThumbs, 1500); // get the Bag and Shop pictures ready in the background
+  setTimeout(warmThumbs, 6000); // get the Bag and Shop pictures ready slowly in the background, once you've settled in
 }
 setTimeout(() => {
+  // do the heavy first-time setup behind the loading screen, not in your first seconds of play:
+  // make the bots and get every 3D material ready (compiling them on the fly stutters the first frames)
+  spawnNpcs();
+  renderer.compile(scene, camera);
   loader.classList.add('ready');
   loader.addEventListener('pointerup', start, { once: true });
   // the game used to register an install helper; remove it from phones that still have it
