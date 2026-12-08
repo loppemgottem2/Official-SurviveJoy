@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Avatar } from './avatar';
 import { ACC_BY_ID } from './items';
 import { decodeSkin, encodeSkin, Skin } from './skin';
+import { UNITS, type UnitDef } from './units';
+import { ACCESSORIES } from './items';
 
 function stage() {
   const scene = new THREE.Scene();
@@ -46,6 +48,44 @@ class Thumbs {
     this.cache.set(key, url); return url;
   }
 
+  // ---- lazy pictures: a page opens at once with see-through placeholders, the pictures are drawn one
+  // per frame and swapped in, so opening a page full of units never freezes the game or its music ----
+  private queue: { tok: string; run: () => string }[] = [];
+  private tokens = new Map<string, string>();
+  private busy = false;
+  private static BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  /** Like skin(), but never blocks: returns the picture if it's ready, otherwise a placeholder that fills in soon. */
+  skinLater(data: string, acc: string[] = [], size = 160, head = false) {
+    const key = data + '|' + acc.join(',') + (size !== 160 ? '|' + size : '') + (head ? '|head' : '');
+    return this.cache.get(key) ?? this.later(key, () => this.skin(data, acc, size, head));
+  }
+  /** Like accessory(), but never blocks. */
+  accessoryLater(id: string) { return this.cache.get('acc:' + id) ?? this.later('acc:' + id, () => this.accessory(id)); }
+  private later(key: string, run: () => string) {
+    let tok = this.tokens.get(key);
+    if (!tok) { tok = 't' + this.tokens.size; this.tokens.set(key, tok); this.queue.push({ tok, run }); this.pump(); }
+    return `${Thumbs.BLANK}#${tok}`;
+  }
+  private pump() {
+    if (this.busy) return; this.busy = true;
+    const step = () => {
+      const job = this.queue.shift(); if (!job) { this.busy = false; return; }
+      const url = job.run(); const mark = `#${job.tok}`;
+      // swap the placeholder wherever it was used: <img src> or a CSS background
+      document.querySelectorAll<HTMLImageElement>(`img[src$="${mark}"]`).forEach((im) => { im.src = url; });
+      document.querySelectorAll<HTMLElement>(`[style*="${mark})"]`).forEach((e) => { e.style.backgroundImage = `url(${url})`; });
+      this.tokens.delete([...this.tokens].find(([, t]) => t === job.tok)?.[0] ?? '');
+      setTimeout(step, 16);
+    };
+    setTimeout(step, 0);
+  }
+  /** Draw pictures ahead of time while the game is idle, so pages open with them ready. */
+  warm(jobs: (() => unknown)[]) {
+    const idle = (fn: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));
+    const next = () => { const j = jobs.shift(); if (!j) return; j(); idle(next); };
+    idle(next);
+  }
+
   accessory(id: string) {
     const key = 'acc:' + id; const hit = this.cache.get(key); if (hit) return hit;
     const a = ACC_BY_ID.get(id); if (!a) return '';
@@ -61,6 +101,19 @@ class Thumbs {
   }
 }
 export const thumbs = new Thumbs();
+
+const skinOf = new Map<string, string>();
+/** A unit's skin, encoded once (making it is slow-ish and it never changes). */
+export const unitSkin = (u: UnitDef) => { let d = skinOf.get(u.id); if (!d) skinOf.set(u.id, (d = encodeSkin(u.make()))); return d; };
+
+/** While the game sits idle after starting, get the Bag/Shop's 3D view and every unit and accessory picture ready. */
+export function warmThumbs() {
+  thumbs.warm([
+    () => Preview.warm(),
+    ...UNITS.flatMap((u) => [() => thumbs.skin(unitSkin(u), u.acc), () => thumbs.skin(unitSkin(u), u.acc, 128, true)]),
+    ...ACCESSORIES.filter((a) => !a.unitOnly).map((a) => () => thumbs.accessory(a.id)),
+  ]);
+}
 
 /** A live, slowly turning 3D preview drawn into a canvas element. */
 export class Preview {
@@ -120,4 +173,12 @@ export class Preview {
 
   private clearAcc() { if (this.acc) { this.acc.removeFromParent(); this.acc = null; } }
   dispose() { this.alive = false; this.r.dispose(); this.av?.dispose(); }
+
+  private static one: Preview | null = null;
+  /** The shared preview: made once, then reused (making a new 3D view each time causes a freeze). */
+  static shared() { const p = (Preview.one ??= new Preview()); p.paused = false; return p; }
+  /** Make the shared preview ahead of time (does nothing if it already exists, e.g. the Bag is open). */
+  static warm() { if (!Preview.one) { Preview.one = new Preview(); Preview.one.paused = true; } }
+  /** Done with the shared preview for now: stop drawing it (it is kept for next time). */
+  release() { this.paused = true; this.clearAcc(); this.canvas.remove(); }
 }

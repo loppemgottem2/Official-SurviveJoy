@@ -2,8 +2,7 @@
 // and turn-based battles between your team and the enemy's team.
 import { Inventory } from '../inventory';
 import { UNIT_BY_ID, UnitDef } from '../units';
-import { encodeSkin } from '../skin';
-import { thumbs } from '../thumbs';
+import { thumbs, unitSkin } from '../thumbs';
 import type { Audio, SfxName } from '../audio';
 import { ICONS } from './icons';
 import { unitAttrs } from './unitStats';
@@ -194,7 +193,7 @@ export function openRpg(ctx: RpgCtx) {
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
   function fighter(u: UnitDef, k: number, side: 'me' | 'foe'): Fighter {
     const max = Math.max(1, Math.round(u.hp * k)), atk = u.atk; // level scaling only adds health: every other stat is the same as yours
-    return { u, side, max, hp: max, atk, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
+    return { u, side, max, hp: max, atk, used: false, weak: 0, img: thumbs.skin(unitSkin(u), u.acc, 320) };
   }
 
   function battle(l: Level) {

@@ -2,7 +2,7 @@ import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKI
 import { Inventory, TEAM_SIZE, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
 import { encodeSkin } from '../skin';
-import { Preview, thumbs } from '../thumbs';
+import { Preview, thumbs, unitSkin } from '../thumbs';
 import type { Listing } from '../net';
 import type { Audio } from '../audio';
 import { unitAttrs, statsTable } from './unitStats';
@@ -29,7 +29,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const RAR_LABEL: Record<Rarity, string> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
 const rarTag = (r: Rarity) => `<span class="rar" style="--rar:${RARITY_COLOR[r]}">${RAR_LABEL[r]}</span>`;
 const stats = (u: UnitDef) => `<span class="stat hp">${ICONS.heart}${u.hp}</span><span class="stat atk">${ICONS.sword}${u.atk}</span>`;
-const unitImg = (u: UnitDef) => thumbs.skin(encodeSkin(u.make()), u.acc);
+const unitImg = (u: UnitDef) => thumbs.skinLater(unitSkin(u), u.acc);
 /** A wooden crate with colored panels, metal bands and a padlock with a keyhole. */
 const bands = '<i class="cr-band t"></i><i class="cr-band b"></i>';
 /** A solid box made of 6 faces (sizes in cqw of the crate), centred on x/y, rotated around Z. Faces overlap a hair so no seams show. */
@@ -72,8 +72,8 @@ interface Card { key: string; img?: string; html?: string; name: string; badge: 
 
 /** Shared layout: tab rows on top, a grid of cards on the left and a details panel on the right. */
 function shell(title: string, ctx: StoreCtx) {
-  const preview = new Preview();
-  const { body, card, close } = modal(title, () => { preview.dispose(); ctx.inv.onChange = prevChange; }, 'store');
+  const preview = Preview.shared();
+  const { body, card, close } = modal(title, () => { preview.release(); ctx.inv.onChange = prevChange; }, 'store');
   const coins = el('div', 'store-coins'); card.querySelector('.modal-head')!.insertBefore(coins, card.querySelector('.close'));
   const tabsRow = el('div', 'store-tabs'); card.querySelector('.modal-head h2')!.after(tabsRow);
   const prevChange = ctx.inv.onChange;
@@ -123,7 +123,7 @@ function shell(title: string, ctx: StoreCtx) {
 function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, after: () => void) {
   const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate'));
   ov.innerHTML = `${crate ? `<div class="co-crate">${crateHtml(crate)}</div>` : '<div class="co-crate co-merge"><i></i><i></i><i></i><i></i></div>'}
-    <div class="co-reward" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 640)}"></div>
+    <div class="co-reward" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt="" src="${thumbs.skin(unitSkin(u), u.acc, 640)}"></div>
     <div class="co-info">${rarTag(u.rarity)}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`;
   document.getElementById('ui')!.append(ov);
   let shakes = 0;
@@ -141,7 +141,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.tabs(s.top, ['Skins', 'Accessories', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs();
-    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Stats' ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : info(); }
+    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Stats' ? s.page(statsTable(UNITS, (u) => thumbs.skinLater(unitSkin(u), u.acc, 128, true))) : info(); }
   };
 
   // what the symbols on units mean
@@ -165,7 +165,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   ]));
 
   const skins = () => s.fill(inv.skins.map((k) => ({
-    key: k.uid, img: thumbs.skin(k.data), name: k.name,
+    key: k.uid, img: thumbs.skinLater(k.data), name: k.name,
     badge: k.price ? `${ICONS.tag} ${k.price}` : inv.equipped === k.uid ? 'Equipped' : 'Owned',
     select: () => skinDetail(k.uid),
   })), 'No skins');
@@ -197,7 +197,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
 
   const accs = () => s.fill(inv.acc.filter((id) => ACC_BY_ID.has(id)).sort((x, y) => ACC_BY_ID.get(x)!.price - ACC_BY_ID.get(y)!.price).map((id) => {
     const a = ACC_BY_ID.get(id)!;
-    return { key: id, img: thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
+    return { key: id, img: thumbs.accessoryLater(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
       const on = inv.accOn[a.slot] === id;
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
       const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${a.slot} slot`);
@@ -207,8 +207,12 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
 
   const unitCard = (uid: string, u: UnitDef, extra: Partial<Card> = {}): Card => ({
     key: uid, img: unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), ...extra,
-    select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`); },
+    select: () => { s.preview.showSkin(unitSkin(u), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`); },
   });
+  // your units, rarest first, with the same kind of unit side by side
+  const RANK = { legendary: 0, rare: 1, uncommon: 2, common: 3 } as const;
+  const sortedUnits = () => inv.units.map((o, i) => ({ o, u: UNIT_BY_ID.get(o.type)!, i }))
+    .sort((a, b) => RANK[a.u.rarity] - RANK[b.u.rarity] || UNITS.indexOf(a.u) - UNITS.indexOf(b.u) || a.i - b.i);
   // ---- team: 6 slots on top, your whole collection below ----
   // tap a unit to put it in the team or take it out (no buttons)
   const toggle = (uid: string) => {
@@ -232,8 +236,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       slots.append(slot);
     }
     $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit to add it. Tap it again to take it out.</small>`;
-    s.fill(inv.units.map((o) => {
-      const u = UNIT_BY_ID.get(o.type)!;
+    s.fill(sortedUnits().map(({ o, u }) => {
       return unitCard(o.uid, u, { picked: inv.inTeam(o.uid), tap: () => toggle(o.uid) });
     }), 'No team units.<br>Open crates in the Shop to get some!');
   };
@@ -262,7 +265,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       inv.removeUnits(picks); inv.addUnit(u.id); picks = [];
       reveal(ctx, u, null, 'Crafted! Find it in Bag → Team.', () => combiner());
     };
-    const list = inv.units.map((o) => ({ o, u: UNIT_BY_ID.get(o.type)! }));
+    const list = sortedUnits();
     s.fill(list.map(({ o, u }) => {
       const picked = picks.includes(o.uid);
       const card = unitCard(o.uid, u, { picked, badge: inv.inTeam(o.uid) ? 'In team' : stats(u) });
@@ -293,7 +296,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
 
   const presets = () => s.fill([...PRESET_SKINS, ...SPECIAL_SKINS].map((p) => {
     const data = encodeSkin(p.make()); const price = p.price ?? 0;
-    return { key: p.id, img: thumbs.skin(data), name: p.name, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
+    return { key: p.id, img: thumbs.skinLater(data), name: p.name, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
       s.preview.showSkin(data);
       const owned = inv.ownsCatalog(p.id);
       const row = s.detailHtml(p.name, undefined, owned ? 'Owned' : coin(price));
@@ -311,7 +314,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     all.sort((a, b) => b.l.likes - a.l.likes || a.l.price - b.l.price);
     const top = all[0]?.l.likes ?? 0;
     s.fill(all.map(({ seller, l, mine }) => ({
-      key: seller.pid + l.lid, img: thumbs.skin(l.skin), name: l.name, hot: top > 0 && l.likes === top,
+      key: seller.pid + l.lid, img: thumbs.skinLater(l.skin), name: l.name, hot: top > 0 && l.likes === top,
       badge: `${coin(l.price)} <i class="likes">${ICONS.heart}${l.likes}</i>`,
       select: () => {
         s.preview.showSkin(l.skin);
@@ -325,7 +328,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
   };
 
   const accs = () => s.fill(ACCESSORIES.filter((a) => !a.unitOnly).sort((a, b) => a.price - b.price).map((a) => ({
-    key: a.id, img: thumbs.accessory(a.id), name: a.name, badge: inv.acc.includes(a.id) ? 'Owned' : coin(a.price),
+    key: a.id, img: thumbs.accessoryLater(a.id), name: a.name, badge: inv.acc.includes(a.id) ? 'Owned' : coin(a.price),
     select: () => {
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), a.id]);
       const owned = inv.acc.includes(a.id);

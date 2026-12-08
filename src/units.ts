@@ -17,23 +17,23 @@ const ATTRS: Record<string, UnitAttrs> = {
   // ---- common ----
   peasant:    { miss: 9, crit: 5,  leth: 50, armor: 0,  block: 5,  abilities: [], style: 'punch' },
   farmer:     { miss: 5, crit: 6,  leth: 60, armor: 0,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
-  goblin:     { miss: 5, crit: 14, leth: 85, armor: 15,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
+  goblin:     { miss: 5, crit: 14, leth: 75, armor: 15,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
   skeleton:   { miss: 10, crit: 8,  leth: 69, armor: 25, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
-  guard:      { miss: 2,  crit: 17,  leth: 85, armor: 15, block: 15, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
+  guard:      { miss: 2,  crit: 17,  leth: 75, armor: 15, block: 15, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
   archer:     { miss: 12, crit: 18, leth: 50, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
-  crossbowman: { miss: 2, crit: 30, leth: 95, armor: 15, block: 5,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
+  crossbowman: { miss: 2, crit: 30, leth: 85, armor: 15, block: 5,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
   zombie:     { miss: 10, crit: 15,  leth: 55, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 25, crit: 5, leth: 50, armor: 0,  block: 5,  abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   forager:    { miss: 10, crit: 4, leth: 45, armor: 0,  block: 5,  abilities: [], style: 'punch' }, // a little weaker than a Peasant
   shellwarrior: { miss: 9, crit: 5, leth: 70, armor: 5, block: 20,  abilities: [], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
   // ---- rare ----
-  knight:     { miss: 5,  crit: 20, leth: 87, armor: 40, block: 7, abilities: ['piercing'], style: 'slash' },
+  knight:     { miss: 5,  crit: 20, leth: 77, armor: 40, block: 7, abilities: ['piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 17, leth: 70, armor: 10, block: 5,  abilities: [], style: 'claw' },
-  wizard:     { miss: 6,  crit: 15, leth: 80, armor: 5,  block: 15, abilities: ['weaken', 'splash'], style: 'magic' },
+  wizard:     { miss: 6,  crit: 15, leth: 70, armor: 5,  block: 15, abilities: ['weaken', 'splash'], style: 'magic' },
   // ---- legendary ----
-  king:       { miss: 3,  crit: 15, leth: 86, armor: 17, block: 13, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
-  angel:      { miss: 3,  crit: 18, leth: 75, armor: 5, block: 17, abilities: ['blessed'], style: 'holy' },
+  king:       { miss: 3,  crit: 15, leth: 76, armor: 17, block: 13, abilities: ['rally', 'weaken', 'piercing'], style: 'slash' },
+  angel:      { miss: 3,  crit: 18, leth: 65, armor: 5, block: 17, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
 export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel' | 'forager' | 'dance';

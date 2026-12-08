@@ -5,12 +5,12 @@ const m = require(process.argv[2]); // bundled rpgmap (npx esbuild src/rpgmap.ts
 // usage: node tools/level-sim.cjs /tmp/rpgmap.cjs src/levelTeams.ts   (unit stats below must match src/units.ts)
 const OUT = process.argv[3];
 const U = { // hp, atk, miss, crit, leth, armor, block, abilities
-  peasant: [70, 10, 9, 5, 50, 0, 5, []], farmer: [75, 14, 5, 6, 60, 0, 10, ['piercing']], guard: [78, 20, 2, 17, 85, 15, 15, ['piercing']],
-  archer: [75, 18, 12, 18, 50, 0, 0, ['piercing']], crossbowman: [85, 22, 2, 30, 95, 15, 5, ['piercing']], knight: [75, 25, 5, 20, 87, 40, 7, ['piercing']],
-  king: [75, 22, 3, 15, 86, 17, 13, ['rally', 'weaken', 'piercing']], forager: [65, 8, 10, 4, 45, 0, 5, []], shellwarrior: [78, 13, 9, 5, 70, 5, 20, []],
-  goblin: [80, 14, 5, 14, 85, 15, 0, ['piercing']], skeleton: [85, 12, 10, 8, 69, 25, 0, []], zombie: [120, 17, 10, 15, 55, 15, 0, ['lifesteal']],
-  apprentice: [75, 15, 25, 5, 50, 0, 5, ['weaken', 'splash']], werewolf: [130, 20, 6, 17, 70, 10, 5, []], wizard: [75, 18, 6, 15, 80, 5, 15, ['weaken', 'splash']],
-  angel: [100, 20, 3, 18, 75, 5, 17, ['blessed']],
+  peasant: [70, 10, 9, 5, 50, 0, 5, []], farmer: [75, 14, 5, 6, 60, 0, 10, ['piercing']], guard: [78, 20, 2, 17, 75, 15, 15, ['piercing']],
+  archer: [75, 18, 12, 18, 50, 0, 0, ['piercing']], crossbowman: [85, 22, 2, 30, 85, 15, 5, ['piercing']], knight: [75, 25, 5, 20, 77, 40, 7, ['piercing']],
+  king: [75, 22, 3, 15, 76, 17, 13, ['rally', 'weaken', 'piercing']], forager: [65, 8, 10, 4, 45, 0, 5, []], shellwarrior: [78, 13, 9, 5, 70, 5, 20, []],
+  goblin: [80, 14, 5, 14, 75, 15, 0, ['piercing']], skeleton: [85, 12, 10, 8, 69, 25, 0, []], zombie: [120, 17, 10, 15, 55, 15, 0, ['lifesteal']],
+  apprentice: [75, 15, 25, 5, 50, 0, 5, ['weaken', 'splash']], werewolf: [130, 20, 6, 17, 70, 10, 5, []], wizard: [75, 18, 6, 15, 70, 5, 15, ['weaken', 'splash']],
+  angel: [100, 20, 3, 18, 65, 5, 17, ['blessed']],
 };
 const NAMES = Object.keys(U);
 // Units that fit each area of the map (repeats = more likely). The core units make up most of a team;
