@@ -10,6 +10,8 @@ export class PlayerBody {
   grounded = true;
   speed01 = 0;
   target: THREE.Vector3 | null = null;
+  /** hop over things (like the fountain rim) that block a walk to `target` */
+  hop = false;
   private stuck = 0;
   onJump?: () => void;
   onLand?: () => void;
@@ -50,7 +52,8 @@ export class PlayerBody {
 
     if (this.target) {
       this.stuck = moved < 0.6 ? this.stuck + dt : 0;
-      if (this.stuck > 0.6) { this.target = null; this.stuck = 0; }
+      if (this.hop && this.stuck > 0.15 && this.grounded) { this.vel.y = JUMP; this.grounded = false; this.onJump?.(); } // blocked: jump over it
+      if (this.stuck > (this.hop ? 1.5 : 0.6)) { this.target = null; this.stuck = 0; }
     }
     // invisible box around the lobby: you stay on the tiled plaza (it's 52 wide, so ±26) and never reach the grass
     const B = 26 - RADIUS;

@@ -8,7 +8,7 @@ import { Social, Online } from './social';
 import { openFriends, openMail, showPlayerCard, socialChanged, closePlayerCard, SocialCtx } from './ui/social';
 import { World } from './world';
 import { Avatar, Emote, WORLD_FONT } from './avatar';
-import { PlayerBody } from './player';
+import { PlayerBody, RADIUS } from './player';
 import { Input } from './input';
 import { Audio } from './audio';
 import { Net, PlayerInfo, Snap, Listing, ServerInfo } from './net';
@@ -58,6 +58,7 @@ const me = new Avatar(inv.currentSkin(), myName, '#ffe066');
 me.setAccessories(inv.accIds());
 scene.add(me.root);
 const body = new PlayerBody(world.colliders);
+body.hop = true; // the walk to the portal hops over the fountain rim
 body.onJump = () => audio.play('jump');
 body.onLand = () => audio.play('land');
 
@@ -156,8 +157,23 @@ function openMenu(id: string) {
     case 'settings': openSettings(); break;
     case 'play':
       // walk on our own to the middle of the portal, around the fountain and anything else in the way
-      path = findPath(world.colliders, body.pos, new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z));
+    {
+      const goal = new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z);
+      // standing on the fountain's rim or wading in its pool: first walk (and hop) straight out over the rim
+      const ring = world.colliders.find((b) => b.hole);
+      let from = body.pos, out: THREE.Vector3 | null = null;
+      if (ring) {
+        const cx = (ring.min.x + ring.max.x) / 2, cz = (ring.min.z + ring.max.z) / 2, outer = (ring.max.x - ring.min.x) / 2;
+        const dx = body.pos.x - cx, dz = body.pos.z - cz, l = Math.hypot(dx, dz);
+        if (l < outer + RADIUS) {
+          const ux = l > 0.01 ? dx / l : goal.x - cx, uz = l > 0.01 ? dz / l : goal.z - cz, ul = Math.hypot(ux, uz) || 1;
+          out = new THREE.Vector3(cx + (ux / ul) * (outer + RADIUS + 0.7), 0, cz + (uz / ul) * (outer + RADIUS + 0.7)); from = out;
+        }
+      }
+      path = findPath(world.colliders, from, goal);
+      if (out) path.unshift(out);
       body.target = path.shift() ?? null;
+    }
       break;
     case 'friends': openFriends(socialCtx); break;
     case 'mail': openMail(socialCtx); break;
