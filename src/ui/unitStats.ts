@@ -3,7 +3,7 @@ import { RARITY_COLOR } from '../items';
 import { ICONS } from './icons';
 
 const ABILITY_NAME = { lifesteal: 'Lifesteal', rally: 'Rally', weaken: 'Weaken', blessed: 'Blessed', piercing: 'Piercing', splash: 'Splash' } as const;
-const STYLE_NAME = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw', bite: 'Bite', bone: 'Bone', arrow: 'Arrow (ranged)', bolt: 'Bolt (ranged)', magic: 'Magic (ranged)', holy: 'Holy (ranged)' } as const;
+const STYLE_NAME = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw', bite: 'Bite', bone: 'Punch', arrow: 'Arrow (ranged)', bolt: 'Bolt (ranged)', magic: 'Magic (ranged)', holy: 'Holy (ranged)' } as const;
 
 /** Every attribute and ability of a unit as small icon chips (same icons as Bag → Team → Info). */
 export function unitAttrs(u: UnitDef) {
@@ -18,7 +18,7 @@ export function unitAttrs(u: UnitDef) {
 
 const RAR_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 } as const;
 const RAR_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' } as const;
-const STYLE_SHORT = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw', bite: 'Bite', bone: 'Bone', arrow: 'Arrow', bolt: 'Bolt', magic: 'Magic', holy: 'Holy' } as const;
+const STYLE_SHORT = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw', bite: 'Bite', bone: 'Punch', arrow: 'Arrow', bolt: 'Bolt', magic: 'Magic', holy: 'Holy' } as const;
 
 /** Bag → Team → Stats: every unit's stats in one table, rarest last. `img` gives a picture of the unit (its head is shown). */
 export function statsTable(units: UnitDef[], img: (u: UnitDef) => string) {
