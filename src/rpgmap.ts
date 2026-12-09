@@ -31,8 +31,8 @@ export function bossStats(u: { crit: number; leth: number; armor: number; block:
   const add = boss > 1 ? Math.round(10 * Math.min(1, Math.log(boss) / Math.log(670))) : 0, up = (v: number) => Math.min(100, v + add);
   return { crit: up(u.crit), leth: up(u.leth), armor: up(u.armor), block: up(u.block) };
 }
-/** Chance (%) of a Shell Warrior throwing its Poisonous Mystic Shell: 1%, and far more for a boss (x4 boss: 16%). */
-export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round(4 * boss)) : 1);
+/** Chance (%) of a Shell Warrior throwing its Poisonous Mystic Shell: 0.001%, and far more for a boss (x4 boss: 16%, up to 35%). */
+export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round(4 * boss)) : 0.001);
 
 /** A boss's buff for the rest of its team: 9% of the boss's own boost (a x90 boss, +8900%, gives +801% health and damage). */
 export const buffOf = (boss: number) => (boss - 1) * 0.09;

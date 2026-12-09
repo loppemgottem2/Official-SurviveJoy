@@ -478,11 +478,17 @@ export class BattleStage {
       if (time < W) return true;
       shell.visible = true;
       const k = Math.min(1, (time - W) / fly);
-      shell.position.lerpVectors(from, to, k); shell.position.y += Math.sin(k * Math.PI) * (1.5 + dist * 0.12);
-      (shell.material as THREE.SpriteMaterial).rotation += dt * 14;
-      if (Math.random() < 0.6) this.asAttack(() => this.spark(shell.position, Math.random() < 0.5 ? '#7dff9a' : '#c86bff', 0.5, 0.4));
+      if (!landed) { // in flight: a high spinning arc with a sparkly trail
+        shell.position.lerpVectors(from, to, k); shell.position.y += Math.sin(k * Math.PI) * (1.5 + dist * 0.12);
+        (shell.material as THREE.SpriteMaterial).rotation += dt * 14;
+        if (Math.random() < 0.6) this.asAttack(() => this.spark(shell.position, Math.random() < 0.5 ? '#7dff9a' : '#c86bff', 0.5, 0.4));
+      }
       if (!landed && k >= 1) {
-        landed = true; shell.removeFromParent();
+        landed = true;
+        // the shell drops and stays on the ground beside the target for the rest of the battle
+        glow.removeFromParent(); (shell.material as THREE.SpriteMaterial).rotation = 0.4;
+        const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar((Math.random() - 0.5) * 1.2);
+        shell.position.copy(t.home).addScaledVector(dir, -0.9 * t.size).add(side).setY(t.home.y + 0.28); shell.scale.setScalar(0.55);
         this.asAttack(() => { this.burst(to, '#7dff9a', 22, 5, 0.7, 3); this.burst(to, '#c86bff', 14, 4, 0.6, 3); this.ringFx(to, '#7dff9a', 3, 1); this.ringFx(to, '#c86bff', 2.2, 0.8, 0.15); });
         this.shake = 0.5; this.onSfx?.('crit');
         this.recoil(t, dir, 1.8); onHit();
