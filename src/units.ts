@@ -129,7 +129,8 @@ function wolfSnout(s: Skin) {
 
 /** Extra full-resolution touches drawn after the new eyes (head front is 22x22). */
 const DETAIL: Record<string, (s: Skin) => void> = {
-  wizard: (s) => { const f = at(s, 10, 13); rect(s, 0, 4, 9, 17, 12, 17, f); put(s, 13, 17, 13); rect(s, 0, 4, 9, 18, 13, 18, 13); rect(s, 0, 4, 9, 19, 13, 19, f); }, // the King's mouth in his beard
+  // the King's exact face layout in the Wizard's own colours (lighter skin, dark eyebrows)
+  wizard: (s) => { const k = UNIT_BY_ID.get('king')!.make(), map: Record<number, number> = { 9: 10, 8: 9, 3: 1 }; for (let y = 0; y < 22; y++) for (let x = 0; x < 22; x++) { const c = k[hidx(0, 4, x, y)]; put(s, x, y, map[c] ?? c); } },
   peasant: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
   farmer: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
   guard: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
