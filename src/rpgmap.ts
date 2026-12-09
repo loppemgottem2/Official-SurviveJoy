@@ -2,6 +2,7 @@
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
 import { LEVEL_TEAMS, LEVEL_START, LEVEL_RANDOM } from './levelTeams';
+import { UNIT_BY_ID } from './units';
 
 export const MW = 400, MH = 225; // map size in map pixels
 
@@ -20,7 +21,28 @@ const AREAS: Record<AreaId, Area> = {
 
 export interface MapNode { id: number; x: number; y: number; }
 export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
-export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number][]; reward: number; gems: number; difficulty: Difficulty; }
+/** enemies: [unit, health scale, boss multiplier (1 = not a boss)]. est: the Estimated Level Difficulty (what level number
+ *  it really plays like). bosses: how many bosses it has. */
+export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number, number][]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number; }
+
+/** A boss's buff for the rest of its team: half of the boss's own boost (a x3 boss gives +100% health and damage). */
+export const buffOf = (boss: number) => (boss - 1) / 2;
+
+/** How strong an enemy team is: its total health (armor and block count as extra health) times its total
+ *  damage per turn (misses, lethality and crits counted in). Bosses are boosted, and their buff (the biggest
+ *  one, they don't stack) and rally boost everyone else. Two teams with the same number fight about evenly. */
+export function teamPower(enemies: [string, number, number][]) {
+  const us = enemies.map(([t, k, b]) => ({ u: UNIT_BY_ID.get(t)!, k, b })).filter((x) => x.u);
+  const buff = Math.max(0, ...us.map((x) => buffOf(x.b)));
+  const rally = us.some((x) => x.u.abilities.includes('rally')) ? 1.1 : 1;
+  let hp = 0, dmg = 0;
+  for (const { u, k, b } of us) {
+    const m = b > 1 ? b : 1 + buff;
+    hp += (u.hp * k * m) / (1 - u.armor / 100) / (1 - u.block / 200);
+    dmg += u.atk * m * rally * (1 - u.miss / 100) * (u.leth / 100 + (1 - u.leth / 100) * 0.65) * (1 + (u.crit / 100) * 0.675) * (u.abilities.includes('splash') ? 1.5 : 1);
+  }
+  return hp * dmg;
+}
 export const HOME: MapNode = { id: 0, x: 20, y: 202 }; // the glowing portal where the trail starts
 const OLD_HOME = { x: 24, y: 204 }; // where the dots were spaced around (keeps every level on its spot)
 
@@ -349,14 +371,73 @@ function build() {
   const levels: Level[] = order.map((p, i) => {
     const a = AREAS[p.area], [k, ...units] = team2[i];
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
-      enemies: units.map((u) => [u, k] as [string, number]), reward: 0, gems: 0, difficulty: difficultyOf(win2[i][0], win2[i][1]) };
+      enemies: units.map((u) => [u, k, 1] as [string, number, number]), reward: 0, gems: 0, difficulty: difficultyOf(win2[i][0], win2[i][1]), est: i + 1, bosses: 0 };
   });
-  for (const l of levels) l.reward = coinsFor(l.id, l.difficulty);
-  // gems for the first win: only Extreme levels, 5 rising evenly to 25 the further along the trail; the Castle Door 40
-  const ext = levels.filter((l, i) => l.difficulty === 'Extreme' && i !== n - 1);
+  placeBosses(levels);
+  // Estimated Level Difficulty: the level number a team this strong would normally have. The ordinary levels
+  // (no bosses) set the curve: their strength, smoothed so it only goes up along the trail. A level stronger
+  // than its number gets a higher estimate (a weaker one a lower one); bosses push it far past the Castle Door.
+  {
+    const lp = levels.map((l) => Math.log(teamPower(l.enemies)));
+    const base = levels.filter((l) => !l.bosses);
+    // pool-adjacent-violators: the closest curve that never goes down
+    const blocks: { v: number; w: number; ids: number[] }[] = [];
+    for (const l of base) {
+      blocks.push({ v: lp[l.id - 1], w: 1, ids: [l.id] });
+      while (blocks.length > 1 && blocks[blocks.length - 2].v >= blocks[blocks.length - 1].v) {
+        const b = blocks.pop()!, a = blocks[blocks.length - 1];
+        a.v = (a.v * a.w + b.v * b.w) / (a.w + b.w); a.w += b.w; a.ids.push(...b.ids);
+      }
+    }
+    const curve = blocks.map((b) => ({ x: b.ids.reduce((a, c) => a + c, 0) / b.ids.length, v: b.v }));
+    const end = curve[curve.length - 1], ref = curve.find((c) => c.x >= end.x - 30) ?? curve[0];
+    const slope = Math.max(0.004, (end.v - ref.v) / Math.max(1, end.x - ref.x)); // how much stronger each level gets near the castle
+    const estOf = (v: number) => {
+      if (v <= curve[0].v) return 1;
+      if (v >= end.v) return end.x + (v - end.v) / slope;
+      for (let j = 1; j < curve.length; j++) if (v <= curve[j].v) { const a = curve[j - 1], b = curve[j]; return a.x + ((v - a.v) / (b.v - a.v)) * (b.x - a.x); }
+      return end.x;
+    };
+    for (const l of levels) l.est = Math.max(1, Math.round(estOf(lp[l.id - 1])));
+    levels[n - 1].est = Math.max(levels[n - 1].est, n);
+  }
+  for (const l of levels) {
+    if (l.bosses) l.difficulty = 'Extreme';
+    l.reward = coinsFor(l.bosses ? Math.max(l.id, l.est) : l.id, l.difficulty); // boss levels pay for how hard they really are
+  }
+  // gems for the first win: only Extreme levels, 5 rising evenly to 25 the further along the trail; the Castle Door 40;
+  // boss levels a lot more, by how hard they really are
+  const ext = levels.filter((l, i) => l.difficulty === 'Extreme' && !l.bosses && i !== n - 1);
   ext.forEach((l, k) => { l.gems = 5 + Math.round(20 * k / Math.max(1, ext.length - 1) / 5) * 5; });
   levels[n - 1].gems = 40;
+  for (const l of levels) if (l.bosses) l.gems = Math.max(20, Math.round((10 + l.est / 6) / 5) * 5);
   return { levels, roads, handId, newOf };
+}
+
+/** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
+ *  bosses. A boss is one of the level's own units, 1.4x as big, with only its health and damage boosted by a random
+ *  amount (a little or a lot; it can go higher further along the trail and at the church and castle). Only levels with 3+ enemies. */
+function placeBosses(levels: Level[]) {
+  const n = levels.length;
+  const SPOTS: [AreaId | 'bridge', number, number, number][] = [ // where, landmark x/y, how many bosses
+    ['meadow', 118, 176, 1], ['farm', 186, 156, 1], ['forest', 55, 90, 1], ['hills', 150, 124, 1], ['church', 182, 30, 1],
+    ['beach', 292, 200, 1], ['cemetery', 315, 50, 2], ['castle', 352, 110, 2], ['bridge', 0, 0, 1]];
+  const used = new Set<number>();
+  for (const [where, x, y, count] of SPOTS) {
+    const ok = levels.filter((l) => l.id > 10 && l.id < n && !used.has(l.id) && l.enemies.length >= 3 && (where === 'bridge' ? l.theme === 'bridge' : l.area === where && l.theme !== 'bridge'));
+    if (!ok.length) continue;
+    // a bridge boss sits mid-trail; the others at their landmark
+    const l = ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
+    used.add(l.id);
+    const t = l.id / n, big = where === 'church' || where === 'castle' ? 0.3 : 0;
+    // random but fixed for that level: anywhere from a little (x1.3) to way up (up to ~x5 near the castle)
+    const r = (Math.sin(l.id * 78.233) * 43758.5453) % 1, rr = Math.abs(r);
+    const mult = Math.round((1.3 + rr * rr * (1.5 + 2.5 * t) + big) * 10) / 10;
+    // which units become bosses: picked by the level number, so it's always the same ones
+    const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
+    for (const i of idx) l.enemies[i][2] = mult;
+    l.bosses = count;
+  }
 }
 
 const BUILT = build();

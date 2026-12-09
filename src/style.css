@@ -654,3 +654,31 @@ button, input, textarea, select { font-family: inherit; }
 .rejoin { position: fixed; inset: 0; z-index: 10000; background: #4a1f9e; display: grid; place-items: center; color: #fff; animation: fadein .2s; transition: opacity .4s; }
 .rejoin b { color: #fff; font-size: clamp(30px, 9vmin, 64px); letter-spacing: 2px; text-shadow: 0 4px 0 rgba(0,0,0,.35); }
 .rejoin.gone { opacity: 0; pointer-events: none; }
+/* bosses: a BOSS tag with a crown, a white Buff on the units they boost, and the Estimated Level Difficulty */
+.rpg-est { margin: 2px 0 4px; font-size: 14px; color: #d8d0f0; } .rpg-est b { color: #fff; }
+.rpg-bossnote { margin: 0 12px 6px; font-size: 12px; color: #f4f0ff; background: #4a2c8a; padding: 4px 8px; }
+.rpg-bossnote svg { width: 13px; height: 13px; vertical-align: -2px; }
+.crown { width: 14px; height: 10px; vertical-align: -1px; }
+.boss-tag { font-style: normal; font-size: 10px; background: #9a1a3a; color: #ffd84a; padding: 0 4px; margin-left: 2px; white-space: nowrap; }
+.boss-tag .crown { width: 10px; height: 7px; margin-right: 2px; }
+.rpg-mini.boss { box-shadow: inset 0 0 0 2px #ffd84a; }
+.rpg-mini small svg { width: 11px; height: 11px; vertical-align: -1px; color: #f4f8ff; }
+.rpg-mini.buffed small, .rpg-mini.boss small { color: #fff; font-weight: bold; }
+.rpg-tag .rpg-buff { display: none; width: 16px; height: 16px; color: #f4f8ff; filter: drop-shadow(0 0 1px #3a3f5a) drop-shadow(0 0 1px #3a3f5a); animation: weakBob .8s steps(4) infinite alternate; }
+.rpg-tag.buffed .rpg-buff { display: block; } .rpg-tag .rpg-buff svg { width: 100%; height: 100%; }
+.rpg-tag .rpg-crown { display: block; } .rpg-tag .rpg-crown .crown { width: 22px; height: 16px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.4)); }
+.rpg-pop.buff { color: #ffffff; --o: #3a3f5a; animation-duration: 2.6s; }
+.rpg-pop.buff-end { color: #c9cde0; --o: #2a2e40; animation-duration: 2.2s; }
+.rpg-bossnote svg, .boss-tag svg, .rpg-mini small svg { display: inline-block; }
+.rpg-mini { position: relative; }
+.rpg-mini .boss-tag { position: absolute; top: 6px; left: 6px; font-size: 12px; padding: 2px 5px; display: flex; align-items: center; gap: 3px; }
+.rpg-mini .boss-tag .crown { width: 14px; height: 10px; margin: 0; }
+.rpg-tag .rpg-fx .rpg-crown { pointer-events: auto; cursor: pointer; }
+.rpg-tag .rpg-crown { padding: 4px; margin: -4px; }
+.rpg-tag.dead .rpg-crown { pointer-events: none; }
+.rpg-info { position: absolute; z-index: 1000; max-width: min(320px, 80vw); background: rgba(30, 18, 60, .95); border: 2px solid #c8b8ff; color: #ece8f8; font-size: 12px; line-height: 1.35; padding: 8px 30px 8px 10px; pointer-events: auto; text-align: left; }
+.rpg-info-x.rpg-info-x { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; } .rpg-info-x svg { width: 11px; height: 11px; }
+.rpg-info > b:not(:first-child) { margin-top: 6px; } .rpg-info > b[class^="t-"] { display: block; font-size: 13px; }
+.rpg-info svg { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; }
+.rpg-info .t-boss { color: #ffd84a; } .rpg-info .t-rally { color: #ffd84a; } .rpg-info .t-buff { color: #fff; }
+.rpg-info .crown { width: 14px; height: 10px; }

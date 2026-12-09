@@ -10,7 +10,7 @@ const U = { // hp, atk, miss, crit, leth, armor, block, abilities
   king: [75,  20,  3,  15,  70,  17,  13,  ['rally',  'piercing']], forager: [65,  8,  10,  4,  45,  0,  5,  []], shellwarrior: [78,  13,  3,  15,  70,  5,  38,  []],
   goblin: [80,  14,  5,  14,  75,  15,  0,  ['piercing']], skeleton: [85,  12,  10,  8,  69,  25,  0,  []], zombie: [120,  19,  10,  15,  68,  15,  0,  ['lifesteal']],
   apprentice: [75,  15,  25,  5,  50,  0,  10,  ['weaken',  'splash']], werewolf: [130,  20,  6,  17,  90,  10,  10,  []], wizard: [75,  18,  6,  15,  70,  5,  15,  ['weaken',  'splash']],
-  angel: [100,  20,  3,  18,  65,  5,  17,  ['blessed']],
+  angel: [120,  23,  3,  18,  65,  20,  17,  ['blessed']],
 };
 const NAMES = Object.keys(U);
 // Units that fit each area of the map (repeats = more likely). The core units make up most of a team;

@@ -10,7 +10,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
@@ -168,11 +168,13 @@ export function openRpg(ctx: RpgCtx) {
     const back = el('div', 'rpg-sheet-back');
     const sheet = el('div', 'rpg-sheet lvl');
     const body = el('div', 'rpg-body'); // the part that scrolls
-    const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
+    const foes = foesOf(l);
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
-    // your team on top, the enemies below; every card is the same size
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`;
+    // your team on top, the enemies below; every card is the same size. A boss shows its boosted health and
+    // damage and a BOSS tag; the units it buffs show their buffed numbers in white.
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}"><img alt="" src="${f.img}"><b>${f.u.name}${f.boss > 1 ? ` <em class="boss-tag">${CROWN}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small>${unitAttrs(f.u)}</div>`;
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
+      <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
       <h3 class="rpg-sec me">Your Team</h3>
       <div class="rpg-foes">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div>
       <h3 class="rpg-sec foe">Enemies</h3>
@@ -215,10 +217,19 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   // ---- battle ----
-  interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
-  function fighter(u: UnitDef, k: number, side: 'me' | 'foe'): Fighter {
-    const max = Math.max(1, Math.round(u.hp * k)), atk = u.atk; // level scaling only adds health: every other stat is the same as yours
-    return { u, side, max, hp: max, atk, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
+  /** The enemy team of a level: bosses boosted, everyone else buffed by the strongest boss (buffs don't stack). */
+  function foesOf(l: Level) {
+    const buff = Math.max(0, ...l.enemies.map(([, , b]) => buffOf(b)));
+    return l.enemies.map(([t, k, b]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff));
+  }
+  interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
+    /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
+    boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
+  function fighter(u: UnitDef, k: number, side: 'me' | 'foe', boss = 1, buff = 0): Fighter {
+    // level scaling only adds health; a boss gets its health and damage boosted (every other stat stays the same)
+    const bm = Math.max(1, Math.round(u.hp * k * boss)), ba = Math.round(u.atk * boss);
+    const max = Math.max(1, Math.round(bm * (1 + buff))), atk = Math.round(ba * (1 + buff));
+    return { u, side, max, hp: max, atk, boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
   }
 
   function battle(l: Level) {
@@ -226,7 +237,7 @@ export function openRpg(ctx: RpgCtx) {
     ctx.audio.setTrack('battle');
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
-    const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
+    const foes = foesOf(l);
     const view = el('div', 'rpg-3d');
     const tags = el('div', 'rpg-tags');
     const banner = el('div', 'rpg-banner');
@@ -256,10 +267,33 @@ export function openRpg(ctx: RpgCtx) {
     let busy = false;
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
-      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig);
-      const tag = el('button', 'rpg-tag ' + f.side, `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span></div><div class="rpg-hp"><i></i></div>`);
+      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, f.boss > 1 ? 1.4 : 1);
+      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-crown">${CROWN}</span>` : ''}</div><div class="rpg-hp"><i></i></div>`);
       f.card = tag; tags.append(tag);
+      // tap the crown above a boss or the RALLY label above a rallying unit to learn what they do
+      const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); explain(tag, text()); }; };
+      info('.rpg-crown', () => bossText(f));
     });
+    // a small box with what an ability does; tap it (or wait) to close it
+    let infoBox: HTMLElement | null = null;
+    function explain(tag: HTMLElement, html: string) {
+      infoBox?.remove();
+      const box = el('div', 'rpg-info', html); infoBox = box;
+      const x = el('button', 'hb close rpg-info-x', ICONS.close); x.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('close'); box.remove(); }; box.append(x);
+      tags.append(box);
+      const r = tag.getBoundingClientRect(), W = tags.clientWidth;
+      box.style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - box.offsetWidth / 2), W - box.offsetWidth - 8)}px`;
+      box.style.top = `${Math.max(8, r.top - box.offsetHeight - 30)}px`;
+    }
+        function bossText(f: Fighter) {
+      const pct = Math.round(buffOf(f.boss) * 100);
+      return `<b class="t-boss">${CROWN} BOSS · ${f.u.name}</b>A bigger ${f.u.name} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}). Every other stat is normal.`
+        + `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (half of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`;
+    }
+    function rallyText(side: Fighter['side']) {
+      const who = [...mine, ...foes].filter((r) => r.side === side && r.hp > 0 && r.u.abilities.includes('rally')).map((r) => r.u.name);
+      return `<b class="t-rally">${ICONS.strong} Rally +10%</b>While ${who.length ? `the ${[...new Set(who)].join(' / ')}` : 'a rallying unit'} is alive, ${side === 'me' ? 'your' : 'its'} whole team deals <b>+10%</b> damage. More ralliers don't add more. It stacks with a boss Buff.`;
+    }
     place(mine, -1); place(foes, 1);
     // name + health tags float above each unit
     stage.onFrame = () => {
@@ -291,6 +325,7 @@ export function openRpg(ctx: RpgCtx) {
         c.classList.toggle('picked', f === picked);
         c.classList.toggle('weak', f.weak > 0 && f.hp > 0);
         c.classList.toggle('strong', f.hp > 0 && [...mine, ...foes].some((r) => r.side === f.side && r.hp > 0 && r.u.abilities.includes('rally'))); // rally: yellow up arrows
+        c.classList.toggle('buffed', f.hp > 0 && f.buff > 0); // a boss's buff: white up arrows (on top of rally)
         const ring = f.u3!.ring, m = ring.material as THREE.MeshBasicMaterial;
         m.color.set(f === picked ? RING.picked : f.side === 'foe' ? RING.target : ready ? RING.ready : RING.used);
         ring.visible = f.hp > 0 && (f.side === 'foe' ? turn === 'me' : true);
@@ -339,7 +374,7 @@ export function openRpg(ctx: RpgCtx) {
       const pierce = pierceOn && !t.u.abilities.includes('blessed');
       const resist = pierceOn && !pierce;
       if (chance(a.u.miss)) return { kind: 'miss' as HitKind, dmg: 0, armor: 0, blocked: 0, pierced: false, soft: false, resist: false };
-      let d = (a.atk * (1 + rallyBonus(a.side)) - a.weak) * scale;     // rally boost, weaken penalty (splash: half)
+      let d = (a.atk * (1 + rallyBonus(a.side)) - a.weak) * scale;     // rally boost (stacks on a boss buff, already in atk), weaken penalty (splash: half)
       const arm = Math.max(0, t.u.armor - (t.weak > 0 ? 5 : 0));     // weakened: 5% less armor
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
       const soft = pierce && arm <= 15;
@@ -354,7 +389,7 @@ export function openRpg(ctx: RpgCtx) {
     }
 
     // floating text over a unit; `row` stacks several lines (damage, then labels below it)
-    function pop(f: Fighter, html: string, cls: string, row = 0, delay = 0) {
+    function pop(f: Fighter, html: string, cls: string, row = 0, delay = 0, onTap?: () => void) {
       setTimeout(() => {
         if (!stage.units.length) return;
         const p = stage.screen(f.u3!, 1.9);
@@ -367,7 +402,8 @@ export function openRpg(ctx: RpgCtx) {
         const x = Math.min(Math.max(p.x, half + pad), W - half - pad);
         const y = Math.min(Math.max(p.y + row * 22, hh * 1.9 + pad), H - hh / 2 - pad);
         d.style.left = `${half * 2 + pad * 2 > W ? W / 2 : x}px`; d.style.top = `${y}px`;
-        setTimeout(() => d.remove(), 1300);
+        if (onTap) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); onTap(); }; }
+        setTimeout(() => d.remove(), onTap ? 2600 : 1300); // tappable ones stay up longer
       }, delay / speed);
     }
     const sfx = (n: SfxName, delay = 0) => { if (delay) setTimeout(() => ctx.audio.play(n), delay / speed); else ctx.audio.play(n); };
@@ -432,14 +468,39 @@ export function openRpg(ctx: RpgCtx) {
       if (t.hp <= 0) {
         stage.die(t.u3!); sfx('ko', 120);
         if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300); // only when the last rallier falls
+        if (t.boss > 1) rebuff(t);
       }
     }
+
+    /** A boss fell: its team's buff drops to the strongest boss still standing (or ends). Health shrinks with it,
+     *  keeping the same share of the bar. */
+    function rebuff(dead: Fighter) {
+      const side = dead.side === 'me' ? mine : foes;
+      const buff = Math.max(0, ...alive(side).map((f) => buffOf(f.boss)));
+      let changed = false;
+      for (const f of side) {
+        if (f.boss > 1 || f.hp <= 0 || f.buff === buff) continue;
+        const max = Math.max(1, Math.round(f.base.max * (1 + buff)));
+        f.hp = Math.max(1, Math.round((f.hp * max) / f.max)); f.max = max; f.atk = Math.round(f.base.atk * (1 + buff)); f.buff = buff; changed = true;
+      }
+      if (changed) pop(dead, buff ? `${ICONS.strong}BUFF +${Math.round(buff * 100)}%` : `${ICONS.strong}BUFF ENDS`, 'buff-end', 3, 380);
+    }
+
+    // a boss's buff shines at the start: white arrows on everyone it buffs
+    setTimeout(() => {
+      for (const side of [mine, foes]) {
+        const b = side.filter((f) => f.boss > 1).sort((a, c) => c.boss - a.boss)[0];
+        if (!b) continue;
+        for (const f of side) if (f.buff > 0) stage.buffFx(f.u3!);
+        pop(b, `${ICONS.strong}BOSS BUFF +${Math.round(buffOf(b.boss) * 100)}%`, 'buff', 1.2);
+      }
+    }, 900);
 
     // ralliers cheer at the start of the battle
     setTimeout(() => {
       let any = false;
       const shown = new Set<Fighter['side']>();
-      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); if (!shown.has(f.side)) { shown.add(f.side); pop(f, `${ICONS.rally}RALLY +10%`, 'rally'); } } // +10% per team, not per rallier
+      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); if (!shown.has(f.side)) { shown.add(f.side); pop(f, `${ICONS.rally}RALLY +10%`, 'rally', 0, 0, () => explain(f.card!, rallyText(f.side))); } } // +10% per team, not per rallier
       if (any) sfx('rally');
     }, 500);
 
@@ -488,3 +549,6 @@ export function openRpg(ctx: RpgCtx) {
 }
 
 export const rpgOpen = () => !!open;
+
+/** A small pixel crown (bosses). */
+const CROWN = `<svg class="crown" viewBox="0 0 7 5" shape-rendering="crispEdges"><path fill="#ffd84a" d="M0 1h1v1h1V1h1V0h1v1h1v1h1V1h1v4H0z"/><path fill="#c8202e" d="M3 3h1v1H3z"/><path fill="#b57a00" d="M0 4h7v1H0z"/></svg>`;

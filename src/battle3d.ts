@@ -151,7 +151,7 @@ const geo = new THREE.BoxGeometry(1, 1, 1);
 let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; rig: Rig; seed: number;
+export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; rig: Rig; seed: number; /** 1 = normal, 1.4 = a boss */ size: number;
   /** current attack: `at` = seconds since the strike began (negative while running up) */
   act?: { move: Move; at: number }; }
 
@@ -191,7 +191,7 @@ export class BattleStage {
     // (head to feet) fits on screen
     this.camera.updateProjectionMatrix();
     const pts: THREE.Vector3[] = [];
-    for (const u of this.units) for (const y of [0, 3.1]) for (const dx of [-0.9, 0.9]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : 1))); // feet include the ring in front
+    for (const u of this.units) for (const y of [0, 3.1 * u.size]) for (const dx of [-0.9 * u.size, 0.9 * u.size]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : u.size))); // feet include the ring in front
     if (!pts.length) pts.push(new THREE.Vector3(-3.6, 0, 0), new THREE.Vector3(3.6, 3, 0));
     const zMid = pts.reduce((a, p) => a + p.z, 0) / pts.length;
     const xs = pts.map((p) => p.x), xMid = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -207,22 +207,22 @@ export class BattleStage {
   };
 
   /** side: -1 = your team (left), 1 = enemies (right); i = slot 0..5 */
-  addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number, rig: Rig = { weapons: [], idle: 'calm', move: 'jab' }) {
+  addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number, rig: Rig = { weapons: [], idle: 'calm', move: 'jab' }, size = 1) {
     const av = new Avatar(skin);
     av.setAccessories(acc);
     const front = Math.min(3, n), row = Math.floor(i / 3), col = i % 3, inRow = row === 0 ? front : n - 3;
     const z = (col - (inRow - 1) / 2) * 2.5 - row * 1.6 + (n > 3 ? 0.4 : 0);
     const home = new THREE.Vector3(side * (2.8 + row * 3.4 + Math.abs(col - (inRow - 1) / 2) * 0.3), this.groundY, z);
-    av.root.position.copy(home);
+    av.root.position.copy(home); av.root.scale.setScalar(size); // a boss is 1.4x as big, circle included
     const face = side < 0 ? Math.PI / 2 : -Math.PI / 2;
     av.root.rotation.y = face;
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 32), new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.95, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(home.x, this.groundY + 0.09, home.z); ring.renderOrder = 2;
+    ring.rotation.x = -Math.PI / 2; ring.position.set(home.x, this.groundY + 0.09, home.z); ring.renderOrder = 2; ring.scale.setScalar(size);
     av.shadow.position.y = 0.07; // flat layers, bottom to top: ground 0, grass patches 0.02, paths/carpet 0.05, shadow 0.07, ring 0.09
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 1.4), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = 1.3; av.root.add(hit);
     this.scene.add(av.root, ring);
-    const u: Unit3D = { av, home, face, ring, hit, dead: false, rig, seed: Math.random() * 10 };
+    const u: Unit3D = { av, home, face, ring, hit, dead: false, rig, seed: Math.random() * 10, size };
     this.units.push(u);
     this.resize();
     return u;
@@ -236,18 +236,18 @@ export class BattleStage {
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
     if (!ray.ray.intersectPlane(floor, at)) return undefined;
-    let best: Unit3D | undefined, bd = 1.0; // the circle's outer edge is 0.9; a little extra so edge taps count
+    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); a little extra so edge taps count
     for (const u of this.units) {
       if (u.dead) continue;
-      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z);
-      if (d < bd) { bd = d; best = u; }
+      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
+      if (d < 1.0 && d < bd) { bd = d; best = u; }
     }
     return best;
   }
 
   /** Screen position (client px) of a point above a unit's head. */
   screen(u: Unit3D, h = 2.85) {
-    const p = u.av.root.position.clone(); p.y += h;
+    const p = u.av.root.position.clone(); p.y += h * u.size;
     p.project(this.camera);
     const r = this.renderer.domElement.getBoundingClientRect();
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
@@ -463,6 +463,12 @@ export class BattleStage {
     this.burst(at, '#ffffff', 10, 2.5, 0.8, -3);
   }
 
+  /** Buff (from a boss): light white sparks and rings rise from a unit. */
+  buffFx(u: Unit3D) {
+    const at = u.home.clone().setY(u.home.y + 1.3 * u.size);
+    this.ringFx(at, '#f4f8ff', 2 * u.size, 0.9); this.ringFx(at, '#f4f8ff', 2 * u.size, 0.6, 0.5);
+    for (let i = 0; i < 8; i++) this.spark(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.5), (Math.random() - 0.5) * 1.2)), '#ffffff', 0.5, 0.9, 'spark', 0, new THREE.Vector3(0, 2.5 + Math.random() * 1.5, 0)); // white sparks float straight up
+  }
   /** Rally: golden sparks burst up from a unit. */
   rallyFx(u: Unit3D) {
     const at = u.home.clone().setY(u.home.y + 1.3);
