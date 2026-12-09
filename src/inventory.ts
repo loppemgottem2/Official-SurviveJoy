@@ -118,7 +118,9 @@ export class Inventory {
   }
   find(uid: string) { return this.skins.find((s) => s.uid === uid); }
   equip(uid: string) { const s = this.find(uid); if (!s || s.price) return false; this.equipped = uid; this.save(); return true; }
-  updateSkin(uid: string, skin: Skin) { const s = this.find(uid); if (s) { s.data = encodeSkin(skin); this.save(); } }
+  /** Saving an edited skin: once it's changed at all it's your own skin, no longer the Shop's (e.g. Red Classic),
+   *  so the Shop sells you that one again and you can make as many skins as you like from it. */
+  updateSkin(uid: string, skin: Skin) { const s = this.find(uid); if (s) { const d = encodeSkin(skin); if (d !== s.data) delete s.from; s.data = d; this.save(); } }
 
   // ---- selling ----
   canList(uid: string) { return this.skins.length > 1 && this.equipped !== uid; }
