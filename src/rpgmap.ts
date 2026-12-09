@@ -426,8 +426,8 @@ function build() {
 }
 
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
- *  bosses. A boss is one of the level's own units, 1.4x as big, with only its health and damage boosted by a random
- *  amount (a little or a lot; it can go higher further along the trail and at the church and castle). Only levels with 3+ enemies. */
+ *  bosses. A boss is one of the level's own units, 1.4x as big, with its health and damage boosted by a random
+ *  x10 to x1000. Only levels with 3+ enemies. */
 function placeBosses(levels: Level[], roads: [number, number][]) {
   const n = levels.length;
   /** true if every level can still be reached from the portal without beating a boss (bosses are optional) */
@@ -452,11 +452,10 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
       : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
-    const big = where === 'church' || where === 'castle' ? 1.25 : 1;
-    // the boost grows exponentially along the trail (x2 per ~39 levels) and is random but fixed for that level:
-    // from 0.8x to 2x of that
+    // health and damage boost: random but fixed for that level, anywhere from x10 to x1000 on an exponential scale
+    // (x10-x100 is as likely as x100-x1000), wherever the level is
     const r = (Math.sin(l.id * 78.233) * 43758.5453) % 1, rr = Math.abs(r);
-    const mult = Math.round(1.7 * Math.pow(1.018, l.id) * (0.8 + 1.2 * rr) * big * 10) / 10;
+    const mult = Math.round(10 * Math.pow(100, rr));
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
     if (minions) {

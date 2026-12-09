@@ -94,8 +94,8 @@ const RANDOM = Array.from({ length: N }, () => Array.from({ length: 6 }, () => N
 const winRate = (teams, l, x = 1) => { let w = 0; for (const t of teams) if (fight(t, l, x)) w++; return w / teams.length; };
 /** log of how much stronger random 6-unit teams must be to win half the time */
 function yardstick(l) {
-  let lo = -5, hi = 6;
-  for (let i = 0; i < 11; i++) { const mid = (lo + hi) / 2; if (winRate(RANDOM, l, Math.exp(mid)) >= 0.5) hi = mid; else lo = mid; }
+  let lo = -5, hi = 13;
+  for (let i = 0; i < 15; i++) { const mid = (lo + hi) / 2; if (winRate(RANDOM, l, Math.exp(mid)) >= 0.5) hi = mid; else lo = mid; }
   return (lo + hi) / 2;
 }
 
