@@ -316,7 +316,7 @@ function build() {
       for (let i = 0; i <= steps; i++) {
         const x = A.x + ((B.x - A.x) * i) / steps, y = A.y + ((B.y - A.y) * i) / steps;
         if ((ba && Math.hypot(x - A.x, y - A.y) < 8) || (bb && Math.hypot(x - B.x, y - B.y) < 8)) continue;
-        if (y < 214 && Math.abs(x - riverX(y)) < 5.5) return true;
+        if (y < 214 && Math.abs(x - riverX(y)) < 4.5) return true; // 4.5 = the water's edge
       }
       return false;
     };
