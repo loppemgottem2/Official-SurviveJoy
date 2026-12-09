@@ -434,14 +434,14 @@ function placeBosses(levels: Level[]) {
   const SPOTS: [AreaId | 'bridge' | 'random', number, number, number, boolean, string?][] = [
     ['meadow', 118, 176, 1, true], ['farm', 186, 156, 1, true], ['forest', 55, 90, 1, false], ['hills', 150, 124, 1, true], ['church', 182, 30, 1, false],
     ['beach', 292, 200, 1, true], ['beach', 262, 176, 1, true, 'shellwarrior'], ['cemetery', 315, 50, 2, false], ['castle', 352, 110, 2, false],
-    ['bridge', 0, 0, 1, false], ['random', 0, 0, 1, true]];
+    ['bridge', 0, 0, 1, true, 'goblin'], ['random', 0, 0, 1, true]];
   const used = new Set<number>();
   for (const [where, x, y, count, minions, forced] of SPOTS) {
     const ok = levels.filter((l) => l.id > 10 && l.id < n && !used.has(l.id) && l.enemies.length >= 3 && [...used].every((u) => Math.abs(u - l.id) > 2)
       && (where === 'random' ? l.id > 35 && l.theme !== 'bridge' && [...used].every((u) => Math.abs(u - l.id) > 4)
-        : where === 'bridge' ? l.theme === 'bridge' : l.area === where && l.theme !== 'bridge'));
+        : where === 'bridge' ? l.theme === 'bridge' && l.enemies.some((e) => e[0] === 'goblin') : l.area === where && l.theme !== 'bridge'));
     if (!ok.length) continue;
-    // a bridge boss sits mid-trail; one more lands on a random (but always the same) level; the others at their landmark
+    // the bridge boss is a Goblin on a goblin bridge, mid-trail; one more lands on a random (but always the same) level; the others at their landmark
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
       : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
