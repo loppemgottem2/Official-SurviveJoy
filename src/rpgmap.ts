@@ -419,15 +419,19 @@ function build() {
  *  amount (a little or a lot; it can go higher further along the trail and at the church and castle). Only levels with 3+ enemies. */
 function placeBosses(levels: Level[]) {
   const n = levels.length;
-  const SPOTS: [AreaId | 'bridge', number, number, number][] = [ // where, landmark x/y, how many bosses
-    ['meadow', 118, 176, 1], ['farm', 186, 156, 1], ['forest', 55, 90, 1], ['hills', 150, 124, 1], ['church', 182, 30, 1],
-    ['beach', 292, 200, 1], ['cemetery', 315, 50, 2], ['castle', 352, 110, 2], ['bridge', 0, 0, 1]];
+  // where, landmark x/y, how many bosses, minions (the rest of the team is the boss's own kind)
+  const SPOTS: [AreaId | 'bridge' | 'random', number, number, number, boolean][] = [
+    ['meadow', 118, 176, 1, true], ['farm', 186, 156, 1, true], ['forest', 55, 90, 1, false], ['hills', 150, 124, 1, true], ['church', 182, 30, 1, false],
+    ['beach', 292, 200, 1, true], ['cemetery', 315, 50, 2, false], ['castle', 352, 110, 2, false], ['bridge', 0, 0, 1, false], ['random', 0, 0, 1, true]];
   const used = new Set<number>();
-  for (const [where, x, y, count] of SPOTS) {
-    const ok = levels.filter((l) => l.id > 10 && l.id < n && !used.has(l.id) && l.enemies.length >= 3 && (where === 'bridge' ? l.theme === 'bridge' : l.area === where && l.theme !== 'bridge'));
+  for (const [where, x, y, count, minions] of SPOTS) {
+    const ok = levels.filter((l) => l.id > 10 && l.id < n && !used.has(l.id) && l.enemies.length >= 3
+      && (where === 'random' ? l.id > 35 && l.theme !== 'bridge' && [...used].every((u) => Math.abs(u - l.id) > 4)
+        : where === 'bridge' ? l.theme === 'bridge' : l.area === where && l.theme !== 'bridge'));
     if (!ok.length) continue;
-    // a bridge boss sits mid-trail; the others at their landmark
-    const l = ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
+    // a bridge boss sits mid-trail; one more lands on a random (but always the same) level; the others at their landmark
+    const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
+      : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
     const t = l.id / n, big = where === 'church' || where === 'castle' ? 0.3 : 0;
     // random but fixed for that level: anywhere from a little (x1.6) to way up (up to ~x8 near the castle)
@@ -435,7 +439,11 @@ function placeBosses(levels: Level[]) {
     const mult = Math.round((1.6 + rr * rr * (2.5 + 4 * t) + big * 1.5) * 10) / 10;
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
-    for (const i of idx) l.enemies[i][2] = mult;
+    if (minions) {
+      // a boss with its minions: the boss and a bigger team of normal units of the same kind (e.g. a boss Knight and 5 Knights)
+      const [type, k] = l.enemies[idx[0]], size = t > 0.45 ? 6 : Math.min(6, l.enemies.length + 2);
+      l.enemies = [[type, k, mult], ...Array.from({ length: size - 1 }, () => [type, k, 1] as [string, number, number])];
+    } else for (const i of idx) l.enemies[i][2] = mult;
     l.bosses = count;
   }
 }
