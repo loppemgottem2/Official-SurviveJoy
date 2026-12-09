@@ -430,9 +430,9 @@ function placeBosses(levels: Level[]) {
     const l = ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
     const t = l.id / n, big = where === 'church' || where === 'castle' ? 0.3 : 0;
-    // random but fixed for that level: anywhere from a little (x1.3) to way up (up to ~x5 near the castle)
+    // random but fixed for that level: anywhere from a little (x1.6) to way up (up to ~x8 near the castle)
     const r = (Math.sin(l.id * 78.233) * 43758.5453) % 1, rr = Math.abs(r);
-    const mult = Math.round((1.3 + rr * rr * (1.5 + 2.5 * t) + big) * 10) / 10;
+    const mult = Math.round((1.6 + rr * rr * (2.5 + 4 * t) + big * 1.5) * 10) / 10;
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
     for (const i of idx) l.enemies[i][2] = mult;
