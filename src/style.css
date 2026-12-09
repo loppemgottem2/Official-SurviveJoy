@@ -617,23 +617,24 @@ button, input, textarea, select { font-family: inherit; }
   animation: rpg-glow 1.4s ease-in-out infinite alternate; }
 @keyframes rpg-glow { from { filter: drop-shadow(0 0 2px rgba(200,120,255,.9)) brightness(1.05) saturate(1.2); } to { filter: drop-shadow(0 0 5px rgba(225,150,255,1)) drop-shadow(0 0 2px #fff) brightness(1.3) saturate(1.3); } }
 /* Bag → Team → Stats: a dark purple table of every unit */
-.stats-wrap { overflow-x: auto; background: #1c1036; border: 3px solid #4a2a9a; box-shadow: 0 4px 0 #120826; }
-.stats-table { width: 100%; border-collapse: collapse; color: #fff; font-size: 10px; white-space: nowrap; }
-.stats-table th { background: #5b2bd6; color: #fff; font-weight: normal; text-align: left; padding: 5px 6px; position: sticky; top: 0; }
-.stats-table td { padding: 2px 6px; border-top: 1px solid #2c1a56; }
+.stats-wrap { overflow: auto; background: #1c1036; border: 2px solid #4a2a9a; box-shadow: 0 3px 0 #120826; }
+/* compact: every unit and every column fit on one phone screen */
+.stats-table { width: 100%; border-collapse: collapse; color: #fff; font-size: clamp(7px, 2.05vh, 10px); line-height: 1; white-space: nowrap; }
+.stats-table th { background: #5b2bd6; color: #fff; font-weight: normal; text-align: left; padding: 0.3em 0.45em; position: sticky; top: 0; }
+.stats-table td { padding: 0.04em 0.45em; border-top: 1px solid #2c1a56; }
 .stats-table tbody tr:nth-child(odd) { background: #241445; } .stats-table tbody tr:nth-child(even) { background: #2c1952; }
 .stats-table tbody tr:hover { background: #3a2270; }
-.st-h { display: inline-flex; align-items: center; gap: 4px; } .st-h svg { width: 11px; height: 11px; } .st-h b { color: #fff; font-weight: normal; }
+.st-h { display: inline-flex; align-items: center; gap: 0.3em; } .st-h svg { width: 1.1em; height: 1.1em; } .st-h b { color: #fff; font-weight: normal; }
 .stats-table .ic-type { color: #ffd34a; } .stats-table .ic-abil { color: #ff8ad8; }
-.st-unit { display: flex; align-items: center; gap: 6px; } .st-unit b { color: #fff; font-weight: normal; font-size: 11px; }
-.st-head { width: 22px; height: 22px; flex: none; background-size: contain; background-position: center; background-repeat: no-repeat; image-rendering: pixelated; }
+.st-unit { display: flex; align-items: center; gap: 0.4em; } .st-unit b { color: #fff; font-weight: normal; }
+.st-head { width: 1.5em; height: 1.5em; flex: none; background-size: contain; background-position: center; background-repeat: no-repeat; image-rendering: pixelated; }
 .st-rar { color: color-mix(in srgb, var(--rar) 75%, #fff); text-shadow: 0 0 6px color-mix(in srgb, var(--rar) 45%, transparent); }
 .st-v.ic-heart { color: #ff5a7e; } .st-v.ic-sword { color: #ffb84a; } .st-v.ic-miss { color: #c4c4dc; } .st-v.ic-critical { color: #ff9e2c; }
 .st-v.ic-lethality { color: #ff6a6a; } .st-v.ic-armor { color: #9fb6e8; } .st-v.ic-blocking { color: #6fa8ff; }
 .stats-table .ic-heart svg { color: #ff5a7e; } .stats-table .ic-sword svg { color: #ffb84a; } .stats-table .ic-miss svg { color: #c4c4dc; }
 .stats-table .ic-lethality svg { color: #ff6a6a; } .stats-table .ic-armor svg { color: #9fb6e8; } .stats-table .ic-blocking svg { color: #6fa8ff; }
 .st-type { color: #ffd34a; } .st-type i { font-style: normal; font-size: 8px; color: #b9a6ee; }
-.st-abils { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; } .st-ab { display: inline-flex; align-items: center; gap: 3px; } .st-ab svg { width: 10px; height: 10px; } .st-ab b { font-weight: normal; }
+.st-abils { display: inline-flex; align-items: center; gap: 0.5em; vertical-align: middle; } .st-ab { display: inline-flex; align-items: center; gap: 0.25em; } .st-ab svg { width: 1em; height: 1em; } .st-ab b { font-weight: normal; }
 .stats-table .ic-lifesteal { color: #ff5a78; } .stats-table .ic-rally { color: #ffcf4a; } .stats-table .ic-weaken { color: #c79cff; }
 .stats-table .ic-splash { color: #5ad0ff; } .stats-table .ic-piercing { color: #8cf07a; } .stats-table .ic-blessed { color: #fff3a8; }
 .st-none { color: #6e5fa0; }

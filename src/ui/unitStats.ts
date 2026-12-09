@@ -22,8 +22,8 @@ const STYLE_SHORT = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw'
 
 /** Bag → Team → Stats: every unit's stats in one table, rarest last. `img` gives a picture of the unit (its head is shown). */
 export function statsTable(units: UnitDef[], img: (u: UnitDef) => string) {
-  const cols: [keyof typeof ICONS, string][] = [['heart', 'Health'], ['sword', 'Attack'], ['miss', 'Miss'], ['critical', 'Crit'], ['lethality', 'Lethality'], ['armor', 'Armor'], ['blocking', 'Block']];
-  const head = `<tr><th>Unit</th><th>Rarity</th>${cols.map(([ic, n]) => `<th><span class="st-h ic-${ic}">${ICONS[ic]}<b>${n}</b></span></th>`).join('')}<th><span class="st-h ic-type">${ICONS.sword}<b>Attack Type</b></span></th><th><span class="st-h ic-abil">${ICONS.strong}<b>Abilities</b></span></th></tr>`;
+  const cols: [keyof typeof ICONS, string][] = [['heart', 'HP'], ['sword', 'ATK'], ['miss', 'Miss'], ['critical', 'Crit'], ['lethality', 'Leth'], ['armor', 'Armor'], ['blocking', 'Block']];
+  const head = `<tr><th>Unit</th><th>Rarity</th>${cols.map(([ic, n]) => `<th><span class="st-h ic-${ic}">${ICONS[ic]}<b>${n}</b></span></th>`).join('')}<th><span class="st-h ic-type">${ICONS.sword}<b>Type</b></span></th><th><span class="st-h ic-abil">${ICONS.strong}<b>Abilities</b></span></th></tr>`;
   const list = [...units].sort((a, b) => RAR_ORDER[a.rarity] - RAR_ORDER[b.rarity]);
   const rows = list.map((u) => {
     const c = RARITY_COLOR[u.rarity];
@@ -33,7 +33,7 @@ export function statsTable(units: UnitDef[], img: (u: UnitDef) => string) {
     return `<tr style="--rar:${c}"><td><span class="st-unit"><span class="st-head" style="background-image:url(${img(u)})"></span><b>${u.name}</b></span></td>`
       + `<td><span class="st-rar">${RAR_NAME[u.rarity]}</span></td>`
       + v('heart', String(u.hp)) + v('sword', String(u.atk)) + v('miss', u.miss + '%') + v('critical', u.crit + '%') + v('lethality', u.leth + '%') + v('armor', u.armor + '%') + v('blocking', u.block + '%')
-      + `<td class="st-type${ranged ? ' ranged' : ''}">${STYLE_SHORT[u.style]}${ranged ? ' <i>ranged</i>' : ''}</td><td><span class="st-abils">${abil}</span></td></tr>`;
+      + `<td class="st-type${ranged ? ' ranged' : ''}">${STYLE_SHORT[u.style]}</td><td><span class="st-abils">${abil}</span></td></tr>`;
   }).join('');
   return `<div class="stats-wrap"><table class="stats-table"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 }
