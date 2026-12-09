@@ -487,8 +487,8 @@ export class BattleStage {
         landed = true;
         // the shell drops and stays on the ground beside the target for the rest of the battle
         glow.removeFromParent(); (shell.material as THREE.SpriteMaterial).rotation = 0.4;
-        const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar((Math.random() - 0.5) * 1.2);
-        shell.position.copy(t.home).addScaledVector(dir, -0.9 * t.size).add(side).setY(t.home.y + 0.28); shell.scale.setScalar(0.55);
+        // in front of the unit (toward the camera) and a little toward the thrower, so it's easy to see
+        shell.position.copy(t.home).addScaledVector(dir, -0.7 * t.size).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, 1.0 * t.size)).setY(t.home.y + 0.35); shell.scale.setScalar(0.8);
         this.asAttack(() => { this.burst(to, '#7dff9a', 22, 5, 0.7, 3); this.burst(to, '#c86bff', 14, 4, 0.6, 3); this.ringFx(to, '#7dff9a', 3, 1); this.ringFx(to, '#c86bff', 2.2, 0.8, 0.15); });
         this.shake = 0.5; this.onSfx?.('crit');
         this.recoil(t, dir, 1.8); onHit();

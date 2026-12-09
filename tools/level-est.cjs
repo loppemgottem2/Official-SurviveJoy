@@ -56,7 +56,7 @@ function rebuff(side) {
 }
 function damage(x, dmg, side) { x.hp = Math.max(0, x.hp - dmg); if (x.hp <= 0 && x.boss > 1) rebuff(side); }
 function strike(a, t, side, other) {
-  if (a.ab.includes('mysticshell') && ch(shellChance(a.boss))) { damage(t, 1 + Math.floor(R() * 1000), other); return; }
+  if (a.ab.includes('mysticshell') && ch(shellChance(a.boss))) { damage(t, 1 + Math.floor(R() * 100), other); return; }
   const targets = [t];
   if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j]) targets.push(al[j]); }
   targets.forEach((x, idx) => {

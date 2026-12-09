@@ -50,7 +50,7 @@ function roll(a, t, rally, scale) {
 const alive = (l) => l.filter((f) => f.hp > 0);
 const rallyOf = (l) => (l.some((f) => f.hp > 0 && f.ab.includes('rally')) ? 0.1 : 0);
 function strike(a, t, side, other) {
-  if (a.ab.includes('mysticshell') && ch(0.001)) { t.hp = Math.max(0, t.hp - (1 + Math.floor(R() * 1000))); return; } // Poisonous Mystic Shell: 0.001%, 1-1000 damage
+  if (a.ab.includes('mysticshell') && ch(0.001)) { t.hp = Math.max(0, t.hp - (1 + Math.floor(R() * 100))); return; } // Poisonous Mystic Shell: 0.001%, 1-100 damage
   const targets = [t];
   if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j]) targets.push(al[j]); }
   targets.forEach((x, idx) => {
