@@ -420,7 +420,7 @@ function build() {
   const ext = levels.filter((l, i) => l.difficulty === 'Extreme' && !l.bosses && i !== n - 1);
   ext.forEach((l, k) => { l.gems = 5 + Math.round(20 * k / Math.max(1, ext.length - 1) / 5) * 5; });
   levels[n - 1].gems = 40;
-  for (const l of levels) if (l.bosses) l.gems = Math.max(20, Math.round((10 + l.est / 6) / 5) * 5);
+  for (const l of levels) if (l.bosses) l.gems = Math.max(l.id === n ? 40 : 20, Math.round((10 + l.est / 6) / 5) * 5);
   return { levels, roads, handId, newOf };
 }
 
@@ -436,13 +436,15 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
     return seen.size === n + 1;
   };
   // where, landmark x/y, how many bosses, minions (the rest of the team is the boss's own kind), a set boss unit
-  const SPOTS: [AreaId | 'bridge' | 'random', number, number, number, boolean, string?][] = [
-    ['meadow', 118, 176, 1, true], ['farm', 186, 156, 1, true], ['forest', 55, 90, 1, false], ['hills', 150, 124, 1, true], ['church', 182, 30, 1, false],
+  const SPOTS: [AreaId | 'bridge' | 'random' | 'door', number, number, number, boolean, string?][] = [
+    ['door', 0, 0, 1, true, 'knight'], // the Castle Door, the last level: a boss Knight and 5 Knights
+    ['meadow', HOME.x, HOME.y, 1, true, 'peasant'], // a Peasant boss close to the portal
+    ['farm', 186, 156, 1, true], ['forest', 55, 90, 1, false], ['hills', 150, 124, 1, true], ['church', 182, 30, 1, false],
     ['beach', 292, 200, 1, true], ['beach', 262, 176, 1, true, 'shellwarrior'], ['cemetery', 315, 50, 2, false], ['castle', 352, 110, 2, false],
     ['bridge', 0, 0, 1, true, 'goblin'], ['random', 0, 0, 1, true]];
   const used = new Set<number>();
   for (const [where, x, y, count, minions, forced] of SPOTS) {
-    const ok = levels.filter((l) => l.id > 10 && l.id < n && !used.has(l.id) && l.enemies.length >= 3 && [...used].every((u) => Math.abs(u - l.id) > 2)
+    const ok = where === 'door' ? [levels[n - 1]] : levels.filter((l) => l.id > (where === 'meadow' ? 3 : 10) && l.id < n && !used.has(l.id) && l.enemies.length >= 3 && [...used].every((u) => Math.abs(u - l.id) > 2)
       && (where === 'random' ? l.id > 35 && l.theme !== 'bridge' && [...used].every((u) => Math.abs(u - l.id) > 4)
         : where === 'bridge' ? l.theme === 'bridge' && l.enemies.some((e) => e[0] === 'goblin') : l.area === where && l.theme !== 'bridge')
       && open(new Set([...used, l.id]))); // never block the way to other levels
