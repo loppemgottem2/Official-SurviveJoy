@@ -448,10 +448,11 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     g.fillStyle = e > 0.8 ? (dx < 0 ? '#c88cff' : '#7a3ad8') : '#2a0a5a'; // the spiral spins on top of this
     g.fillRect(HOME.x + dx, HOME.y + dy, 1, 1);
   }
-  for (const id of visible(won)) {
-    if (id === 0) continue;
-    const p = node(id), done = isWon(won, id);
-    const fill = done ? '#3fc83a' : '#3a8dff', dark = done ? '#1d6e1a' : '#1b3a8f';
+  const vis = visible(won);
+  for (const l of LEVELS) { // every level shows: green = beaten, blue = playable, grey = locked (not reached yet)
+    const id = l.id;
+    const p = node(id), done = isWon(won, id), open = vis.has(id);
+    const fill = done ? '#3fc83a' : open ? '#3a8dff' : '#8a8a96', dark = done ? '#1d6e1a' : open ? '#1b3a8f' : '#4a4a58';
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
       const d = Math.hypot(dx + 0.5, dy + 0.5);
       if (d > 4) continue;

@@ -66,8 +66,8 @@ export function openRpg(ctx: RpgCtx) {
     const world = el('div', 'rpg-world');
     const cv = el('canvas'); drawMap(cv, won); world.append(cv);
     const vis = visible(won);
-    // thin white lines show which levels lead to which (only between dots you can see); they stop at each dot's edge
-    const lines = ROADS.filter(([a, b]) => vis.has(a) && vis.has(b)).map(([a, b]) => {
+    // thin white lines show which levels lead to which (every trail, so you can always see where paths go); they stop at each dot's edge
+    const lines = ROADS.map(([a, b]) => {
       const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y);
       const ra = (a === 0 ? 7.5 : 4) / d, rb = (b === 0 ? 7.5 : 4) / d; // each end stops at its own dot's edge (the portal is a bit bigger)
       if (ra + rb >= 1) return '';
