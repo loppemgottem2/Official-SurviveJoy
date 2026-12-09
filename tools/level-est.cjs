@@ -125,7 +125,7 @@ const estOf = (v) => {
 const est = rows.map((r) => Math.max(1, Math.round(estOf(r.y))));
 est[est.length - 1] = Math.max(est[est.length - 1], LEVELS.length);
 console.log('level\tstarter%\trandom6%\tneeds x\test\tteam');
-for (const [i, r] of rows.entries()) if (r.l.bosses || i % 10 === 0 || i > rows.length - 3)
+for (const [i, r] of rows.entries()) if (process.argv.includes('--all') || r.l.bosses || i % 10 === 0 || i > rows.length - 3)
   console.log(`${r.l.id}${r.l.bosses ? '*' : ''}\t${Math.round(r.starter * 100)}\t${Math.round(r.random * 100)}\t${Math.exp(r.y).toFixed(2)}\t${est[i]}\t${r.l.enemies.map((e) => e[0] + (e[2] > 1 ? `[x${e[2]}]` : '')).join(' ')}`);
 console.log('per level near the castle: x' + Math.exp(slope).toFixed(3));
 if (process.argv.includes('--write')) {
