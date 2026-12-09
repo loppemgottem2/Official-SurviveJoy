@@ -488,21 +488,29 @@ export class BattleStage {
         // the shell lands and stays on the ground for the rest of the battle: a poison-green scallop seashell (a fan of
         // ridged ribs from a hinge with two little ears), lying in front of the unit and opening toward the camera
         shell.removeFromParent();
-        const g = new THREE.Group(), L = 0.8, open = 1.9, mid = -Math.PI / 2; // the fan opens toward +z (the camera)
-        const fan = new THREE.Mesh(new THREE.CircleGeometry(L, 24, mid - open / 2, open), new THREE.MeshLambertMaterial({ color: '#5fe88a', emissive: '#1f7a3a', side: THREE.DoubleSide }));
-        fan.rotation.x = -Math.PI / 2; fan.position.y = 0.06; g.add(fan);
-        const top = new THREE.Mesh(new THREE.CircleGeometry(L * 0.62, 20, mid - open / 2, open), new THREE.MeshLambertMaterial({ color: '#8dffb0', emissive: '#2a8a48', side: THREE.DoubleSide })); // a lighter, raised middle: a gentle dome
-        top.rotation.x = -Math.PI / 2; top.position.y = 0.1; g.add(top);
-        for (let i = -3; i <= 3; i++) { // soft grooves: short, low and inside the edge (nothing sticks out)
-          const ang = i * 0.24, len = L * 0.82;
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, len), new THREE.MeshLambertMaterial({ color: '#2f9a55', emissive: '#14502a' }));
-          rib.rotation.y = ang; rib.position.set(Math.sin(ang) * len / 2, 0.115, Math.cos(ang) * len / 2); g.add(rib);
+        // a rounded scallop seashell: a low dome, wide at the front and narrowing to the hinge at the back, with soft
+        // rounded ridges that make a gently wavy edge; lighter on top, deeper green at the edge, two little ears at the hinge
+        const g = new THREE.Group();
+        const geo = new THREE.SphereGeometry(0.42, 88, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+        const pos = geo.attributes.position as THREE.BufferAttribute, cols: number[] = [];
+        const top = new THREE.Color('#c4ffd2'), edge = new THREE.Color('#3fc46a'), groove = new THREE.Color('#1f7a3a'), cc = new THREE.Color();
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ang = Math.atan2(x, z), h = y / 0.42; // ang 0 = front (toward the camera)
+          const fan = 0.3 + 0.7 * Math.pow((Math.cos(ang) + 1) / 2, 1.2);            // a fan: wide at the front, narrow at the hinge
+          const wave = Math.cos(ang * 11), rib = Math.sign(wave) * Math.pow(Math.abs(wave), 0.6); // rounded ribs with grooves between
+          const ridge = 1 + 0.08 * rib * (1 - h);
+          pos.setXYZ(i, x * fan * ridge, y * 0.38 + 0.03 * rib * (1 - h * 0.5), z * fan * ridge + 0.12);
+          cc.copy(edge).lerp(top, Math.min(1, h + 0.1)).lerp(groove, Math.max(0, -rib) * 0.55); cols.push(cc.r, cc.g, cc.b);
         }
-        const lip = new THREE.Mesh(new THREE.TorusGeometry(L, 0.045, 6, 28, open), new THREE.MeshBasicMaterial({ color: '#c86bff' })); // a smooth glowing purple rim
-        lip.rotation.set(-Math.PI / 2, 0, mid - open / 2); lip.position.y = 0.06; g.add(lip);
-        const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.14), new THREE.MeshLambertMaterial({ color: '#4fd078', emissive: '#1f7a3a' })); // the two little ears at the hinge
-        hinge.position.set(0, 0.08, -0.02); g.add(hinge);
-        g.scale.setScalar(0.85);
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+        g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#0f3a1e' })));
+        for (const sx of [-1, 1]) { // the ears at the hinge
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6), new THREE.MeshLambertMaterial({ color: '#4fd078', emissive: '#0f3a1e' }));
+          ear.scale.set(1.2, 0.5, 0.9); ear.position.set(sx * 0.1, 0.03, -0.14); g.add(ear);
+        }
+
+
+        g.scale.setScalar(1.4);
         g.position.copy(t.home).addScaledVector(dir, -0.7 * t.size).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, 0.6 * t.size)).setY(t.home.y + 0.02);
         g.rotation.y = (Math.random() - 0.5) * 0.8; // hinge at the back, fan opening toward the camera
         this.scene.add(g);
