@@ -485,17 +485,26 @@ export class BattleStage {
       }
       if (!landed && k >= 1) {
         landed = true;
-        // the shell lands and stays on the ground for the rest of the battle: a solid glowing green shell (ridged
-        // dome with a purple rim) in front of the unit (toward the camera), so it's easy to see
+        // the shell lands and stays on the ground for the rest of the battle: a poison-green scallop seashell (a fan of
+        // ridged ribs from a hinge with two little ears), lying in front of the unit and opening toward the camera
         shell.removeFromParent();
-        const g = new THREE.Group();
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4fe07a', emissive: '#1f7a3a' }));
-        dome.scale.set(1, 0.7, 1.25); g.add(dome);
-        for (let i = -2; i <= 2; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1.0), new THREE.MeshBasicMaterial({ color: '#c86bff' })); rib.position.set(i * 0.14, 0.27 - Math.abs(i) * 0.06, 0); rib.rotation.z = i * 0.25; g.add(rib); }
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.05, 6, 16), new THREE.MeshBasicMaterial({ color: '#c86bff' }));
-        rim.rotation.x = -Math.PI / 2; rim.scale.set(1, 1.25, 1); g.add(rim);
-        g.position.copy(t.home).addScaledVector(dir, -0.7 * t.size).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, 1.1 * t.size)).setY(t.home.y + 0.02);
-        g.rotation.y = Math.random() * Math.PI;
+        const g = new THREE.Group(), L = 0.8, open = 1.9, mid = -Math.PI / 2; // the fan opens toward +z (the camera)
+        const fan = new THREE.Mesh(new THREE.CircleGeometry(L, 24, mid - open / 2, open), new THREE.MeshLambertMaterial({ color: '#5fe88a', emissive: '#1f7a3a', side: THREE.DoubleSide }));
+        fan.rotation.x = -Math.PI / 2; fan.position.y = 0.06; g.add(fan);
+        const top = new THREE.Mesh(new THREE.CircleGeometry(L * 0.62, 20, mid - open / 2, open), new THREE.MeshLambertMaterial({ color: '#8dffb0', emissive: '#2a8a48', side: THREE.DoubleSide })); // a lighter, raised middle: a gentle dome
+        top.rotation.x = -Math.PI / 2; top.position.y = 0.1; g.add(top);
+        for (let i = -3; i <= 3; i++) { // soft grooves: short, low and inside the edge (nothing sticks out)
+          const ang = i * 0.24, len = L * 0.82;
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, len), new THREE.MeshLambertMaterial({ color: '#2f9a55', emissive: '#14502a' }));
+          rib.rotation.y = ang; rib.position.set(Math.sin(ang) * len / 2, 0.115, Math.cos(ang) * len / 2); g.add(rib);
+        }
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(L, 0.045, 6, 28, open), new THREE.MeshBasicMaterial({ color: '#c86bff' })); // a smooth glowing purple rim
+        lip.rotation.set(-Math.PI / 2, 0, mid - open / 2); lip.position.y = 0.06; g.add(lip);
+        const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.14), new THREE.MeshLambertMaterial({ color: '#4fd078', emissive: '#1f7a3a' })); // the two little ears at the hinge
+        hinge.position.set(0, 0.08, -0.02); g.add(hinge);
+        g.scale.setScalar(0.85);
+        g.position.copy(t.home).addScaledVector(dir, -0.7 * t.size).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, 0.6 * t.size)).setY(t.home.y + 0.02);
+        g.rotation.y = (Math.random() - 0.5) * 0.8; // hinge at the back, fan opening toward the camera
         this.scene.add(g);
         this.asAttack(() => { this.burst(to, '#7dff9a', 22, 5, 0.7, 3); this.burst(to, '#c86bff', 14, 4, 0.6, 3); this.ringFx(to, '#7dff9a', 3, 1); this.ringFx(to, '#c86bff', 2.2, 0.8, 0.15); });
         this.shake = 0.5; this.onSfx?.('crit');
