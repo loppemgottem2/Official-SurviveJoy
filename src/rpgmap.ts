@@ -383,7 +383,7 @@ function build() {
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
       enemies: units.map((u) => [u, k, 1] as [string, number, number]), reward: 0, gems: 0, difficulty: difficultyOf(win2[i][0], win2[i][1]), est: i + 1, bosses: 0 };
   });
-  placeBosses(levels);
+  placeBosses(levels, roads);
   // Estimated Level Difficulty: the level number a team this strong would normally have. The ordinary levels
   // (no bosses) set the curve: their strength, smoothed so it only goes up along the trail. A level stronger
   // than its number gets a higher estimate (a weaker one a lower one); bosses push it far past the Castle Door.
@@ -428,8 +428,14 @@ function build() {
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
  *  bosses. A boss is one of the level's own units, 1.4x as big, with only its health and damage boosted by a random
  *  amount (a little or a lot; it can go higher further along the trail and at the church and castle). Only levels with 3+ enemies. */
-function placeBosses(levels: Level[]) {
+function placeBosses(levels: Level[], roads: [number, number][]) {
   const n = levels.length;
+  /** true if every level can still be reached from the portal without beating a boss (bosses are optional) */
+  const open = (bossIds: Set<number>) => {
+    const seen = new Set([0]), q = [0];
+    while (q.length) { const a = q.shift()!; for (const [x, y] of roads) { const b = x === a ? y : y === a ? x : -1; if (b >= 0 && !seen.has(b)) { seen.add(b); if (!bossIds.has(b)) q.push(b); } } }
+    return seen.size === n + 1;
+  };
   // where, landmark x/y, how many bosses, minions (the rest of the team is the boss's own kind), a set boss unit
   const SPOTS: [AreaId | 'bridge' | 'random', number, number, number, boolean, string?][] = [
     ['meadow', 118, 176, 1, true], ['farm', 186, 156, 1, true], ['forest', 55, 90, 1, false], ['hills', 150, 124, 1, true], ['church', 182, 30, 1, false],
@@ -439,7 +445,8 @@ function placeBosses(levels: Level[]) {
   for (const [where, x, y, count, minions, forced] of SPOTS) {
     const ok = levels.filter((l) => l.id > 10 && l.id < n && !used.has(l.id) && l.enemies.length >= 3 && [...used].every((u) => Math.abs(u - l.id) > 2)
       && (where === 'random' ? l.id > 35 && l.theme !== 'bridge' && [...used].every((u) => Math.abs(u - l.id) > 4)
-        : where === 'bridge' ? l.theme === 'bridge' && l.enemies.some((e) => e[0] === 'goblin') : l.area === where && l.theme !== 'bridge'));
+        : where === 'bridge' ? l.theme === 'bridge' && l.enemies.some((e) => e[0] === 'goblin') : l.area === where && l.theme !== 'bridge')
+      && open(new Set([...used, l.id]))); // never block the way to other levels
     if (!ok.length) continue;
     // the bridge boss is a Goblin on a goblin bridge, mid-trail; one more lands on a random (but always the same) level; the others at their landmark
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
