@@ -166,22 +166,44 @@ export function openRpg(ctx: RpgCtx) {
   function showLevel(l: Level) {
     const won = loadWon().includes(l.id);
     const back = el('div', 'rpg-sheet-back');
-    const sheet = el('div', 'rpg-sheet');
+    const sheet = el('div', 'rpg-sheet lvl');
+    const body = el('div', 'rpg-body'); // the part that scrolls
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
-    sheet.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
-      <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`).join('')}</div>`;
+    const mine = myTeam().map((u) => fighter(u, 1, 'me'));
+    // your team on top, the enemies below; every card is the same size
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`;
+    body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
+      <h3 class="rpg-sec me">Your Team</h3>
+      <div class="rpg-foes">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div>
+      <h3 class="rpg-sec foe">Enemies</h3>
+      <div class="rpg-foes">${foes.map(card).join('')}</div>`;
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
     const foot = el('div', 'rpg-foot');
     foot.innerHTML = `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
     const team = myTeam();
     const go = el('button', 'hb pill-btn', 'Fight!');
     const cancel = el('button', 'hb rpg-ghost', 'Back');
-    if (!team.length) { go.disabled = true; sheet.append(el('p', 'rpg-warn', 'Your team is empty. Add units in Bag → Team.')); }
+    if (!team.length) go.disabled = true;
     go.onclick = () => { ctx.audio.play('join'); battle(l); };
     cancel.onclick = () => { ctx.audio.play('close'); back.remove(); };
     // only the red X or Back closes it, not a tap outside
     const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); }; sheet.append(x);
-    const row = el('div', 'rpg-row'); row.append(cancel, go); foot.append(row); sheet.append(foot);
+    const row = el('div', 'rpg-row'); row.append(cancel, go); foot.append(row);
+    // a scroll bar that is always shown (phones hide their own), so players can tell there's more below
+    const bar = el('div', 'rpg-bar'), thumb = el('i'); bar.append(thumb);
+    const fitBar = () => {
+      if (!bar.isConnected) return;
+      const H = body.clientHeight, S = body.scrollHeight;
+      const top = 50, T = Math.max(0, H - top - 6); // starts below the red X
+      bar.style.top = `${body.offsetTop + top}px`; bar.style.height = `${T}px`;
+      bar.style.display = S > H + 2 ? '' : 'none';
+      const th = Math.max(24, (T * H) / S);
+      thumb.style.height = `${th}px`; thumb.style.transform = `translateY(${((T - th) * body.scrollTop) / Math.max(1, S - H)}px)`;
+    };
+    body.addEventListener('scroll', fitBar, { passive: true });
+    body.querySelectorAll('img').forEach((im) => im.addEventListener('load', fitBar));
+    new ResizeObserver(fitBar).observe(body);
+    sheet.prepend(body); sheet.append(foot, bar); requestAnimationFrame(fitBar);
     // On a touch screen the tap that opened this also sends a click right after, landing on the popup:
     // ignore taps for a moment so it doesn't close itself (or press a button) straight away.
     back.style.pointerEvents = 'none'; setTimeout(() => { back.style.pointerEvents = ''; }, 400);
@@ -236,7 +258,6 @@ export function openRpg(ctx: RpgCtx) {
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig);
       const tag = el('button', 'rpg-tag ' + f.side, `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span></div><div class="rpg-hp"><i></i></div>`);
-      tag.onclick = () => tap(f);
       f.card = tag; tags.append(tag);
     });
     place(mine, -1); place(foes, 1);

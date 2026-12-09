@@ -33,7 +33,7 @@ const ATTRS: Record<string, UnitAttrs> = {
   wizard:     { miss: 6,  crit: 15, leth: 70, armor: 5,  block: 15, abilities: ['weaken', 'splash'], style: 'magic' },
   // ---- legendary ----
   king:       { miss: 3,  crit: 15, leth: 70, armor: 17, block: 13, abilities: ['rally', 'piercing'], style: 'slash' },
-  angel:      { miss: 3,  crit: 18, leth: 65, armor: 5, block: 17, abilities: ['blessed'], style: 'holy' },
+  angel:      { miss: 3,  crit: 18, leth: 65, armor: 20, block: 17, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
 export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel' | 'forager' | 'dance';
@@ -262,7 +262,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'N'); rows(s, p, SIDES, 5, 5, 'y'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 5, 'N'); px(s, p, FRONT, ['........', '..y.....', '........', '.....y..', '........', '........', '........', '........']); }
     return s; } },
-  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 100, atk: 20, acc: ['halo', 'wings'], make() {
+  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 120, atk: 23, acc: ['halo', 'wings'], make() {
     const s = base({ skin: 10, hair: 15, shirt: 5, pants: 5, shoes: 15, eyes: 24, accent: 15 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yYyyyyYy', 'y......y', '........', '.w....w.', '.u....u.', '...nn...', '........']);
     rows(s, 0, [LEFT, RIGHT, BACK], 4, 6, 'y');

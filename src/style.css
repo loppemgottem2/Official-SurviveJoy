@@ -440,8 +440,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .rpg-sheet p { margin: 8px 0; font-size: clamp(14px, 4vmin, 20px); }
 .rpg-sheet .mini-coin { vertical-align: -2px; }
 .rpg-foes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.rpg-mini { background: #3d2c72; border-radius: 0; padding: 6px 10px; display: flex; flex-direction: column; align-items: center; }
-.rpg-mini img { width: clamp(56px, 18vmin, 96px); transform: scaleX(-1); }
+.rpg-mini { background: #3d2c72; border-radius: 0; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 200px; height: 176px; overflow: hidden; } /* every card the same size */
+.rpg-mini img { width: 72px; height: 72px; object-fit: contain; flex: none; } .rpg-mini.foe img { transform: scaleX(-1); }
 .rpg-mini small { opacity: .9; }
 .rpg-warn { color: #ffb4b4; }
 .rpg-row { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 6px; }
@@ -639,4 +639,14 @@ button, input, textarea, select { font-family: inherit; }
 .stats-table .ic-splash { color: #5ad0ff; } .stats-table .ic-piercing { color: #8cf07a; } .stats-table .ic-blessed { color: #fff3a8; }
 .st-none { color: #6e5fa0; }
 /* level popup: the reward line, Back and Fight! always stay at the bottom centre, even while the enemy list scrolls */
-.rpg-foot { position: sticky; bottom: -14px; z-index: 3; margin: 8px -20px -14px; padding: 2px 20px 12px; background: #2b1d55; box-shadow: 0 -6px 8px -4px rgba(10,5,25,.7); }
+.rpg-foot { flex: none; margin: 0; padding: 2px 20px 12px; background: #2b1d55; box-shadow: 0 -6px 8px -4px rgba(10,5,25,.7); }
+/* level popup: a scrolling body (your team, then the enemies) above a fixed bottom bar, with its own scroll bar */
+.rpg-sheet.lvl { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.rpg-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 14px 30px 8px; scrollbar-width: none; } .rpg-body::-webkit-scrollbar { display: none; }
+.rpg-sec { margin: 10px 0 6px; font-size: clamp(14px, 4vmin, 18px); letter-spacing: 1px; text-align: center; }
+.rpg-sec.me { color: #8cf07a; } .rpg-sec.foe { color: #ff7a8a; }
+.rpg-bar { position: absolute; right: 8px; width: 8px; background: #1c1036; border: 1px solid #5a4a90; z-index: 4; pointer-events: none; }
+.rpg-bar i { display: block; width: 100%; background: #b48cff; box-shadow: 0 0 6px rgba(180,140,255,.7); }
+.rpg-mini .unit-attrs { gap: 3px 6px; } .rpg-mini .ua { font-size: 12px; }
+/* battle: health tags above heads don't catch taps; units are picked only by their floor circles */
+.rpg-tag { pointer-events: none; }

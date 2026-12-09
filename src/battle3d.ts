@@ -228,13 +228,21 @@ export class BattleStage {
     return u;
   }
 
-  /** Which unit is under the screen point (client coordinates), if any. */
+  /** Which unit's floor circle is under the screen point (client coordinates), if any. Taps go straight through
+   *  bodies, heads and weapons down to the floor, so a unit standing behind another can still be picked by its circle. */
   pick(x: number, y: number) {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
-    const hits = ray.intersectObjects(this.units.filter((u) => !u.dead).map((u) => u.hit));
-    return hits.length ? this.units.find((u) => u.hit === hits[0].object) : undefined;
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
+    if (!ray.ray.intersectPlane(floor, at)) return undefined;
+    let best: Unit3D | undefined, bd = 1.0; // the circle's outer edge is 0.9; a little extra so edge taps count
+    for (const u of this.units) {
+      if (u.dead) continue;
+      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z);
+      if (d < bd) { bd = d; best = u; }
+    }
+    return best;
   }
 
   /** Screen position (client px) of a point above a unit's head. */
