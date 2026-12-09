@@ -278,6 +278,8 @@ function openSettings() {
       <div class="row"><button class="hb pill-btn f-new">New server</button><button class="hb pill-btn ghost f-list">Server list</button><button class="hb pill-btn ghost f-off">Offline</button></div>
       <ul class="srv-list"></ul></div>
     <div class="toggles"><label><input type="checkbox" class="f-music" id="f-music"> Music</label><label><input type="checkbox" class="f-sfx" id="f-sfx"> Sound FX</label><label><input type="checkbox" class="f-shadow" id="f-shadow"> Shadows</label></div>
+    <label class="field bright"><span>Music</span><input type="range" class="f-mvol" id="f-mvol" min="0" max="200" step="5"><b class="f-mvol-v"></b></label>
+    <label class="field bright"><span>SFX</span><input type="range" class="f-svol" id="f-svol" min="0" max="200" step="5"><b class="f-svol-v"></b></label>
     <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
     <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
     <div class="srv-card save-card"><div class="srv-head"><b>Save data</b></div>
@@ -365,6 +367,12 @@ function openSettings() {
   const fb = $<HTMLInputElement>('.f-bright', b), fbv = $('.f-bright-v', b);
   fb.value = String(Math.round(getBrightness() * 100)); fbv.textContent = fb.value + '%';
   fb.oninput = () => { setBrightness(Number(fb.value) / 100); fbv.textContent = fb.value + '%'; };
+  // volume sliders: 100% = how loud it was before the sliders
+  for (const [cls, get, set] of [['f-mvol', () => audio.musicVol, (v: number) => audio.setMusicVol(v)], ['f-svol', () => audio.sfxVol, (v: number) => audio.setSfxVol(v)]] as const) {
+    const r = $<HTMLInputElement>('.' + cls, b), rv = $('.' + cls + '-v', b);
+    r.value = String(Math.round(get() * 100)); rv.textContent = r.value + '%';
+    r.oninput = () => { set(Number(r.value) / 100); rv.textContent = r.value + '%'; audio.volTick(cls === 'f-mvol' ? 'music' : 'sfx'); };
+  }
   const fw = $<HTMLInputElement>('.f-blue', b), fwv = $('.f-blue-v', b);
   fw.value = String(Math.round(getBlueLight() * 100)); fwv.textContent = fw.value + '%';
   fw.oninput = () => { setBlueLight(Number(fw.value) / 100); fwv.textContent = fw.value + '%'; }; // lower = warmer

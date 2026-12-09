@@ -112,16 +112,27 @@ export class Audio {
   }
 
   constructor() {
-    try { this.musicOn = localStorage.getItem('sj.music') !== '0'; this.sfxOn = localStorage.getItem('sj.sfx') !== '0'; } catch { /* */ }
+    try {
+      this.musicOn = localStorage.getItem('sj.music') !== '0'; this.sfxOn = localStorage.getItem('sj.sfx') !== '0';
+      const mv = localStorage.getItem('sj.musicVol'), sv = localStorage.getItem('sj.sfxVol');
+      if (mv !== null && isFinite(+mv)) this.musicVol = Math.max(0, Math.min(2, +mv));
+      if (sv !== null && isFinite(+sv)) this.sfxVol = Math.max(0, Math.min(2, +sv));
+    } catch { /* */ }
   }
+  /** Volume sliders, 1 = how loud it was before the sliders (Music starts at 150%, Sound FX at 50%). */
+  musicVol = 1.5; sfxVol = 0.5;
+  private get musicGain() { return this.musicOn ? 0.32 * this.musicVol : 0; }
+  private get sfxGain() { return this.sfxOn ? 0.6 * this.sfxVol : 0; }
+  setMusicVol(v: number) { this.musicVol = v; try { localStorage.setItem('sj.musicVol', String(v)); } catch { /* */ } if (this.music) this.music.gain.setTargetAtTime(this.musicGain, this.ctx!.currentTime, 0.05); }
+  setSfxVol(v: number) { this.sfxVol = v; try { localStorage.setItem('sj.sfxVol', String(v)); } catch { /* */ } if (this.sfx) this.sfx.gain.value = this.sfxGain; }
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new Ctx();
     const master = this.ctx.createGain(); master.gain.value = 0.8; master.connect(this.ctx.destination);
-    this.music = this.ctx.createGain(); this.music.gain.value = this.musicOn ? 0.32 : 0; this.music.connect(master);
-    this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.sfxOn ? 0.6 : 0; this.sfx.connect(master);
+    this.music = this.ctx.createGain(); this.music.gain.value = this.musicGain; this.music.connect(master);
+    this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.sfxGain; this.sfx.connect(master);
     const len = this.ctx.sampleRate * 0.5;
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -133,8 +144,8 @@ export class Audio {
     });
   }
 
-  setMusic(on: boolean) { this.musicOn = on; try { localStorage.setItem('sj.music', on ? '1' : '0'); } catch { /* */ } if (this.music) this.music.gain.setTargetAtTime(on ? 0.32 : 0, this.ctx!.currentTime, 0.1); }
-  setSfx(on: boolean) { this.sfxOn = on; try { localStorage.setItem('sj.sfx', on ? '1' : '0'); } catch { /* */ } if (this.sfx) this.sfx.gain.value = on ? 0.6 : 0; }
+  setMusic(on: boolean) { this.musicOn = on; try { localStorage.setItem('sj.music', on ? '1' : '0'); } catch { /* */ } if (this.music) this.music.gain.setTargetAtTime(this.musicGain, this.ctx!.currentTime, 0.1); }
+  setSfx(on: boolean) { this.sfxOn = on; try { localStorage.setItem('sj.sfx', on ? '1' : '0'); } catch { /* */ } if (this.sfx) this.sfx.gain.value = this.sfxGain; }
 
   private tone(dest: AudioNode, type: OscillatorType, freq: number, t: number, dur: number, vol: number, opts: { slideTo?: number; vib?: boolean; attack?: number } = {}) {
     const c = this.ctx!;
@@ -263,6 +274,18 @@ export class Audio {
     const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f).connect(g).connect(dest); s.start(t); s.stop(t + dur);
   }
+
+  /** A short tick for each step of a volume slider, through that channel so you hear how loud it is now
+   *  (the pitch rises with the volume). */
+  volTick(channel: 'music' | 'sfx') {
+    if (!this.ctx) return;
+    const on = channel === 'music' ? this.musicOn : this.sfxOn, v = channel === 'music' ? this.musicVol : this.sfxVol;
+    if (!on) return;
+    const t = this.ctx.currentTime, now = performance.now();
+    if (now - this.lastTick < 35) return; this.lastTick = now; // a quick drag doesn't pile up clicks
+    this.tone(channel === 'music' ? this.music : this.sfx, 'triangle', 520 + 260 * v, t, 0.07, 0.35);
+  }
+  private lastTick = 0;
 
   play(name: SfxName) {
     if (!this.ctx || !this.sfxOn) return;
