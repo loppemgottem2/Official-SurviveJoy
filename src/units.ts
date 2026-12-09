@@ -280,9 +280,9 @@ export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
 /** odds are the chances shown to players; rarities left out can't drop from that crate. */
 export interface Crate { id: 'yellow' | 'blue' | 'purple'; name: string; price: number; gems?: boolean; color: string; dark: string; odds: Partial<Record<Rarity, number>>; } // gems: the price is in gems, not coins
 export const CRATES: Crate[] = [
-  { id: 'blue', name: 'Common Crate', price: 150, color: '#3a8dff', dark: '#1b3a8f', odds: { common: 70, uncommon: 30 } },
-  { id: 'yellow', name: 'Rare Crate', price: 300, color: '#ffc21c', dark: '#b57a00', odds: { common: 1, uncommon: 51, rare: 40, legendary: 8 } },
-  { id: 'purple', name: 'Legendary Crate', price: 40, gems: true, color: '#a64dff', dark: '#5a1a9e', odds: { uncommon: 1, rare: 20, legendary: 80 } },
+  { id: 'blue', name: 'Common Crate', price: 150, color: '#3a8dff', dark: '#1b3a8f', odds: { common: 80, uncommon: 20 } },
+  { id: 'yellow', name: 'Rare Crate', price: 300, color: '#ffc21c', dark: '#b57a00', odds: { common: 30, uncommon: 52, rare: 15, legendary: 3 } },
+  { id: 'purple', name: 'Legendary Crate', price: 40, gems: true, color: '#a64dff', dark: '#5a1a9e', odds: { uncommon: 30, rare: 50, legendary: 20 } },
 ];
 
 /** Every unit that can come out of a crate, rarest last. */
