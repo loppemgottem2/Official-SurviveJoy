@@ -485,10 +485,18 @@ export class BattleStage {
       }
       if (!landed && k >= 1) {
         landed = true;
-        // the shell drops and stays on the ground beside the target for the rest of the battle
-        glow.removeFromParent(); (shell.material as THREE.SpriteMaterial).rotation = 0.4;
-        // in front of the unit (toward the camera) and a little toward the thrower, so it's easy to see
-        shell.position.copy(t.home).addScaledVector(dir, -0.7 * t.size).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, 1.0 * t.size)).setY(t.home.y + 0.35); shell.scale.setScalar(0.8);
+        // the shell lands and stays on the ground for the rest of the battle: a solid glowing green shell (ridged
+        // dome with a purple rim) in front of the unit (toward the camera), so it's easy to see
+        shell.removeFromParent();
+        const g = new THREE.Group();
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4fe07a', emissive: '#1f7a3a' }));
+        dome.scale.set(1, 0.7, 1.25); g.add(dome);
+        for (let i = -2; i <= 2; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1.0), new THREE.MeshBasicMaterial({ color: '#c86bff' })); rib.position.set(i * 0.14, 0.27 - Math.abs(i) * 0.06, 0); rib.rotation.z = i * 0.25; g.add(rib); }
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.05, 6, 16), new THREE.MeshBasicMaterial({ color: '#c86bff' }));
+        rim.rotation.x = -Math.PI / 2; rim.scale.set(1, 1.25, 1); g.add(rim);
+        g.position.copy(t.home).addScaledVector(dir, -0.7 * t.size).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, 1.1 * t.size)).setY(t.home.y + 0.02);
+        g.rotation.y = Math.random() * Math.PI;
+        this.scene.add(g);
         this.asAttack(() => { this.burst(to, '#7dff9a', 22, 5, 0.7, 3); this.burst(to, '#c86bff', 14, 4, 0.6, 3); this.ringFx(to, '#7dff9a', 3, 1); this.ringFx(to, '#c86bff', 2.2, 0.8, 0.15); });
         this.shake = 0.5; this.onSfx?.('crit');
         this.recoil(t, dir, 1.8); onHit();
