@@ -162,6 +162,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['splash', 'Splash', 'Attacks also hit the units around the attacked unit for half damage. Each splash hit can still miss, be blocked or soaked by armor. Only the attacked unit is weakened.'],
     ['piercing', 'Piercing', 'Reduces armor effectiveness by 50% and increases own damage by 50% if the attacked unit has 0-15% armor.'],
     ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken and Piercing abilities.'],
+    ['mysticshell', 'Poisonous Mystic Shell', '1% chance to throw its poisonous mystic shell instead of attacking: it always hits and does 1-1000 damage at random, through armor and blocking. A boss Shell Warrior throws it much more often.'],
   ]));
 
   const skins = () => s.fill(inv.skins.map((k) => ({

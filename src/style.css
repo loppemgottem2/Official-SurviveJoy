@@ -666,19 +666,26 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-mini.buffed small, .rpg-mini.boss small { color: #fff; font-weight: bold; }
 .rpg-tag .rpg-buff { display: none; width: 16px; height: 16px; color: #f4f8ff; filter: drop-shadow(0 0 1px #3a3f5a) drop-shadow(0 0 1px #3a3f5a); animation: weakBob .8s steps(4) infinite alternate; }
 .rpg-tag.buffed .rpg-buff { display: block; } .rpg-tag .rpg-buff svg { width: 100%; height: 100%; }
-.rpg-tag .rpg-crown { display: block; } .rpg-tag .rpg-crown .crown { width: 22px; height: 16px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.4)); }
+.rpg-tag .rpg-skull { display: block; } .rpg-tag .rpg-skull .skull svg { width: 18px; height: 18px; }
 .rpg-pop.buff { color: #ffffff; --o: #3a3f5a; animation-duration: 2.6s; }
 .rpg-pop.buff-end { color: #c9cde0; --o: #2a2e40; animation-duration: 2.2s; }
 .rpg-bossnote svg, .boss-tag svg, .rpg-mini small svg { display: inline-block; }
 .rpg-mini { position: relative; }
 .rpg-mini .boss-tag { position: absolute; top: 6px; left: 6px; font-size: 12px; padding: 2px 5px; display: flex; align-items: center; gap: 3px; }
 .rpg-mini .boss-tag .crown { width: 14px; height: 10px; margin: 0; }
-.rpg-tag .rpg-fx .rpg-crown { pointer-events: auto; cursor: pointer; }
-.rpg-tag .rpg-crown { padding: 4px; margin: -4px; }
-.rpg-tag.dead .rpg-crown { pointer-events: none; }
+.rpg-tag .rpg-fx .rpg-skull { pointer-events: auto; cursor: pointer; }
+.rpg-tag .rpg-skull { padding: 4px; margin: -4px; }
+.rpg-tag.dead .rpg-skull { pointer-events: none; }
 .rpg-info { position: absolute; z-index: 1000; max-width: min(320px, 80vw); background: rgba(30, 18, 60, .95); border: 2px solid #c8b8ff; color: #ece8f8; font-size: 12px; line-height: 1.35; padding: 8px 30px 8px 10px; pointer-events: auto; text-align: left; }
 .rpg-info-x.rpg-info-x { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; } .rpg-info-x svg { width: 11px; height: 11px; }
 .rpg-info > b:not(:first-child) { margin-top: 6px; } .rpg-info > b[class^="t-"] { display: block; font-size: 13px; }
 .rpg-info svg { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; }
 .rpg-info .t-boss { color: #ffd84a; } .rpg-info .t-rally { color: #ffd84a; } .rpg-info .t-buff { color: #fff; }
 .rpg-info .crown { width: 14px; height: 10px; }
+.ic-mysticshell { color: #3fae5a; } .ua.ic-mysticshell svg { color: #3fae5a; } .rpg-mini .ua.ic-mysticshell svg { color: #8ff0a0; } .stats-table .ic-mysticshell { color: #8ff0a0; }
+
+.skull { display: inline-block; color: #f2eee2; line-height: 0; vertical-align: -1px; } .skull svg { width: 11px; height: 11px; filter: drop-shadow(1px 0 0 #1b0f2a) drop-shadow(-1px 0 0 #1b0f2a) drop-shadow(0 1px 0 #1b0f2a) drop-shadow(0 -1px 0 #1b0f2a); }
+.boss-tag .skull svg { width: 11px; height: 11px; } .rpg-info .skull svg { width: 13px; height: 13px; }
+.rpg-info .t-shell { color: #8ff0a0; }
+.rpg-pop.shell-label { color: #8ff0a0; --o: #12301a; font-size: clamp(16px, 4.8vmin, 28px); }
+.rpg-pop.dmg.shell { color: #b6ffc4; --o: #3a0f5a; }

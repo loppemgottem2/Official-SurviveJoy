@@ -10,7 +10,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, shellChance } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
@@ -172,7 +172,7 @@ export function openRpg(ctx: RpgCtx) {
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     // your team on top, the enemies below; every card is the same size. A boss shows its boosted health and
     // damage and a BOSS tag; the units it buffs show their buffed numbers in white.
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}"><img alt="" src="${f.img}"><b>${f.u.name}${f.boss > 1 ? ` <em class="boss-tag">${CROWN}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small>${unitAttrs(f.u)}</div>`;
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}"><img alt="" src="${f.img}"><b>${f.u.name}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small>${unitAttrs(f.u)}</div>`;
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
       <h3 class="rpg-sec me">Your Team</h3>
@@ -225,7 +225,8 @@ export function openRpg(ctx: RpgCtx) {
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
     boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
-  function fighter(u: UnitDef, k: number, side: 'me' | 'foe', boss = 1, buff = 0): Fighter {
+  function fighter(u0: UnitDef, k: number, side: 'me' | 'foe', boss = 1, buff = 0): Fighter {
+    const u: UnitDef = boss > 1 ? { ...u0, ...bossStats(u0, boss) } : u0; // a boss's good stats go up too
     // level scaling only adds health; a boss gets its health and damage boosted (every other stat stays the same)
     const bm = Math.max(1, Math.round(u.hp * k * boss)), ba = Math.round(u.atk * boss);
     const max = Math.max(1, Math.round(bm * (1 + buff))), atk = Math.round(ba * (1 + buff));
@@ -234,7 +235,7 @@ export function openRpg(ctx: RpgCtx) {
 
   function battle(l: Level) {
     lastLevel = l.id;
-    ctx.audio.setTrack('battle');
+    ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     const foes = foesOf(l);
@@ -268,11 +269,11 @@ export function openRpg(ctx: RpgCtx) {
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, f.boss > 1 ? 1.4 : 1);
-      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-crown">${CROWN}</span>` : ''}</div><div class="rpg-hp"><i></i></div>`);
+      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}</div><div class="rpg-hp"><i></i></div>`);
       f.card = tag; tags.append(tag);
-      // tap the crown above a boss or the RALLY label above a rallying unit to learn what they do
+      // tap the skull above a boss or the RALLY label above a rallying unit to learn what they do
       const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); explain(tag, text()); }; };
-      info('.rpg-crown', () => bossText(f));
+      info('.rpg-skull', () => bossText(f));
     });
     // a small box with what an ability does; tap it (or wait) to close it
     let infoBox: HTMLElement | null = null;
@@ -287,7 +288,8 @@ export function openRpg(ctx: RpgCtx) {
     }
         function bossText(f: Fighter) {
       const pct = Math.round(buffOf(f.boss) * 100);
-      return `<b class="t-boss">${CROWN} BOSS · ${f.u.name}</b>A bigger ${f.u.name} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}). Every other stat is normal.`
+      return `<b class="t-boss">${SKULL} BOSS · ${f.u.name}</b>A bigger ${f.u.name} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and stronger good stats: crit ${f.u.crit}%, lethality ${f.u.leth}%, armor ${f.u.armor}%, block ${f.u.block}%.`
+        + (f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-1000 damage.` : '')
         + `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (half of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`;
     }
     function rallyText(side: Fighter['side']) {
@@ -411,6 +413,17 @@ export function openRpg(ctx: RpgCtx) {
     function hit(a: Fighter, t: Fighter, done: () => void) {
       acting = [a, t]; paint();
       const then = () => { acting = null; done(); };
+      if (a.u.abilities.includes('mysticshell') && chance(shellChance(a.boss))) { // Poisonous Mystic Shell: always hits, 1-1000 damage
+        const dmg = 1 + Math.floor(Math.random() * 1000);
+        stage.shellThrow(a.u3!, t.u3!, () => {
+          pop(t, `${ICONS.mysticshell}MYSTIC SHELL`, 'shell-label', -2.6);
+          pop(t, `-${dmg}`, 'dmg big shell');
+          t.hp = Math.max(0, t.hp - dmg);
+          if (t.hp <= 0) { stage.die(t.u3!); sfx('ko', 120); if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', 1, 300); if (t.boss > 1) rebuff(t); }
+          paint();
+        }, then);
+        return;
+      }
       const r = roll(a, t);
       const near = a.u.abilities.includes('splash') ? around(t) : []; // picked before the hit lands
       stage.attack(a.u3!, t.u3!, a.u.style, r.kind, () => {
@@ -550,5 +563,5 @@ export function openRpg(ctx: RpgCtx) {
 
 export const rpgOpen = () => !!open;
 
-/** A small pixel crown (bosses). */
-const CROWN = `<svg class="crown" viewBox="0 0 7 5" shape-rendering="crispEdges"><path fill="#ffd84a" d="M0 1h1v1h1V1h1V0h1v1h1v1h1V1h1v4H0z"/><path fill="#c8202e" d="M3 3h1v1H3z"/><path fill="#b57a00" d="M0 4h7v1H0z"/></svg>`;
+/** A small pixel skull (bosses). */
+const SKULL = `<span class="skull">${ICONS.skull}</span>`;

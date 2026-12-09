@@ -2,7 +2,7 @@ import type { UnitDef } from '../units';
 import { RARITY_COLOR } from '../items';
 import { ICONS } from './icons';
 
-const ABILITY_NAME = { lifesteal: 'Lifesteal', rally: 'Rally', weaken: 'Weaken', blessed: 'Blessed', piercing: 'Piercing', splash: 'Splash' } as const;
+const ABILITY_NAME = { lifesteal: 'Lifesteal', rally: 'Rally', weaken: 'Weaken', blessed: 'Blessed', piercing: 'Piercing', splash: 'Splash', mysticshell: 'Mystic Shell' } as const;
 const STYLE_NAME = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw', bite: 'Bite', bone: 'Punch', arrow: 'Arrow (ranged)', bolt: 'Bolt (ranged)', magic: 'Magic (ranged)', holy: 'Holy (ranged)' } as const;
 
 /** Every attribute and ability of a unit as small icon chips (same icons as Bag → Team → Info). */

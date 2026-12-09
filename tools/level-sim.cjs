@@ -7,7 +7,7 @@ const OUT = process.argv[3];
 const U = { // hp, atk, miss, crit, leth, armor, block, abilities
   peasant: [70,  10,  9,  5,  50,  0,  5,  []], farmer: [75,  14,  5,  10,  60,  0,  10,  ['piercing']], guard: [78,  20,  2,  20,  75,  15,  15,  ['piercing']],
   archer: [75,  18,  12,  18,  60,  0,  0,  ['piercing']], crossbowman: [85,  22,  2,  30,  90,  15,  8,  ['piercing']], knight: [75,  25,  5,  20,  80,  40,  40,  ['piercing']],
-  king: [75,  20,  3,  15,  70,  17,  13,  ['rally',  'piercing']], forager: [65,  8,  10,  4,  45,  0,  5,  []], shellwarrior: [78,  13,  3,  15,  70,  5,  38,  []],
+  king: [75,  20,  3,  15,  70,  17,  13,  ['rally',  'piercing']], forager: [65,  8,  10,  4,  45,  0,  5,  []], shellwarrior: [78,  13,  3,  15,  70,  5,  38,  ['mysticshell']],
   goblin: [80,  14,  5,  14,  75,  15,  0,  ['piercing']], skeleton: [85,  12,  10,  8,  69,  25,  0,  []], zombie: [120,  19,  10,  15,  68,  15,  0,  ['lifesteal']],
   apprentice: [75,  15,  25,  5,  50,  0,  10,  ['weaken',  'splash']], werewolf: [130,  20,  6,  17,  90,  10,  10,  []], wizard: [75,  18,  6,  15,  70,  5,  15,  ['weaken',  'splash']],
   angel: [120,  23,  3,  18,  65,  20,  17,  ['blessed']],
@@ -50,6 +50,7 @@ function roll(a, t, rally, scale) {
 const alive = (l) => l.filter((f) => f.hp > 0);
 const rallyOf = (l) => (l.some((f) => f.hp > 0 && f.ab.includes('rally')) ? 0.1 : 0);
 function strike(a, t, side, other) {
+  if (a.ab.includes('mysticshell') && ch(1)) { t.hp = Math.max(0, t.hp - (1 + Math.floor(R() * 1000))); return; } // Poisonous Mystic Shell: 1%, 1-1000 damage
   const targets = [t];
   if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j]) targets.push(al[j]); }
   targets.forEach((x, idx) => {

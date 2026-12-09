@@ -1,7 +1,7 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
-import { LEVEL_TEAMS, LEVEL_START, LEVEL_RANDOM } from './levelTeams';
+import { LEVEL_TEAMS, LEVEL_START, LEVEL_RANDOM, LEVEL_EST } from './levelTeams';
 import { UNIT_BY_ID } from './units';
 
 export const MW = 400, MH = 225; // map size in map pixels
@@ -24,6 +24,16 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
 /** enemies: [unit, health scale, boss multiplier (1 = not a boss)]. est: the Estimated Level Difficulty (what level number
  *  it really plays like). bosses: how many bosses it has. */
 export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number, number][]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number; }
+
+/** A boss's good stats go up too (never its miss chance): critical, lethality, armor and blocking climb toward a
+ *  cap, more for a bigger boss (a x4 boss gets half of the way). */
+export function bossStats(u: { crit: number; leth: number; armor: number; block: number }, boss: number) {
+  if (boss <= 1) return { crit: u.crit, leth: u.leth, armor: u.armor, block: u.block };
+  const f = 1 - 1 / Math.sqrt(boss), up = (v: number, cap: number) => Math.round(v + Math.max(0, cap - v) * f);
+  return { crit: up(u.crit, 60), leth: up(u.leth, 100), armor: up(u.armor, 60), block: up(u.block, 55) };
+}
+/** Chance (%) of a Shell Warrior throwing its Poisonous Mystic Shell: 1%, and far more for a boss (x4 boss: 16%). */
+export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round(4 * boss)) : 1);
 
 /** A boss's buff for the rest of its team: half of the boss's own boost (a x3 boss gives +100% health and damage). */
 export const buffOf = (boss: number) => (boss - 1) / 2;
@@ -398,7 +408,8 @@ function build() {
       for (let j = 1; j < curve.length; j++) if (v <= curve[j].v) { const a = curve[j - 1], b = curve[j]; return a.x + ((v - a.v) / (b.v - a.v)) * (b.x - a.x); }
       return end.x;
     };
-    for (const l of levels) l.est = Math.max(1, Math.round(estOf(lp[l.id - 1])));
+    // the battle simulator's estimate (tools/level-est.cjs) when it's there; this quick guess otherwise
+    for (const l of levels) l.est = LEVEL_EST.length === n ? LEVEL_EST[l.id - 1] : Math.max(1, Math.round(estOf(lp[l.id - 1])));
     levels[n - 1].est = Math.max(levels[n - 1].est, n);
   }
   for (const l of levels) {
@@ -419,13 +430,14 @@ function build() {
  *  amount (a little or a lot; it can go higher further along the trail and at the church and castle). Only levels with 3+ enemies. */
 function placeBosses(levels: Level[]) {
   const n = levels.length;
-  // where, landmark x/y, how many bosses, minions (the rest of the team is the boss's own kind)
-  const SPOTS: [AreaId | 'bridge' | 'random', number, number, number, boolean][] = [
+  // where, landmark x/y, how many bosses, minions (the rest of the team is the boss's own kind), a set boss unit
+  const SPOTS: [AreaId | 'bridge' | 'random', number, number, number, boolean, string?][] = [
     ['meadow', 118, 176, 1, true], ['farm', 186, 156, 1, true], ['forest', 55, 90, 1, false], ['hills', 150, 124, 1, true], ['church', 182, 30, 1, false],
-    ['beach', 292, 200, 1, true], ['cemetery', 315, 50, 2, false], ['castle', 352, 110, 2, false], ['bridge', 0, 0, 1, false], ['random', 0, 0, 1, true]];
+    ['beach', 292, 200, 1, true], ['beach', 262, 176, 1, true, 'shellwarrior'], ['cemetery', 315, 50, 2, false], ['castle', 352, 110, 2, false],
+    ['bridge', 0, 0, 1, false], ['random', 0, 0, 1, true]];
   const used = new Set<number>();
-  for (const [where, x, y, count, minions] of SPOTS) {
-    const ok = levels.filter((l) => l.id > 10 && l.id < n && !used.has(l.id) && l.enemies.length >= 3
+  for (const [where, x, y, count, minions, forced] of SPOTS) {
+    const ok = levels.filter((l) => l.id > 10 && l.id < n && !used.has(l.id) && l.enemies.length >= 3 && [...used].every((u) => Math.abs(u - l.id) > 2)
       && (where === 'random' ? l.id > 35 && l.theme !== 'bridge' && [...used].every((u) => Math.abs(u - l.id) > 4)
         : where === 'bridge' ? l.theme === 'bridge' : l.area === where && l.theme !== 'bridge'));
     if (!ok.length) continue;
@@ -433,18 +445,25 @@ function placeBosses(levels: Level[]) {
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
       : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
-    const t = l.id / n, big = where === 'church' || where === 'castle' ? 0.3 : 0;
-    // random but fixed for that level: anywhere from a little (x1.6) to way up (up to ~x8 near the castle)
+    const big = where === 'church' || where === 'castle' ? 1.25 : 1;
+    // the boost grows exponentially along the trail (x2 per ~39 levels) and is random but fixed for that level:
+    // from 0.8x to 2x of that
     const r = (Math.sin(l.id * 78.233) * 43758.5453) % 1, rr = Math.abs(r);
-    const mult = Math.round((1.6 + rr * rr * (2.5 + 4 * t) + big * 1.5) * 10) / 10;
+    const mult = Math.round(1.7 * Math.pow(1.018, l.id) * (0.8 + 1.2 * rr) * big * 10) / 10;
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
     if (minions) {
       // a boss with its minions: the boss and a bigger team of normal units of the same kind (e.g. a boss Knight and 5 Knights)
-      const [type, k] = l.enemies[idx[0]], size = t > 0.45 ? 6 : Math.min(6, l.enemies.length + 2);
+      const t = l.id / n, [type0, k] = l.enemies[idx[0]], type = forced ?? type0, size = t > 0.45 ? 6 : Math.min(6, l.enemies.length + 2);
       l.enemies = [[type, k, mult], ...Array.from({ length: size - 1 }, () => [type, k, 1] as [string, number, number])];
     } else for (const i of idx) l.enemies[i][2] = mult;
     l.bosses = count;
+    // bosses stand in the back row, in its middle whenever it has one (4 units: slot 3 alone; 6 units: slot 4)
+    const m = l.enemies.length, slots = m >= 6 ? [4, 3, 5] : m === 5 ? [3, 4] : m === 4 ? [3, 1] : m === 3 ? [1, 0] : [0, 1];
+    const bosses = l.enemies.filter((e) => e[2] > 1), rest = l.enemies.filter((e) => e[2] <= 1), out: [string, number, number][] = new Array(m);
+    bosses.forEach((e, j) => { out[slots[j]] = e; });
+    for (let i = 0; i < m; i++) if (!out[i]) out[i] = rest.shift()!;
+    l.enemies = out;
   }
 }
 

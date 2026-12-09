@@ -39,6 +39,19 @@ const BAT_B = [
 const BAT_PA: [number, number[]][] = [[45, MIN], [43, MAJ], [41, MAJ], [40, MAJ]];
 const BAT_PB: [number, number[]][] = [[41, MAJ], [43, MAJ], [45, MIN], [40, MAJ]];
 
+// Theme "Doom Bell" (boss battle) — original, 132 BPM, D Phrygian with a raised 7th: low, heavy and ominous.
+const BOSS_A = [
+  62, -1, -1, 63, 62, -1, 58, -1,   57, -1, -1, -1, 0, 0, 62, 63,
+  65, -1, 63, 62, 63, -1, 61, -1,   62, -1, -1, -1, 0, 0, 0, 0,
+];
+const BOSS_B = [
+  69, -1, 70, 69, 67, -1, 65, -1,   63, -1, 65, 67, 68, -1, -1, -1,
+  70, -1, 69, 68, 67, -1, 65, 63,   62, -1, -1, -1, -1, -1, 0, 0,
+];
+const DIM = [0, 3, 6];
+const BOSS_PA: [number, number[]][] = [[50, MIN], [51, MAJ], [50, MIN], [49, DIM]];
+const BOSS_PB: [number, number[]][] = [[46, MAJ], [44, MAJ], [43, MIN], [45, MAJ]];
+
 // Theme "Paint Studio" (skin editor) — original, 96 BPM, G major, mellow music-box feel.
 const ED_A = [
   79, -1, 83, -1, 81, 79, 76, -1,   74, -1, 76, 79, -1, -1, 0, 0,
@@ -51,12 +64,13 @@ const ED_B = [
 const ED_PA: [number, number[]][] = [[55, MAJ], [52, MIN], [48, MAJ], [50, MAJ]];
 const ED_PB: [number, number[]][] = [[48, MAJ], [47, MIN], [45, MIN], [50, MAJ]];
 
-export type Track = 'lobby' | 'map' | 'battle' | 'editor';
+export type Track = 'lobby' | 'map' | 'battle' | 'boss' | 'editor';
 interface Song { bpm: number; a: number[]; b: number[]; pa: [number, number[]][]; pb: [number, number[]][]; }
 const SONGS: Record<Track, Song> = {
   lobby: { bpm: 124, a: MEL_A, b: MEL_B, pa: PROG_A, pb: PROG_B },
   map: { bpm: 100, a: MAP_A, b: MAP_B, pa: MAP_PA, pb: MAP_PB },
   battle: { bpm: 150, a: BAT_A, b: BAT_B, pa: BAT_PA, pb: BAT_PB },
+  boss: { bpm: 132, a: BOSS_A, b: BOSS_B, pa: BOSS_PA, pb: BOSS_PB },
   editor: { bpm: 96, a: ED_A, b: ED_B, pa: ED_PA, pb: ED_PB },
 };
 
@@ -172,6 +186,9 @@ export class Audio {
         if (kind === 'editor') { // music-box lead: bright sine with a soft octave shimmer
           this.tone(m, 'sine', NOTE(n), t, len * spb * 1.1, 0.17, { attack: 0.005 });
           this.tone(m, 'triangle', NOTE(n + 12), t, spb * 0.5, 0.035);
+        } else if (kind === 'boss') { // a dark organ: sawtooth lead doubled an octave down, slow vibrato on held notes
+          this.tone(m, 'sawtooth', NOTE(n), t, len * spb * 0.95, 0.06, { vib: len > 1, attack: 0.02 });
+          this.tone(m, 'square', NOTE(n - 12), t, len * spb * 0.95, 0.05, { attack: 0.02 });
         } else if (kind === 'map') { // soft flute-like lead
           this.tone(m, 'triangle', NOTE(n), t, len * spb * 0.95, 0.16, { vib: len > 1, attack: 0.03 });
           this.tone(m, 'sine', NOTE(n + 12), t, len * spb * 0.7, 0.03);
@@ -190,6 +207,20 @@ export class Audio {
       if (pos === 2 || pos === 6) this.hit(m, t, 0.14, 0.26, 1500);
       this.hit(m, t, 0.03, 0.07, 7000);
       if (s === 31) this.hit(m, t, 0.3, 0.14, 2500);
+      return;
+    }
+    if (kind === 'boss') {
+      // a tolling low bell at the top of every section, a held choir-like chord, a galloping low bass,
+      // double kicks, a heavy snare and tom rolls into the next phrase
+      if (s === 0) { this.tone(m, 'sine', NOTE(root - 24), t, spb * 14, 0.35); this.tone(m, 'triangle', NOTE(root - 12) * 2.76, t, spb * 10, 0.05); this.hit(m, t, 0.8, 0.08, 400); }
+      if (pos === 0) for (const iv of tones) { this.tone(m, 'sawtooth', NOTE(root + iv) * 1.003, t, spb * 7.5, 0.016, { attack: 0.25 }); this.tone(m, 'triangle', NOTE(root + iv), t, spb * 7.5, 0.03, { attack: 0.25 }); }
+      const gallop = pos % 4 === 3 ? 0 : 1; // da-da-dum
+      if (gallop) this.tone(m, 'sawtooth', NOTE(root - 24 + (pos === 6 ? 1 : 0)), t, spb * 0.7, 0.09);
+      this.tone(m, 'triangle', NOTE(root - 24), t, spb * 0.9, 0.14);
+      if (pos % 2 === 0 || pos === 7) this.tone(m, 'sine', 130, t, 0.18, 0.7, { slideTo: 40 });
+      if (pos === 4) { this.hit(m, t, 0.22, 0.3, 900); this.thud(m, t, 0.25, 0.25, 700); }
+      if (pos % 2 === 1) this.hit(m, t, 0.02, 0.05, 8000);
+      if (s >= 28) this.tone(m, 'sine', [220, 180, 150, 120][s - 28], t, 0.2, 0.4, { slideTo: 70 });
       return;
     }
     if (kind === 'editor') {

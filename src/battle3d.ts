@@ -463,6 +463,34 @@ export class BattleStage {
     this.burst(at, '#ffffff', 10, 2.5, 0.8, -3);
   }
 
+  /** Poisonous Mystic Shell: the Shell Warrior hurls its glowing shell in a high spinning arc; it bursts in poison green. */
+  shellThrow(a: Unit3D, t: Unit3D, onHit: () => void, done: () => void) {
+    const dir = new THREE.Vector3().subVectors(t.home, a.home); const dist = dir.length(); dir.normalize();
+    a.av.root.rotation.y = Math.atan2(dir.x, dir.z);
+    a.act = { move: a.rig.move, at: 0 };
+    const from = a.home.clone().addScaledVector(dir, 0.6).setY(a.home.y + 1.8 * a.size), to = t.home.clone().setY(t.home.y + 1.3 * t.size);
+    const shell = this.sprite('orb', '#7dff9a', 0.9 * a.size); shell.position.copy(from); shell.visible = false; this.scene.add(shell);
+    const glow = this.sprite('ring', '#c86bff', 1.2 * a.size); shell.add(glow); glow.scale.setScalar(1.4);
+    this.onSfx?.('magic');
+    let time = 0, landed = false; const fly = 0.55 + dist * 0.04, W = STRIKE;
+    this.anims.push((dt) => {
+      time += dt; if (a.act) a.act.at = time;
+      if (time < W) return true;
+      shell.visible = true;
+      const k = Math.min(1, (time - W) / fly);
+      shell.position.lerpVectors(from, to, k); shell.position.y += Math.sin(k * Math.PI) * (1.5 + dist * 0.12);
+      (shell.material as THREE.SpriteMaterial).rotation += dt * 14;
+      if (Math.random() < 0.6) this.asAttack(() => this.spark(shell.position, Math.random() < 0.5 ? '#7dff9a' : '#c86bff', 0.5, 0.4));
+      if (!landed && k >= 1) {
+        landed = true; shell.removeFromParent();
+        this.asAttack(() => { this.burst(to, '#7dff9a', 22, 5, 0.7, 3); this.burst(to, '#c86bff', 14, 4, 0.6, 3); this.ringFx(to, '#7dff9a', 3, 1); this.ringFx(to, '#c86bff', 2.2, 0.8, 0.15); });
+        this.shake = 0.5; this.onSfx?.('crit');
+        this.recoil(t, dir, 1.8); onHit();
+      }
+      if (landed && time > W + fly + 0.7) { a.act = undefined; a.av.root.rotation.y = a.face; done(); return false; }
+      return true;
+    });
+  }
   /** Buff (from a boss): light white sparks and rings rise from a unit. */
   buffFx(u: Unit3D) {
     const at = u.home.clone().setY(u.home.y + 1.3 * u.size);
