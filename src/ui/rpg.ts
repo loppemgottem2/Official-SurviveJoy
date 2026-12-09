@@ -177,7 +177,7 @@ export function openRpg(ctx: RpgCtx) {
       <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
       <h3 class="rpg-sec me">Your Team</h3>
       <div class="rpg-foes">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div>
-      <h3 class="rpg-sec foe">Enemies</h3>
+      <h3 class="rpg-sec foe">Enemy Team</h3>
       <div class="rpg-foes">${foes.map(card).join('')}</div>`;
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
     const foot = el('div', 'rpg-foot');
