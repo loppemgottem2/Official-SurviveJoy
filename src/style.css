@@ -108,6 +108,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @keyframes bob { 50% { transform: translateY(-8px) } }
 .pill-btn { display: inline-block; padding: calc(var(--u) * .6) calc(var(--u) * 1.6); border-radius: 0; font-weight: 900; color: #fff; background: linear-gradient(#8cf06a, #3fb43a); border: 2px solid #fff; box-shadow: 0 3px 0 rgba(0,0,0,.22); margin: calc(var(--u) * .4) auto; }
 .pill-btn.ghost { background: linear-gradient(#b8b8c8, #7e7e96); }
+.pill-btn.purple { background: linear-gradient(#a57bff, #6a3fe0); }
+.f-reset { display: block; margin: calc(var(--u) * .4) auto calc(var(--u) * .9); }
 .modal-body > .pill-btn { display: block; }
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: calc(var(--u) * .8); font-weight: 800; font-size: calc(var(--u) * .95); }
 .field input, .chat-form input { font: inherit; font-size: 16px; padding: calc(var(--u) * .6) calc(var(--u) * .9); border-radius: 0; border: 2px solid #d9c9ff; background: #fff; color: var(--ink); user-select: text; -webkit-user-select: text; }

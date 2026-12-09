@@ -1,4 +1,4 @@
-import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness } from './brightness';
+import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness, DEF_BRIGHT, DEF_BLUE } from './brightness';
 import { openRpg, rpgOpen } from './ui/rpg';
 import * as THREE from 'three';
 import { findPath } from './path';
@@ -282,6 +282,7 @@ function openSettings() {
     <label class="field bright"><span>SFX</span><input type="range" class="f-svol" id="f-svol" min="0" max="200" step="5"><b class="f-svol-v"></b></label>
     <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
     <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
+    <button class="hb pill-btn purple f-reset">Reset to default</button>
     <div class="srv-card save-card"><div class="srv-head"><b>Save data</b></div>
       <p class="muted">Save makes a backup file and code of everything: coins, gems, level, skins, items, units, team, map progress and name. If your data is ever cleared, Load save brings it all back.</p>
       <div class="row"><button class="hb pill-btn f-save">Save</button><button class="hb pill-btn ghost f-load">Load save</button></div>
@@ -384,6 +385,17 @@ function openSettings() {
     shadows = fsh.checked; store.set('sj.shadows', shadows ? '1' : '0');
     renderer.shadowMap.enabled = shadows;
     scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
+  };
+  // Reset to default: every setting above back to how a new game starts (your name and server stay)
+  $('.f-reset', b).onclick = () => {
+    audio.setMusic(true); audio.setSfx(true); audio.setMusicVol(1.5); audio.setSfxVol(0.5);
+    setBrightness(DEF_BRIGHT); setBlueLight(DEF_BLUE);
+    if (!fsh.checked) { fsh.checked = true; fsh.onchange!(new Event('change')); }
+    fm.checked = fx.checked = true;
+    for (const [cls, v] of [['f-mvol', audio.musicVol], ['f-svol', audio.sfxVol], ['f-bright', getBrightness()], ['f-blue', getBlueLight()]] as const) {
+      const r = $<HTMLInputElement>('.' + cls, b); r.value = String(Math.round(v * 100)); $('.' + cls + '-v', b).textContent = r.value + '%';
+    }
+    audio.play('pop'); hud.toast('Settings reset to default');
   };
 }
 let serverPlace = '';
