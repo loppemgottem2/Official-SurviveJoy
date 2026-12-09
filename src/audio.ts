@@ -123,7 +123,7 @@ export class Audio {
   musicVol = 1.5; sfxVol = 0.5;
   private get musicGain() { return this.musicOn ? 0.32 * this.musicVol : 0; }
   private get sfxGain() { return this.sfxOn ? 0.6 * this.sfxVol : 0; }
-  setMusicVol(v: number) { this.musicVol = v; try { localStorage.setItem('sj.musicVol', String(v)); } catch { /* */ } if (this.music) this.music.gain.setTargetAtTime(this.musicGain, this.ctx!.currentTime, 0.05); }
+  setMusicVol(v: number) { this.musicVol = v; try { localStorage.setItem('sj.musicVol', String(v)); } catch { /* */ } if (this.music) { const g = this.music.gain; g.cancelScheduledValues(this.ctx!.currentTime); g.setValueAtTime(this.musicGain, this.ctx!.currentTime); } } // right away, so the tick plays at the new volume
   setSfxVol(v: number) { this.sfxVol = v; try { localStorage.setItem('sj.sfxVol', String(v)); } catch { /* */ } if (this.sfx) this.sfx.gain.value = this.sfxGain; }
 
   start() {
@@ -275,15 +275,15 @@ export class Audio {
     s.connect(f).connect(g).connect(dest); s.start(t); s.stop(t + dur);
   }
 
-  /** A short tick for each step of a volume slider, through that channel so you hear how loud it is now
-   *  (the pitch rises with the volume). */
+  /** A short tick for each step of a volume slider, through that channel, so it's exactly as loud as the
+   *  slider is set (always the same note, so only the loudness changes). */
   volTick(channel: 'music' | 'sfx') {
     if (!this.ctx) return;
-    const on = channel === 'music' ? this.musicOn : this.sfxOn, v = channel === 'music' ? this.musicVol : this.sfxVol;
+    const on = channel === 'music' ? this.musicOn : this.sfxOn;
     if (!on) return;
     const t = this.ctx.currentTime, now = performance.now();
     if (now - this.lastTick < 35) return; this.lastTick = now; // a quick drag doesn't pile up clicks
-    this.tone(channel === 'music' ? this.music : this.sfx, 'triangle', 520 + 260 * v, t, 0.07, 0.35);
+    this.tone(channel === 'music' ? this.music : this.sfx, 'triangle', 780, t, 0.07, 0.35);
   }
   private lastTick = 0;
 
