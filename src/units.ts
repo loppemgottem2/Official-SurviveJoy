@@ -126,14 +126,6 @@ function wolfSnout(s: Skin) {
   put(s, 9, 18, nose); put(s, 12, 18, nose); put(s, 8, 18, mixC(nose, [196, 122, 74], 0.4)); put(s, 13, 18, mixC(nose, [196, 122, 74], 0.4));
   put(s, 8, 19, fang); put(s, 13, 19, fang); put(s, 8, 20, mixC(muzSh, [255, 255, 255], 0.6)); put(s, 13, 20, mixC(muzSh, [255, 255, 255], 0.6));
 }
-/** A mouth peeking out of a big white beard: moustache shading and a small dark smile. */
-function beardMouth(s: Skin, beard: number) {
-  const sh = mixC(beard, [60, 60, 80], 0.3), L = col([120, 60, 60]);
-  rect(s, 0, 4, 4, 17, 17, 21, beard);
-  for (let x = 6; x <= 9; x++) put(s, x, 17, sh); for (let x = 12; x <= 15; x++) put(s, x, 17, sh); put(s, 10, 17, beard); put(s, 11, 17, beard);
-  put(s, 5, 18, sh); put(s, 16, 18, sh);
-  put(s, 9, 18, L); put(s, 10, 19, L); put(s, 11, 19, L); put(s, 12, 18, L);
-}
 
 /** Extra full-resolution touches drawn after the new eyes (head front is 22x22). */
 const DETAIL: Record<string, (s: Skin) => void> = {
@@ -146,7 +138,6 @@ const DETAIL: Record<string, (s: Skin) => void> = {
   goblin: (s) => goblinGrin(s, clearMouth(s, 2, 16, 19, 21)),
   zombie: (s) => zombieMouth(s, clearMouth(s, 3, 16, 18, 21)),
   werewolf: (s) => wolfSnout(s),
-  wizard: (s) => beardMouth(s, K.W),
   skeleton: (s) => {
     const k = K.k; rect(s, 0, 4, 6, 15, 15, 21, K.W); // clear the base mouth
     rect(s, 0, 4, 3, 9, 8, 15, k); rect(s, 0, 4, 13, 9, 18, 15, k); // eye sockets
