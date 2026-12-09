@@ -650,3 +650,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-mini .unit-attrs { gap: 3px 6px; } .rpg-mini .ua { font-size: 12px; }
 /* battle: health tags above heads don't catch taps; units are picked only by their floor circles */
 .rpg-tag { pointer-events: none; }
+/* "Rejoining" screen while you're moved to the busiest live server */
+.rejoin { position: fixed; inset: 0; z-index: 10000; background: #4a1f9e; display: grid; place-items: center; color: #fff; animation: fadein .2s; transition: opacity .4s; }
+.rejoin b { color: #fff; font-size: clamp(30px, 9vmin, 64px); letter-spacing: 2px; text-shadow: 0 4px 0 rgba(0,0,0,.35); }
+.rejoin.gone { opacity: 0; pointer-events: none; }

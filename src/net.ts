@@ -34,7 +34,7 @@ const PREFIX = 'survivejoy-v1-';
 const DIR_ID = PREFIX + 'directory';
 const srvId = (code: string) => PREFIX + 'srv-' + code;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MAX_PLAYERS = 20;
+export const MAX_PLAYERS = 20;
 const newCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -203,11 +203,15 @@ export class Net {
     if (!me) { this.setState('offline'); this.retryLater(gen); return; }
     this.me = me;
     me.on('disconnected', () => { if (!me.destroyed) me.reconnect(); });
-    const list = (await this.listServers()).filter((s) => s.players < MAX_PLAYERS);
-    if (gen !== this.gen) return;
-    const most = Math.max(0, ...list.map((s) => s.players));
-    const best = list.filter((s) => s.players === most).sort(() => Math.random() - 0.5);
-    for (const s of best) { if (await this.joinCode(s.code, gen)) return; if (gen !== this.gen) return; }
+    // always look for a live server first (a few tries, a moment apart), busiest first; only start a new
+    // server when there really is none, so players don't end up split across empty servers
+    for (let tryN = 0; tryN < 3; tryN++) {
+      const list = (await this.listServers()).filter((s) => s.players < MAX_PLAYERS).sort((a, b) => b.players - a.players || (Math.random() - 0.5));
+      if (gen !== this.gen) return;
+      for (const s of list) { if (await this.joinCode(s.code, gen)) return; if (gen !== this.gen) return; }
+      if (tryN < 2) await wait(1500 + Math.random() * 1500);
+      if (gen !== this.gen) return;
+    }
     await this.hostNew(gen);
   }
 
@@ -297,7 +301,6 @@ export class Net {
       this.room.handleLocal({ t: 'hello', ...this.hello() });
       this.heartbeat();
       this.timers.push(window.setInterval(() => this.heartbeat(), 4000));
-      this.timers.push(window.setInterval(() => this.maybeMerge(gen), 10000));
       return;
     }
     if (gen === this.gen) { this.setState('offline'); this.retryLater(gen); }
@@ -311,17 +314,6 @@ export class Net {
     const c = await this.dirLink(4000);
     if (!c) { if (await this.claimDirectory()) return this.heartbeat(); return; }
     c.send(msg);
-  }
-
-  /** A host that is alone moves to a busier server, so players gather in one place. */
-  private async maybeMerge(gen: number) {
-    if (!this.room || this.room.count > 1 || gen !== this.gen) return;
-    const list = (await this.listServers()).filter((s) => s.code !== this.code && s.players < MAX_PLAYERS);
-    const better = list.filter((s) => s.players > 1 || (s.players === 1 && s.code < this.code)).sort((a, b) => b.players - a.players)[0];
-    if (!better || gen !== this.gen || !this.room || this.room.count > 1) return;
-    const myGen = ++this.gen;
-    this.teardown();
-    if (!(await this.joinCode(better.code, myGen)) && myGen === this.gen) await this.hostNew(myGen);
   }
 
   private lost(c: DataConnection) {

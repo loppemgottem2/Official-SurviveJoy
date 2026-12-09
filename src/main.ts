@@ -11,7 +11,7 @@ import { Avatar, Emote, WORLD_FONT } from './avatar';
 import { PlayerBody, RADIUS } from './player';
 import { Input } from './input';
 import { Audio } from './audio';
-import { Net, PlayerInfo, Snap, Listing, ServerInfo } from './net';
+import { Net, PlayerInfo, Snap, Listing, ServerInfo, MAX_PLAYERS } from './net';
 import { Hud, modal, el, $ } from './ui/hud';
 import { openSkinEditor } from './ui/skinEditor';
 import { exportSave, readSave, applySave } from './backup';
@@ -447,8 +447,48 @@ function start() {
   hud.setVisible(true);
   spawnNpcs();
   if (store.get('sj.offline', '') !== '1') net.start();
+  played = true;
   setTimeout(() => hud.toast('Welcome to the plaza!'), 700);
 }
+
+// ---------- rejoining: never stuck on "Connecting…", never alone while others play in another server ----------
+// Checked every few seconds, but only while you're free to walk around (not in the map, a battle, the Bag,
+// the skin editor, chat or any other menu): if the game has been trying to connect for a while, or you're the
+// only player in your server while another server has players, a purple "Rejoining" screen shows and you
+// are put in the busiest live server.
+let played = false, rejoining = false, checking = false, notOnlineSince = 0, fails = 0, nextTry = 0, aloneSince = 0;
+const freeToMove = () => played && !rpgOpen() && !document.querySelector('.modal-back') && !hud.root.classList.contains('hidden') && !chat.open;
+async function rejoin(code?: string) {
+  rejoining = true;
+  const scr = el('div', 'rejoin', '<b>Rejoining</b>'); document.body.append(scr);
+  const t0 = Date.now();
+  try {
+    if (!code || !(await net.joinCode(code))) await net.start();
+    while (!net.online && Date.now() - t0 < 15000) await new Promise((r) => setTimeout(r, 300));
+  } catch { /* the next check tries again */ }
+  await new Promise((r) => setTimeout(r, Math.max(0, 900 - (Date.now() - t0)))); // long enough to read
+  scr.classList.add('gone'); setTimeout(() => scr.remove(), 400);
+  // if it didn't work (no internet, servers down), wait longer before showing it again: 20s, 40s, 80s, then every 2 minutes
+  if (net.online) fails = 0; else { fails++; nextTry = Date.now() + Math.min(120000, 10000 * 2 ** fails); }
+  rejoining = false; notOnlineSince = 0; aloneSince = 0;
+}
+setInterval(async () => {
+  if (!played || rejoining || checking || store.get('sj.offline', '') === '1') return; // you chose to play offline
+  if (net.online) notOnlineSince = 0; else if (!notOnlineSince) notOnlineSince = Date.now();
+  if (!freeToMove()) return;
+  if (!net.online) { if (Date.now() - notOnlineSince > 10000 && Date.now() >= nextTry && navigator.onLine !== false) rejoin(); return; }
+  if (remotes.size > 0) { aloneSince = 0; return; } // other players are here
+  // moving is rare: only after being the only player here for a whole minute
+  if (!aloneSince) aloneSince = Date.now();
+  if (Date.now() - aloneSince < 60000) return;
+  checking = true;
+  const list = await net.listServers().catch(() => [] as ServerInfo[]);
+  checking = false;
+  // a busier server; when two servers each have one player, only one of them moves (the higher code), so they meet
+  const better = list.filter((s) => s.code !== net.code && s.players < MAX_PLAYERS && (s.players > 1 || (s.players === 1 && s.code < net.code)))
+    .sort((a, b) => b.players - a.players)[0];
+  if (better && net.online && remotes.size === 0 && freeToMove() && !rejoining) rejoin(better.code);
+}, 5000);
 setTimeout(() => {
   loader.classList.add('ready');
   loader.addEventListener('pointerup', start, { once: true });
