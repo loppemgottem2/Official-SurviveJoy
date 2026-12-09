@@ -282,9 +282,15 @@ export function openRpg(ctx: RpgCtx) {
       const box = el('div', 'rpg-info', html); infoBox = box;
       const x = el('button', 'hb close rpg-info-x', ICONS.close); x.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('close'); box.remove(); }; box.append(x);
       tags.append(box);
-      const r = tag.getBoundingClientRect(), W = tags.clientWidth;
-      box.style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - box.offsetWidth / 2), W - box.offsetWidth - 8)}px`;
-      box.style.top = `${Math.max(8, r.top - box.offsetHeight - 30)}px`;
+      // always fully on screen and never under the big red X (top right), wherever the unit stands
+      const T = tags.getBoundingClientRect(), W = T.width, H = T.height, pad = 8;
+      const xb = (ov.querySelector('.rpg-x') as HTMLElement | null)?.getBoundingClientRect();
+      const right = xb ? Math.min(W, xb.left - T.left) - pad : W - pad; // keep left of the X
+      box.style.maxWidth = `${Math.max(160, Math.min(320, right - pad))}px`;
+      box.style.maxHeight = `${H - pad * 2}px`; box.style.overflowY = 'auto';
+      const r = tag.getBoundingClientRect(), cx = r.left - T.left + r.width / 2, bw = box.offsetWidth, bh = box.offsetHeight;
+      box.style.left = `${Math.max(pad, Math.min(cx - bw / 2, right - bw))}px`;
+      box.style.top = `${Math.max(pad, Math.min(r.top - T.top - bh - 30, H - bh - pad))}px`;
     }
         function bossText(f: Fighter) {
       const pct = Math.round(buffOf(f.boss) * 100);
