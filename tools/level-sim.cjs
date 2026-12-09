@@ -8,8 +8,8 @@ const U = { // hp, atk, miss, crit, leth, armor, block, abilities
   peasant: [70,  10,  9,  5,  50,  0,  5,  []], farmer: [75,  14,  5,  10,  60,  0,  10,  ['piercing']], guard: [78,  20,  2,  20,  75,  15,  15,  ['piercing']],
   archer: [75,  18,  12,  18,  60,  0,  0,  ['piercing']], crossbowman: [85,  22,  2,  30,  90,  15,  8,  ['piercing']], knight: [75,  25,  5,  20,  80,  40,  40,  ['piercing']],
   king: [75,  20,  3,  15,  70,  17,  13,  ['rally',  'piercing']], forager: [65,  8,  10,  4,  45,  0,  5,  []], shellwarrior: [78,  13,  3,  15,  70,  5,  38,  []],
-  goblin: [80,  14,  5,  14,  75,  15,  0,  ['piercing']], skeleton: [85,  12,  10,  8,  69,  25,  0,  []], zombie: [120,  21,  10,  15,  68,  15,  0,  ['lifesteal']],
-  apprentice: [75,  15,  25,  5,  50,  0,  10,  ['weaken',  'splash']], werewolf: [130,  21,  6,  17,  90,  10,  10,  []], wizard: [75,  18,  6,  15,  70,  5,  15,  ['weaken',  'splash']],
+  goblin: [80,  14,  5,  14,  75,  15,  0,  ['piercing']], skeleton: [85,  12,  10,  8,  69,  25,  0,  []], zombie: [120,  19,  10,  15,  68,  15,  0,  ['lifesteal']],
+  apprentice: [75,  15,  25,  5,  50,  0,  10,  ['weaken',  'splash']], werewolf: [130,  20,  6,  17,  90,  10,  10,  []], wizard: [75,  18,  6,  15,  70,  5,  15,  ['weaken',  'splash']],
   angel: [100,  20,  3,  18,  65,  5,  17,  ['blessed']],
 };
 const NAMES = Object.keys(U);
