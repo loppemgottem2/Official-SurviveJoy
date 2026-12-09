@@ -310,9 +310,15 @@ function build() {
     // 5) more trails: join any two dots up to 45 apart when the line is fully clear: no other trail crossed,
     //    no dot or building in the way, the river only crossed at a bridge, and not hugging another trail
     const wet = (a: number, b: number) => {
-      const A = P(a), B = P(b);
-      if ((a > 0 && order[a - 1].bridge) || (b > 0 && order[b - 1].bridge)) return false;
-      return Math.sign(A.x - riverX(A.y)) !== Math.sign(B.x - riverX(B.y));
+      // any point of the line over the water counts, except right at a bridge dot it starts or ends on
+      const A = P(a), B = P(b), ba = a > 0 && order[a - 1].bridge, bb = b > 0 && order[b - 1].bridge;
+      const steps = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) * 2);
+      for (let i = 0; i <= steps; i++) {
+        const x = A.x + ((B.x - A.x) * i) / steps, y = A.y + ((B.y - A.y) * i) / steps;
+        if ((ba && Math.hypot(x - A.x, y - A.y) < 8) || (bb && Math.hypot(x - B.x, y - B.y) < 8)) continue;
+        if (y < 214 && Math.abs(x - riverX(y)) < 5.5) return true;
+      }
+      return false;
     };
     const ang = (o: number, a: number, b: number) => {
       const O = P(o), A = P(a), B = P(b), u = Math.atan2(A.y - O.y, A.x - O.x), v = Math.atan2(B.y - O.y, B.x - O.x);
