@@ -97,11 +97,14 @@ const nearRiver = (x: number, y: number) => Math.abs(x - riverX(y)) < 9;
 const TENTS: [number, number][] = [[150, 118], [148, 134], [138, 110], [196, 122]];
 /** Everything a link line must not cross: buildings, fields and tents. */
 const STRUCT: [number, number, number, number][] = [...SOLID, ...TENTS.map(([x, y]) => [x - 7, y - 2, 14, 10] as [number, number, number, number])];
-const blocked = (A: { x: number; y: number }, B: { x: number; y: number }) => {
+/** Same, but tents only block their real drawn size (used for the extra trails, step 5). */
+const STRUCT2: [number, number, number, number][] = [...SOLID, ...TENTS.map(([x, y]) => [x - 4, y + 2, 8, 3] as [number, number, number, number])];
+const blocked = (A: { x: number; y: number }, B: { x: number; y: number }, S = STRUCT) => {
   const steps = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y));
   for (let i = 0; i <= steps; i++) {
+    if (S !== STRUCT && (i < 5 || i > steps - 5)) continue; // right under a dot: the dot covers it
     const x = A.x + ((B.x - A.x) * i) / steps, y = A.y + ((B.y - A.y) * i) / steps;
-    if (STRUCT.some(([bx, by, w, h]) => x > bx - 1 && x < bx + w + 1 && y > by - 1 && y < by + h + 1)) return true;
+    if (S.some(([bx, by, w, h]) => x > bx - 1 && x < bx + w + 1 && y > by - 1 && y < by + h + 1)) return true;
   }
   return false;
 };
@@ -303,6 +306,31 @@ function build() {
       if (added >= 3) break;
       if (roads.some(([c, d]) => (c === a && d === b) || (c === b && d === a) || X(a, b, c, d)) || over(a, b) || blocked(P(a), P(b))) continue;
       roads.push([a, b]); added++;
+    }
+    // 5) more trails: join any two dots up to 45 apart when the line is fully clear: no other trail crossed,
+    //    no dot or building in the way, the river only crossed at a bridge, and not hugging another trail
+    const wet = (a: number, b: number) => {
+      const A = P(a), B = P(b);
+      if ((a > 0 && order[a - 1].bridge) || (b > 0 && order[b - 1].bridge)) return false;
+      return Math.sign(A.x - riverX(A.y)) !== Math.sign(B.x - riverX(B.y));
+    };
+    const ang = (o: number, a: number, b: number) => {
+      const O = P(o), A = P(a), B = P(b), u = Math.atan2(A.y - O.y, A.x - O.x), v = Math.atan2(B.y - O.y, B.x - O.x);
+      const d = Math.abs(u - v) % (2 * Math.PI); return Math.min(d, 2 * Math.PI - d);
+    };
+    const tight = (a: number, b: number) => roads.some(([c, d]) =>
+      (c === a && ang(a, b, d) < 0.45) || (d === a && ang(a, b, c) < 0.45) || (c === b && ang(b, a, d) < 0.45) || (d === b && ang(b, a, c) < 0.45));
+    // Level 74 sat boxed in by a barn, a field and the river (only trails across the water reached it): move it just below the field
+    { const q = order[73]; if (q && q.x === 197 && q.y === 173) { q.x = 211; q.y = 189; } }
+    // older trails that cross the river away from a bridge go (the extra trails below join those dots up again)
+    for (let i = roads.length - 1; i >= 0; i--) if (wet(roads[i][0], roads[i][1])) roads.splice(i, 1);
+    const more: [number, number, number][] = [];
+    for (let a = 0; a <= n; a++) for (let b = a + 1; b <= n; b++) { const d = Math.hypot(P(a).x - P(b).x, P(a).y - P(b).y); if (d < 45) more.push([a, b, d]); }
+    more.sort((x, y) => x[2] - y[2]);
+    for (const [a, b] of more) {
+      if (roads.some(([c, d]) => (c === a && d === b) || (c === b && d === a) || X(a, b, c, d))) continue;
+      if (over(a, b) || blocked(P(a), P(b), STRUCT2) || wet(a, b) || tight(a, b)) continue;
+      roads.push([a, b]);
     }
   }
 
