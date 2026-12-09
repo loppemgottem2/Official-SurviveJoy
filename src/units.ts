@@ -36,7 +36,7 @@ const ATTRS: Record<string, UnitAttrs> = {
   angel:      { miss: 3,  crit: 18, leth: 65, armor: 5, block: 17, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
-export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel' | 'forager' | 'dance' | 'footwork';
+export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel' | 'forager' | 'dance';
 /** The body motion of its attack. */
 export type Move = 'jab' | 'chop' | 'stab' | 'thrust' | 'claw' | 'bite' | 'throw' | 'bow' | 'crossbow' | 'wand' | 'staff' | 'pray';
 export interface Rig { weapons: string[]; idle: Idle; move: Move; }
@@ -57,7 +57,7 @@ const RIGS: Record<string, Rig> = {
   king:       { weapons: ['w_royal'], idle: 'king', move: 'chop' },
   angel:      { weapons: ['w_holy_orb'], idle: 'angel', move: 'pray' },
   forager:    { weapons: ['w_basket'], idle: 'forager', move: 'jab' },
-  shellwarrior: { weapons: ['w_claw_hammer'], idle: 'footwork', move: 'chop' },
+  shellwarrior: { weapons: ['w_claw_hammer'], idle: 'dance', move: 'chop' },
 };
 
 const DEFAULT_ATTRS: UnitAttrs = { miss: 10, crit: 5, leth: 25, armor: 0, block: 0, abilities: [], style: 'punch' };

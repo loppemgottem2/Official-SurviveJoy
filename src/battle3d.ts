@@ -67,12 +67,6 @@ function idlePose(kind: Idle, t: number, rR: number, rL: number): Pose {
       p.aRx = -0.5 - Math.max(0, side) * 1.1; p.aLx = -0.5 - Math.max(0, -side) * 1.1; p.wR = rR + side * 0.3;
       break;
     }
-    case 'footwork': { // low, grounded fighting stance: steps forward and back on the beat, stamping, claw up guarding
-      const k = t * 3, step = Math.sin(k);
-      p.lean = 0.16 + step * 0.08; p.tilt = Math.sin(k * 0.5) * 0.05; p.headX = -0.06 - step * 0.04;
-      p.lift = Math.max(0, Math.sin(k * 2)) * 0.04;
-      p.aRx = -0.95 + step * 0.22; p.aRz = 0.25; p.aLx = -0.55 - step * 0.2; p.aLz = -0.32 + step * 0.06; break;
-    }
     case 'angel': // floats, arms open
       p.lift = 0.28 + Math.sin(t * 2) * 0.1; p.aRz = 0.35 + b * 0.06; p.aLz = -0.35 - b * 0.06; p.headX = -0.06; break;
   }
@@ -498,7 +492,7 @@ export class BattleStage {
     const act = u.act;
     if (act && act.at < 0) {
       // running up: keep the run cycle's arms, just hold the weapon ready and lean in
-      av.body.rotation.x = 0.15; av.inner.position.y = p.lift; av.inner.position.z = 0;
+      av.body.rotation.x = 0.15; av.inner.position.y = p.lift;
       if (wR) wR.rotation.x = restR; if (wL) wL.rotation.x = restL;
       return;
     }
@@ -513,12 +507,6 @@ export class BattleStage {
     av.head.rotation.x = p.headX;
     av.inner.position.y = p.lift;
     if (wR) wR.rotation.x = p.wR; if (wL) wL.rotation.x = p.wL;
-    // footwork idle: the legs step forward and back too, and the whole body shuffles with them
-    if (u.rig.idle === 'footwork' && !act) {
-      const k = (t + u.seed) * 3, step = Math.sin(k);
-      av.legL.rotation.x = -0.45 * step - 0.1; av.legR.rotation.x = 0.35 * step + 0.1;
-      av.inner.position.z = step * 0.12;
-    } else av.inner.position.z = 0;
   }
 
   // ---------------- particles ----------------
