@@ -156,7 +156,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['armor', 'Armor', 'Percentage of damage reduced.'],
     ['blocking', 'Blocking', 'Percentage chance that half of incoming damage doesn\'t reduce your health.'],
   ]) + `<h3 class="info-h">Unit Abilities</h3>` + infoRows([
-    ['lifesteal', 'Lifesteal', 'Attacks heal 50% of your damage dealt.'],
+    ['lifesteal', 'Lifesteal', 'Attacks heal all of the damage dealt.'],
     ['rally', 'Rally', 'Increases every team units damage by 10% until the rallying unit dies they stop rallying. Doesn\'t stack: more rallying units still give 10%.'],
     ['weaken', 'Weaken', 'Reduces an attacked units damage by 50% of own damage and its armor by 5% until the end of its next turn.'],
     ['splash', 'Splash', 'Attacks also hit the units around the attacked unit for half damage. Each splash hit can still miss, be blocked or soaked by armor. Only the attacked unit is weakened.'],

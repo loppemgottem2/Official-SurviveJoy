@@ -390,7 +390,7 @@ export function openRpg(ctx: RpgCtx) {
       let shielded = false;
       if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0 && blessed) shielded = true;
       else if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0) {
-        const heal = Math.min(a.max - a.hp, Math.max(1, Math.round(dealt * 0.5)));
+        const heal = Math.min(a.max - a.hp, Math.max(1, Math.round(dealt)));
         if (heal > 0) {
           a.hp += heal; stage.healFx(a.u3!); sfx('heal', 150);
           pop(a, `+${heal}`, 'heal', 0, 150);
