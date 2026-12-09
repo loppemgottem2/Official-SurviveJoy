@@ -638,3 +638,5 @@ button, input, textarea, select { font-family: inherit; }
 .stats-table .ic-lifesteal { color: #ff5a78; } .stats-table .ic-rally { color: #ffcf4a; } .stats-table .ic-weaken { color: #c79cff; }
 .stats-table .ic-splash { color: #5ad0ff; } .stats-table .ic-piercing { color: #8cf07a; } .stats-table .ic-blessed { color: #fff3a8; }
 .st-none { color: #6e5fa0; }
+/* level popup: the reward line, Back and Fight! always stay at the bottom centre, even while the enemy list scrolls */
+.rpg-foot { position: sticky; bottom: -14px; z-index: 3; margin: 8px -20px -14px; padding: 2px 20px 12px; background: #2b1d55; box-shadow: 0 -6px 8px -4px rgba(10,5,25,.7); }

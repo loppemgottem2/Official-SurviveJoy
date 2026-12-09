@@ -169,8 +169,10 @@ export function openRpg(ctx: RpgCtx) {
     const sheet = el('div', 'rpg-sheet');
     const foes = l.enemies.map(([t, k]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe'));
     sheet.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
-      <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`).join('')}</div>
-      <p>${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
+      <div class="rpg-foes">${foes.map((f) => `<div class="rpg-mini"><img alt="" src="${f.img}"><b>${f.u.name}</b><small>❤ ${f.max} · ⚔ ${f.atk}</small>${unitAttrs(f.u)}</div>`).join('')}</div>`;
+    // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
+    const foot = el('div', 'rpg-foot');
+    foot.innerHTML = `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
     const team = myTeam();
     const go = el('button', 'hb pill-btn', 'Fight!');
     const cancel = el('button', 'hb rpg-ghost', 'Back');
@@ -179,7 +181,7 @@ export function openRpg(ctx: RpgCtx) {
     cancel.onclick = () => { ctx.audio.play('close'); back.remove(); };
     // only the red X or Back closes it, not a tap outside
     const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); }; sheet.append(x);
-    const row = el('div', 'rpg-row'); row.append(cancel, go); sheet.append(row);
+    const row = el('div', 'rpg-row'); row.append(cancel, go); foot.append(row); sheet.append(foot);
     // On a touch screen the tap that opened this also sends a click right after, landing on the popup:
     // ignore taps for a moment so it doesn't close itself (or press a button) straight away.
     back.style.pointerEvents = 'none'; setTimeout(() => { back.style.pointerEvents = ''; }, 400);
