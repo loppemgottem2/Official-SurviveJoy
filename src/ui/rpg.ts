@@ -288,7 +288,7 @@ export function openRpg(ctx: RpgCtx) {
     }
         function bossText(f: Fighter) {
       const pct = Math.round(buffOf(f.boss) * 100);
-      return `<b class="t-boss">${SKULL} BOSS · ${f.u.name}</b>A bigger ${f.u.name} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and stronger good stats: crit ${f.u.crit}%, lethality ${f.u.leth}%, armor ${f.u.armor}%, block ${f.u.block}%.`
+      return `<b class="t-boss">${SKULL} BOSS · ${f.u.name}</b>A bigger ${f.u.name} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: crit ${f.u.crit}%, lethality ${f.u.leth}%, armor ${f.u.armor}%, block ${f.u.block}%.`
         + (f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-1000 damage.` : '')
         + `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (half of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`;
     }

@@ -25,12 +25,11 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
  *  it really plays like). bosses: how many bosses it has. */
 export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number, number][]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number; }
 
-/** A boss's good stats go up too (never its miss chance): critical, lethality, armor and blocking climb toward a
- *  cap, more for a bigger boss (a x4 boss gets half of the way). */
+/** A boss's good stats go up only a little (never its miss chance): critical, lethality, armor and blocking get
+ *  at most +10 (percentage points), more for a bigger boss (x670 gets the full +10, x26 about +5). */
 export function bossStats(u: { crit: number; leth: number; armor: number; block: number }, boss: number) {
-  if (boss <= 1) return { crit: u.crit, leth: u.leth, armor: u.armor, block: u.block };
-  const f = 1 - 1 / Math.sqrt(boss), up = (v: number, cap: number) => Math.round(v + Math.max(0, cap - v) * f);
-  return { crit: up(u.crit, 60), leth: up(u.leth, 100), armor: up(u.armor, 60), block: up(u.block, 55) };
+  const add = boss > 1 ? Math.round(10 * Math.min(1, Math.log(boss) / Math.log(670))) : 0, up = (v: number) => Math.min(100, v + add);
+  return { crit: up(u.crit), leth: up(u.leth), armor: up(u.armor), block: up(u.block) };
 }
 /** Chance (%) of a Shell Warrior throwing its Poisonous Mystic Shell: 1%, and far more for a boss (x4 boss: 16%). */
 export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round(4 * boss)) : 1);
@@ -427,7 +426,7 @@ function build() {
 
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
  *  bosses. A boss is one of the level's own units, 1.4x as big, with its health and damage boosted by a random
- *  x10 to x1000. Only levels with 3+ enemies. */
+ *  x1 to x670. Only levels with 3+ enemies. */
 function placeBosses(levels: Level[], roads: [number, number][]) {
   const n = levels.length;
   /** true if every level can still be reached from the portal without beating a boss (bosses are optional) */
@@ -452,10 +451,10 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
       : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
-    // health and damage boost: random but fixed for that level, anywhere from x10 to x1000 on an exponential scale
-    // (x10-x100 is as likely as x100-x1000), wherever the level is
+    // health and damage boost: random but fixed for that level, anywhere from x1 to x670 on an exponential scale
+    // (x1-x26 is as likely as x26-x670), wherever the level is
     const r = (Math.sin(l.id * 78.233) * 43758.5453) % 1, rr = Math.abs(r);
-    const mult = Math.round(10 * Math.pow(100, rr));
+    const m0 = Math.pow(670, rr), mult = m0 < 10 ? Math.max(1.1, Math.round(m0 * 10) / 10) : Math.round(m0);
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
     if (minions) {
