@@ -1,7 +1,7 @@
 // Team units: collectible characters for the future RPG mode. Each has its own pixel skin,
 // sometimes gear, and simple stats (health and attack).
 import { Rarity, RARITIES } from './items';
-import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx } from './skin';
+import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx, rgbOf, customColor } from './skin';
 
 export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing' | 'splash';
 /** How a unit attacks: melee styles run up and hit; arrow/magic/holy shoot from where they stand. */
@@ -77,8 +77,76 @@ function rows(s: Legacy, part: number, faces: number[], y0: number, y1: number, 
 const SIDES = [RIGHT, LEFT, FRONT, BACK];
 const base = (l: Partial<Look>) => makeSkin({ skin: 9, hair: 7, shirt: 7, pants: 6, shoes: 6, eyes: 0, accent: 7, ...l });
 
+
+// ---- full-resolution mouths (the old 8x8 ones scaled up into chunky squares) ----
+type RGB3 = number[];
+const at = (s: Skin, x: number, y: number) => s[hidx(0, 4, x, y)];
+const put = (s: Skin, x: number, y: number, c: number) => { s[hidx(0, 4, x, y)] = c; };
+const col = (c: RGB3) => customColor(...(c.map((v) => Math.max(0, Math.min(255, Math.round(v)))) as [number, number, number]));
+const mixC = (a: number, b: RGB3, t: number) => { const A = rgbOf(a); return col(A.map((v, i) => v + (b[i] - v) * t)); };
+/** Paint over the old mouth with the face's own colour (taken from the cheek under the eye). */
+const clearMouth = (s: Skin, x0: number, y0: number, x1: number, y1: number) => { const f = at(s, 10, 13); rect(s, 0, 4, x0, y0, x1, y1, f); return f; };
+const lipOf = (f: number) => { const [r, g, b] = rgbOf(f); return col([r * 0.5 + 45, g * 0.28, b * 0.3]); };
+/** The original pink smile (same as the Knight and Angel), drawn at full resolution. */
+function smile(s: Skin, _f: number) {
+  rect(s, 0, 4, 8, 18, 13, 18, 13); put(s, 8, 17, 13); put(s, 13, 17, 13);
+}
+/** A calm straight mouth for the soldiers. */
+function stern(s: Skin, f: number) {
+  const L = lipOf(f), soft = mixC(f, rgbOf(L), 0.5), sh = mixC(f, [0, 0, 0], 0.12);
+  put(s, 8, 18, soft); put(s, 13, 18, soft); for (let x = 9; x <= 12; x++) put(s, x, 18, L);
+  for (let x = 10; x <= 11; x++) put(s, x, 19, sh);
+}
+/** A wide toothy goblin grin: a curved dark mouth with two little tusks poking up from the lower lip. */
+function goblinGrin(s: Skin, f: number) {
+  const dark = col([40, 20, 20]), in_ = col([110, 30, 35]), tusk = col([250, 245, 220]), tuskSh = col([200, 190, 160]), lip = mixC(f, [0, 0, 0], 0.3), soft = mixC(f, [0, 0, 0], 0.18);
+  put(s, 4, 16, soft); put(s, 17, 16, soft); put(s, 5, 17, dark); put(s, 16, 17, dark);
+  for (let x = 6; x <= 15; x++) put(s, x, 18, dark);
+  for (let x = 8; x <= 13; x++) put(s, x, 19, in_); put(s, 7, 19, dark); put(s, 14, 19, dark);
+  for (let x = 8; x <= 13; x++) put(s, x, 20, lip);
+  put(s, 7, 17, tusk); put(s, 7, 16, tusk); put(s, 7, 18, tuskSh); put(s, 14, 17, tusk); put(s, 14, 16, tusk); put(s, 14, 18, tuskSh);
+}
+/** A crooked, groaning zombie mouth: lopsided, half open, one tooth. */
+function zombieMouth(s: Skin, f: number) {
+  const dark = col([30, 25, 25]), in_ = col([90, 25, 35]), tooth = col([225, 220, 180]), sh = mixC(f, [0, 0, 0], 0.25);
+  put(s, 7, 17, dark); for (let x = 8; x <= 12; x++) put(s, x, 17, dark); put(s, 13, 16, dark); put(s, 14, 16, sh);
+  put(s, 7, 18, dark); for (let x = 8; x <= 12; x++) put(s, x, 18, in_); put(s, 13, 18, dark); put(s, 13, 17, dark);
+  put(s, 8, 19, dark); for (let x = 9; x <= 12; x++) put(s, x, 19, dark);
+  put(s, 9, 18, tooth); put(s, 11, 18, mixC(in_, [0, 0, 0], 0.3));
+  for (let x = 9; x <= 12; x++) put(s, x, 20, sh);
+}
+/** A rounded wolf snout: shaded muzzle, shiny black nose, a "w" mouth and two fangs. */
+function wolfSnout(s: Skin) {
+  const fur = at(s, 1, 9), muz = col([196, 122, 74]), muzSh = col([160, 95, 55]), muzHi = col([220, 150, 100]), nose = col([25, 18, 18]), nHi = col([120, 110, 110]), fang = col([250, 250, 240]);
+  rect(s, 0, 4, 2, 15, 19, 21, fur);
+  for (let y = 15; y <= 21; y++) { const w = y === 15 ? 2 : y === 16 ? 3 : 4; for (let x = 10 - w; x <= 11 + w; x++) put(s, x, y, y >= 20 ? muzSh : muz); }
+  for (let x = 8; x <= 13; x++) put(s, x, 15, muzHi);
+  for (let x = 9; x <= 12; x++) put(s, x, 15, nose); put(s, 10, 16, nose); put(s, 11, 16, nose); put(s, 9, 16, muzSh); put(s, 12, 16, muzSh); put(s, 10, 15, nHi);
+  put(s, 10, 17, nose); put(s, 11, 17, nose);
+  put(s, 9, 18, nose); put(s, 12, 18, nose); put(s, 8, 18, mixC(nose, [196, 122, 74], 0.4)); put(s, 13, 18, mixC(nose, [196, 122, 74], 0.4));
+  put(s, 8, 19, fang); put(s, 13, 19, fang); put(s, 8, 20, mixC(muzSh, [255, 255, 255], 0.6)); put(s, 13, 20, mixC(muzSh, [255, 255, 255], 0.6));
+}
+/** A mouth peeking out of a big white beard: moustache shading and a small dark smile. */
+function beardMouth(s: Skin, beard: number) {
+  const sh = mixC(beard, [60, 60, 80], 0.3), L = col([120, 60, 60]);
+  rect(s, 0, 4, 4, 17, 17, 21, beard);
+  for (let x = 6; x <= 9; x++) put(s, x, 17, sh); for (let x = 12; x <= 15; x++) put(s, x, 17, sh); put(s, 10, 17, beard); put(s, 11, 17, beard);
+  put(s, 5, 18, sh); put(s, 16, 18, sh);
+  put(s, 9, 18, L); put(s, 10, 19, L); put(s, 11, 19, L); put(s, 12, 18, L);
+}
+
 /** Extra full-resolution touches drawn after the new eyes (head front is 22x22). */
 const DETAIL: Record<string, (s: Skin) => void> = {
+  peasant: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
+  farmer: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
+  guard: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
+  archer: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
+  crossbowman: (s) => stern(s, clearMouth(s, 4, 16, 17, 21)),
+  shellwarrior: (s) => smile(s, clearMouth(s, 6, 16, 15, 21)),
+  goblin: (s) => goblinGrin(s, clearMouth(s, 2, 16, 19, 21)),
+  zombie: (s) => zombieMouth(s, clearMouth(s, 3, 16, 18, 21)),
+  werewolf: (s) => wolfSnout(s),
+  wizard: (s) => beardMouth(s, K.W),
   skeleton: (s) => {
     const k = K.k; rect(s, 0, 4, 6, 15, 15, 21, K.W); // clear the base mouth
     rect(s, 0, 4, 3, 9, 8, 15, k); rect(s, 0, 4, 13, 9, 18, 15, k); // eye sockets
