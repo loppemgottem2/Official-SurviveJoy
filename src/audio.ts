@@ -281,11 +281,9 @@ export class Audio {
     if (!this.ctx) return;
     const on = channel === 'music' ? this.musicOn : this.sfxOn;
     if (!on) return;
-    const t = this.ctx.currentTime, now = performance.now();
-    if (now - this.lastTick < 35) return; this.lastTick = now; // a quick drag doesn't pile up clicks
+    const t = this.ctx.currentTime;
     this.tone(channel === 'music' ? this.music : this.sfx, 'triangle', 780, t, 0.07, 0.35);
   }
-  private lastTick = 0;
 
   play(name: SfxName) {
     if (!this.ctx || !this.sfxOn) return;
