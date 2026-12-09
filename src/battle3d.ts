@@ -506,10 +506,8 @@ export class BattleStage {
         g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#0f3a1e' })));
         // the ears at the hinge: a flat wing on each side, joined onto the back of the shell, in the shell's own green
         const hingeCol = new THREE.Color('#3fc46a').lerp(new THREE.Color('#c4ffd2'), 0.35);
-        for (const sx of [-1, 1]) {
-          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: hingeCol, emissive: '#0f3a1e' }));
-          ear.scale.set(1.3, 0.7, 0.9); ear.position.set(sx * 0.07, 0, 0.03); g.add(ear);
-        }
+        const ears = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: hingeCol, emissive: '#0f3a1e' }));
+        ears.scale.set(2.1, 0.7, 1.1); ears.position.set(0, 0, -0.04); g.add(ears); // one wing across the hinge, sticking out behind the shell
 
 
         g.scale.setScalar(1.4);
