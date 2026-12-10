@@ -602,11 +602,11 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   }
   const vis = visible(won);
   for (const id of vis) { // only the dots you can reach show: green = beaten, blue = playable;
-    // boss levels: bright red, and an extra-bright green once beaten
+    // boss levels: bright red, and light orange once beaten
     if (id === 0) continue;
     const p = node(id), done = isWon(won, id), boss = LEVELS[id - 1].bosses > 0;
-    const fill = boss ? (done ? '#ecffc4' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
-    const dark = boss ? (done ? '#b8f070' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
+    const fill = boss ? (done ? '#ffc070' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
+    const dark = boss ? (done ? '#e88a2a' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
       const d = Math.hypot(dx + 0.5, dy + 0.5);
       if (d > 4) continue;
@@ -614,11 +614,5 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
       g.fillRect(p.x + dx, p.y + dy, 1, 1);
     }
     g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(p.x - 2, p.y - 2, 1, 1);
-    if (boss && done) { // a big, very white shine on the beaten boss dot
-      g.fillStyle = '#ffffff';
-      for (const [x, y] of [[-3, -2], [-2, -3], [-2, -2], [-1, -3], [-1, -2], [-2, -1], [-3, -1], [0, -3], [-1, -1]]) g.fillRect(p.x + x, p.y + y, 1, 1);
-      g.fillStyle = 'rgba(255,255,255,.75)';
-      for (const [x, y] of [[1, -3], [0, -2], [-3, 0], [-2, 0], [0, -1]]) g.fillRect(p.x + x, p.y + y, 1, 1);
-    }
   }
 }
