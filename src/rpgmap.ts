@@ -224,8 +224,9 @@ const difficultyOf = (start: number, full: number): Difficulty =>
 const DIFF_BONUS: Record<Difficulty, number> = { Easy: 1, Medium: 1.25, Hard: 1.6, Extreme: 2 };
 const GEM_BONUS: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 2, Extreme: 5 };
 /** Super-hard levels (estimated past the Castle Door, Level 131) pay extra on top: +1% coins and gems for every
- *  estimated level past 131 (e.g. Level 181: +50%, Level 231: double). */
-const superBonus = (est: number) => 1 + Math.max(0, est - 131) / 100;
+ *  estimated level past 131, and another +2% for every one past 200 (e.g. Level 181: +50%, Level 231: x2.6,
+ *  Level 250: x3.2, Level 300: x4.7). */
+const superBonus = (est: number) => 1 + Math.max(0, est - 131) / 100 + Math.max(0, est - 200) / 50;
 const coinsFor = (est: number, d: Difficulty) => Math.round((60 + 2.5 * est) * DIFF_BONUS[d] * superBonus(est) / 5) * 5;
 const gemsFor = (est: number, d: Difficulty, hardPlus: boolean) => (d === 'Hard' && !hardPlus ? 0 : Math.round(GEM_BONUS[d] * (1 + est / 30) * superBonus(est)));
 
@@ -429,7 +430,7 @@ function build() {
 
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
  *  bosses. A boss is one of the level's own units, 1.4x as big, with its health and damage boosted by a random
- *  x1.5 to x8 (purely random). Only levels with 3+ enemies. */
+ *  x1.5 to x6 (purely random). Only levels with 3+ enemies. */
 function placeBosses(levels: Level[], roads: [number, number][]) {
   const n = levels.length;
   /** true if every level can still be reached from the portal without beating a boss (bosses are optional) */
@@ -456,10 +457,10 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
       : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
-    // health and damage boost: purely random but fixed for that level, anywhere from x1.5 to x8 (every value
+    // health and damage boost: purely random but fixed for that level, anywhere from x1.5 to x6 (every value
     // equally likely), wherever the level is
-    const r = (Math.sin(l.id * 57.131 + 7.7) * 31987.211) % 1, rr = Math.abs(r);
-    const m0 = 1.5 + rr * (8 - 1.5);
+    const r = (Math.sin(l.id * 57.131 + 3.3) * 31987.211) % 1, rr = Math.abs(r);
+    const m0 = 1.5 + rr * (6 - 1.5);
     const mult = m0 < 10 ? Math.round(m0 * 10) / 10 : Math.round(m0);
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
