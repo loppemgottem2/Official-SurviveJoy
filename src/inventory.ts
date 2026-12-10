@@ -78,6 +78,17 @@ export class Inventory {
       this.seen = Array.isArray(data.seen) ? data.seen.filter((t) => UNIT_BY_ID.has(t)) : [];
       this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
       if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
+      // at most MAX_SAME of each unit: extras from before the limit are removed, keeping the ones in your team
+      // first, then ones in a saved team, then the oldest
+      {
+        const inTeam = new Set<string>(Array.isArray(data.team) ? data.team : []);
+        const inSaved = new Set<string>((Array.isArray(data.savedTeams) ? data.savedTeams : []).flatMap((t) => (t && Array.isArray(t.team) ? t.team : [])));
+        const rank = (u: OwnedUnit) => (inTeam.has(u.uid) ? 0 : inSaved.has(u.uid) ? 1 : 2);
+        const keep = new Set<string>(), byType = new Map<string, OwnedUnit[]>();
+        for (const u of this.units) { if (!byType.has(u.type)) byType.set(u.type, []); byType.get(u.type)!.push(u); }
+        for (const list of byType.values()) [...list].sort((x, y) => rank(x) - rank(y)).slice(0, MAX_SAME).forEach((u) => keep.add(u.uid));
+        this.units = this.units.filter((u) => keep.has(u.uid));
+      }
       this.savedTeams = Array.isArray(data.savedTeams) ? data.savedTeams.slice(0, SAVED_TEAMS).map((t) => (t && Array.isArray(t.team) ? { name: String(t.name || 'Team').slice(0, 20), team: t.team.filter((x) => typeof x === 'string').slice(0, TEAM_SIZE) } : null)) : [];
       this.team = Array.isArray(data.team) ? data.team.filter((id) => this.units.some((u) => u.uid === id)).slice(0, TEAM_SIZE) : this.units.slice(0, 1).map((u) => u.uid);
     }

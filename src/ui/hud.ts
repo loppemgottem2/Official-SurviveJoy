@@ -14,10 +14,6 @@ export interface HudHandlers {
   jump(): void;
 }
 
-const MENU: [string, IconName, string][] = [
-  ['bag', 'bag', 'BAG'], ['shop', 'shop', 'SHOP'],
-];
-
 export class Hud {
   root = $('#hud');
   private toastEl: HTMLElement;
@@ -48,18 +44,12 @@ export class Hud {
     r.append(cur);
 
     const right = el('div', 'col right');
-    right.append(btn('settings', 'gear', 'sq teal'), btn('mail', 'mail', 'sq teal'), btn('daily', 'gift', 'sq pink'));
+    // Shop and Bag sit under Mail; Play sits under Emotes
+    right.append(btn('settings', 'gear', 'sq teal'), btn('mail', 'mail', 'sq teal'), btn('shop', 'shop', 'sq green'), btn('bag', 'bag', 'sq orange'), btn('daily', 'gift', 'sq pink'));
     r.append(right);
     const left = el('div', 'col left');
-    left.append(btn('chat', 'chat', 'sq violet'), btn('friends', 'friends', 'sq violet'), btn('emotes', 'smile', 'sq violet'));
+    left.append(btn('chat', 'chat', 'sq violet'), btn('friends', 'friends', 'sq violet'), btn('emotes', 'smile', 'sq violet'), btn('play', 'play', 'sq play'));
     r.append(left);
-
-    const bar = el('div', 'menubar');
-    for (const [id, ic, label] of MENU) bar.append(btn(id, ic, 'tile', label));
-    r.append(bar);
-
-    const play = btn('play', 'play', 'play', 'PLAY');
-    r.append(play);
     const jump = el('button', 'hb jump', ICONS.up);
     jump.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.h.jump(); jump.classList.add('down'); });
     const release = () => jump.classList.remove('down');

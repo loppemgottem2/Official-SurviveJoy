@@ -316,14 +316,15 @@ function seededLook(seed: number): Look {
 
 export interface CatalogSkin { id: string; name: string; price: number; rarity: Rarity; make(): Skin; }
 
-export const NPC_NAMES = ['Pixel', 'Bloop', 'Taffy', 'Jinx', 'Mochi', 'Rocket'];
+// names of the shop's "… Style" skins
+export const STYLE_NAMES = ['Pixel', 'Bloop', 'Taffy', 'Jinx', 'Mochi', 'Rocket'];
 const lookSkin = (l: Look) => catalogSkin(() => makeLegacy(l));
 export const PRESET_SKINS: CatalogSkin[] = [
   { id: 'p_red', name: 'Red Classic', price: 100, rarity: 'common', make: lookSkin(PRESETS[0]) },
   { id: 'p_sky', name: 'Sky Racer', price: 100, rarity: 'common', make: lookSkin(PRESETS[1]) },
   { id: 'p_sun', name: 'Sunny', price: 100, rarity: 'common', make: lookSkin(PRESETS[2]) },
   { id: 'p_neon', name: 'Neon Pop', price: 100, rarity: 'common', make: lookSkin(PRESETS[3]) },
-  ...NPC_NAMES.map((n, i) => ({ id: 'p_npc' + i, name: n + ' Style', price: 100, rarity: 'common' as Rarity, make: lookSkin(seededLook(1000 + i * 77)) })),
+  ...STYLE_NAMES.map((n, i) => ({ id: 'p_npc' + i, name: n + ' Style', price: 100, rarity: 'common' as Rarity, make: lookSkin(seededLook(1000 + i * 77)) })),
 ];
 
 function patterned(base: Look, paint: (s: Legacy) => void) { const s = makeLegacy(base); paint(s); return s; }

@@ -18,7 +18,6 @@ import { exportSave, readSave, applySave } from './backup';
 import { ChatBox } from './ui/chat';
 import { openBag, openShop, Seller, StoreCtx } from './ui/store';
 import { Inventory } from './inventory';
-import { ACCESSORIES, NPC_NAMES, PRESET_SKINS } from './items';
 import { decodeSkin, encodeSkin, randomSkin } from './skin';
 import { thumbs } from './thumbs';
 import { UNIT_BY_ID } from './units';
@@ -72,7 +71,7 @@ const camTarget = new THREE.Vector3();
 let path: THREE.Vector3[] = []; // waypoints left on the walk to the portal
 
 
-// ---------- remote players & NPCs ----------
+// ---------- remote players ----------
 interface Remote { av: Avatar; info: PlayerInfo; target: THREE.Vector3; ry: number; spd: number; g: boolean; vy: number; lastY: number; }
 const remotes = new Map<string, Remote>();
 function addRemote(p: PlayerInfo) {
@@ -91,40 +90,6 @@ const onlinePlayers = (): Online[] => [...remotes.entries()].map(([id, r]) => ({
 const social = new Social(() => ({ pid: inv.playerId, name: myName }), onlinePlayers, (id, d) => net.dm(id, d), (m) => { hud.toast(m); audio.play('pop'); });
 social.onChange = socialChanged;
 const socialCtx: SocialCtx = { social, online: onlinePlayers, audio, toast: (m) => hud.toast(m) };
-
-const NPC_LINES = ['Nice outfit!', 'Anyone wanna race to the fountain?', 'The portal looks so cool', 'hi hi!', 'Ferris wheel is huge', 'gg', 'Check out my skin :)', 'Let\'s dance!'];
-interface Npc { av: Avatar; body: PlayerBody; wait: number; name: string; }
-const npcs: Npc[] = [];
-function spawnNpcs() {
-  if (npcs.length) return;
-  const shopAcc = ACCESSORIES.filter((a) => !a.unitOnly && a.price <= 200);
-  NPC_NAMES.forEach((n, i) => {
-    const av = new Avatar(PRESET_SKINS.find((p) => p.id === 'p_npc' + i)!.make(), n, '#bde0ff');
-    if (i % 2 === 0) av.setAccessories([shopAcc[(i * 3) % shopAcc.length].id]);
-    const b = new PlayerBody(world.colliders);
-    b.pos.set(Math.cos(i) * 12, 0, Math.sin(i) * 12);
-    scene.add(av.root);
-    npcs.push({ av, body: b, wait: Math.random() * 3, name: n });
-  });
-}
-function clearNpcs() { npcs.forEach((n) => n.av.dispose()); npcs.length = 0; }
-function updateNpcs(dt: number) {
-  for (const n of npcs) {
-    if (!n.body.target) {
-      n.wait -= dt;
-      if (n.wait <= 0) {
-        const r = Math.random();
-        if (r < 0.2) { n.av.playEmote((['wave', 'dance', 'cheer', 'clap'] as Emote[])[(Math.random() * 4) | 0]); n.wait = 3; }
-        else if (r < 0.3) { const line = NPC_LINES[(Math.random() * NPC_LINES.length) | 0]; n.av.say(line); n.wait = 2; } // bots only talk in bubbles, never in the chat
-        else { n.body.target = new THREE.Vector3(-22 + Math.random() * 44, 0, -20 + Math.random() * 40); n.wait = 1 + Math.random() * 4; }
-      }
-    }
-    const wish = new THREE.Vector2();
-    n.body.update(dt, wish, Math.random() < 0.002);
-    n.av.root.position.copy(n.body.pos); n.av.root.rotation.y = n.body.yaw;
-    n.av.update(dt, n.body.speed01 * 0.8, n.body.grounded, n.body.vel.y);
-  }
-}
 
 // ---------- HUD ----------
 const hud = new Hud({ click: () => audio.play('click'), menu: (id) => openMenu(id), jump: () => { jumpQueued = true; } }, myName);
@@ -347,7 +312,7 @@ function openSettings() {
     stateEl.className = 'srv-state ' + net.state;
     info.innerHTML = net.online
       ? `<div><span>Code</span><b class="code">${net.code}</b></div><div><span>Location</span><b>${net.isHost ? myPlace() : (serverPlace || 'Checking…')}</b></div><div><span>Players</span><b>${remotes.size + 1}</b></div><div><span>Host</span><b>${net.isHost ? 'You' : 'Another player'}</b></div>`
-      : `<p class="muted">${net.state === 'connecting' ? 'Finding the busiest server…' : 'Playing offline with visitors. Join a server to play online.'}</p>`;
+      : `<p class="muted">${net.state === 'connecting' ? 'Finding the busiest server…' : 'Playing offline. Join a server to play online.'}</p>`;
   };
   showInfo(); const iv = setInterval(() => { if (!b.isConnected) clearInterval(iv); else showInfo(); }, 1000);
   const fc = $<HTMLInputElement>('.f-code', b);
@@ -418,12 +383,10 @@ async function refreshServerPlace() {
 
 // ---------- networking ----------
 const nameOf = (id: string) => remotes.get(id)?.info.name ?? 'Player';
-/** Bots only show up when you're the only real player around. */
-function syncNpcs() { if (remotes.size > 0) clearNpcs(); else spawnNpcs(); }
 const net = new Net({
-  welcome() { clearRemotes(); audio.play('join'); hud.toast(`Joined server ${net.code}`); refreshServerPlace(); syncNpcs(); },
-  join(p) { addRemote(p); social.met({ id: p.id, pid: p.pid, name: p.name }); addChat('★', `${p.name} joined`); audio.play('pop'); syncNpcs(); },
-  leave(id) { if (remotes.has(id)) addChat('★', `${nameOf(id)} left`); removeRemote(id); syncNpcs(); },
+  welcome() { clearRemotes(); audio.play('join'); hud.toast(`Joined server ${net.code}`); refreshServerPlace(); },
+  join(p) { addRemote(p); social.met({ id: p.id, pid: p.pid, name: p.name }); addChat('★', `${p.name} joined`); audio.play('pop'); },
+  leave(id) { if (remotes.has(id)) addChat('★', `${nameOf(id)} left`); removeRemote(id); },
   snap(s: Snap[]) {
     for (const [id, x, y, z, ry, spd, g] of s) {
       if (id === net.myId) continue;
@@ -441,7 +404,7 @@ const net = new Net({
   acc(id, a) { const r = remotes.get(id); if (r) { r.info.acc = a; r.av.setAccessories(a); } },
   market(id, items) { const r = remotes.get(id); if (r) r.info.market = items; },
   dm: handleDm,
-  status(st) { if (st !== 'online') { clearRemotes(); spawnNpcs(); } },
+  status(st) { if (st !== 'online') clearRemotes(); },
 }, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), market: inv.listings() }));
 
 // ---------- input ----------
@@ -465,7 +428,7 @@ input.onTap = (x, y) => {
 
 // redraw name tags once the pixel font is ready
 document.fonts?.load(`600 44px ${WORLD_FONT}`).then(() => {
-  me.refreshName(); remotes.forEach((r) => r.av.refreshName()); npcs.forEach((n) => n.av.refreshName());
+  me.refreshName(); remotes.forEach((r) => r.av.refreshName());
 }).catch(() => { /* keep the fallback font */ });
 
 // ---------- loading / start ----------
@@ -475,7 +438,6 @@ function start() {
   loader.classList.add('gone');
   setTimeout(() => loader.remove(), 600);
   hud.setVisible(true);
-  spawnNpcs();
   if (store.get('sj.offline', '') !== '1') net.start();
   played = true;
   setTimeout(() => hud.toast('Welcome to the plaza!'), 700);
@@ -484,7 +446,7 @@ function start() {
 // ---------- rejoining: never stuck on "Connecting…", never alone while others play in another server ----------
 // Checked every few seconds. If the game has been trying to connect for a while (only while you're free to walk
 // around), a purple "Rejoining" screen shows and you're put in the busiest live server.
-// Whenever you're the only real player in your server (just you and the bots/NPCs) and any other server has a
+// Whenever you're the only real player in your server (just you) and any other server has a
 // player, you move there at once, even if that player is busy in the map or a battle, and every time a new
 // server shows up. If you're free to walk around the "Rejoining" screen shows; if you're busy (map, battle,
 // a menu) you're moved quietly in the background so nothing gets interrupted. When two servers each have one
@@ -596,7 +558,6 @@ function frame() {
     r.vy = (p.y - r.lastY) / Math.max(dt, 1e-3); r.lastY = p.y;
     r.av.update(dt, r.spd, r.g, r.vy);
   }
-  updateNpcs(dt);
 
   // portal proximity
   portalCooldown -= dt;
