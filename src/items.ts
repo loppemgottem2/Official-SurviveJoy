@@ -192,7 +192,7 @@ export function mysticShellMesh() {
   const hingeCol = new THREE.Color('#3fc46a').lerp(new THREE.Color('#c4ffd2'), 0.35);
   for (const sx of [-1, 1]) { // two wings at the hinge, one each side, about half of each inside the shell
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: hingeCol, emissive: '#0f3a1e' }));
-    ear.scale.set(1.6, 0.7, 1.1); ear.position.set(sx * 0.11, 0, 0.0); g.add(ear); // half tucked into the shell
+    ear.scale.set(1.25, 0.45, 0.9); ear.position.set(sx * 0.1, 0, 0.035); g.add(ear); // thin, mostly tucked into the shell
   }
   return g;
 }
