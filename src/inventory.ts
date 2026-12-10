@@ -4,6 +4,7 @@ import { decodeSkin, encodeSkin, Skin } from './skin';
 
 export interface OwnedUnit { uid: string; type: string; }
 export const TEAM_SIZE = 6;
+export const MAX_SAME = 6; // at most this many of the same unit in the bag
 export const SAVED_TEAMS = 10; // how many team layouts you can save
 export interface OwnedSkin { uid: string; name: string; data: string; from?: string; price?: number; likes?: string[]; }
 export const SELL_FEE = 0.1; // 10% of every sale is removed as a market fee
@@ -171,7 +172,14 @@ export class Inventory {
     this.accOn[a.slot] = this.accOn[a.slot] === id ? undefined : id; this.save();
   }
   // ---- team units ----
-  addUnit(type: string) { const u = { uid: newId(), type }; this.units.push(u); if (!this.seen.includes(type)) this.seen.push(type); this.save(); return u; }
+  /** How many units of one type you have. */
+  countUnit(type: string) { return this.units.filter((u) => u.type === type).length; }
+  /** Adds a unit to the bag, unless you already have MAX_SAME of that type (then nothing is added and it returns null). */
+  addUnit(type: string) {
+    if (!this.seen.includes(type)) this.seen.push(type);
+    if (this.countUnit(type) >= MAX_SAME) { this.save(); return null; }
+    const u = { uid: newId(), type }; this.units.push(u); this.save(); return u;
+  }
   removeUnits(uids: string[]) { this.units = this.units.filter((u) => !uids.includes(u.uid)); this.team = this.team.filter((id) => !uids.includes(id)); this.save(); }
   /** Save the current team into slot i (0-9). */
   saveTeam(i: number, name?: string) { if (i < 0 || i >= SAVED_TEAMS) return; while (this.savedTeams.length <= i) this.savedTeams.push(null); this.savedTeams[i] = { name: (name || this.savedTeams[i]?.name || `Team ${i + 1}`).slice(0, 20), team: [...this.team] }; this.save(); }

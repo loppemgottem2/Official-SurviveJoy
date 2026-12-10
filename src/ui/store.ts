@@ -1,5 +1,5 @@
 import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
-import { Inventory, TEAM_SIZE, SAVED_TEAMS, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
+import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
 import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
@@ -70,7 +70,7 @@ export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.col
   <i class="crate f-front">${bands}${LOCK}</i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
   <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
-interface Card { key: string; img?: string; html?: string; name: string; badge: string; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; }
+interface Card { key: string; img?: string | (() => string); html?: string; name: string; badge: string; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; }
 
 /** Shared layout: tab rows on top, a grid of cards on the left and a details panel on the right. */
 function shell(title: string, ctx: StoreCtx) {
@@ -93,8 +93,11 @@ function shell(title: string, ctx: StoreCtx) {
   };
   /** A plain scrollable page in place of the cards and details (e.g. Team → Info). */
   const page = (html: string) => { body.classList.add('page-mode'); grid.innerHTML = `<div class="info-page">${html}</div>`; };
+  // card pictures are only made once the card is scrolled near the screen (less work when a list is long)
+  let lazy: IntersectionObserver | null = null;
   const fill = (cards: Card[], empty: string) => {
     body.classList.remove('page-mode');
+    lazy?.disconnect(); lazy = null;
     grid.innerHTML = '';
     if (!cards.length) { grid.innerHTML = `<div class="store-empty">${empty}</div>`; detail.classList.add('blank'); info.innerHTML = ''; return; }
     detail.classList.remove('blank');
@@ -102,7 +105,15 @@ function shell(title: string, ctx: StoreCtx) {
     for (const c of cards) {
       const d = el('button', 'scard' + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : ''));
       if (c.rarity) d.style.setProperty('--rar', RARITY_COLOR[c.rarity]);
-      d.innerHTML = (c.html ?? `<img alt="" src="${c.img}">`) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>`;
+      d.innerHTML = (c.html ?? (typeof c.img === 'function' ? '<img alt="">' : `<img alt="" src="${c.img}">`)) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>`;
+      if (!c.html && typeof c.img === 'function') {
+        const pic = c.img, img = d.querySelector('img')!, show = () => { if (!img.src) img.src = pic(); };
+        if (typeof IntersectionObserver === 'undefined') show();
+        else {
+          lazy ??= new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { lazy?.unobserve(e.target); (e.target as HTMLElement & { show?: () => void }).show?.(); } }), { rootMargin: '150px' });
+          (img as HTMLImageElement & { show?: () => void }).show = show; lazy.observe(img);
+        }
+      }
       d.onclick = () => { ctx.audio.play('click'); selected = c.key; grid.querySelectorAll('.scard').forEach((x) => x.classList.remove('on')); d.classList.add('on'); c.select(); c.tap?.(); };
       grid.append(d);
     }
@@ -122,6 +133,8 @@ function shell(title: string, ctx: StoreCtx) {
 }
 
 /** Big reveal overlay used by crates and the combiner. */
+/** The line shown when you already have the most of a unit, so the new one wasn't added. */
+const full = (u: UnitDef) => `You already have ${MAX_SAME} ${esc(u.name)} units, the most you can have, so this one wasn’t added to your bag.`;
 function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, after: () => void) {
   const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate'));
   ov.innerHTML = `${crate ? `<div class="co-crate">${crateHtml(crate)}</div>` : '<div class="co-crate co-merge"><i></i><i></i><i></i><i></i></div>'}
@@ -185,7 +198,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   ]));
 
   const skins = () => s.fill(inv.skins.map((k) => ({
-    key: k.uid, img: thumbs.skin(k.data), name: k.name,
+    key: k.uid, img: () => thumbs.skin(k.data), name: k.name,
     badge: k.price ? `${ICONS.tag} ${k.price}` : inv.equipped === k.uid ? 'Equipped' : 'Owned',
     select: () => skinDetail(k.uid),
   })), 'No skins');
@@ -217,7 +230,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
 
   const accs = () => s.fill(inv.acc.filter((id) => ACC_BY_ID.has(id)).sort((x, y) => ACC_BY_ID.get(x)!.price - ACC_BY_ID.get(y)!.price).map((id) => {
     const a = ACC_BY_ID.get(id)!;
-    return { key: id, img: thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
+    return { key: id, img: () => thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
       const on = inv.accOn[a.slot] === id;
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
       const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`);
@@ -226,7 +239,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   }), 'No accessories yet.<br>Buy some in the Shop!');
 
   const unitCard = (uid: string, u: UnitDef, extra: Partial<Card> = {}): Card => ({
-    key: uid, img: unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), ...extra,
+    key: uid, img: () => unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), ...extra,
     select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`); },
   });
   // your units, rarest first, with the same kind of unit side by side
@@ -308,8 +321,8 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     go.onclick = () => {
       if (go.disabled || !rar) return;
       const u = rollCombine(rar); if (!u) return;
-      inv.removeUnits(picks); inv.addUnit(u.id); picks = [];
-      reveal(ctx, u, null, 'Crafted! Find it in Bag → Team.', () => combiner());
+      inv.removeUnits(picks); const got = inv.addUnit(u.id); picks = [];
+      reveal(ctx, u, null, got ? 'Crafted! Find it in Bag → Team.' : full(u), () => combiner());
     };
     const list = sortedUnits();
     s.fill(list.map(({ o, u }) => {
@@ -342,7 +355,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
 
   const presets = () => s.fill([...PRESET_SKINS, ...SPECIAL_SKINS].map((p) => {
     const data = encodeSkin(p.make()); const price = p.price ?? 0;
-    return { key: p.id, img: thumbs.skin(data), name: p.name, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
+    return { key: p.id, img: () => thumbs.skin(data), name: p.name, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
       s.preview.showSkin(data);
       const owned = inv.ownsCatalog(p.id);
       const row = s.detailHtml(p.name, undefined, owned ? 'Owned' : coin(price));
@@ -360,7 +373,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     all.sort((a, b) => b.l.likes - a.l.likes || a.l.price - b.l.price);
     const top = all[0]?.l.likes ?? 0;
     s.fill(all.map(({ seller, l, mine }) => ({
-      key: seller.pid + l.lid, img: thumbs.skin(l.skin), name: l.name, hot: top > 0 && l.likes === top,
+      key: seller.pid + l.lid, img: () => thumbs.skin(l.skin), name: l.name, hot: top > 0 && l.likes === top,
       badge: `${coin(l.price)} <i class="likes">${ICONS.heart}${l.likes}</i>`,
       select: () => {
         s.preview.showSkin(l.skin);
@@ -374,7 +387,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
   };
 
   const accs = () => s.fill(ACCESSORIES.filter((a) => !a.unitOnly).sort((a, b) => a.price - b.price).map((a) => ({
-    key: a.id, img: thumbs.accessory(a.id), name: a.name, badge: inv.acc.includes(a.id) ? 'Owned' : coin(a.price),
+    key: a.id, img: () => thumbs.accessory(a.id), name: a.name, badge: inv.acc.includes(a.id) ? 'Owned' : coin(a.price),
     select: () => {
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), a.id]);
       const owned = inv.acc.includes(a.id);
@@ -396,8 +409,8 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
         : `<div class="ro-u locked" style="--rar:${RARITY_COLOR[u.rarity]}" title="???"><i>?</i><span>???</span></div>`).join('')}</div></div>`;
       s.action(row, `Open ${cost}`, 'go', () => {
         if (!(c.gems ? inv.spendGems(c.price) : inv.spend(c.price))) { ctx.audio.play('error'); return; }
-        const u = rollCrate(c); inv.addUnit(u.id);
-        reveal(ctx, u, c, 'New team unit! Find it in Bag → Team.', () => { s.setSel(c.id); crates(); });
+        const u = rollCrate(c); const got = inv.addUnit(u.id);
+        reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Team.' : full(u), () => { s.setSel(c.id); crates(); });
       }, have < c.price, have < c.price ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '');
     },
   }; }), '');
