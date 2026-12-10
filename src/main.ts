@@ -388,7 +388,7 @@ function openSettings() {
   };
   // Reset to default: every setting above back to how a new game starts (your name and server stay)
   $('.f-reset', b).onclick = () => {
-    audio.setMusic(true); audio.setSfx(true); audio.setMusicVol(1.5); audio.setSfxVol(0.5);
+    audio.setMusic(true); audio.setSfx(true); audio.setMusicVol(1); audio.setSfxVol(1);
     setBrightness(DEF_BRIGHT); setBlueLight(DEF_BLUE);
     if (!fsh.checked) { fsh.checked = true; fsh.onchange!(new Event('change')); }
     fm.checked = fx.checked = true;

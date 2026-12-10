@@ -114,13 +114,15 @@ export class Audio {
   constructor() {
     try {
       this.musicOn = localStorage.getItem('sj.music') !== '0'; this.sfxOn = localStorage.getItem('sj.sfx') !== '0';
+      // the old 150% / 50% defaults are gone: everyone starts back at the volumes from before the sliders
+      if (localStorage.getItem('sj.volReset') !== '1') { localStorage.removeItem('sj.musicVol'); localStorage.removeItem('sj.sfxVol'); localStorage.setItem('sj.volReset', '1'); }
       const mv = localStorage.getItem('sj.musicVol'), sv = localStorage.getItem('sj.sfxVol');
       if (mv !== null && isFinite(+mv)) this.musicVol = Math.max(0, Math.min(2, +mv));
       if (sv !== null && isFinite(+sv)) this.sfxVol = Math.max(0, Math.min(2, +sv));
     } catch { /* */ }
   }
-  /** Volume sliders, 1 = how loud it was before the sliders (Music starts at 150%, Sound FX at 50%). */
-  musicVol = 1.5; sfxVol = 0.5;
+  /** Volume sliders, 1 = how loud it was before the sliders (both start at 100%). */
+  musicVol = 1; sfxVol = 1;
   private get musicGain() { return this.musicOn ? 0.32 * this.musicVol : 0; }
   private get sfxGain() { return this.sfxOn ? 0.6 * this.sfxVol : 0; }
   setMusicVol(v: number) { this.musicVol = v; try { localStorage.setItem('sj.musicVol', String(v)); } catch { /* */ } if (this.music) { const g = this.music.gain; g.cancelScheduledValues(this.ctx!.currentTime); g.setValueAtTime(this.musicGain, this.ctx!.currentTime); } } // right away, so the tick plays at the new volume
