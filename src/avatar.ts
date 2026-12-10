@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ATLAS_W, ATLAS_H, PART_DIMS, PX, Skin, atlasPos, faceDims, paintAtlas } from './skin';
 import { ACC_BY_ID, Accessory } from './items';
-import { Pose, idlePose } from './idle';
+import { Pose, emotePose } from './idle';
 import type { Idle } from './units';
 
 /** The four everyone has, plus unit emotes won from bosses: 'idle_<stance>' plays that unit's idle animation. */
@@ -244,7 +244,7 @@ export class Avatar {
       const et = this.t * 1;
       if (this.emote.startsWith('idle_')) { // a unit's own idle animation (won from a boss): exactly as in battles
         const wR = this.held('handR'), wL = this.held('handL');
-        unit = idlePose(this.emote.slice(5) as Idle, this.t, (wR?.userData.rest as number) ?? 0, (wL?.userData.rest as number) ?? 0);
+        unit = emotePose(this.emote.slice(5) as Idle, this.t, (wR?.userData.rest as number) ?? 0, (wL?.userData.rest as number) ?? 0, 5 - this.emoteT);
         aRx = unit.aRx; aRz = unit.aRz; aLx = unit.aLx; aLz = unit.aLz; bodyRz = unit.tilt; headRx = unit.headX; bodyRx = unit.lean;
         // what a unit standing in a battle also does on top of its stance: breathes and looks around
         bodyY = Math.sin(this.t * 2.2) * 0.015; headRy = Math.sin(this.t * 0.6) * 0.18;

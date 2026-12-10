@@ -53,6 +53,11 @@ export class Inventory {
       if (k) this.kept = { units: Array.isArray(k.units) ? k.units : [], acc: Array.isArray(k.acc) ? k.acc : [], skins: Array.isArray(k.skins) ? k.skins : [] };
       // bring back anything kept from before that this version now knows again
       data.units = [...(data.units || []), ...this.kept.units]; data.acc = [...(data.acc || []), ...this.kept.acc]; data.skins = [...(data.skins || []), ...this.kept.skins];
+      // the Shell Warrior's reward used to be the Mystic Shell; it's the Crab Claw Hammer now
+      if (data.acc.includes('mystic_shell')) {
+        data.acc = [...new Set(data.acc.map((id) => (id === 'mystic_shell' ? 'w_claw_hammer' : id)))];
+        if (data.accOn?.handL === 'mystic_shell') { delete data.accOn.handL; data.accOn.handR = 'w_claw_hammer'; }
+      }
       this.kept = {
         units: data.units.filter((u) => !UNIT_BY_ID.has(u.type)),
         acc: data.acc.filter((id) => !ACC_BY_ID.has(id)),

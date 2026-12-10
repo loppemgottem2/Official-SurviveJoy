@@ -301,12 +301,6 @@ const WEAPONS: Accessory[] = [
     bx(g, 0.06, 0.56, 0.56, 0, 0.06, 0, '#e6e8ee'); bx(g, 0.06, 0.2, 0.36, 0, -0.3, 0, '#e6e8ee'); bx(g, 0.06, 0.12, 0.16, 0, -0.44, 0, '#e6e8ee');
     bx(g, 0.07, 0.62, 0.12, -0.005, -0.05, 0, '#c8202e'); bx(g, 0.07, 0.12, 0.44, -0.005, 0.12, 0, '#c8202e');
     return g; } },
-  { id: 'mystic_shell', name: 'Mystic Shell', slot: 'handL', price: 0, unitOnly: true, build() {
-    // the Shell Warrior boss's Poisonous Mystic Shell, the very same shell it throws: gripped by its hinge in the
-    // fist and held out in front, ridged dome up and the fan opening forward, so it's easy to see from any side
-    const g = held(-0.35, 0, -0.62);
-    const shell = mysticShellMesh(); shell.scale.setScalar(0.8); shell.position.set(0, -0.12, 0.1); shell.rotation.x = -0.15; g.add(shell);
-    return g; } },
 ];
 ACCESSORIES.push(...WEAPONS);
 

@@ -1,6 +1,6 @@
 // 3D battle stage for RPG mode: the two teams stand facing each other in a place that
 // matches the level on the map (meadow, farm, goblin camp, bridge, spooky woods).
-import { Pose, idlePose } from './idle';
+import { idlePose, attackPose, STRIKE } from './idle';
 import { mysticShellMesh } from './items';
 import * as THREE from 'three';
 import { Avatar } from './avatar';
@@ -14,32 +14,10 @@ export type HitKind = 'hit' | 'miss' | 'crit' | 'block';
 // ---- poses ----
 // Arm x: 0 = hanging, -1.57 = pointing forward, -3 = straight up. Arm z: + swings the right arm out / left arm in.
 // wR/wL turn the wrist of whatever the hand holds. lean tips the body forward, lift raises the whole unit.
-const STRIKE = 0.34; // seconds from wind-up to the moment of impact / release (long enough to see the swing)
 /** Battle tempo at 1x (2x is double this): a bit slower than real time so every move is easy to follow. */
 const TEMPO = 1;
 /** Hit effects (slashes, bites, sparks…) stay this many times longer, so you can see them. */
 const FX_LIFE = 3;
-const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
-function mix(a: Pose, b: Pose, k: number): Pose {
-  const o = { ...a };
-  for (const key in o) (o as unknown as Record<string, number>)[key] = (a as unknown as Record<string, number>)[key] * (1 - k) + (b as unknown as Record<string, number>)[key] * k;
-  return o;
-}
-// Wind-up and hit poses for each attack (only what changes from standing).
-const MOVES: Record<Move, { wind: Partial<Pose>; hit: Partial<Pose> }> = {
-  jab:    { wind: { aRx: -0.9, aLx: -1.2, lean: -0.1 }, hit: { aRx: -1.65, aLx: -0.8, lean: 0.25 } },
-  chop:   { wind: { aRx: -3.0, wR: -0.5, lean: -0.15, aLx: -0.7 }, hit: { aRx: -0.75, wR: 0.45, lean: 0.3, aLx: -0.5 } },
-  stab:   { wind: { aRx: -0.5, wR: 0.2, lean: 0.1 }, hit: { aRx: -1.6, wR: 1.6, lean: 0.4 } },
-  thrust: { wind: { aRx: -0.95, wR: 0.95, lean: -0.15, aLx: -0.4 }, hit: { aRx: -1.5, wR: 1.5, lean: 0.35, aLx: -0.6 } },
-  claw:   { wind: { aRx: -2.8, aLx: -2.8, aRz: 0.35, aLz: -0.35, lean: -0.1, headX: -0.3 }, hit: { aRx: -0.6, aLx: -0.9, aRz: -0.25, aLz: 0.25, lean: 0.45, headX: 0.1 } },
-  bite:   { wind: { aRx: -1.9, aLx: -1.9, aRz: 0.5, aLz: -0.5, lean: -0.2, headX: -0.35 }, hit: { aRx: -1.4, aLx: -1.4, aRz: -0.25, aLz: 0.25, lean: 0.55, headX: 0.35 } },
-  throw:  { wind: { aRx: -2.9, lean: -0.2, aLx: -0.8 }, hit: { aRx: -0.9, lean: 0.3, aLx: -0.2 } },
-  bow:    { wind: { aLx: -1.55, wL: 0, aRx: -1.45, aRz: -0.35, lean: 0 }, hit: { aLx: -1.55, wL: 0, aRx: -1.2, aRz: 0.45 } },
-  crossbow: { wind: { aLx: -1.52, aLz: 0.42, wL: 0, aRx: -1.35, aRz: -0.32, headX: 0.1, lean: 0.05 }, hit: { aLx: -1.52, aLz: 0.42, wL: 0, aRx: -1.35, aRz: -0.32, headX: 0.1, lean: 0.05 } }, // aims and fires, no kick
-  wand:   { wind: { aRx: -2.5, wR: -0.3, headX: -0.15 }, hit: { aRx: -1.55, wR: 0, lean: 0.12 } },
-  staff:  { wind: { aRx: -2.6, wR: -0.4, aLx: -1.2, headX: -0.2 }, hit: { aRx: -1.75, wR: 0.15, aLx: -1.5, lean: 0.15 } },
-  pray:   { wind: { aRx: -2.7, aLx: -2.7, aRz: 0.45, aLz: -0.45, headX: -0.3 }, hit: { aRx: -1.6, aLx: -1.6, aRz: -0.1, aLz: 0.1, lean: 0.1 } },
-};
 const RANGED: AttackStyle[] = ['arrow', 'bolt', 'magic', 'holy'];
 const IMPACT_SFX: Record<AttackStyle, SfxName> = { punch: 'punch', slash: 'slash', stab: 'stab', claw: 'claw', bite: 'bite', bone: 'bone', arrow: 'arrow', bolt: 'bolt', magic: 'magic', holy: 'holy' };
 
@@ -441,7 +419,7 @@ export class BattleStage {
         // the shell lands and stays on the ground for the rest of the battle: a poison-green scallop seashell (a fan of
         // ridged ribs from a hinge with two little ears), lying in front of the unit and opening toward the camera
         shell.removeFromParent();
-        const g = mysticShellMesh(); // the same shell the Mystic Shell hand item uses
+        const g = mysticShellMesh(); // the Poisonous Mystic Shell the Shell Warrior throws
         g.scale.setScalar(1.4);
         g.position.copy(t.home).addScaledVector(dir, -0.7 * t.size).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, 0.6 * t.size)).setY(t.home.y + 0.02);
         g.rotation.y = (Math.random() - 0.5) * 0.8; // hinge at the back, fan opening toward the camera
@@ -502,9 +480,7 @@ export class BattleStage {
       return;
     }
     if (act) {
-      const m = MOVES[act.move];
-      const w = smooth(act.at / (STRIKE - 0.06)), s = smooth((act.at - (STRIKE - 0.06)) / 0.06), r = smooth((act.at - 0.8) / 0.3);
-      p = mix(mix(mix(p, { ...p, ...m.wind }, w), { ...p, ...m.hit }, s), p, r);
+      p = attackPose(p, act.move, act.at);
     }
     av.armR.rotation.x = p.aRx; av.armR.rotation.z = p.aRz;
     av.armL.rotation.x = p.aLx; av.armL.rotation.z = p.aLz;

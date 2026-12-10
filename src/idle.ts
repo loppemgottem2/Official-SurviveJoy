@@ -1,5 +1,5 @@
 // Each unit's idle stance (used in battles, and as emotes in the lobby).
-import type { Idle } from './units';
+import type { Idle, Move } from './units';
 
 export interface Pose { aRx: number; aRz: number; aLx: number; aLz: number; wR: number; wL: number; lean: number; tilt: number; headX: number; lift: number; }
 
@@ -50,5 +50,42 @@ export function idlePose(kind: Idle, t: number, rR: number, rL: number): Pose {
     case 'angel': // floats, arms open
       p.lift = 0.28 + Math.sin(t * 2) * 0.1; p.aRz = 0.35 + b * 0.06; p.aLz = -0.35 - b * 0.06; p.headX = -0.06; break;
   }
+  return p;
+}
+
+// ---- attacks ----
+export const STRIKE = 0.34; // seconds from wind-up to the moment of impact / release (long enough to see the swing)
+const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+function mix(a: Pose, b: Pose, k: number): Pose {
+  const o = { ...a };
+  for (const key in o) (o as unknown as Record<string, number>)[key] = (a as unknown as Record<string, number>)[key] * (1 - k) + (b as unknown as Record<string, number>)[key] * k;
+  return o;
+}
+// Wind-up and hit poses for each attack (only what changes from standing).
+export const MOVES: Record<Move, { wind: Partial<Pose>; hit: Partial<Pose> }> = {
+  jab:    { wind: { aRx: -0.9, aLx: -1.2, lean: -0.1 }, hit: { aRx: -1.65, aLx: -0.8, lean: 0.25 } },
+  chop:   { wind: { aRx: -3.0, wR: -0.5, lean: -0.15, aLx: -0.7 }, hit: { aRx: -0.75, wR: 0.45, lean: 0.3, aLx: -0.5 } },
+  stab:   { wind: { aRx: -0.5, wR: 0.2, lean: 0.1 }, hit: { aRx: -1.6, wR: 1.6, lean: 0.4 } },
+  thrust: { wind: { aRx: -0.95, wR: 0.95, lean: -0.15, aLx: -0.4 }, hit: { aRx: -1.5, wR: 1.5, lean: 0.35, aLx: -0.6 } },
+  claw:   { wind: { aRx: -2.8, aLx: -2.8, aRz: 0.35, aLz: -0.35, lean: -0.1, headX: -0.3 }, hit: { aRx: -0.6, aLx: -0.9, aRz: -0.25, aLz: 0.25, lean: 0.45, headX: 0.1 } },
+  bite:   { wind: { aRx: -1.9, aLx: -1.9, aRz: 0.5, aLz: -0.5, lean: -0.2, headX: -0.35 }, hit: { aRx: -1.4, aLx: -1.4, aRz: -0.25, aLz: 0.25, lean: 0.55, headX: 0.35 } },
+  throw:  { wind: { aRx: -2.9, lean: -0.2, aLx: -0.8 }, hit: { aRx: -0.9, lean: 0.3, aLx: -0.2 } },
+  bow:    { wind: { aLx: -1.55, wL: 0, aRx: -1.45, aRz: -0.35, lean: 0 }, hit: { aLx: -1.55, wL: 0, aRx: -1.2, aRz: 0.45 } },
+  crossbow: { wind: { aLx: -1.52, aLz: 0.42, wL: 0, aRx: -1.35, aRz: -0.32, headX: 0.1, lean: 0.05 }, hit: { aLx: -1.52, aLz: 0.42, wL: 0, aRx: -1.35, aRz: -0.32, headX: 0.1, lean: 0.05 } }, // aims and fires, no kick
+  wand:   { wind: { aRx: -2.5, wR: -0.3, headX: -0.15 }, hit: { aRx: -1.55, wR: 0, lean: 0.12 } },
+  staff:  { wind: { aRx: -2.6, wR: -0.4, aLx: -1.2, headX: -0.2 }, hit: { aRx: -1.75, wR: 0.15, aLx: -1.5, lean: 0.15 } },
+  pray:   { wind: { aRx: -2.7, aLx: -2.7, aRz: 0.45, aLz: -0.45, headX: -0.3 }, hit: { aRx: -1.6, aLx: -1.6, aRz: -0.1, aLz: 0.1, lean: 0.1 } },
+};
+/** A stance with an attack laid over it, `at` seconds into the attack: winds up, strikes at STRIKE, eases back. */
+export function attackPose(p: Pose, move: Move, at: number): Pose {
+  const m = MOVES[move];
+  const w = smooth(at / (STRIKE - 0.06)), s = smooth((at - (STRIKE - 0.06)) / 0.06), r = smooth((at - 0.8) / 0.3);
+  return mix(mix(mix(p, { ...p, ...m.wind }, w), { ...p, ...m.hit }, s), p, r);
+}
+
+/** What a unit emote plays: most units their idle stance; the Archer keeps shooting its bow, exactly like in battles. */
+export function emotePose(kind: Idle, t: number, rR: number, rL: number, age = t): Pose { // age: seconds since the emote started
+  const p = idlePose(kind, t, rR, rL);
+  if (kind === 'archer') return attackPose(p, 'bow', age % 1.8); // draw, loose, lower the bow, a short pause, again
   return p;
 }

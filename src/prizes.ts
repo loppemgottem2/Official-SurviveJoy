@@ -20,7 +20,7 @@ const emote = (id: string): Prize => ({ kind: 'emote', id });
 
 /** What each boss gives, by the boss's unit. The 1st boss level of that unit gives the 1st list, the 2nd the 2nd. */
 const BY_BOSS: Record<string, Prize[][]> = {
-  shellwarrior: [[acc('shell_band'), acc('mystic_shell'), emote('idle_dance')]],
+  shellwarrior: [[acc('shell_band'), acc('w_claw_hammer'), emote('idle_dance')]],
   goblin: [[acc('goblin_ears'), acc('w_dagger')], [emote('idle_goblin')]],
   zombie: [[emote('idle_zombie')]],
   crossbowman: [[acc('guard_helm')], [acc('w_crossbow'), acc('quiver'), emote('idle_crossbow')]],
