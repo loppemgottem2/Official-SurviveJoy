@@ -491,22 +491,42 @@ function start() {
 // player, only one of them moves (the one with the higher code), so they meet instead of swapping places.
 let played = false, rejoining = false, checking = false, notOnlineSince = 0, fails = 0, nextTry = 0;
 const freeToMove = () => played && !rpgOpen() && !document.querySelector('.modal-back') && !hud.root.classList.contains('hidden') && !chat.open;
+// leaving the app mid-move (home button, switching apps) cuts the move off; it's picked up again on return
+let interrupted = false;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function rejoin(code?: string, quiet = false) {
   rejoining = true;
   const scr = quiet ? null : el('div', 'rejoin', '<b>Rejoining</b>'); if (scr) document.body.append(scr);
   const t0 = Date.now();
-  try {
-    if (!code || !(await net.joinCode(code))) await net.start();
-    while (!net.online && Date.now() - t0 < 15000) await new Promise((r) => setTimeout(r, 300));
-  } catch { /* the next check tries again */ }
+  for (let attempt = 0; attempt < 4; attempt++) {
+    while (document.hidden) await sleep(300); // wait until you're back in the app
+    interrupted = false;
+    try {
+      if (!code || !(await net.joinCode(code))) await net.start();
+      // up to 15s of time actually spent in the app (time away doesn't count); if you left mid-move, start over on return
+      for (let waited = 0; !net.online && waited < 15000 && !(interrupted && !document.hidden); waited += document.hidden ? 0 : 300) await sleep(300);
+    } catch { /* tried again below or by the next check */ }
+    if (net.online || !interrupted) break;
+  }
   if (scr) {
-    await new Promise((r) => setTimeout(r, Math.max(0, 900 - (Date.now() - t0)))); // long enough to read
+    await sleep(Math.max(0, 900 - (Date.now() - t0))); // long enough to read
     scr.classList.add('gone'); setTimeout(() => scr.remove(), 400);
   }
   // if it didn't work (no internet, servers down), wait longer before showing it again: 20s, 40s, 80s, then every 2 minutes
   if (net.online) fails = 0; else { fails++; nextTry = Date.now() + Math.min(120000, 10000 * 2 ** fails); }
   rejoining = false; notOnlineSince = 0;
 }
+const away = () => { if (rejoining) interrupted = true; };
+window.addEventListener('pagehide', away);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { away(); return; }
+  // back in the app: if the connection was dropped while away, reconnect right away (no waiting)
+  setTimeout(() => {
+    if (!played || rejoining || net.online || document.hidden || store.get('sj.offline', '') === '1') return;
+    fails = 0; nextTry = 0; rejoin(undefined, !freeToMove());
+  }, 1500);
+});
+window.addEventListener('pageshow', (e) => { if (e.persisted && played && !rejoining && !net.online && store.get('sj.offline', '') !== '1') rejoin(undefined, !freeToMove()); });
 setInterval(async () => {
   if (!played || rejoining || checking || store.get('sj.offline', '') === '1') return; // you chose to play offline
   if (net.online) notOnlineSince = 0; else if (!notOnlineSince) notOnlineSince = Date.now();
