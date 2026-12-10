@@ -179,17 +179,36 @@ export class Audio {
       if (this.track) this.playStep(this.step, this.nextTime);
       this.nextTime += this.spb; this.step = (this.step + 1) % 128;
     }
+    // the Shell Dance's boss music, on top of the background music, as loud as the nearest dancer is close
+    const d = this.dance;
+    if (d) {
+      const spb = 60 / SONGS.boss.bpm / 2;
+      if (d.next < c.currentTime) d.next = c.currentTime + 0.05;
+      while (d.next < c.currentTime + 0.25) { this.playStep(d.step, d.next, 'boss', d.gain, spb); d.next += spb; d.step = (d.step + 1) % 128; }
+      if (d.vol <= 0 && c.currentTime - d.quietAt > 0.6) { const g = d.gain; setTimeout(() => g.disconnect(), 3000); this.dance = null; }
+    }
   }
 
-  private playStep(step: number, t: number) {
-    const m = this.music, kind = this.track ?? 'lobby', song = SONGS[kind];
+  private dance: { gain: GainNode; step: number; next: number; vol: number; quietAt: number } | null = null;
+  /** Boss music coming from someone doing the Shell Dance: 0 = nobody near (it fades out and stops), up to 1 right
+   *  next to them. Goes through the music channel, so the music volume and on/off apply. */
+  setDanceMusic(vol: number) {
+    const c = this.ctx; if (!c) return;
+    if (vol <= 0 && !this.dance) return;
+    if (!this.dance) { const g = c.createGain(); g.gain.value = 0; g.connect(this.music); this.dance = { gain: g, step: 0, next: c.currentTime + 0.05, vol: 0, quietAt: 0 }; }
+    const d = this.dance;
+    if (vol <= 0 && d.vol > 0) d.quietAt = c.currentTime;
+    d.vol = vol; d.gain.gain.setTargetAtTime(vol, c.currentTime, 0.15);
+  }
+
+  private playStep(step: number, t: number, kind: Track = this.track ?? 'lobby', m: AudioNode = this.music, spb = this.spb) {
+    const song = SONGS[kind];
     const section = Math.floor(step / 32) % 4;          // A A B A
     const s = step % 32;
     const bar = Math.floor(s / 8), pos = s % 8;
     const useB = section === 2;
     const mel = useB ? song.b : song.a;
     const [root, tones] = (useB ? song.pb : song.pa)[bar];
-    const spb = this.spb;
 
     // melody (skip on 1st A pass for an intro feel)
     if (section !== 0 || step >= 16) {

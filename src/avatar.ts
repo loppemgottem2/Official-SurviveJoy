@@ -125,7 +125,7 @@ export class Avatar {
   label?: THREE.Sprite;
   bubble?: THREE.Sprite; bubbleT = 0;
   phase = 0; t = Math.random() * 10;
-  emote: Emote | null = null; emoteT = 0;
+  emote: Emote | null = null; emoteT = 0; emoteAge = 0;
   squash = 0; wasGrounded = true;
   shadow: THREE.Mesh;
   private accs: { a: Accessory; g: THREE.Group }[] = [];
@@ -209,7 +209,8 @@ export class Avatar {
     this.bubbleT = 5;
   }
 
-  playEmote(e: Emote) { this.emote = e; this.emoteT = e === 'dance' ? 4 : e.startsWith('idle_') ? 5 : 2.6; }
+  /** The Shell Dance (idle_dance) keeps going until you move or do another emote, so its boss music can play out and loop. */
+  playEmote(e: Emote) { this.emote = e; this.emoteAge = 0; this.emoteT = e === 'idle_dance' ? Infinity : e === 'dance' ? 4 : e.startsWith('idle_') ? 5 : 2.6; }
   private leaning = false;
   private unitWas = false;
 
@@ -218,7 +219,7 @@ export class Avatar {
     this.t += dt;
     for (const { a, g } of this.accs) a.animate?.(g, this.t);
     if (speed > 0.15 || !grounded) this.emote = null;
-    if (this.emote) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
+    if (this.emote) { this.emoteT -= dt; this.emoteAge += dt; if (this.emoteT <= 0) this.emote = null; }
 
     if (grounded && !this.wasGrounded) this.squash = 1;
     this.wasGrounded = grounded;
@@ -244,7 +245,7 @@ export class Avatar {
       const et = this.t * 1;
       if (this.emote.startsWith('idle_')) { // a unit's own idle animation (won from a boss): exactly as in battles
         const wR = this.held('handR'), wL = this.held('handL');
-        unit = emotePose(this.emote.slice(5) as Idle, this.t, (wR?.userData.rest as number) ?? 0, (wL?.userData.rest as number) ?? 0, 5 - this.emoteT);
+        unit = emotePose(this.emote.slice(5) as Idle, this.t, (wR?.userData.rest as number) ?? 0, (wL?.userData.rest as number) ?? 0, this.emoteAge);
         aRx = unit.aRx; aRz = unit.aRz; aLx = unit.aLx; aLz = unit.aLz; bodyRz = unit.tilt; headRx = unit.headX; bodyRx = unit.lean;
         // what a unit standing in a battle also does on top of its stance: breathes and looks around
         bodyY = Math.sin(this.t * 2.2) * 0.015; headRy = Math.sin(this.t * 0.6) * 0.18;
@@ -287,7 +288,7 @@ export class Avatar {
     // unit emotes: the battle stance is set exactly (battles pose units without smoothing), after a quick blend in;
     // the whole unit lifts, legs and all, like in battles
     if (unit) {
-      const w = Math.min(1, (5 - this.emoteT) / 0.2), mixTo = (o: THREE.Object3D, ax: 'x' | 'z', v: number) => { o.rotation[ax] += (v - o.rotation[ax]) * w; };
+      const w = Math.min(1, this.emoteAge / 0.2), mixTo = (o: THREE.Object3D, ax: 'x' | 'z', v: number) => { o.rotation[ax] += (v - o.rotation[ax]) * w; };
       mixTo(this.armR, 'x', unit.aRx); mixTo(this.armR, 'z', unit.aRz); mixTo(this.armL, 'x', unit.aLx); mixTo(this.armL, 'z', unit.aLz);
       mixTo(this.body, 'x', unit.lean); mixTo(this.body, 'z', unit.tilt); mixTo(this.head, 'x', unit.headX);
       this.inner.position.y += (unit.lift - this.inner.position.y) * w;
