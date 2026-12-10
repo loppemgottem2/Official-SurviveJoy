@@ -3,8 +3,9 @@
 //
 // Three tests, with the same teams for every level:
 //  - the starting team (one Peasant and one Archer)
-//  - 400 random 6-unit teams (any units)
-//  - 400 strong 6-unit teams (random rare and legendary units only)
+//  - one random 6-unit team (any units)
+//  - one random OP 6-unit team (rare and legendary units only)
+// each played 400 times per level, so the luck of each battle evens out
 // For each: how often it wins (sets the difficulty tag), and the yardstick: how much stronger (health and damage
 // x k) those teams must be to win half the time. The yardstick keeps working past the point where a team always
 // wins or always loses, so a level that needs teams 3x stronger than another really is that much harder.
@@ -92,9 +93,12 @@ function fight(myIds, level, x = 1) {
 const N = 400;
 const STARTER = ['peasant', 'archer'];
 const STRONG = UNITS.filter((u) => u.rarity === 'rare' || u.rarity === 'legendary').map((u) => u.id);
-const RANDOM = Array.from({ length: N }, () => Array.from({ length: 6 }, () => NAMES[Math.floor(R() * NAMES.length)]));
-const OP = Array.from({ length: N }, () => Array.from({ length: 6 }, () => STRONG[Math.floor(R() * STRONG.length)]));
-const STARTERS = Array(200).fill(STARTER);
+// one random 6-unit team and one random OP 6-unit team (rare and legendary units only), the same for every level;
+// each team plays every level N times so the luck of each battle evens out
+const RANDOM_TEAM = Array.from({ length: 6 }, () => NAMES[Math.floor(R() * NAMES.length)]);
+const OP_TEAM = Array.from({ length: 6 }, () => STRONG[Math.floor(R() * STRONG.length)]);
+const RANDOM = Array(N).fill(RANDOM_TEAM), OP = Array(N).fill(OP_TEAM), STARTERS = Array(N).fill(STARTER);
+console.log('random team:', RANDOM_TEAM.join(' '), '| OP team:', OP_TEAM.join(' '));
 const winRate = (teams, l, x = 1) => { let w = 0; for (const t of teams) if (fight(t, l, x)) w++; return w / teams.length; };
 /** log of how much stronger (health and damage x k) these teams must be to win half the time */
 function yardstick(teams, l) {
@@ -138,20 +142,20 @@ est[est.length - 1] = Math.max(est[est.length - 1], LEVELS.length);
 
 // difficulty tag, from all three win rates:
 //  Easy:    the starting team wins most of the time (70%+)
-//  Medium:  the starting team still wins sometimes (25%+), or random teams almost always win (90%+)
-//  Hard:    random teams win at least half the time, or strong teams almost always win (90%+)
-//  Extreme: random teams usually lose and even strong teams can lose
+//  Medium:  the starting team still wins sometimes (25%+), or the random team almost always wins (90%+)
+//  Hard:    the random team wins at least half the time, or the OP team almost always wins (90%+)
+//  Extreme: the random team usually loses and even the OP team can lose
 const tagOf = (r) => (r.starter >= 0.7 ? 'Easy' : r.starter >= 0.25 || r.random >= 0.9 ? 'Medium' : r.random >= 0.5 || r.op >= 0.9 ? 'Hard' : 'Extreme');
 const tags = rows.map(tagOf);
 
-console.log('level\tstart%\trand6%\tstrong%\tx start\tx rand\tx strong\test\ttag\tteam');
+console.log('level\tstart%\trand6%\tOP%\tx start\tx rand\tx OP\test\ttag\tteam');
 for (const [i, r] of rows.entries()) if (process.argv.includes('--all') || r.l.bosses || i % 10 === 0 || i > rows.length - 3)
   console.log(`${r.l.id}${r.l.bosses ? '*' : ''}\t${Math.round(r.starter * 100)}\t${Math.round(r.random * 100)}\t${Math.round(r.op * 100)}\t${Math.exp(r.y_starter).toFixed(1)}\t${Math.exp(r.y_random).toFixed(2)}\t${Math.exp(r.y_op).toFixed(2)}\t${est[i]}\t${tags[i]}\t${r.l.enemies.map((e) => e[0] + (e[2] > 1 ? `[x${e[2]}]` : '')).join(' ')}`);
 console.log('tags:', ['Easy', 'Medium', 'Hard', 'Extreme'].map((t) => t + ' ' + tags.filter((x) => x === t).length).join(', '));
 if (process.argv.includes('--write')) {
   const FILE = path.join(ROOT, 'src/levelTeams.ts');
   let src = fs.readFileSync(FILE, 'utf8').replace(/\n\/\*\*[^\n]*\*\/\nexport const LEVEL_(EST|DIFF)[^\n]*/g, '').trimEnd();
-  src += `\n/** Estimated Level Difficulty of every level (by level number), from a battle simulator: what level number it really plays like (the average of the starting-team, random-team and strong-team tests). Made by tools/level-est.cjs. */\nexport const LEVEL_EST: number[] = [${est.join(', ')}];`;
+  src += `\n/** Estimated Level Difficulty of every level (by level number), from a battle simulator: what level number it really plays like (the average of the starting-team, random-team and OP-team tests). Made by tools/level-est.cjs. */\nexport const LEVEL_EST: number[] = [${est.join(', ')}];`;
   src += `\n/** Difficulty tag of every level (by level number), from the same three tests. Made by tools/level-est.cjs. */\nexport const LEVEL_DIFF: ('Easy' | 'Medium' | 'Hard' | 'Extreme')[] = [${tags.map((t) => `'${t}'`).join(', ')}];\n`;
   fs.writeFileSync(FILE, src);
 }
