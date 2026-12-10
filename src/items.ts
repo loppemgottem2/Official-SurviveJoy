@@ -194,8 +194,9 @@ export function mysticShellMesh() {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: hingeCol, emissive: '#0f3a1e' }));
     ear.scale.set(1.25, 0.45, 0.9); ear.position.set(sx * 0.1, 0, 0.035); g.add(ear); // thin, mostly tucked into the shell
   }
-  // the bottom half: the same as the top, just flipped upside down, so the shell is closed all round
-  for (const half of [...g.children]) { const m = half.clone(); m.scale.y *= -1; m.position.y *= -1; g.add(m); }
+  // the bottom half: the same as the top, flipped upside down and much flatter, so the shell is closed all round
+  const FLAT = 0.4;
+  for (const half of [...g.children]) { const m = half.clone(); m.scale.y *= -FLAT; m.position.y *= -FLAT; g.add(m); }
   return g;
 }
 // ---- weapons and shields held by team units ----
