@@ -1,7 +1,7 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
-import { LEVEL_TEAMS, LEVEL_START, LEVEL_RANDOM, LEVEL_EST } from './levelTeams';
+import { LEVEL_TEAMS, LEVEL_START, LEVEL_RANDOM, LEVEL_EST, LEVEL_DIFF } from './levelTeams';
 import { UNIT_BY_ID } from './units';
 
 export const MW = 400, MH = 225; // map size in map pixels
@@ -380,7 +380,7 @@ function build() {
   const levels: Level[] = order.map((p, i) => {
     const a = AREAS[p.area], [k, ...units] = team2[i];
     return { id: i + 1, x: p.x, y: p.y, name: p.name, area: p.area, theme: p.bridge ? 'bridge' : a.theme,
-      enemies: units.map((u) => [u, k, 1] as [string, number, number]), reward: 0, gems: 0, difficulty: difficultyOf(win2[i][0], win2[i][1]), est: i + 1, bosses: 0 };
+      enemies: units.map((u) => [u, k, 1] as [string, number, number]), reward: 0, gems: 0, difficulty: LEVEL_DIFF.length === n ? LEVEL_DIFF[i] : difficultyOf(win2[i][0], win2[i][1]), est: i + 1, bosses: 0 };
   });
   placeBosses(levels, roads);
   // Estimated Level Difficulty: the level number a team this strong would normally have. The ordinary levels
@@ -412,7 +412,6 @@ function build() {
     levels[n - 1].est = Math.max(levels[n - 1].est, n);
   }
   for (const l of levels) {
-    if (l.bosses) l.difficulty = 'Extreme';
     l.reward = coinsFor(l.bosses ? Math.max(l.id, l.est) : l.id, l.difficulty); // boss levels pay for how hard they really are
   }
   // gems for the first win: only Extreme levels, 5 rising evenly to 25 the further along the trail; the Castle Door 40;
@@ -426,7 +425,7 @@ function build() {
 
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
  *  bosses. A boss is one of the level's own units, 1.4x as big, with its health and damage boosted by a random
- *  x1.5 to x67. Only levels with 3+ enemies. */
+ *  x1.5 to x67 (purely random). Only levels with 3+ enemies. */
 function placeBosses(levels: Level[], roads: [number, number][]) {
   const n = levels.length;
   /** true if every level can still be reached from the portal without beating a boss (bosses are optional) */
@@ -453,10 +452,10 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
       : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
-    // health and damage boost: random but fixed for that level, anywhere from x1.5 to x67, wherever the level is.
-    // Half the bosses land in x1.5-x26 and half in x26-x67, spread on an exponential scale within each half.
+    // health and damage boost: purely random but fixed for that level, anywhere from x1.5 to x67 (every value
+    // equally likely), wherever the level is
     const r = (Math.sin(l.id * 78.233) * 43758.5453) % 1, rr = Math.abs(r);
-    const m0 = rr < 0.5 ? 1.5 * Math.pow(26 / 1.5, rr * 2) : 26 * Math.pow(67 / 26, (rr - 0.5) * 2);
+    const m0 = 1.5 + rr * (67 - 1.5);
     const mult = m0 < 10 ? Math.round(m0 * 10) / 10 : Math.round(m0);
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
