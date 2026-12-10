@@ -605,8 +605,8 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     // boss levels: bright red, and an extra-bright green once beaten
     if (id === 0) continue;
     const p = node(id), done = isWon(won, id), boss = LEVELS[id - 1].bosses > 0;
-    const fill = boss ? (done ? '#c6ff4a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
-    const dark = boss ? (done ? '#86e01a' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
+    const fill = boss ? (done ? '#ecffc4' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
+    const dark = boss ? (done ? '#b8f070' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
       const d = Math.hypot(dx + 0.5, dy + 0.5);
       if (d > 4) continue;
