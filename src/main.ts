@@ -488,7 +488,10 @@ function start() {
 // player, you move there at once, even if that player is busy in the map or a battle, and every time a new
 // server shows up. If you're free to walk around the "Rejoining" screen shows; if you're busy (map, battle,
 // a menu) you're moved quietly in the background so nothing gets interrupted. When two servers each have one
-// player, only one of them moves (the one with the higher code), so they meet instead of swapping places.
+// player, only one of them moves (the one with the higher code), so they meet instead of swapping places; if it
+// hasn't come after ~12s (phone locked, app in the background), the other one goes to it instead.
+const failedJoin = new Map<string, number>(); // servers we couldn't get into: skipped for a minute
+const waitingFor = new Map<string, number>(); // one-player servers we're waiting on to come to us
 let played = false, rejoining = false, checking = false, notOnlineSince = 0, fails = 0, nextTry = 0;
 const freeToMove = () => played && !rpgOpen() && !document.querySelector('.modal-back') && !hud.root.classList.contains('hidden') && !chat.open;
 // leaving the app mid-move (home button, switching apps) cuts the move off; it's picked up again on return
@@ -508,6 +511,7 @@ async function rejoin(code?: string, quiet = false) {
     } catch { /* tried again below or by the next check */ }
     if (net.online || !interrupted) break;
   }
+  if (code && net.code !== code) failedJoin.set(code, Date.now());
   if (scr) {
     await sleep(Math.max(0, 900 - (Date.now() - t0))); // long enough to read
     scr.classList.add('gone'); setTimeout(() => scr.remove(), 400);
@@ -536,7 +540,12 @@ setInterval(async () => {
   const list = await net.listServers().catch(() => [] as ServerInfo[]);
   checking = false;
   // any server with a real player: the busiest first; two one-player servers: only the higher code moves
-  const other = list.filter((s) => s.code !== net.code && s.players < MAX_PLAYERS && (s.players > 1 || (s.players === 1 && s.code < net.code)))
+  // if the one that should move doesn't come within ~12s (its phone is locked, the app is in the background, an old
+  // version...), go to it instead
+  const now = Date.now();
+  for (const c of [...waitingFor.keys()]) if (!list.some((s) => s.code === c)) waitingFor.delete(c);
+  const lone = (s: ServerInfo) => { if (s.code < net.code) return true; if (!waitingFor.has(s.code)) waitingFor.set(s.code, now); return now - waitingFor.get(s.code)! > 12000; };
+  const other = list.filter((s) => s.code !== net.code && s.players < MAX_PLAYERS && !(Date.now() - (failedJoin.get(s.code) || 0) < 60000) && (s.players > 1 || (s.players === 1 && lone(s))))
     .sort((a, b) => b.players - a.players)[0];
   if (other && net.online && remotes.size === 0 && !rejoining) rejoin(other.code, !freeToMove());
 }, 4000);
@@ -623,3 +632,4 @@ function frame() {
 camTarget.set(body.pos.x, 1.7, body.pos.z);
 frame();
 watchForUpdates();
+
