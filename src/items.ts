@@ -183,7 +183,7 @@ export function mysticShellMesh() {
     const fan = 0.3 + 0.7 * Math.pow((Math.cos(ang) + 1) / 2, 1.2);            // a fan: wide at the front, narrow at the hinge
     const wave = Math.cos(ang * 11), rib = Math.sign(wave) * Math.pow(Math.abs(wave), 0.6); // rounded ribs with grooves between
     const ridge = 1 + 0.08 * rib * (1 - h);
-    pos.setXYZ(i, x * fan * ridge, y * 0.38 + 0.03 * rib * (1 - h * 0.5), z * fan * ridge + 0.12);
+    pos.setXYZ(i, x * fan * ridge, y * 0.38 + 0.03 * rib * (1 - h * 0.5) - 0.035 * (1 - h), z * fan * ridge + 0.12); // the rim dips just below the middle so the two halves meet with no gaps
     cc.copy(edge).lerp(top, Math.min(1, h + 0.1)).lerp(groove, Math.max(0, -rib) * 0.55); cols.push(cc.r, cc.g, cc.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
@@ -194,6 +194,8 @@ export function mysticShellMesh() {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: hingeCol, emissive: '#0f3a1e' }));
     ear.scale.set(1.25, 0.45, 0.9); ear.position.set(sx * 0.1, 0, 0.035); g.add(ear); // thin, mostly tucked into the shell
   }
+  // the bottom half: the same as the top, just flipped upside down, so the shell is closed all round
+  for (const half of [...g.children]) { const m = half.clone(); m.scale.y *= -1; m.position.y *= -1; g.add(m); }
   return g;
 }
 // ---- weapons and shields held by team units ----
@@ -299,11 +301,10 @@ const WEAPONS: Accessory[] = [
     bx(g, 0.07, 0.62, 0.12, -0.005, -0.05, 0, '#c8202e'); bx(g, 0.07, 0.12, 0.44, -0.005, 0.12, 0, '#c8202e');
     return g; } },
   { id: 'mystic_shell', name: 'Mystic Shell', slot: 'handL', price: 0, unitOnly: true, build() {
-    // the Shell Warrior boss's Poisonous Mystic Shell, the very same shell it throws: held in the fist by its hinge,
-    // the ridged dome facing forward and the fan opening up
-    const g = held(-0.35, 0, -0.66);
-    const turn = new THREE.Group(); turn.rotation.z = Math.PI; turn.position.set(0, -0.02, 0.1); g.add(turn);
-    const shell = mysticShellMesh(); shell.rotation.x = Math.PI / 2; shell.scale.setScalar(0.62); turn.add(shell);
+    // the Shell Warrior boss's Poisonous Mystic Shell, the very same shell it throws: gripped by its hinge in the
+    // fist and held out in front, ridged dome up and the fan opening forward, so it's easy to see from any side
+    const g = held(-0.35, 0, -0.62);
+    const shell = mysticShellMesh(); shell.scale.setScalar(0.8); shell.position.set(0, -0.12, 0.1); shell.rotation.x = -0.15; g.add(shell);
     return g; } },
 ];
 ACCESSORIES.push(...WEAPONS);
