@@ -736,4 +736,4 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-shade i { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-style: normal; font-weight: 900; font-size: 34px; text-shadow: 0 2px 0 #000; }
 
 /* how many of a unit you have free: a small number in the bottom right of its card */
-.sc-count { position: absolute; right: calc(var(--u) * .3); bottom: calc(var(--u) * .2); font-size: calc(var(--u) * .8); font-weight: 900; color: var(--ink); line-height: 1; }
+.sc-count { position: absolute; right: calc(var(--u) * .3); bottom: calc(var(--u) * .2); font-size: calc(var(--u) * 1.25); font-weight: 900; color: var(--ink); line-height: 1; }
