@@ -176,7 +176,6 @@ export function openRpg(ctx: RpgCtx) {
     // your team on top, the enemies below; every card is the same size. A boss shows its boosted health and
     // damage and a BOSS tag; the units it buffs show their buffed numbers in white.
     // an enemy unit you've never had yourself stays a mystery: a black silhouette with a white "?", no name, no abilities
-    const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
     const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<b>${known(f) ? f.u.name : '???'}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small>${known(f) ? unitAttrs(f.u) : ''}</div>`;
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
@@ -235,6 +234,9 @@ export function openRpg(ctx: RpgCtx) {
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
     boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
+  // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
+  const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
+  const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
   function fighter(u0: UnitDef, k: number, side: 'me' | 'foe', boss = 1, buff = 0): Fighter {
     const u: UnitDef = boss > 1 ? { ...u0, ...bossStats(u0, boss), abilities: bossAbilities(u0.abilities) } : u0; // a boss's good stats go up too; no lifesteal
     // level scaling only adds health; a boss gets its health and damage boosted (every other stat stays the same)
@@ -275,7 +277,7 @@ export function openRpg(ctx: RpgCtx) {
     ctl.append(autoBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
-    const nm = (f: Fighter) => `<b class="${f.side}">${f.u.name}</b>`;
+    const nm = (f: Fighter) => `<b class="${f.side}">${nameOf(f)}</b>`;
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;
     let busy = false;
@@ -307,12 +309,12 @@ export function openRpg(ctx: RpgCtx) {
     }
         function bossText(f: Fighter) {
       const pct = Math.round(buffOf(f.boss) * 100);
-      return `<b class="t-boss">${SKULL} BOSS · ${f.u.name}</b>A bigger ${f.u.name} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: crit ${f.u.crit}%, lethality ${f.u.leth}%, armor ${f.u.armor}%, block ${f.u.block}%.`
+      return `<b class="t-boss">${SKULL} ${known(f) ? `BOSS · ${f.u.name}` : '??? BOSS'}</b>A bigger ${nameOf(f)} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: crit ${f.u.crit}%, lethality ${f.u.leth}%, armor ${f.u.armor}%, block ${f.u.block}%.`
         + (f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-100 damage.` : '')
         + `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`;
     }
     function rallyText(side: Fighter['side']) {
-      const who = [...mine, ...foes].filter((r) => r.side === side && r.hp > 0 && r.u.abilities.includes('rally')).map((r) => r.u.name);
+      const who = [...mine, ...foes].filter((r) => r.side === side && r.hp > 0 && r.u.abilities.includes('rally')).map((r) => nameOf(r));
       return `<b class="t-rally">${ICONS.strong} Rally +10%</b>While ${who.length ? `the ${[...new Set(who)].join(' / ')}` : 'a rallying unit'} is alive, ${side === 'me' ? 'your' : 'its'} whole team deals <b>+10%</b> damage. More ralliers don't add more. It stacks with a boss Buff.`;
     }
     place(mine, -1); place(foes, 1);
@@ -353,7 +355,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       if (auto && turn === 'me' && !busy) autoSoon();
       banner.className = 'rpg-banner ' + turn;
-      banner.innerHTML = auto && turn !== 'over' ? 'Auto mode' : acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' ? (picked ? `${picked.u.name}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
+      banner.innerHTML = auto && turn !== 'over' ? 'Auto mode' : acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' ? (picked ? `${nameOf(picked)}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
     }
     paint();
 
