@@ -1,7 +1,7 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
-import { LEVEL_TEAMS, LEVEL_START, LEVEL_RANDOM, LEVEL_EST, LEVEL_DIFF } from './levelTeams';
+import { LEVEL_TEAMS, LEVEL_START, LEVEL_RANDOM, LEVEL_EST, LEVEL_DIFF, LEVEL_RAND6 } from './levelTeams';
 import { UNIT_BY_ID } from './units';
 
 export const MW = 400, MH = 225; // map size in map pixels
@@ -215,12 +215,13 @@ const difficultyOf = (start: number, full: number): Difficulty =>
 
 /** Rewards for beating a level the first time, from how hard it really is: its Estimated Level Difficulty (est) and
  *  its difficulty tag. Coins: +2.5 a level of estimated difficulty (62 at Level 1, ~390 at Level 131), times the tag's
- *  bonus, rounded to 5. Gems: none for Easy; otherwise the tag's amount, growing with the estimated difficulty
- *  (Medium ~3 around Level 60, Hard ~10 around Level 120, Extreme ~45 around Level 250). */
+ *  bonus, rounded to 5. Gems: only for levels near Extreme or harder: Extreme levels, and Hard levels the random
+ *  test team loses more often than it wins (Hard+). They grow with the estimated difficulty (Hard+ ~10 around
+ *  Level 125, Extreme ~45 around Level 250). Easy, Medium and the easier Hard levels give none. */
 const DIFF_BONUS: Record<Difficulty, number> = { Easy: 1, Medium: 1.25, Hard: 1.6, Extreme: 2 };
-const GEM_BONUS: Record<Difficulty, number> = { Easy: 0, Medium: 1, Hard: 2, Extreme: 5 };
+const GEM_BONUS: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 2, Extreme: 5 };
 const coinsFor = (est: number, d: Difficulty) => Math.round((60 + 2.5 * est) * DIFF_BONUS[d] / 5) * 5;
-const gemsFor = (est: number, d: Difficulty) => Math.round(GEM_BONUS[d] * (1 + est / 30));
+const gemsFor = (est: number, d: Difficulty, hardPlus: boolean) => (d === 'Hard' && !hardPlus ? 0 : Math.round(GEM_BONUS[d] * (1 + est / 30)));
 
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
 function build() {
@@ -415,7 +416,7 @@ function build() {
     for (const l of levels) l.est = LEVEL_EST.length === n ? LEVEL_EST[l.id - 1] : Math.max(1, Math.round(estOf(lp[l.id - 1])));
     levels[n - 1].est = Math.max(levels[n - 1].est, n);
   }
-  for (const l of levels) { l.reward = coinsFor(l.est, l.difficulty); l.gems = gemsFor(l.est, l.difficulty); }
+  for (const l of levels) { l.reward = coinsFor(l.est, l.difficulty); l.gems = gemsFor(l.est, l.difficulty, LEVEL_RAND6.length === n && LEVEL_RAND6[l.id - 1] < 50); }
   levels[n - 1].gems = Math.max(40, levels[n - 1].gems); // the Castle Door always gives at least 40 gems
   return { levels, roads, handId, newOf };
 }

@@ -154,9 +154,10 @@ for (const [i, r] of rows.entries()) if (process.argv.includes('--all') || r.l.b
 console.log('tags:', ['Easy', 'Medium', 'Hard', 'Extreme'].map((t) => t + ' ' + tags.filter((x) => x === t).length).join(', '));
 if (process.argv.includes('--write')) {
   const FILE = path.join(ROOT, 'src/levelTeams.ts');
-  let src = fs.readFileSync(FILE, 'utf8').replace(/\n\/\*\*[^\n]*\*\/\nexport const LEVEL_(EST|DIFF)[^\n]*/g, '').trimEnd();
+  let src = fs.readFileSync(FILE, 'utf8').replace(/\n\/\*\*[^\n]*\*\/\nexport const LEVEL_(EST|DIFF|RAND6)[^\n]*/g, '').trimEnd();
   src += `\n/** Estimated Level Difficulty of every level (by level number), from a battle simulator: what level number it really plays like (the average of the starting-team, random-team and OP-team tests). Made by tools/level-est.cjs. */\nexport const LEVEL_EST: number[] = [${est.join(', ')}];`;
-  src += `\n/** Difficulty tag of every level (by level number), from the same three tests. Made by tools/level-est.cjs. */\nexport const LEVEL_DIFF: ('Easy' | 'Medium' | 'Hard' | 'Extreme')[] = [${tags.map((t) => `'${t}'`).join(', ')}];\n`;
+  src += `\n/** Difficulty tag of every level (by level number), from the same three tests. Made by tools/level-est.cjs. */\nexport const LEVEL_DIFF: ('Easy' | 'Medium' | 'Hard' | 'Extreme')[] = [${tags.map((t) => `'${t}'`).join(', ')}];`;
+  src += `\n/** How often the random 6-unit test team wins each level (0-100), by level number. Made by tools/level-est.cjs. */\nexport const LEVEL_RAND6: number[] = [${rows.map((r) => Math.round(r.random * 100)).join(', ')}];\n`;
   fs.writeFileSync(FILE, src);
 }
 fs.rmSync(tmp, { recursive: true, force: true });
