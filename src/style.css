@@ -586,6 +586,8 @@ button, input, textarea, select { font-family: inherit; }
 .ua.st { color: #6a6a80; }
 .rpg-mini .unit-attrs { gap: 2px 5px; } .rpg-mini .ua { font-size: 11px; } .rpg-mini .ua svg { width: 11px; height: 11px; }
 .rpg-mini .ua b { color: #ece8f8; } .rpg-mini .ua.ab b { color: inherit; }
+/* the crate/craft reveal is on a dark screen: its numbers and attack type in white */
+.co-reward .ua b, .co-reward .ua.st { color: #fff; } .co-reward .ua.ab b { color: inherit; }
 .rpg-mini .ic-lethality, .rpg-mini .ic-miss { color: #b9b9cc; } .rpg-mini .ic-armor { color: #a9b6d4; } .rpg-mini .ic-blocking { color: #7fa6ff; }
 .rpg-mini .ic-lifesteal { color: #ff5a78; } .rpg-mini .ic-rally { color: #ff7a8c; } .rpg-mini .ic-weaken { color: #b98cff; } .rpg-mini .ua.st { color: #b9b9cc; }
 .sd-status .unit-attrs { width: 100%; justify-content: flex-start; }
