@@ -26,16 +26,17 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
 export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number, number][]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number; }
 
 /** A boss's good stats go up only a little (never its miss chance): critical, lethality, armor and blocking get
- *  at most +10 (percentage points), more for a bigger boss (x8 gets the full +10, x3 about +5). */
+ *  at most +10 (percentage points), more for a bigger boss (x6, the biggest boost, gets the full +10; x3 about +6). */
 export function bossStats(u: { crit: number; leth: number; armor: number; block: number }, boss: number) {
-  const add = boss > 1 ? Math.round(10 * Math.min(1, Math.log(boss) / Math.log(8))) : 0, up = (v: number) => Math.min(100, v + add);
+  const add = boss > 1 ? Math.round(10 * Math.min(1, Math.log(boss) / Math.log(6))) : 0, up = (v: number) => Math.min(100, v + add);
   return { crit: up(u.crit), leth: up(u.leth), armor: up(u.armor), block: up(u.block) };
 }
 /** A boss's abilities: the same as the unit's, except bosses never lifesteal (healing back its huge hits made a
  *  Zombie boss nearly impossible to beat). */
 export const bossAbilities = <A extends string>(abilities: A[]) => abilities.filter((a) => a !== 'lifesteal');
-/** Chance (%) of a Shell Warrior throwing its Poisonous Mystic Shell: 0.001%, and far more for a boss (x4 boss: 16%, up to 35%). */
-export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round(4 * boss)) : 0.001);
+/** Chance (%) of a Shell Warrior throwing its Poisonous Mystic Shell: 0.001%, and far more for a boss, growing with its
+ *  boost up to 35% at x6, the biggest boost (x3 boss: 18%). */
+export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round((35 / 6) * boss)) : 0.001);
 
 /** A boss's buff for the rest of its team: 9% of the boss's own boost (a x90 boss, +8900%, gives +801% health and damage). */
 export const buffOf = (boss: number) => (boss - 1) * 0.09;
@@ -461,7 +462,8 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
     // equally likely), wherever the level is
     const r = (Math.sin(l.id * 57.131 + 3.3) * 31987.211) % 1, rr = Math.abs(r);
     const m0 = 1.5 + rr * (6 - 1.5);
-    const mult = m0 < 10 ? Math.round(m0 * 10) / 10 : Math.round(m0);
+    // the Shell Warrior boss always gets the biggest boost allowed (x6)
+    const mult = forced === 'shellwarrior' ? 6 : m0 < 10 ? Math.round(m0 * 10) / 10 : Math.round(m0);
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
     if (minions) {
