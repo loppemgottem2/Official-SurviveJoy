@@ -305,7 +305,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @keyframes burst { to { transform: scale(1.8); opacity: 0 } }
 .co-reward { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; text-align: center; color: #fff; position: relative; transform: scale(.2); opacity: 0; pointer-events: none; }
 .crate-open.reveal .co-reward { transform: none; opacity: 1; pointer-events: auto; transition: transform .45s cubic-bezier(.3,1.6,.5,1) .2s, opacity .2s .2s; }
-.co-reward img { width: min(80vmin, 560px); position: relative; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+.co-reward img, .co-reward canvas { width: min(80vmin, 560px); position: relative; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
 .co-reward h3 { margin: 6px 0 0; font-size: clamp(28px, 11vmin, 72px); line-height: 1.05; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
 .co-reward p { margin: 6px 0 12px; font-weight: 800; font-size: clamp(14px, 4.2vmin, 26px); }
 .co-info { display: flex; flex-direction: column; align-items: center; }
@@ -313,12 +313,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* phones held sideways: the unit on the left, its name and stats on the right, both filling the screen */
 @media (orientation: landscape) {
   .co-reward { flex-direction: row; gap: 4vw; }
-  .co-reward img { width: auto; height: min(86vh, 560px); }
+  .co-reward img, .co-reward canvas { width: auto; height: min(86vh, 560px); }
   .co-pic { margin-top: 0 !important; }
   .co-info { max-width: 44vw; }
 }
 .co-pic { position: relative; display: grid; place-items: center; isolation: isolate; }
-.co-pic img { z-index: 1; }
+.co-pic img, .co-pic canvas { z-index: 1; }
 /* the shine sits behind the unit only, centred on it, and fades out before the text below */
 .co-rays { position: absolute; top: 55%; left: 50%; width: 100%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; z-index: 0; pointer-events: none;
   background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rar) 70%, transparent) 0 10deg, transparent 10deg 24deg); mask: radial-gradient(circle, #000 20%, transparent 62%); -webkit-mask: radial-gradient(circle, #000 20%, transparent 62%); animation: spin 6s linear infinite; }

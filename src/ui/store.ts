@@ -138,9 +138,14 @@ const full = (u: UnitDef) => `You already have ${MAX_SAME} ${esc(u.name)} units,
 function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, after: () => void) {
   const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate'));
   ov.innerHTML = `${crate ? `<div class="co-crate">${crateHtml(crate)}</div>` : '<div class="co-crate co-merge"><i></i><i></i><i></i><i></i></div>'}
-    <div class="co-reward" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 640)}"></div>
+    <div class="co-reward" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt=""></div>
     <div class="co-info">${rarTag(u.rarity)}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`;
   document.getElementById('ui')!.append(ov);
+  // make the unit's picture once the crate is on screen and shaking, so opening it doesn't freeze
+  const img = $('.co-pic img', ov);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (ov.isConnected) img.replaceWith(thumbs.skinCanvas(encodeSkin(u.make()), u.acc, 640));
+  }));
   let shakes = 0;
   const rattle = setInterval(() => { ctx.audio.play('click'); if (++shakes > 6) clearInterval(rattle); }, 180);
   setTimeout(() => { ov.classList.add('reveal'); ctx.audio.play(u.rarity === 'legendary' || u.rarity === 'rare' ? 'join' : 'coin'); }, 1400);
@@ -408,12 +413,15 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     },
   })), '');
 
+  let warmed = false;
   const crates = () => s.fill(CRATES.map((c) => { const cost = c.gems ? gem(c.price) : coin(c.price), have = c.gems ? inv.gems : inv.coins; return {
     key: c.id, html: `<div class="crate-ico">${crateHtml(c)}</div>`, name: c.name, badge: cost, select: () => {
       s.showCrate(c);
       const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('');
       const row = s.detailHtml(c.name, undefined, `${cost} · one random team unit`, `<ul class="odds">${odds}</ul>`);
       const all = crateUnits(c), known = all.filter((u) => inv.seen.includes(u.id)).length;
+      // get the crate reveal's picture maker ready while you look, so the first crate you open doesn't freeze
+      if (!warmed) { warmed = true; setTimeout(() => { if (!document.querySelector('.crate-open')) thumbs.skinCanvas(encodeSkin(all[0].make()), all[0].acc, 640); }, 300); }
       s.extra.innerHTML = `<div class="roster"><div class="ro-head">Units in this crate <span>${known}/${all.length} found</span></div><div class="ro-row">${all.map((u) => inv.seen.includes(u.id)
         ? `<div class="ro-u" style="--rar:${RARITY_COLOR[u.rarity]}" title="${esc(u.name)}"><img alt="" src="${unitImg(u)}"><span>${esc(u.name)}</span></div>`
         : `<div class="ro-u locked" style="--rar:${RARITY_COLOR[u.rarity]}" title="???"><i>?</i><span>???</span></div>`).join('')}</div></div>`;

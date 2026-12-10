@@ -17,6 +17,7 @@ class Thumbs {
   private cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   private av: Avatar | null = null;
   private cache = new Map<string, string>();
+  private big = new Map<number, THREE.WebGLRenderer>();
 
   private ensure() {
     if (this.r) return this.r;
@@ -44,6 +45,26 @@ class Thumbs {
     const url = r.domElement.toDataURL('image/png');
     if (size !== 160) r.setSize(160, 160, false);
     this.cache.set(key, url); return url;
+  }
+
+  /** Same picture as `skin`, but it gives the canvas it was drawn on (one per size, reused, so only one can be on
+   *  screen at a time) instead of saving it as a PNG and copying it: both of those are slow and freeze whatever
+   *  animation is playing. */
+  skinCanvas(data: string | Skin, acc: string[] = [], size = 160) {
+    // its own renderer at this size, so the small one never has to be resized (that's slow too)
+    let r = this.big.get(size);
+    if (!r) { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(size, size, false); this.big.set(size, r); }
+    const sk = typeof data === 'string' ? decodeSkin(data) : data;
+    if (!sk) return r.domElement;
+    if (!this.av) { this.av = new Avatar(sk); this.av.shadow.visible = false; this.scene.add(this.av.root); }
+    this.av.root.visible = true;
+    this.av.setSkin(sk); this.av.setAccessories(acc);
+    this.av.root.rotation.y = -0.45;
+    this.av.update(0.016, 0, true, 0);
+    const tall = acc.some((a) => ACC_BY_ID.get(a)?.slot === 'head');
+    this.cam.position.set(0, 1.4, tall ? 6.1 : 5.4); this.cam.lookAt(0, tall ? 1.38 : 1.22, 0);
+    r.render(this.scene, this.cam);
+    return r.domElement;
   }
 
   accessory(id: string) {
