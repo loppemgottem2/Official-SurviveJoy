@@ -213,10 +213,14 @@ function makeSpots() {
 const difficultyOf = (start: number, full: number): Difficulty =>
   start >= 70 ? 'Easy' : start >= 25 || full >= 90 ? 'Medium' : full >= 50 ? 'Hard' : 'Extreme';
 
-/** Coins for beating a level the first time: a steady climb (+2.5 coins a level, from 62 at Level 1 to ~390 at the
- *  Castle Door), times a bonus for how hard the level is. Rounded to 5. */
+/** Rewards for beating a level the first time, from how hard it really is: its Estimated Level Difficulty (est) and
+ *  its difficulty tag. Coins: +2.5 a level of estimated difficulty (62 at Level 1, ~390 at Level 131), times the tag's
+ *  bonus, rounded to 5. Gems: none for Easy; otherwise the tag's amount, growing with the estimated difficulty
+ *  (Medium ~3 around Level 60, Hard ~10 around Level 120, Extreme ~45 around Level 250). */
 const DIFF_BONUS: Record<Difficulty, number> = { Easy: 1, Medium: 1.25, Hard: 1.6, Extreme: 2 };
-const coinsFor = (id: number, d: Difficulty) => Math.round((60 + 2.5 * id) * DIFF_BONUS[d] / 5) * 5;
+const GEM_BONUS: Record<Difficulty, number> = { Easy: 0, Medium: 1, Hard: 2, Extreme: 5 };
+const coinsFor = (est: number, d: Difficulty) => Math.round((60 + 2.5 * est) * DIFF_BONUS[d] / 5) * 5;
+const gemsFor = (est: number, d: Difficulty) => Math.round(GEM_BONUS[d] * (1 + est / 30));
 
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
 function build() {
@@ -411,15 +415,8 @@ function build() {
     for (const l of levels) l.est = LEVEL_EST.length === n ? LEVEL_EST[l.id - 1] : Math.max(1, Math.round(estOf(lp[l.id - 1])));
     levels[n - 1].est = Math.max(levels[n - 1].est, n);
   }
-  for (const l of levels) {
-    l.reward = coinsFor(l.bosses ? Math.max(l.id, l.est) : l.id, l.difficulty); // boss levels pay for how hard they really are
-  }
-  // gems for the first win: only Extreme levels, 5 rising evenly to 25 the further along the trail; the Castle Door 40;
-  // boss levels a lot more, by how hard they really are
-  const ext = levels.filter((l, i) => l.difficulty === 'Extreme' && !l.bosses && i !== n - 1);
-  ext.forEach((l, k) => { l.gems = 5 + Math.round(20 * k / Math.max(1, ext.length - 1) / 5) * 5; });
-  levels[n - 1].gems = 40;
-  for (const l of levels) if (l.bosses) l.gems = Math.max(l.id === n ? 40 : 20, Math.round((10 + l.est / 6) / 5) * 5);
+  for (const l of levels) { l.reward = coinsFor(l.est, l.difficulty); l.gems = gemsFor(l.est, l.difficulty); }
+  levels[n - 1].gems = Math.max(40, levels[n - 1].gems); // the Castle Door always gives at least 40 gems
   return { levels, roads, handId, newOf };
 }
 
