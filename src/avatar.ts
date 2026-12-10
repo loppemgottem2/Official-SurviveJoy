@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ATLAS_W, ATLAS_H, PART_DIMS, PX, Skin, atlasPos, faceDims, paintAtlas } from './skin';
 import { ACC_BY_ID, Accessory } from './items';
-import { idlePose } from './idle';
+import { Pose, idlePose } from './idle';
 import type { Idle } from './units';
 
 /** The four everyone has, plus unit emotes won from bosses: 'idle_<stance>' plays that unit's idle animation. */
@@ -211,6 +211,7 @@ export class Avatar {
 
   playEmote(e: Emote) { this.emote = e; this.emoteT = e === 'dance' ? 4 : e.startsWith('idle_') ? 5 : 2.6; }
   private leaning = false;
+  private unitWas = false;
 
   /** speed: 0..1 normalized, grounded, vy vertical velocity, groundY: world y of ground beneath */
   update(dt: number, speed: number, grounded: boolean, vy: number) {
@@ -225,6 +226,7 @@ export class Avatar {
 
     this.phase += dt * (4 + speed * 8) * (speed > 0.05 ? 1 : 0);
     const s = Math.sin(this.phase);
+    let unit: Pose | null = null;
     let aLx = 0, aRx = 0, aLz = 0, aRz = 0, lLx = 0, lRx = 0, bodyY = 0, bodyRy = 0, headRy = 0, headRx = 0, bodyRz = 0, bodyRx = 0;
 
     if (!grounded) {
@@ -240,9 +242,12 @@ export class Avatar {
       headRx = 0.05 * speed;
     } else if (this.emote) {
       const et = this.t * 1;
-      if (this.emote.startsWith('idle_')) { // a unit's own idle animation (won from a boss)
-        const p = idlePose(this.emote.slice(5) as Idle, this.t, 0, 0);
-        aRx = p.aRx; aRz = p.aRz; aLx = p.aLx; aLz = p.aLz; bodyRz = p.tilt; headRx = p.headX; bodyY = p.lift; bodyRx = p.lean;
+      if (this.emote.startsWith('idle_')) { // a unit's own idle animation (won from a boss): exactly as in battles
+        const wR = this.held('handR'), wL = this.held('handL');
+        unit = idlePose(this.emote.slice(5) as Idle, this.t, (wR?.userData.rest as number) ?? 0, (wL?.userData.rest as number) ?? 0);
+        aRx = unit.aRx; aRz = unit.aRz; aLx = unit.aLx; aLz = unit.aLz; bodyRz = unit.tilt; headRx = unit.headX; bodyRx = unit.lean;
+        // what a unit standing in a battle also does on top of its stance: breathes and looks around
+        bodyY = Math.sin(this.t * 2.2) * 0.015; headRy = Math.sin(this.t * 0.6) * 0.18;
       } else if (this.emote === 'wave') {
         aRz = 2.7 + Math.sin(et * 14) * 0.35; aRx = 0; headRy = Math.sin(et * 2) * 0.2;
       } else if (this.emote === 'cheer') {
@@ -278,6 +283,22 @@ export class Avatar {
     if (bodyRx || this.leaning) { this.body.rotation.x = damp(this.body.rotation.x, bodyRx, 10, dt); this.leaning = !!bodyRx || Math.abs(this.body.rotation.x) > 0.002; }
     this.head.rotation.y = damp(this.head.rotation.y, headRy, 8, dt);
     this.head.rotation.x = damp(this.head.rotation.x, headRx, 8, dt);
+
+    // unit emotes: the battle stance is set exactly (battles pose units without smoothing), after a quick blend in;
+    // the whole unit lifts, legs and all, like in battles
+    if (unit) {
+      const w = Math.min(1, (5 - this.emoteT) / 0.2), mixTo = (o: THREE.Object3D, ax: 'x' | 'z', v: number) => { o.rotation[ax] += (v - o.rotation[ax]) * w; };
+      mixTo(this.armR, 'x', unit.aRx); mixTo(this.armR, 'z', unit.aRz); mixTo(this.armL, 'x', unit.aLx); mixTo(this.armL, 'z', unit.aLz);
+      mixTo(this.body, 'x', unit.lean); mixTo(this.body, 'z', unit.tilt); mixTo(this.head, 'x', unit.headX);
+      this.inner.position.y += (unit.lift - this.inner.position.y) * w;
+      const hR = this.held('handR'), hL = this.held('handL');
+      if (hR) hR.rotation.x = unit.wR; if (hL) hL.rotation.x = unit.wL;
+    } else if (this.unitWas) { // back to normal after a unit emote
+      this.inner.position.y = damp(this.inner.position.y, 0, k, dt);
+      for (const h of [this.held('handR'), this.held('handL')]) if (h) h.rotation.x = (h.userData.rest as number) ?? 0;
+      if (this.inner.position.y < 0.0005) { this.inner.position.y = 0; this.unitWas = false; }
+    }
+    if (unit) this.unitWas = true;
 
     const sq = Math.sin(this.squash * Math.PI) * 0.18;
     this.inner.scale.set(1 + sq * 0.6, 1 - sq, 1 + sq * 0.6);

@@ -149,7 +149,8 @@ class HostRoom {
     switch (m.t) {
       case 's': if (Array.isArray(m.p)) { const p = m.p as number[]; i.x = num(p[0], 60); i.y = num(p[1], 50); i.z = num(p[2], 60); i.ry = num(p[3], 10); c.spd = num(p[4], 1); c.g = p[5] ? 1 : 0; c.dirty = true; } break;
       case 'chat': { const now = Date.now(); const msg = clean(m.m, 120); if (msg && now - c.chatAt > 600) { c.chatAt = now; this.broadcast({ t: 'chat', id: c.id, m: msg }); } break; }
-      case 'emote': if (['wave', 'dance', 'cheer', 'clap'].includes(String(m.e))) this.broadcast({ t: 'emote', id: c.id, e: m.e }, c); break;
+      case 'emote': if (['wave', 'dance', 'cheer', 'clap'].includes(String(m.e)) || /^idle_[a-z]{2,12}$/.test(String(m.e))) // + unit emotes won from bosses
+        this.broadcast({ t: 'emote', id: c.id, e: m.e }, c); break;
       case 'skin': if (SKIN_RE.test(String(m.skin))) { i.skin = String(m.skin); this.broadcast({ t: 'skin', id: c.id, skin: i.skin }, c); } break;
       case 'name': { const n = clean(m.name, 16); if (n) { i.name = n; this.broadcast({ t: 'name', id: c.id, name: n }, c); } break; }
       case 'acc': i.acc = accList(m.acc); this.broadcast({ t: 'acc', id: c.id, acc: i.acc }, c); break;
