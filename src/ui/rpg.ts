@@ -175,7 +175,9 @@ export function openRpg(ctx: RpgCtx) {
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     // your team on top, the enemies below; every card is the same size. A boss shows its boosted health and
     // damage and a BOSS tag; the units it buffs show their buffed numbers in white.
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}"><img alt="" src="${f.img}"><b>${f.u.name}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small>${unitAttrs(f.u)}</div>`;
+    // an enemy unit you've never had yourself stays a mystery: a black silhouette with a white "?", no name, no abilities
+    const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<b>${known(f) ? f.u.name : '???'}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small>${known(f) ? unitAttrs(f.u) : ''}</div>`;
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
       <h3 class="rpg-sec me">Your Team</h3>

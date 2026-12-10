@@ -173,7 +173,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.tabs(s.top, ['Skins', 'Accessories', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs();
-    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Stats' ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : info(); }
+    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Stats' ? (UNITS.every((u) => inv.seen.includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
   };
 
   // what the symbols on units mean

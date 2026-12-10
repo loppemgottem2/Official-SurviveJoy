@@ -727,3 +727,10 @@ button, input, textarea, select { font-family: inherit; }
 .svt-gone { flex: 0 1 44px; min-width: 0; max-width: 44px; aspect-ratio: 1; display: grid; place-items: center; background: #eee; color: #999; font-style: normal; font-weight: 900; }
 .svt-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .svt-btns .sbtn { flex: none; }
+
+/* locked: the Stats table until every unit was unlocked once; enemy units you've never had */
+.info-page:has(.stats-locked) { height: 100%; box-sizing: border-box; }
+.stats-locked { flex: 1; background: #000; color: #fff !important; font-weight: 900; text-align: center; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+.rpg-shade { position: relative; width: 72px; height: 72px; flex: none; display: grid; place-items: center; }
+.rpg-shade img { filter: brightness(0); }
+.rpg-shade i { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-style: normal; font-weight: 900; font-size: 34px; text-shadow: 0 2px 0 #000; }
