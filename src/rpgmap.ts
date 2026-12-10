@@ -31,6 +31,9 @@ export function bossStats(u: { crit: number; leth: number; armor: number; block:
   const add = boss > 1 ? Math.round(10 * Math.min(1, Math.log(boss) / Math.log(8))) : 0, up = (v: number) => Math.min(100, v + add);
   return { crit: up(u.crit), leth: up(u.leth), armor: up(u.armor), block: up(u.block) };
 }
+/** A boss's abilities: the same as the unit's, except bosses never lifesteal (healing back its huge hits made a
+ *  Zombie boss nearly impossible to beat). */
+export const bossAbilities = <A extends string>(abilities: A[]) => abilities.filter((a) => a !== 'lifesteal');
 /** Chance (%) of a Shell Warrior throwing its Poisonous Mystic Shell: 0.001%, and far more for a boss (x4 boss: 16%, up to 35%). */
 export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round(4 * boss)) : 0.001);
 

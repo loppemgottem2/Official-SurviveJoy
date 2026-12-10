@@ -13,7 +13,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, shellChance } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
@@ -234,7 +234,7 @@ export function openRpg(ctx: RpgCtx) {
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
     boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
   function fighter(u0: UnitDef, k: number, side: 'me' | 'foe', boss = 1, buff = 0): Fighter {
-    const u: UnitDef = boss > 1 ? { ...u0, ...bossStats(u0, boss) } : u0; // a boss's good stats go up too
+    const u: UnitDef = boss > 1 ? { ...u0, ...bossStats(u0, boss), abilities: bossAbilities(u0.abilities) } : u0; // a boss's good stats go up too; no lifesteal
     // level scaling only adds health; a boss gets its health and damage boosted (every other stat stays the same)
     const bm = Math.max(1, Math.round(u.hp * k * boss)), ba = Math.round(u.atk * boss);
     const max = Math.max(1, Math.round(bm * (1 + buff))), atk = Math.round(ba * (1 + buff));

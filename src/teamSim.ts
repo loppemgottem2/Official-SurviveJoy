@@ -2,7 +2,7 @@
 // stats, boss boosts, boss buffs, rally and the Poisonous Mystic Shell, played like Auto. Used by
 // tools/level-est.cjs for every level, and in the game to score any team (yours or the enemy's) as if it were a level.
 import { UNITS } from './units';
-import { buffOf, bossStats, shellChance } from './rpgmap';
+import { buffOf, bossStats, bossAbilities, shellChance } from './rpgmap';
 import { EST_CURVES, EST_TEAMS } from './levelTeams';
 
 /** A team to test: [unit, health scale, boss boost (1 = not a boss)] */
@@ -19,7 +19,7 @@ export function makeSim(R: () => number) {
     const u = U.get(id)!, st = boss > 1 ? { ...u, ...bossStats(u, boss) } : u;
     const bm = Math.max(1, Math.round(u.hp * k * boss * x)), ba = u.atk * boss * x;
     const max = Math.max(1, Math.round(bm * (1 + buff)));
-    return { st, ab: u.abilities, boss, buff, base: { max: bm, atk: ba }, max, hp: max, atk: ba * (1 + buff), weak: 0 };
+    return { st, ab: boss > 1 ? bossAbilities(u.abilities) : u.abilities, boss, buff, base: { max: bm, atk: ba }, max, hp: max, atk: ba * (1 + buff), weak: 0 };
   }
   const alive = (l: F[]) => l.filter((f) => f.hp > 0);
   const rallyOf = (l: F[]) => (l.some((f) => f.hp > 0 && f.ab.includes('rally')) ? 0.1 : 0);
