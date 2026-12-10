@@ -70,7 +70,7 @@ export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.col
   <i class="crate f-front">${bands}${LOCK}</i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
   <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
-interface Card { key: string; img?: string | (() => string); html?: string; name: string; badge: string; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; }
+interface Card { key: string; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; }
 
 /** Shared layout: tab rows on top, a grid of cards on the left and a details panel on the right. */
 function shell(title: string, ctx: StoreCtx) {
@@ -105,7 +105,7 @@ function shell(title: string, ctx: StoreCtx) {
     for (const c of cards) {
       const d = el('button', 'scard' + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : ''));
       if (c.rarity) d.style.setProperty('--rar', RARITY_COLOR[c.rarity]);
-      d.innerHTML = (c.html ?? (typeof c.img === 'function' ? '<img alt="">' : `<img alt="" src="${c.img}">`)) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>`;
+      d.innerHTML = (c.html ?? (typeof c.img === 'function' ? '<img alt="">' : `<img alt="" src="${c.img}">`)) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>` + (c.count !== undefined ? `<span class="sc-count">${c.count}</span>` : '');
       if (!c.html && typeof c.img === 'function') {
         const pic = c.img, img = d.querySelector('img')!, show = () => { if (!img.src) img.src = pic(); };
         if (typeof IntersectionObserver === 'undefined') show();
@@ -246,6 +246,17 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const RANK = { legendary: 0, rare: 1, uncommon: 2, common: 3 } as const;
   const sortedUnits = () => inv.units.map((o, i) => ({ o, u: UNIT_BY_ID.get(o.type)!, i }))
     .sort((a, b) => RANK[a.u.rarity] - RANK[b.u.rarity] || UNITS.indexOf(a.u) - UNITS.indexOf(b.u) || a.i - b.i);
+  /** One card per kind of unit, with how many of it are free (the ones `skip` leaves out don't count; a kind
+   *  with none free has no card). Tapping the card uses the first free one. */
+  const groupedUnits = (skip: (uid: string) => boolean) => {
+    const groups: { u: UnitDef; uids: string[] }[] = [];
+    for (const { o, u } of sortedUnits()) {
+      if (skip(o.uid)) continue;
+      const g = groups.find((x) => x.u === u); if (g) g.uids.push(o.uid); else groups.push({ u, uids: [o.uid] });
+    }
+    return groups;
+  };
+  const groupKey = (type: string) => 'type:' + type;
   // ---- team: 6 slots on top, your whole collection below ----
   // tap a unit to put it in the team or take it out (no buttons)
   const toggle = (uid: string) => {
@@ -257,7 +268,8 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       if (inv.team.length >= TEAM_SIZE) { ctx.toast('Your team is full'); return; }
       if (inv.addToTeam(uid)) ctx.audio.play('pop');
     }
-    s.setSel(uid); team(); grid.scrollTop = top;
+    const o = inv.units.find((x) => x.uid === uid); if (o) s.setSel(groupKey(o.type));
+    team(); grid.scrollTop = top;
   };
   const team = () => {
     s.extra.innerHTML = `<div class="combiner team-bar"><div class="cb-slots"></div><div class="cb-side"><div class="cb-text"></div></div><button class="hb team-star" title="Saved teams">${ICONS.star}</button></div>`;
@@ -269,10 +281,11 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       if (d) { slot.style.setProperty('--rar', RARITY_COLOR[d.rarity]); slot.title = d.name; slot.onclick = () => toggle(o!.uid); } // tap a team slot to take it out
       slots.append(slot);
     }
-    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit to add it. Tap it again to take it out.</small>`;
-    s.fill(sortedUnits().map(({ o, u }) => {
-      return unitCard(o.uid, u, { picked: inv.inTeam(o.uid), tap: () => toggle(o.uid) });
-    }), 'No team units.<br>Open crates in the Shop to get some!');
+    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit to add it. Tap it in the team to take it out.</small>`;
+    // one card per kind of unit: the number is how many of it aren't in the team yet
+    s.fill(groupedUnits((uid) => inv.inTeam(uid)).map(({ u, uids }) =>
+      unitCard(groupKey(u.id), u, { count: uids.length, tap: () => toggle(uids[0]) }),
+    ), inv.units.length ? 'All your units are in your team.' : 'No team units.<br>Open crates in the Shop to get some!');
   };
 
   // ---- saved teams: up to 10 team layouts to switch between ----
@@ -324,19 +337,16 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       inv.removeUnits(picks); const got = inv.addUnit(u.id); picks = [];
       reveal(ctx, u, null, got ? 'Crafted! Find it in Bag → Team.' : full(u), () => combiner());
     };
-    const list = sortedUnits();
-    s.fill(list.map(({ o, u }) => {
-      const picked = picks.includes(o.uid);
-      const card = unitCard(o.uid, u, { picked, badge: inv.inTeam(o.uid) ? 'In team' : stats(u) });
+    // one card per kind of unit: the number is how many of it you can still pick (units in your team can't be used)
+    s.fill(groupedUnits((uid) => picks.includes(uid) || inv.inTeam(uid)).map(({ u, uids }) => {
+      const card = unitCard(groupKey(u.id), u, { count: uids.length });
       card.tap = () => {
-        if (picked) { picks = picks.filter((x) => x !== o.uid); combiner(); return; }
         if (rar && u.rarity !== rar) { ctx.toast(`Pick ${RAR_LABEL[rar]} units only`); return; }
         if (picks.length >= 4) { ctx.toast('All 4 slots are full'); return; }
-        if (inv.inTeam(o.uid)) { ctx.toast('Remove it from your team first'); return; }
-        picks.push(o.uid); combiner();
+        picks.push(uids[0]); s.setSel(groupKey(u.id)); combiner();
       };
       return card;
-    }), 'No team units yet.');
+    }), inv.units.length ? 'Every unit you have is in your team or picked.' : 'No team units yet.');
   };
   render();
 }
