@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { ATLAS_W, ATLAS_H, PART_DIMS, PX, Skin, atlasPos, faceDims, paintAtlas } from './skin';
 import { ACC_BY_ID, Accessory } from './items';
+import { idlePose } from './idle';
+import type { Idle } from './units';
 
-export type Emote = 'wave' | 'dance' | 'cheer' | 'clap';
+/** The four everyone has, plus unit emotes won from bosses: 'idle_<stance>' plays that unit's idle animation. */
+export type Emote = 'wave' | 'dance' | 'cheer' | 'clap' | `idle_${Idle}`;
 
 /** Box for body part p, PX-sized pixels on every face. Edges between two `outer` sides are
  *  cut off with a diagonal bevel; sides that touch another part (joints) keep sharp edges. */
@@ -206,7 +209,8 @@ export class Avatar {
     this.bubbleT = 5;
   }
 
-  playEmote(e: Emote) { this.emote = e; this.emoteT = e === 'dance' ? 4 : 2.6; }
+  playEmote(e: Emote) { this.emote = e; this.emoteT = e === 'dance' ? 4 : e.startsWith('idle_') ? 5 : 2.6; }
+  private leaning = false;
 
   /** speed: 0..1 normalized, grounded, vy vertical velocity, groundY: world y of ground beneath */
   update(dt: number, speed: number, grounded: boolean, vy: number) {
@@ -221,7 +225,7 @@ export class Avatar {
 
     this.phase += dt * (4 + speed * 8) * (speed > 0.05 ? 1 : 0);
     const s = Math.sin(this.phase);
-    let aLx = 0, aRx = 0, aLz = 0, aRz = 0, lLx = 0, lRx = 0, bodyY = 0, bodyRy = 0, headRy = 0, headRx = 0, bodyRz = 0;
+    let aLx = 0, aRx = 0, aLz = 0, aRz = 0, lLx = 0, lRx = 0, bodyY = 0, bodyRy = 0, headRy = 0, headRx = 0, bodyRz = 0, bodyRx = 0;
 
     if (!grounded) {
       const up = THREE.MathUtils.clamp(vy / 8, -1, 1);
@@ -236,7 +240,10 @@ export class Avatar {
       headRx = 0.05 * speed;
     } else if (this.emote) {
       const et = this.t * 1;
-      if (this.emote === 'wave') {
+      if (this.emote.startsWith('idle_')) { // a unit's own idle animation (won from a boss)
+        const p = idlePose(this.emote.slice(5) as Idle, this.t, 0, 0);
+        aRx = p.aRx; aRz = p.aRz; aLx = p.aLx; aLz = p.aLz; bodyRz = p.tilt; headRx = p.headX; bodyY = p.lift; bodyRx = p.lean;
+      } else if (this.emote === 'wave') {
         aRz = 2.7 + Math.sin(et * 14) * 0.35; aRx = 0; headRy = Math.sin(et * 2) * 0.2;
       } else if (this.emote === 'cheer') {
         const b = Math.abs(Math.sin(et * 8));
@@ -267,6 +274,8 @@ export class Avatar {
     this.body.position.y = damp(this.body.position.y, 0.72 + bodyY, k, dt);
     this.body.rotation.y = damp(this.body.rotation.y, bodyRy, 10, dt);
     this.body.rotation.z = damp(this.body.rotation.z, bodyRz, 10, dt);
+    // leaning forward only for unit emotes (battles pose the body themselves)
+    if (bodyRx || this.leaning) { this.body.rotation.x = damp(this.body.rotation.x, bodyRx, 10, dt); this.leaning = !!bodyRx || Math.abs(this.body.rotation.x) > 0.002; }
     this.head.rotation.y = damp(this.head.rotation.y, headRy, 8, dt);
     this.head.rotation.x = damp(this.head.rotation.x, headRx, 8, dt);
 

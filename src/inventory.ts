@@ -26,6 +26,10 @@ export class Inventory {
   equipped = '';
   acc: string[] = [];
   accOn: Partial<Record<Slot, string>> = {};
+  /** unit emotes won from bosses ('idle_zombie', ...) */
+  emotes: string[] = [];
+  /** boss levels whose secret rewards you already got */
+  bossPrizes: number[] = [];
   units: OwnedUnit[] = [];
   /** Unit uids in your team (up to TEAM_SIZE). */
   team: string[] = [];
@@ -60,6 +64,8 @@ export class Inventory {
       this.equipped = data.equipped || '';
       this.acc = (data.acc || []).filter((id) => ACC_BY_ID.has(id));
       this.accOn = data.accOn || {};
+      this.emotes = Array.isArray(data.emotes) ? data.emotes.filter((e) => typeof e === 'string') : [];
+      this.bossPrizes = Array.isArray(data.bossPrizes) ? data.bossPrizes.filter((n) => typeof n === 'number') : [];
       this.seen = Array.isArray(data.seen) ? data.seen.filter((t) => UNIT_BY_ID.has(t)) : [];
       this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
       if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
@@ -83,7 +89,7 @@ export class Inventory {
   }
 
   save() {
-    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, units: this.units, team: this.team, seen: this.seen, kept: this.kept });
+    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, bossPrizes: this.bossPrizes, units: this.units, team: this.team, seen: this.seen, kept: this.kept });
     set(KEY, json); set(BACKUP, json);
     this.onChange?.();
   }
@@ -149,6 +155,7 @@ export class Inventory {
 
   // ---- accessories ----
   buyAcc(id: string, price: number) { if (this.acc.includes(id) || !this.spend(price)) return false; this.acc.push(id); this.save(); return true; }
+  grantEmote(id: string) { if (this.emotes.includes(id)) return false; this.emotes.push(id); this.save(); return true; }
   grantAcc(id: string) { if (this.acc.includes(id)) return false; this.acc.push(id); this.save(); return true; }
   toggleAcc(id: string) {
     const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;

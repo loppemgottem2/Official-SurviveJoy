@@ -169,6 +169,33 @@ export const ACCESSORIES: Accessory[] = [
     }
     return g; } },
 ];
+/** The Poisonous Mystic Shell: a rounded poison-green scallop seashell, lying flat (dome up, the fan opening toward
+ *  +z, hinge with two little wings at the back). The thrown shell in battles and the Mystic Shell hand item. */
+export function mysticShellMesh() {
+  // a rounded scallop seashell: a low dome, wide at the front and narrowing to the hinge at the back, with soft
+  // rounded ridges that make a gently wavy edge; lighter on top, deeper green at the edge, two little ears at the hinge
+  const g = new THREE.Group();
+  const geo = new THREE.SphereGeometry(0.42, 88, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute, cols: number[] = [];
+  const top = new THREE.Color('#c4ffd2'), edge = new THREE.Color('#3fc46a'), groove = new THREE.Color('#1f7a3a'), cc = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ang = Math.atan2(x, z), h = y / 0.42; // ang 0 = front (toward the camera)
+    const fan = 0.3 + 0.7 * Math.pow((Math.cos(ang) + 1) / 2, 1.2);            // a fan: wide at the front, narrow at the hinge
+    const wave = Math.cos(ang * 11), rib = Math.sign(wave) * Math.pow(Math.abs(wave), 0.6); // rounded ribs with grooves between
+    const ridge = 1 + 0.08 * rib * (1 - h);
+    pos.setXYZ(i, x * fan * ridge, y * 0.38 + 0.03 * rib * (1 - h * 0.5), z * fan * ridge + 0.12);
+    cc.copy(edge).lerp(top, Math.min(1, h + 0.1)).lerp(groove, Math.max(0, -rib) * 0.55); cols.push(cc.r, cc.g, cc.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#0f3a1e' })));
+  // the ears at the hinge: a flat wing on each side, joined onto the back of the shell, in the shell's own green
+  const hingeCol = new THREE.Color('#3fc46a').lerp(new THREE.Color('#c4ffd2'), 0.35);
+  for (const sx of [-1, 1]) { // two wings at the hinge, one each side, sticking out behind the shell
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: hingeCol, emissive: '#0f3a1e' }));
+    ear.scale.set(1.6, 0.7, 1.1); ear.position.set(sx * 0.12, 0, -0.04); g.add(ear);
+  }
+  return g;
+}
 // ---- weapons and shields held by team units ----
 // Built in the arm's space with the grip in the fist (arm hangs along -y, +z is forward). `rest` is the
 // wrist angle when standing; battle animations turn the wrist (group.rotation.x) from there.
@@ -270,6 +297,13 @@ const WEAPONS: Accessory[] = [
     const g = held(0, -0.21, -0.36);
     bx(g, 0.06, 0.56, 0.56, 0, 0.06, 0, '#e6e8ee'); bx(g, 0.06, 0.2, 0.36, 0, -0.3, 0, '#e6e8ee'); bx(g, 0.06, 0.12, 0.16, 0, -0.44, 0, '#e6e8ee');
     bx(g, 0.07, 0.62, 0.12, -0.005, -0.05, 0, '#c8202e'); bx(g, 0.07, 0.12, 0.44, -0.005, 0.12, 0, '#c8202e');
+    return g; } },
+  { id: 'mystic_shell', name: 'Mystic Shell', slot: 'handL', price: 0, unitOnly: true, build() {
+    // the Shell Warrior boss's Poisonous Mystic Shell, the very same shell it throws: held in the fist by its hinge,
+    // the ridged dome facing forward and the fan opening up
+    const g = held(-0.35, 0, -0.66);
+    const turn = new THREE.Group(); turn.rotation.z = Math.PI; turn.position.set(0, -0.02, 0.1); g.add(turn);
+    const shell = mysticShellMesh(); shell.rotation.x = Math.PI / 2; shell.scale.setScalar(0.62); turn.add(shell);
     return g; } },
 ];
 ACCESSORIES.push(...WEAPONS);

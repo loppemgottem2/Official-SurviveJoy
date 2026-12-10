@@ -19,7 +19,10 @@ import { ChatBox } from './ui/chat';
 import { openBag, openShop, Seller, StoreCtx } from './ui/store';
 import { Inventory } from './inventory';
 import { ACCESSORIES, NPC_NAMES, PRESET_SKINS } from './items';
-import { decodeSkin, randomSkin } from './skin';
+import { decodeSkin, encodeSkin, randomSkin } from './skin';
+import { thumbs } from './thumbs';
+import { UNIT_BY_ID } from './units';
+import { UNIT_EMOTES } from './prizes';
 import { myPlace } from './place';
 import { watchForUpdates } from './update';
 
@@ -148,6 +151,13 @@ function openMenu(id: string) {
         btn.onclick = () => { audio.play('pop'); doEmote(e); close(); };
         grid.append(btn);
       });
+      // unit emotes won from bosses: the unit's own idle animation
+      for (const id of inv.emotes) {
+        const info = UNIT_EMOTES[id], u = info && UNIT_BY_ID.get(info.unit); if (!u) continue;
+        const btn = el('button', 'hb emote unit-emote', `<img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 160, true)}"><span>${info.name}</span>`);
+        btn.onclick = () => { audio.play('pop'); doEmote(id as Emote); close(); };
+        grid.append(btn);
+      }
       b.append(grid);
       break;
     }

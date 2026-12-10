@@ -4,6 +4,8 @@ import { Inventory } from '../inventory';
 import { UNIT_BY_ID, UnitDef } from '../units';
 import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
+import { bossPrizes, extraPrize, Prize } from '../prizes';
+import { prizeReveal } from './store';
 import { thumbs } from '../thumbs';
 import type { Audio, SfxName } from '../audio';
 import { ICONS } from './icons';
@@ -551,6 +553,14 @@ export function openRpg(ctx: RpgCtx) {
       const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 0;
       const gems = win && first ? l.gems : 0;
       if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first) saveWon([...won, l.id]); }
+      // secret boss rewards: the boss's gear and emotes (plus one extra accessory on very hard boss levels), once per
+      // boss level; anything you already own isn't given again
+      let prizes: Prize[] = [];
+      if (win && l.bosses && !ctx.inv.bossPrizes.includes(l.id)) {
+        const extra = extraPrize(l, ctx.inv.acc);
+        prizes = [...bossPrizes(l), ...(extra ? [extra] : [])].filter((p) => (p.kind === 'acc' ? ctx.inv.grantAcc(p.id) : ctx.inv.grantEmote(p.id)));
+        ctx.inv.bossPrizes.push(l.id); ctx.inv.save();
+      }
       // player XP: more for harder levels, less for replays, a little even for losing
       const xp = win ? (first ? 40 + 10 * l.id : 10 + 2 * l.id) : 5;
       const ups = ctx.inv.addXp(xp);
@@ -562,6 +572,7 @@ export function openRpg(ctx: RpgCtx) {
           ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? '<p>New levels revealed on the map!</p>' : ''}`
           : `<h2>Defeated</h2><p>Your team was knocked out. Try again! (+${xp} XP)</p>`;
         if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${5 * ups} gems</p>`);
+        if (prizes.length) setTimeout(() => prizeReveal(ctx.audio, prizes), 900); // shows over the victory screen
         const row = el('div', 'rpg-row');
         const map = el('button', 'hb ' + (win ? 'pill-btn' : 'rpg-ghost'), 'Map');
         map.onclick = () => { ctx.audio.play('click'); showMap(l.id); };

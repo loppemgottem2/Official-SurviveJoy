@@ -8,6 +8,8 @@ import type { Audio } from '../audio';
 import { unitAttrs, statsTable } from './unitStats';
 import { ICONS } from './icons';
 import { el, modal, $ } from './hud';
+import type { Prize } from '../prizes';
+import { UNIT_EMOTES } from '../prizes';
 
 export interface Seller { id: string; pid: string; name: string; items: Listing[]; }
 export interface StoreCtx {
@@ -132,6 +134,23 @@ function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, af
   $('button', ov).onclick = () => { ov.classList.add('bye'); setTimeout(() => ov.remove(), 250); after(); };
 }
 
+/** Secret boss rewards: a shiny reveal (bright yellow-white rays) with every prize won, over the victory screen. */
+export function prizeReveal(audio: Audio, prizes: Prize[], after: () => void = () => { /* */ }) {
+  const SLOT: Record<string, string> = { head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' };
+  const card = (p: Prize) => {
+    if (p.kind === 'acc') { const a = ACC_BY_ID.get(p.id)!; return { img: thumbs.accessory(p.id), name: a.name, kind: `Accessory · ${SLOT[a.slot] ?? a.slot}` }; }
+    const e = UNIT_EMOTES[p.id], u = UNIT_BY_ID.get(e.unit)!;
+    return { img: thumbs.skin(encodeSkin(u.make()), u.acc, 320), name: e.name, kind: 'Emote' };
+  };
+  const ov = el('div', 'prize-open');
+  ov.innerHTML = `<div class="pz-flash"></div><h2>Secret Boss Reward!</h2>
+    <div class="pz-list">${prizes.map(card).map((c, i) => `<div class="pz-item" style="--d:${0.35 + i * 0.25}s"><div class="pz-pic"><div class="pz-rays"></div><img alt="" src="${c.img}"></div><b>${esc(c.name)}</b><small>${c.kind}</small></div>`).join('')}</div>
+    <p>${prizes.length > 1 ? 'They are' : 'It’s'} in your Bag${prizes.some((p) => p.kind === 'emote') ? ' (emotes: in the Emotes menu)' : ''}.</p><button class="hb pill-btn">Awesome!</button>`;
+  document.body.append(ov);
+  audio.play('prize');
+  $('button', ov).onclick = () => { audio.play('click'); ov.classList.add('bye'); setTimeout(() => ov.remove(), 250); after(); };
+}
+
 // ======================= BAG =======================
 export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const inv = ctx.inv;
@@ -201,7 +220,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     return { key: id, img: thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
       const on = inv.accOn[a.slot] === id;
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
-      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${a.slot} slot`);
+      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`);
       s.action(row, on ? 'Take off' : 'Equip', on ? 'ghost' : 'go', () => { inv.toggleAcc(id); ctx.applyLook(); ctx.audio.play('pop'); accs(); });
     } };
   }), 'No accessories yet.<br>Buy some in the Shop!');

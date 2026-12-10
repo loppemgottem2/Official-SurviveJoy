@@ -26,9 +26,9 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
 export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: [string, number, number][]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number; }
 
 /** A boss's good stats go up only a little (never its miss chance): critical, lethality, armor and blocking get
- *  at most +10 (percentage points), more for a bigger boss (x17 gets the full +10, x4 about +5). */
+ *  at most +10 (percentage points), more for a bigger boss (x8 gets the full +10, x3 about +5). */
 export function bossStats(u: { crit: number; leth: number; armor: number; block: number }, boss: number) {
-  const add = boss > 1 ? Math.round(10 * Math.min(1, Math.log(boss) / Math.log(17))) : 0, up = (v: number) => Math.min(100, v + add);
+  const add = boss > 1 ? Math.round(10 * Math.min(1, Math.log(boss) / Math.log(8))) : 0, up = (v: number) => Math.min(100, v + add);
   return { crit: up(u.crit), leth: up(u.leth), armor: up(u.armor), block: up(u.block) };
 }
 /** Chance (%) of a Shell Warrior throwing its Poisonous Mystic Shell: 0.001%, and far more for a boss (x4 boss: 16%, up to 35%). */
@@ -220,8 +220,11 @@ const difficultyOf = (start: number, full: number): Difficulty =>
  *  Level 125, Extreme ~45 around Level 250). Easy, Medium and the easier Hard levels give none. */
 const DIFF_BONUS: Record<Difficulty, number> = { Easy: 1, Medium: 1.25, Hard: 1.6, Extreme: 2 };
 const GEM_BONUS: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 2, Extreme: 5 };
-const coinsFor = (est: number, d: Difficulty) => Math.round((60 + 2.5 * est) * DIFF_BONUS[d] / 5) * 5;
-const gemsFor = (est: number, d: Difficulty, hardPlus: boolean) => (d === 'Hard' && !hardPlus ? 0 : Math.round(GEM_BONUS[d] * (1 + est / 30)));
+/** Super-hard levels (estimated past the Castle Door, Level 131) pay extra on top: +1% coins and gems for every
+ *  estimated level past 131 (e.g. Level 181: +50%, Level 231: double). */
+const superBonus = (est: number) => 1 + Math.max(0, est - 131) / 100;
+const coinsFor = (est: number, d: Difficulty) => Math.round((60 + 2.5 * est) * DIFF_BONUS[d] * superBonus(est) / 5) * 5;
+const gemsFor = (est: number, d: Difficulty, hardPlus: boolean) => (d === 'Hard' && !hardPlus ? 0 : Math.round(GEM_BONUS[d] * (1 + est / 30) * superBonus(est)));
 
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */
 function build() {
@@ -423,7 +426,7 @@ function build() {
 
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
  *  bosses. A boss is one of the level's own units, 1.4x as big, with its health and damage boosted by a random
- *  x1.5 to x17 (purely random). Only levels with 3+ enemies. */
+ *  x1.5 to x8 (purely random). Only levels with 3+ enemies. */
 function placeBosses(levels: Level[], roads: [number, number][]) {
   const n = levels.length;
   /** true if every level can still be reached from the portal without beating a boss (bosses are optional) */
@@ -450,10 +453,10 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
       : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
-    // health and damage boost: purely random but fixed for that level, anywhere from x1.5 to x17 (every value
+    // health and damage boost: purely random but fixed for that level, anywhere from x1.5 to x8 (every value
     // equally likely), wherever the level is
-    const r = (Math.sin(l.id * 91.917 + 3.1) * 24634.6345) % 1, rr = Math.abs(r);
-    const m0 = 1.5 + rr * (17 - 1.5);
+    const r = (Math.sin(l.id * 57.131 + 7.7) * 31987.211) % 1, rr = Math.abs(r);
+    const m0 = 1.5 + rr * (8 - 1.5);
     const mult = m0 < 10 ? Math.round(m0 * 10) / 10 : Math.round(m0);
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
@@ -598,10 +601,12 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     g.fillRect(HOME.x + dx, HOME.y + dy, 1, 1);
   }
   const vis = visible(won);
-  for (const id of vis) { // only the dots you can reach show: green = beaten, blue = playable
+  for (const id of vis) { // only the dots you can reach show: green = beaten, blue = playable;
+    // boss levels: bright red, and an extra-bright green once beaten
     if (id === 0) continue;
-    const p = node(id), done = isWon(won, id);
-    const fill = done ? '#3fc83a' : '#3a8dff', dark = done ? '#1d6e1a' : '#1b3a8f';
+    const p = node(id), done = isWon(won, id), boss = LEVELS[id - 1].bosses > 0;
+    const fill = boss ? (done ? '#6dff4a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
+    const dark = boss ? (done ? '#2fb81e' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
       const d = Math.hypot(dx + 0.5, dy + 0.5);
       if (d > 4) continue;

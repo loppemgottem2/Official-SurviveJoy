@@ -1,18 +1,19 @@
 // 3D battle stage for RPG mode: the two teams stand facing each other in a place that
 // matches the level on the map (meadow, farm, goblin camp, bridge, spooky woods).
+import { Pose, idlePose } from './idle';
+import { mysticShellMesh } from './items';
 import * as THREE from 'three';
 import { Avatar } from './avatar';
 import type { Skin } from './skin';
 import { lightBoost, onBrightness } from './brightness';
 import type { SfxName } from './audio';
-import type { AttackStyle, Idle, Move, Rig } from './units';
+import type { AttackStyle, Move, Rig } from './units';
 
 export type HitKind = 'hit' | 'miss' | 'crit' | 'block';
 
 // ---- poses ----
 // Arm x: 0 = hanging, -1.57 = pointing forward, -3 = straight up. Arm z: + swings the right arm out / left arm in.
 // wR/wL turn the wrist of whatever the hand holds. lean tips the body forward, lift raises the whole unit.
-interface Pose { aRx: number; aRz: number; aLx: number; aLz: number; wR: number; wL: number; lean: number; tilt: number; headX: number; lift: number; }
 const STRIKE = 0.34; // seconds from wind-up to the moment of impact / release (long enough to see the swing)
 /** Battle tempo at 1x (2x is double this): a bit slower than real time so every move is easy to follow. */
 const TEMPO = 1;
@@ -23,54 +24,6 @@ function mix(a: Pose, b: Pose, k: number): Pose {
   const o = { ...a };
   for (const key in o) (o as unknown as Record<string, number>)[key] = (a as unknown as Record<string, number>)[key] * (1 - k) + (b as unknown as Record<string, number>)[key] * k;
   return o;
-}
-function idlePose(kind: Idle, t: number, rR: number, rL: number): Pose {
-  const b = Math.sin(t * 2.2), b2 = Math.sin(t * 1.3);
-  const p: Pose = { aRx: 0, aRz: 0, aLx: 0, aLz: 0, wR: rR, wL: rL, lean: 0, tilt: 0, headX: 0, lift: 0 };
-  switch (kind) {
-    case 'calm': // shifts his weight, fists loosely up
-      p.aRx = -0.25 + b * 0.05; p.aLx = -0.2 - b * 0.05; p.tilt = b2 * 0.04; break;
-    case 'rest': // leans on the pitchfork
-      p.aRx = -0.3; p.tilt = -0.06 + b2 * 0.02; p.headX = b * 0.04; p.aLx = 0.05; break;
-    case 'sentry': // stands to attention behind the shield
-      p.aRx = -0.25; p.aLx = -0.35; p.headX = -0.04; p.lift = Math.max(0, b) * 0.01; break;
-    case 'archer': // bow held low and ready, sways
-      p.aLx = -0.45; p.wL = rL + 0.35; p.aRx = -0.15; p.tilt = b2 * 0.05; break;
-    case 'crossbow': // holds the crossbow in front of his chest like a gun, both hands on it, aiming
-      p.aLx = -1.4 + b2 * 0.03; p.aLz = 0.42; p.wL = 0; p.aRx = -1.25 + b2 * 0.03; p.aRz = -0.32; p.headX = 0.05; p.tilt = b2 * 0.02; break;
-    case 'knight': // sword up, shield forward, light bounce
-      p.aRx = -0.55 + b * 0.04; p.aLx = -0.6; p.wR = rR - 0.15; p.lift = Math.abs(Math.sin(t * 3)) * 0.03; break;
-    case 'king': // proud: chest out, sword resting, looks around
-      p.aRx = -0.4; p.aLz = -0.18; p.aLx = -0.1; p.lean = -0.08; p.headX = -0.1 + b2 * 0.04; break;
-    case 'goblin': // just stands hunched over, dagger held still, breathing slowly
-      p.lean = 0.28 + b2 * 0.015; p.headX = -0.2; p.aRx = -0.7; p.wR = rR; p.aLx = -0.5; p.aLz = -0.3; break;
-    case 'skeleton': { // a slow, bony little dance: rocks side to side, arms swaying with the beat
-      const r = Math.sin(t * 1.8), up = Math.abs(Math.cos(t * 1.8));
-      p.tilt = r * 0.14; p.lift = up * 0.06; p.headX = -0.05;
-      p.aRz = 0.35 + r * 0.25; p.aLz = -0.35 + r * 0.25; p.aRx = -0.3 - up * 0.2; p.aLx = -0.3 - (1 - up) * 0.2;
-      break;
-    }
-    case 'zombie': // arms out front, shambling sway
-      p.aRx = -1.45 + b * 0.08; p.aLx = -1.4 - b * 0.08; p.tilt = Math.sin(t * 1.4) * 0.1; p.lean = 0.12; p.headX = 0.15 + b2 * 0.08; break;
-    case 'apprentice': // waves the wand about
-      p.aRx = -0.75 + Math.sin(t * 3) * 0.2; p.aRz = Math.sin(t * 2.3) * 0.15; p.wR = rR + Math.sin(t * 5) * 0.35; p.headX = b * 0.05; break;
-    case 'werewolf': // hunched, claws raised, heavy breathing
-      p.lean = 0.3 + b * 0.04; p.headX = -0.25; p.aRx = -0.75 + b * 0.08; p.aLx = -0.75 + b * 0.08; p.aRz = 0.28; p.aLz = -0.28; break;
-    case 'wizard': // staff planted, free hand hovering
-      p.aRx = -0.35; p.aLx = -0.95 + b * 0.1; p.aLz = -0.15; p.lift = b2 * 0.02; break;
-    case 'forager': // stands easy with the basket, glancing down at the apples
-      p.aRx = -0.2 + b * 0.04; p.aLx = -0.05; p.aLz = -0.12; p.tilt = b2 * 0.03; p.headX = 0.12 + b2 * 0.04; break;
-    case 'dance': { // a lively stomping dance: bounces, sways and throws one arm up then the other
-      const k = t * 3.2, up = Math.abs(Math.sin(k)), side = Math.sin(k);
-      p.lift = up * 0.14; p.lean = 0.1 + up * 0.06; p.tilt = side * 0.12; p.headX = -0.08 + up * 0.1;
-      p.aRz = 0.45 + side * 0.3; p.aLz = -0.45 + side * 0.3;
-      p.aRx = -0.5 - Math.max(0, side) * 1.1; p.aLx = -0.5 - Math.max(0, -side) * 1.1; p.wR = rR + side * 0.3;
-      break;
-    }
-    case 'angel': // floats, arms open
-      p.lift = 0.28 + Math.sin(t * 2) * 0.1; p.aRz = 0.35 + b * 0.06; p.aLz = -0.35 - b * 0.06; p.headX = -0.06; break;
-  }
-  return p;
 }
 // Wind-up and hit poses for each attack (only what changes from standing).
 const MOVES: Record<Move, { wind: Partial<Pose>; hit: Partial<Pose> }> = {
@@ -488,30 +441,7 @@ export class BattleStage {
         // the shell lands and stays on the ground for the rest of the battle: a poison-green scallop seashell (a fan of
         // ridged ribs from a hinge with two little ears), lying in front of the unit and opening toward the camera
         shell.removeFromParent();
-        // a rounded scallop seashell: a low dome, wide at the front and narrowing to the hinge at the back, with soft
-        // rounded ridges that make a gently wavy edge; lighter on top, deeper green at the edge, two little ears at the hinge
-        const g = new THREE.Group();
-        const geo = new THREE.SphereGeometry(0.42, 88, 14, 0, Math.PI * 2, 0, Math.PI / 2);
-        const pos = geo.attributes.position as THREE.BufferAttribute, cols: number[] = [];
-        const top = new THREE.Color('#c4ffd2'), edge = new THREE.Color('#3fc46a'), groove = new THREE.Color('#1f7a3a'), cc = new THREE.Color();
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ang = Math.atan2(x, z), h = y / 0.42; // ang 0 = front (toward the camera)
-          const fan = 0.3 + 0.7 * Math.pow((Math.cos(ang) + 1) / 2, 1.2);            // a fan: wide at the front, narrow at the hinge
-          const wave = Math.cos(ang * 11), rib = Math.sign(wave) * Math.pow(Math.abs(wave), 0.6); // rounded ribs with grooves between
-          const ridge = 1 + 0.08 * rib * (1 - h);
-          pos.setXYZ(i, x * fan * ridge, y * 0.38 + 0.03 * rib * (1 - h * 0.5), z * fan * ridge + 0.12);
-          cc.copy(edge).lerp(top, Math.min(1, h + 0.1)).lerp(groove, Math.max(0, -rib) * 0.55); cols.push(cc.r, cc.g, cc.b);
-        }
-        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
-        g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#0f3a1e' })));
-        // the ears at the hinge: a flat wing on each side, joined onto the back of the shell, in the shell's own green
-        const hingeCol = new THREE.Color('#3fc46a').lerp(new THREE.Color('#c4ffd2'), 0.35);
-        for (const sx of [-1, 1]) { // two wings at the hinge, one each side, sticking out behind the shell
-          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: hingeCol, emissive: '#0f3a1e' }));
-          ear.scale.set(1.6, 0.7, 1.1); ear.position.set(sx * 0.12, 0, -0.04); g.add(ear);
-        }
-
-
+        const g = mysticShellMesh(); // the same shell the Mystic Shell hand item uses
         g.scale.setScalar(1.4);
         g.position.copy(t.home).addScaledVector(dir, -0.7 * t.size).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, 0.6 * t.size)).setY(t.home.y + 0.02);
         g.rotation.y = (Math.random() - 0.5) * 0.8; // hinge at the back, fan opening toward the camera

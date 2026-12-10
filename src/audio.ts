@@ -74,7 +74,7 @@ const SONGS: Record<Track, Song> = {
   editor: { bpm: 96, a: ED_A, b: ED_B, pa: ED_PA, pb: ED_PB },
 };
 
-export type SfxName = 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error'
+export type SfxName = 'prize' | 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error'
   | 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'shoot' | 'arrow' | 'crossbow' | 'bolt' | 'cast' | 'magic' | 'holy'
   | 'miss' | 'crit' | 'block' | 'armor' | 'heal' | 'weaken' | 'rally' | 'ko' | 'bless' | 'stab' | 'pierce';
 
@@ -297,6 +297,11 @@ export class Audio {
       case 'open': this.tone(d, 'triangle', 523, t, 0.1, 0.2); this.tone(d, 'triangle', 784, t + 0.07, 0.14, 0.2); break;
       case 'close': this.tone(d, 'triangle', 659, t, 0.08, 0.18); this.tone(d, 'triangle', 440, t + 0.06, 0.1, 0.18); break;
       case 'pop': this.tone(d, 'sine', 600, t, 0.1, 0.3, { slideTo: 1200 }); break;
+      case 'prize': // a shiny treasure fanfare: a quick rising sparkle, a bright chord, then twinkles
+        [784, 988, 1175, 1568, 1976].forEach((f, i) => this.tone(d, 'triangle', f, t + i * 0.06, 0.18, 0.16));
+        [1047, 1319, 1568, 2093].forEach((f) => this.tone(d, 'sine', f, t + 0.34, 1.1, 0.12, { vib: true }));
+        [2637, 3136, 2794, 3520, 3136].forEach((f, i) => this.tone(d, 'sine', f, t + 0.5 + i * 0.11, 0.12, 0.07));
+        break;
       case 'coin': this.tone(d, 'square', 988, t, 0.08, 0.1); this.tone(d, 'square', 1319, t + 0.08, 0.2, 0.1); break;
       case 'join': [523, 659, 784, 1047].forEach((f, i) => this.tone(d, 'triangle', f, t + i * 0.07, 0.15, 0.15)); break;
       case 'paint': this.tone(d, 'sine', 1400 + Math.random() * 300, t, 0.04, 0.08); break;

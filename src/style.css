@@ -120,6 +120,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .emote-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * .8); }
 .emote { display: flex; flex-direction: column; align-items: center; padding: calc(var(--u) * .8) 0; border-radius: 0; background: linear-gradient(#fff, #f1e6ff); border: 2px solid #d9c9ff; font-weight: 800; color: var(--ink); }
 .emote i { font-style: normal; font-size: calc(var(--u) * 2.6); }
+.emote img { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); object-fit: contain; } .unit-emote span { font-size: .8em; text-align: center; line-height: 1.1; padding: 0 2px; }
 .modal.chat { width: min(92vw, calc(var(--u) * 40)); height: min(80vh, calc(var(--u) * 34)); }
 .modal.chat .modal-body { display: flex; flex-direction: column; flex: 1; gap: calc(var(--u) * .6); min-height: 0; }
 .chat-log { flex: 1; overflow: auto; background: #fff; border-radius: 0; padding: calc(var(--u) * .6); border: 2px solid #eee2ff; min-height: 0; user-select: text; }
@@ -692,3 +693,24 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-info .t-shell { color: #8ff0a0; }
 .rpg-pop.shell-label { color: #8ff0a0; --o: #12301a; font-size: clamp(16px, 4.8vmin, 28px); }
 .rpg-pop.dmg.shell { color: #b6ffc4; --o: #3a0f5a; }
+
+/* secret boss rewards: a bright yellow-white shine over the victory screen */
+.prize-open { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2vmin; padding: 16px; color: #fff; text-align: center;
+  background: radial-gradient(circle at 50% 45%, rgba(255,246,200,.35), rgba(20,10,40,.94) 60%); animation: fadein .25s; font-family: inherit; }
+.prize-open.bye { opacity: 0; transition: opacity .25s; }
+.prize-open h2 { margin: 0; font-size: clamp(22px, 8vmin, 56px); color: #fff6c8; text-shadow: 0 0 18px #fff3a0, 0 3px 0 rgba(0,0,0,.4); animation: pz-pulse 1.4s ease-in-out infinite; }
+@keyframes pz-pulse { 50% { text-shadow: 0 0 34px #fffbe0, 0 3px 0 rgba(0,0,0,.4); transform: scale(1.04); } }
+.prize-open p { margin: 0; font-weight: 800; font-size: clamp(13px, 3.6vmin, 22px); }
+.prize-open .pill-btn { font-size: clamp(18px, 5.5vmin, 34px); padding: .35em 1.6em; }
+.pz-flash { position: absolute; inset: 0; background: #fffbe8; pointer-events: none; animation: pz-flash .7s ease-out forwards; }
+@keyframes pz-flash { from { opacity: .95 } to { opacity: 0 } }
+.pz-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 2vmin 4vmin; max-width: 96vw; }
+.pz-item { display: flex; flex-direction: column; align-items: center; transform: scale(.2); opacity: 0; animation: pz-in .5s cubic-bezier(.3,1.6,.5,1) var(--d) forwards; }
+@keyframes pz-in { to { transform: none; opacity: 1; } }
+.pz-item b { font-size: clamp(15px, 4.6vmin, 30px); text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.pz-item small { font-size: clamp(11px, 3vmin, 18px); color: #fff3a0; font-weight: 800; }
+.pz-pic { position: relative; display: grid; place-items: center; isolation: isolate; width: clamp(90px, 26vmin, 220px); aspect-ratio: 1; }
+.pz-pic img { position: relative; z-index: 1; width: 100%; filter: drop-shadow(0 0 10px rgba(255,248,210,.9)); }
+.pz-rays { position: absolute; top: 50%; left: 50%; width: 190%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; z-index: 0; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,240,.95) 0 14%, transparent 42%), repeating-conic-gradient(from 0deg, rgba(255,246,190,.85) 0 9deg, transparent 9deg 22deg);
+  mask: radial-gradient(circle, #000 18%, transparent 64%); -webkit-mask: radial-gradient(circle, #000 18%, transparent 64%); animation: spin 5s linear infinite; }

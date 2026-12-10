@@ -1,0 +1,48 @@
+// Secret boss rewards: beating a boss level the first time can give the boss's own gear (hats, ears, the
+// weapon it holds) and its idle animation as an emote. Very hard boss levels also give one extra accessory.
+import { LEVELS, Level } from './rpgmap';
+import { ACCESSORIES } from './items';
+
+/** Unit emotes you can win: the emote id ('idle_<stance>'), its name and the unit whose animation it is. */
+export const UNIT_EMOTES: Record<string, { name: string; unit: string }> = {
+  idle_dance: { name: 'Shell Warrior Dance', unit: 'shellwarrior' },
+  idle_goblin: { name: 'Goblin Crouch', unit: 'goblin' },
+  idle_zombie: { name: 'Zombie Shamble', unit: 'zombie' },
+  idle_crossbow: { name: 'Crossbow Aim', unit: 'crossbowman' },
+  idle_archer: { name: 'Archer Ready', unit: 'archer' },
+  idle_apprentice: { name: 'Wand Wave', unit: 'apprentice' },
+  idle_knight: { name: 'Knight Guard', unit: 'knight' },
+};
+
+export type Prize = { kind: 'acc' | 'emote'; id: string };
+const acc = (id: string): Prize => ({ kind: 'acc', id });
+const emote = (id: string): Prize => ({ kind: 'emote', id });
+
+/** What each boss gives, by the boss's unit. The 1st boss level of that unit gives the 1st list, the 2nd the 2nd. */
+const BY_BOSS: Record<string, Prize[][]> = {
+  shellwarrior: [[acc('shell_band'), acc('mystic_shell'), emote('idle_dance')]],
+  goblin: [[acc('goblin_ears'), acc('w_dagger')], [emote('idle_goblin')]],
+  zombie: [[emote('idle_zombie')]],
+  crossbowman: [[acc('guard_helm')], [acc('w_crossbow'), acc('quiver'), emote('idle_crossbow')]],
+  archer: [[acc('hood'), acc('w_bow')], [acc('quiver'), emote('idle_archer')]],
+  apprentice: [[acc('apprentice_hat'), acc('w_wand'), emote('idle_apprentice')]],
+  knight: [[acc('knight_helm'), acc('w_sword'), acc('w_shield_knight'), emote('idle_knight')]],
+};
+/** Boss levels estimated at least this hard are "very hard": they also give one extra accessory. */
+export const VERY_HARD = 140;
+
+const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? '';
+/** The boss's own gear and emotes for this level (empty for bosses with nothing to give, like the Peasant). */
+export function bossPrizes(l: Level): Prize[] {
+  if (!l.bosses) return [];
+  const type = bossUnit(l);
+  const k = LEVELS.filter((x) => x.bosses && x.id < l.id && bossUnit(x) === type).length;
+  return BY_BOSS[type]?.[k] ?? [];
+}
+/** One extra accessory from the Shop you don't have yet, for a very hard boss level (always the same pick per level
+ *  until you own it). */
+export function extraPrize(l: Level, owned: string[]): Prize | null {
+  if (!l.bosses || l.est < VERY_HARD) return null;
+  const pool = ACCESSORIES.filter((a) => !a.unitOnly && !owned.includes(a.id));
+  return pool.length ? acc(pool[(l.id * 7) % pool.length].id) : null;
+}
