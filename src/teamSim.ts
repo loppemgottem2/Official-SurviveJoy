@@ -1,0 +1,112 @@
+// The battle simulator behind the Estimated Level Difficulty and the Estimated Team Power: the game's real unit
+// stats, boss boosts, boss buffs, rally and the Poisonous Mystic Shell, played like Auto. Used by
+// tools/level-est.cjs for every level, and in the game to score any team (yours or the enemy's) as if it were a level.
+import { UNITS } from './units';
+import { buffOf, bossStats, shellChance } from './rpgmap';
+import { EST_CURVES, EST_TEAMS } from './levelTeams';
+
+/** A team to test: [unit, health scale, boss boost (1 = not a boss)] */
+export type SimTeam = [string, number, number][];
+const U = new Map(UNITS.map((u) => [u.id, u]));
+
+interface F { st: { miss: number; crit: number; leth: number; armor: number; block: number }; ab: string[]; boss: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
+
+/** A simulator using the random number source R (0..1) */
+export function makeSim(R: () => number) {
+  const ch = (p: number) => R() * 100 < p;
+  /** One fighter. k = health scale, boss = boss boost (1 = none), buff = boss buff it starts with, x = test-team scale */
+  function mk(id: string, k: number, boss: number, buff: number, x = 1): F {
+    const u = U.get(id)!, st = boss > 1 ? { ...u, ...bossStats(u, boss) } : u;
+    const bm = Math.max(1, Math.round(u.hp * k * boss * x)), ba = u.atk * boss * x;
+    const max = Math.max(1, Math.round(bm * (1 + buff)));
+    return { st, ab: u.abilities, boss, buff, base: { max: bm, atk: ba }, max, hp: max, atk: ba * (1 + buff), weak: 0 };
+  }
+  const alive = (l: F[]) => l.filter((f) => f.hp > 0);
+  const rallyOf = (l: F[]) => (l.some((f) => f.hp > 0 && f.ab.includes('rally')) ? 0.1 : 0);
+  function roll(a: F, t: F, rally: number, scale: number) {
+    const pOn = a.ab.includes('piercing'), pierce = pOn && !t.ab.includes('blessed');
+    if (ch(a.st.miss)) return 0;
+    let d = (a.atk * (1 + rally) - a.weak) * scale;
+    const arm = Math.max(0, t.st.armor - (t.weak > 0 ? 5 : 0));
+    if (!ch(a.st.leth)) d *= 1 - (1 + R() * 69) / 100;
+    if (pierce && arm <= 15) d *= 1.5;
+    if (ch(a.st.crit)) d *= 1.35 + R() * 0.65;
+    d -= d * arm * (pierce ? 0.5 : 1) / 100;
+    if (ch(t.st.block)) d /= 2;
+    return Math.max(1, Math.round(d));
+  }
+  /** a boss fell: its side's buff drops to the strongest boss left (health keeps the same share of the bar) */
+  function rebuff(side: F[]) {
+    const buff = Math.max(0, ...alive(side).map((f) => buffOf(f.boss)));
+    for (const f of side) {
+      if (f.boss > 1 || f.hp <= 0 || f.buff === buff) continue;
+      const max = Math.max(1, Math.round(f.base.max * (1 + buff)));
+      f.hp = Math.max(1, Math.round((f.hp * max) / f.max)); f.max = max; f.atk = f.base.atk * (1 + buff); f.buff = buff;
+    }
+  }
+  function damage(x: F, dmg: number, side: F[]) { x.hp = Math.max(0, x.hp - dmg); if (x.hp <= 0 && x.boss > 1) rebuff(side); }
+  function strike(a: F, t: F, side: F[], other: F[]) {
+    if (a.ab.includes('mysticshell') && ch(shellChance(a.boss))) { damage(t, 1 + Math.floor(R() * 100), other); return; }
+    const targets = [t];
+    if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j]) targets.push(al[j]); }
+    targets.forEach((x, idx) => {
+      if (x.hp <= 0) return;
+      const dmg = roll(a, x, rallyOf(side), idx ? 0.5 : 1); if (!dmg) return;
+      const before = x.hp; damage(x, dmg, other); const dealt = before - x.hp;
+      const blessed = x.ab.includes('blessed');
+      if (a.ab.includes('lifesteal') && dealt > 0 && a.hp > 0 && !blessed) a.hp = Math.min(a.max, a.hp + Math.max(1, Math.round(dealt)));
+      if (!idx && a.ab.includes('weaken') && x.hp > 0 && !blessed) x.weak = Math.max(x.weak, Math.max(1, Math.round(a.atk * 0.5)));
+    });
+  }
+  /** a test team (played like Auto) against a team; x scales the test team's health and damage */
+  function fight(myIds: string[], enemies: SimTeam, x = 1) {
+    const me = myIds.map((id) => mk(id, 1, 1, 0, x));
+    const buff = Math.max(0, ...enemies.map((e) => buffOf(e[2])));
+    const en = enemies.map(([id, k, b]) => mk(id, k, b, b > 1 ? 0 : buff));
+    for (let round = 0; round < 80; round++) {
+      for (const a of alive(me).sort((p, q) => q.atk - p.atk)) {
+        if (a.hp <= 0) continue; const left = alive(en); if (!left.length) return true;
+        const ko = left.filter((f) => f.hp <= a.atk).sort((p, q) => q.atk - p.atk || p.hp - q.hp);
+        strike(a, ko[0] ?? left.sort((p, q) => q.atk - p.atk || p.hp - q.hp)[0], me, en);
+      }
+      me.forEach((f) => { f.weak = 0; });
+      if (!alive(en).length) return true;
+      for (const a of alive(en)) { if (a.hp <= 0) continue; const t = alive(me); if (!t.length) return false; strike(a, t[Math.floor(R() * t.length)], en, me); }
+      en.forEach((f) => { f.weak = 0; });
+      if (!alive(me).length) return false;
+    }
+    return false;
+  }
+  const winRate = (team: string[], enemies: SimTeam, n: number, x = 1) => { let w = 0; for (let i = 0; i < n; i++) if (fight(team, enemies, x)) w++; return w / n; };
+  /** log of how much stronger (health and damage x k) the test team must be to win half the time */
+  function yardstick(team: string[], enemies: SimTeam, n: number, steps = 15) {
+    let lo = -6, hi = 14;
+    for (let i = 0; i < steps; i++) { const mid = (lo + hi) / 2; if (winRate(team, enemies, n, Math.exp(mid)) >= 0.5) hi = mid; else lo = mid; }
+    return (lo + hi) / 2;
+  }
+  return { fight, winRate, yardstick };
+}
+
+/** yardstick -> level number, from one test's curve (made by tools/level-est.cjs from the ordinary levels) */
+export function levelOf(c: { x: number[]; v: number[]; slope: number }, v: number) {
+  const n = c.x.length, end = n - 1;
+  if (v <= c.v[0]) return Math.max(1, c.x[0] - (c.v[0] - v) / c.slope);
+  if (v >= c.v[end]) return c.x[end] + (v - c.v[end]) / c.slope;
+  for (let j = 1; j < n; j++) if (v <= c.v[j]) return c.x[j - 1] + ((v - c.v[j - 1]) / (c.v[j] - c.v[j - 1] || 1)) * (c.x[j] - c.x[j - 1]);
+  return c.x[end];
+}
+
+const cache = new Map<string, number>();
+/** Estimated Team Power: the level number this team would have if it were a level, scored by the same three tests as
+ *  the Estimated Level Difficulty (the starting Peasant + Archer, the random 6-unit team, the OP 6-unit team), the
+ *  average of the three. A quicker version (fewer battles per step), always the same for the same team. */
+export function teamPower(enemies: SimTeam): number {
+  if (!enemies.length || EST_CURVES.length !== 3) return 0;
+  const key = enemies.map((e) => e.join(':')).join(',');
+  const hit = cache.get(key); if (hit !== undefined) return hit;
+  let seed = 4242; for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const sim = makeSim(() => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; });
+  const tests = [['peasant', 'archer'], EST_TEAMS[0], EST_TEAMS[1]];
+  const p = Math.max(1, Math.round(tests.reduce((s, t, i) => s + levelOf(EST_CURVES[i], sim.yardstick(t, enemies, 60, 12)), 0) / 3));
+  cache.set(key, p); return p;
+}

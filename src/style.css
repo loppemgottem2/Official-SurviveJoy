@@ -647,6 +647,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 14px 30px 8px; scrollbar-width: none; } .rpg-body::-webkit-scrollbar { display: none; }
 .rpg-sec { margin: 10px 0 6px; font-size: clamp(14px, 4vmin, 18px); letter-spacing: 1px; text-align: center; }
 .rpg-sec.me { color: #8cf07a; } .rpg-sec.foe { color: #ff7a8a; }
+.rpg-power { margin: -2px 0 6px; text-align: center; font-size: 14px; font-weight: 800; } .rpg-power.me { color: #8cf07a; } .rpg-power.foe { color: #ff7a8a; } .rpg-power b { color: inherit; }
 .rpg-bar { position: absolute; right: 8px; width: 8px; background: #1c1036; border: 1px solid #5a4a90; z-index: 4; pointer-events: none; }
 .rpg-bar i { display: block; width: 100%; background: #b48cff; box-shadow: 0 0 6px rgba(180,140,255,.7); }
 .rpg-mini .unit-attrs { gap: 3px 6px; } .rpg-mini .ua { font-size: 12px; }
