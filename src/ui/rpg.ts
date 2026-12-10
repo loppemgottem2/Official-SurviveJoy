@@ -177,12 +177,12 @@ export function openRpg(ctx: RpgCtx) {
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
       <h3 class="rpg-sec me">Your Team</h3>
-      ${mine.length ? '<p class="rpg-power me">Estimated Team Power: <b>…</b></p>' : ''}
+      ${mine.length ? '<p class="rpg-power me">Estimated Team Level: <b>…</b></p>' : ''}
       <div class="rpg-foes">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div>
       <h3 class="rpg-sec foe">Enemy Team</h3>
-      <p class="rpg-power foe">Estimated Team Power: <b>${l.est}</b></p>
+      <p class="rpg-power foe">Estimated Team Level: <b>${l.est}</b></p>
       <div class="rpg-foes">${foes.map(card).join('')}</div>`;
-    // Estimated Team Power of your team: scored like a level (the enemy team's is its Estimated Level Difficulty),
+    // Estimated Team Level of your team: scored like a level (the enemy team's is its Estimated Level Difficulty),
     // worked out just after the sheet shows so it opens at once
     if (mine.length) setTimeout(() => { const b = body.querySelector('.rpg-power.me b'); if (b) b.textContent = String(teamPower(myTeam().map((u) => [u.id, 1, 1]))); }, 30);
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
