@@ -559,12 +559,12 @@ function frame() {
     r.av.update(dt, r.spd, r.g, r.vy);
   }
 
-  // the Shell Dance plays boss music from the dancer: medium volume right next to them, fading out by ~18 steps away
+  // the Shell Dance plays boss music from the dancer: twice the old medium volume right next to them, fading out by ~18 steps away
   {
     let near = Infinity;
     if (me.emote === 'idle_dance' && me.root.visible) near = 0;
     for (const r of remotes.values()) if (r.av.emote === 'idle_dance') near = Math.min(near, r.av.root.position.distanceTo(body.pos));
-    const DANCE_VOL = 0.6, FULL = 3, GONE = 18;
+    const DANCE_VOL = 1.2, FULL = 3, GONE = 18;
     audio.setDanceMusic(rpgOpen() ? 0 : DANCE_VOL * Math.max(0, Math.min(1, 1 - (near - FULL) / (GONE - FULL))));
   }
 
