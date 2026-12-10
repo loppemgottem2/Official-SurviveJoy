@@ -714,3 +714,20 @@ button, input, textarea, select { font-family: inherit; }
 .pz-rays { position: absolute; top: 50%; left: 50%; width: 190%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; z-index: 0; pointer-events: none;
   background: radial-gradient(circle, rgba(255,255,240,.95) 0 14%, transparent 42%), repeating-conic-gradient(from 0deg, rgba(255,246,190,.85) 0 9deg, transparent 9deg 22deg);
   mask: radial-gradient(circle, #000 18%, transparent 64%); -webkit-mask: radial-gradient(circle, #000 18%, transparent 64%); animation: spin 5s linear infinite; }
+
+/* saved teams (Bag -> Team, the star) */
+.team-bar { position: relative; }
+.team-star { flex: none; align-self: center; width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); display: grid; place-items: center; background: linear-gradient(#ffe066, #f2b81c); border: 2px solid #fff; color: #fff; box-shadow: 0 3px 0 #b07c00; border-radius: 0; }
+.team-star svg { width: 70%; height: 70%; filter: drop-shadow(0 1px 0 rgba(120,70,0,.6)); }
+.svt-help { margin: 0 0 8px; }
+.svt-list { display: flex; flex-direction: column; gap: 8px; }
+.svt-row { flex: none; background: #fff; border: 2px solid #d9c9ff; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.svt-row.empty { background: #f6f0ff; border-style: dashed; }
+.svt-head { flex: none; display: flex; align-items: center; gap: 8px; }
+.svt-head b { color: var(--ink); flex: none; min-width: 4em; max-width: 7em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svt-pics { flex: 1; min-width: 0; display: flex; gap: 4px; flex-wrap: nowrap; align-items: center; min-height: 30px; }
+.svt-pics img { flex: 0 1 44px; min-width: 0; width: 44px !important; height: auto !important; aspect-ratio: 1; max-width: 44px; object-fit: contain; background: #f1e6ff; border-bottom: 3px solid var(--rar); }
+.svt-pics small { color: #7a6a99; font-weight: 700; }
+.svt-gone { flex: 0 1 44px; min-width: 0; max-width: 44px; aspect-ratio: 1; display: grid; place-items: center; background: #eee; color: #999; font-style: normal; font-weight: 900; }
+.svt-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.svt-btns .sbtn { flex: none; }

@@ -1,5 +1,5 @@
 import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
-import { Inventory, TEAM_SIZE, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
+import { Inventory, TEAM_SIZE, SAVED_TEAMS, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
 import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
@@ -247,7 +247,8 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.setSel(uid); team(); grid.scrollTop = top;
   };
   const team = () => {
-    s.extra.innerHTML = `<div class="combiner team-bar"><div class="cb-slots"></div><div class="cb-side"><div class="cb-text"></div></div></div>`;
+    s.extra.innerHTML = `<div class="combiner team-bar"><div class="cb-slots"></div><div class="cb-side"><div class="cb-text"></div></div><button class="hb team-star" title="Saved teams">${ICONS.star}</button></div>`;
+    $('.team-star', s.extra).onclick = () => { ctx.audio.play('open'); savedTeams(); };
     const slots = $('.cb-slots', s.extra);
     for (let i = 0; i < TEAM_SIZE; i++) {
       const o = inv.units.find((u) => u.uid === inv.team[i]); const d = o && UNIT_BY_ID.get(o.type);
@@ -259,6 +260,31 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.fill(sortedUnits().map(({ o, u }) => {
       return unitCard(o.uid, u, { picked: inv.inTeam(o.uid), tap: () => toggle(o.uid) });
     }), 'No team units.<br>Open crates in the Shop to get some!');
+  };
+
+  // ---- saved teams: up to 10 team layouts to switch between ----
+  const savedTeams = () => {
+    const { body: b } = modal('SAVED TEAMS', undefined, 'small');
+    const pics = (ids: string[]) => ids.map((id) => { const o = inv.units.find((u) => u.uid === id), d = o && UNIT_BY_ID.get(o.type); return d ? `<img alt="" src="${unitImg(d)}" style="--rar:${RARITY_COLOR[d.rarity]}" title="${esc(d.name)}">` : '<i class="svt-gone" title="You no longer have this unit">?</i>'; }).join('');
+    const draw = () => {
+      b.innerHTML = `<p class="muted svt-help">Save your current team in a slot, then tap Use to switch back to it any time. Up to ${SAVED_TEAMS} teams.</p><div class="svt-list"></div>`;
+      const list = $('.svt-list', b);
+      for (let i = 0; i < SAVED_TEAMS; i++) {
+        const t = inv.savedTeams[i];
+        const row = el('div', 'svt-row' + (t ? '' : ' empty'));
+        row.innerHTML = `<div class="svt-head"><b>${t ? esc(t.name) : `Slot ${i + 1}`}</b><span class="svt-pics">${t ? (t.team.length ? pics(t.team) : '<small>Empty team</small>') : '<small>Empty</small>'}</span></div><div class="svt-btns"></div>`;
+        const btns = $('.svt-btns', row);
+        const btn = (label: string, cls: string, fn: () => void, disabled = false) => { const x = el('button', 'hb sbtn ' + cls, label); x.disabled = disabled; x.onclick = () => { if (!x.disabled) fn(); }; btns.append(x); };
+        if (t) {
+          btn('Use', 'go', () => { const missing = inv.loadTeam(i); ctx.audio.play('pop'); ctx.toast(missing ? `${t.name} loaded (${missing} unit${missing > 1 ? 's' : ''} you no longer have left out)` : `${t.name} loaded`); draw(); team(); });
+          btn('Save here', '', () => { inv.saveTeam(i); ctx.audio.play('coin'); ctx.toast(`Saved to ${t.name}`); draw(); }, !inv.team.length);
+          btn('Rename', 'ghost', () => { const n = prompt('Team name', t.name); if (n && n.trim()) { inv.saveTeam(i, n.trim()); inv.savedTeams[i]!.team = t.team; inv.save(); draw(); } });
+          btn('Delete', 'danger', () => { if (confirm(`Delete ${t.name}?`)) { inv.deleteTeam(i); ctx.audio.play('close'); draw(); } });
+        } else btn('Save current team', 'go', () => { inv.saveTeam(i); ctx.audio.play('coin'); ctx.toast(`Saved as Team ${i + 1}`); draw(); }, !inv.team.length);
+        list.append(row);
+      }
+    };
+    draw();
   };
 
   // ---- combiner: 4 units of one rarity -> 1 random unit of the next rarity ----

@@ -4,6 +4,7 @@ import { decodeSkin, encodeSkin, Skin } from './skin';
 
 export interface OwnedUnit { uid: string; type: string; }
 export const TEAM_SIZE = 6;
+export const SAVED_TEAMS = 10; // how many team layouts you can save
 export interface OwnedSkin { uid: string; name: string; data: string; from?: string; price?: number; likes?: string[]; }
 export const SELL_FEE = 0.1; // 10% of every sale is removed as a market fee
 export const MIN_PRICE = 10, MAX_PRICE = 99999;
@@ -33,6 +34,8 @@ export class Inventory {
   units: OwnedUnit[] = [];
   /** Unit uids in your team (up to TEAM_SIZE). */
   team: string[] = [];
+  /** saved team layouts (up to 10 slots; null = empty slot) */
+  savedTeams: ({ name: string; team: string[] } | null)[] = [];
   /** Unit types you have owned at least once (shown in crate previews). */
   seen: string[] = [];
   onChange?: () => void;
@@ -69,6 +72,7 @@ export class Inventory {
       this.seen = Array.isArray(data.seen) ? data.seen.filter((t) => UNIT_BY_ID.has(t)) : [];
       this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
       if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
+      this.savedTeams = Array.isArray(data.savedTeams) ? data.savedTeams.slice(0, SAVED_TEAMS).map((t) => (t && Array.isArray(t.team) ? { name: String(t.name || 'Team').slice(0, 20), team: t.team.filter((x) => typeof x === 'string').slice(0, TEAM_SIZE) } : null)) : [];
       this.team = Array.isArray(data.team) ? data.team.filter((id) => this.units.some((u) => u.uid === id)).slice(0, TEAM_SIZE) : this.units.slice(0, 1).map((u) => u.uid);
     }
     if (!this.skins.length) {
@@ -89,7 +93,7 @@ export class Inventory {
   }
 
   save() {
-    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, bossPrizes: this.bossPrizes, units: this.units, team: this.team, seen: this.seen, kept: this.kept });
+    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, bossPrizes: this.bossPrizes, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
     set(KEY, json); set(BACKUP, json);
     this.onChange?.();
   }
@@ -164,6 +168,11 @@ export class Inventory {
   // ---- team units ----
   addUnit(type: string) { const u = { uid: newId(), type }; this.units.push(u); if (!this.seen.includes(type)) this.seen.push(type); this.save(); return u; }
   removeUnits(uids: string[]) { this.units = this.units.filter((u) => !uids.includes(u.uid)); this.team = this.team.filter((id) => !uids.includes(id)); this.save(); }
+  /** Save the current team into slot i (0-9). */
+  saveTeam(i: number, name?: string) { if (i < 0 || i >= SAVED_TEAMS) return; while (this.savedTeams.length <= i) this.savedTeams.push(null); this.savedTeams[i] = { name: (name || this.savedTeams[i]?.name || `Team ${i + 1}`).slice(0, 20), team: [...this.team] }; this.save(); }
+  /** Use the team saved in slot i; units you no longer have are left out. Returns how many were missing. */
+  loadTeam(i: number) { const t = this.savedTeams[i]; if (!t) return 0; const have = t.team.filter((id) => this.units.some((u) => u.uid === id)); this.team = have.slice(0, TEAM_SIZE); this.save(); return t.team.length - have.length; }
+  deleteTeam(i: number) { if (this.savedTeams[i]) { this.savedTeams[i] = null; this.save(); } }
   inTeam(uid: string) { return this.team.includes(uid); }
   addToTeam(uid: string) { if (this.team.length >= TEAM_SIZE || this.inTeam(uid) || !this.units.some((u) => u.uid === uid)) return false; this.team.push(uid); this.save(); return true; }
   removeFromTeam(uid: string) { this.team = this.team.filter((id) => id !== uid); this.save(); }
