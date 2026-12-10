@@ -256,18 +256,21 @@ export function openRpg(ctx: RpgCtx) {
     stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stage.units.length = 0; stopBattle = null; };
     stage.onSfx = (n) => ctx.audio.play(n);
     // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
-    // 2x: everything (attacks, waits, enemy turns) happens twice as fast. Both start off in every battle.
+    // 2x / 3x: everything (attacks, waits, enemy turns) happens twice / three times as fast; tap the lit one again
+    // for normal speed. Auto and speed start off in every battle.
     let auto = false, speed = 1; stage.speed = speed;
     const wait = (fn: () => void, ms: number) => setTimeout(fn, ms / speed);
     const ctl = el('div', 'rpg-ctl');
-    const autoBtn = el('button', 'hb rpg-auto'), fastBtn = el('button', 'hb rpg-fast', '2x');
+    const autoBtn = el('button', 'hb rpg-auto'), fastBtn = el('button', 'hb rpg-fast', '2x'), fast3Btn = el('button', 'hb rpg-fast', '3x');
     const showCtl = () => {
       autoBtn.innerHTML = (auto ? ICONS.pause : ICONS.auto) + `<span>${auto ? 'Pause' : 'Auto'}</span>`;
-      autoBtn.classList.toggle('on', auto); fastBtn.classList.toggle('on', speed === 2);
+      autoBtn.classList.toggle('on', auto); fastBtn.classList.toggle('on', speed === 2); fast3Btn.classList.toggle('on', speed === 3);
     };
     autoBtn.onclick = () => { auto = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
-    fastBtn.onclick = () => { speed = speed === 2 ? 1 : 2; stage.speed = speed; ctx.audio.play('click'); showCtl(); };
-    ctl.append(autoBtn, fastBtn); page.append(ctl); showCtl();
+    const setSpeed = (n: number) => { speed = speed === n ? 1 : n; stage.speed = speed; ctx.audio.play('click'); showCtl(); };
+    fastBtn.onclick = () => setSpeed(2); fast3Btn.onclick = () => setSpeed(3);
+    const speeds = el('div', 'rpg-speeds'); speeds.append(fastBtn, fast3Btn); // 2x on top, 3x under it
+    ctl.append(autoBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
     const nm = (f: Fighter) => `<b class="${f.side}">${f.u.name}</b>`;
