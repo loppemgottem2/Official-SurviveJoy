@@ -311,8 +311,8 @@ export class Audio {
     const t = this.ctx.currentTime, d = this.sfx;
     switch (name) {
       case 'click': this.tone(d, 'square', 880, t, 0.06, 0.12, { slideTo: 1320 }); break;
-      case 'jump': this.tone(d, 'square', 300, t, 0.18, 0.084, { slideTo: 720 }); break;
-      case 'land': this.hit(d, t, 0.08, 0.14, 400); break;
+      case 'jump': this.tone(d, 'square', 300, t, 0.18, 0.066, { slideTo: 720 }); break;
+      case 'land': this.hit(d, t, 0.08, 0.11, 400); break;
       case 'open': this.tone(d, 'triangle', 523, t, 0.1, 0.2); this.tone(d, 'triangle', 784, t + 0.07, 0.14, 0.2); break;
       case 'close': this.tone(d, 'triangle', 659, t, 0.08, 0.18); this.tone(d, 'triangle', 440, t + 0.06, 0.1, 0.18); break;
       case 'pop': this.tone(d, 'sine', 600, t, 0.1, 0.3, { slideTo: 1200 }); break;
