@@ -32,6 +32,8 @@ export class Inventory {
   emotes: string[] = [];
   /** boss levels whose secret rewards you already got */
   bossPrizes: number[] = [];
+  /** where each accessory came from: the boss level that gave it (lv) or the Shop price paid (price), and when */
+  accFrom: Record<string, { lv?: number; price?: number; at: number }> = {};
   units: OwnedUnit[] = [];
   /** Unit uids in your team (up to TEAM_SIZE). */
   team: string[] = [];
@@ -75,6 +77,7 @@ export class Inventory {
       this.accOn = data.accOn || {};
       this.emotes = Array.isArray(data.emotes) ? data.emotes.filter((e) => typeof e === 'string') : [];
       this.bossPrizes = Array.isArray(data.bossPrizes) ? data.bossPrizes.filter((n) => typeof n === 'number') : [];
+      this.accFrom = data.accFrom && typeof data.accFrom === 'object' ? data.accFrom : {};
       this.seen = Array.isArray(data.seen) ? data.seen.filter((t) => UNIT_BY_ID.has(t)) : [];
       this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
       if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
@@ -110,7 +113,7 @@ export class Inventory {
   }
 
   save() {
-    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, bossPrizes: this.bossPrizes, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
+    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, bossPrizes: this.bossPrizes, accFrom: this.accFrom, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
     set(KEY, json); set(BACKUP, json);
     this.onChange?.();
   }
@@ -175,9 +178,10 @@ export class Inventory {
   }
 
   // ---- accessories ----
-  buyAcc(id: string, price: number) { if (this.acc.includes(id) || !this.spend(price)) return false; this.acc.push(id); this.save(); return true; }
+  buyAcc(id: string, price: number) { if (this.acc.includes(id) || !this.spend(price)) return false; this.acc.push(id); this.accFrom[id] = { price, at: Date.now() }; this.save(); return true; }
   grantEmote(id: string) { if (this.emotes.includes(id)) return false; this.emotes.push(id); this.save(); return true; }
-  grantAcc(id: string) { if (this.acc.includes(id)) return false; this.acc.push(id); this.save(); return true; }
+  /** lv: the boss level that gave it */
+  grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) return false; this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }
   toggleAcc(id: string) {
     const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;
     this.accOn[a.slot] = this.accOn[a.slot] === id ? undefined : id; this.save();

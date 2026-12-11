@@ -1,3 +1,4 @@
+import { getAtkFps, setAtkFps } from './battle3d';
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness, DEF_BRIGHT, DEF_BLUE } from './brightness';
 import { openRpg, rpgOpen } from './ui/rpg';
 import * as THREE from 'three';
@@ -256,6 +257,8 @@ function openSettings() {
     <label class="field bright"><span>Music</span><input type="range" class="f-mvol" id="f-mvol" min="0" max="200" step="5"><b class="f-mvol-v"></b></label>
     <label class="field bright"><span>SFX</span><input type="range" class="f-svol" id="f-svol" min="0" max="200" step="5"><b class="f-svol-v"></b></label>
     <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
+    <label class="field bright"><span>Attack frames</span><input type="range" class="f-afps" id="f-afps" min="10" max="60" step="5"><b class="f-afps-v"></b></label>
+    <p class="muted">Attack frames: how smoothly units move when they attack in RPG battles. Lower it if battles lag.</p>
     <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
     <button class="hb pill-btn purple f-reset">Reset to default</button>
     <div class="srv-card save-card"><div class="srv-head"><b>Save data</b></div>
@@ -349,6 +352,9 @@ function openSettings() {
     r.value = String(Math.round(get() * 100)); rv.textContent = r.value + '%';
     r.oninput = () => { set(Number(r.value) / 100); rv.textContent = r.value + '%'; audio.volTick(cls === 'f-mvol' ? 'music' : 'sfx'); };
   }
+  const fa = $<HTMLInputElement>('.f-afps', b), fav = $('.f-afps-v', b);
+  fa.value = String(getAtkFps()); fav.textContent = fa.value + ' fps';
+  fa.oninput = () => { setAtkFps(Number(fa.value)); fav.textContent = fa.value + ' fps'; };
   const fw = $<HTMLInputElement>('.f-blue', b), fwv = $('.f-blue-v', b);
   fw.value = String(Math.round(getBlueLight() * 100)); fwv.textContent = fw.value + '%';
   fw.oninput = () => { setBlueLight(Number(fw.value) / 100); fwv.textContent = fw.value + '%'; }; // lower = warmer
@@ -364,7 +370,7 @@ function openSettings() {
   // Reset to default: every setting above back to how a new game starts (your name and server stay)
   $('.f-reset', b).onclick = () => {
     audio.setMusic(true); audio.setSfx(true); audio.setMusicVol(1); audio.setSfxVol(1);
-    setBrightness(DEF_BRIGHT); setBlueLight(DEF_BLUE);
+    setBrightness(DEF_BRIGHT); setBlueLight(DEF_BLUE); setAtkFps(60); fa.value = '60'; fav.textContent = '60 fps';
     if (!fsh.checked) { fsh.checked = true; fsh.onchange!(new Event('change')); }
     fm.checked = fx.checked = true;
     for (const [cls, v] of [['f-mvol', audio.musicVol], ['f-svol', audio.sfxVol], ['f-bright', getBrightness()], ['f-blue', getBlueLight()]] as const) {

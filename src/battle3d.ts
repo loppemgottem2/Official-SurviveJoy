@@ -576,8 +576,14 @@ export class BattleStage {
     });
   }
 
+  private lastDraw = 0;
   private frame() {
-    const dt = Math.min(this.clock.getDelta(), 0.05), t = this.clock.elapsedTime;
+    // while attacks are moving, draw only as many frames a second as the Settings say (fewer = less lag); the
+    // moves still take the same time, they just jump in bigger steps
+    const fps = getAtkFps(), now = performance.now();
+    if (fps < 60 && this.anims.length && now - this.lastDraw < 1000 / fps - 2) return;
+    this.lastDraw = now;
+    const dt = Math.min(this.clock.getDelta(), Math.max(0.05, 1.5 / fps)), t = this.clock.elapsedTime;
     // animations can start new ones (a hit starts the recoil/knockout), so keep those too
     const running = this.anims; this.anims = [];
     this.anims = running.filter((f) => f(dt * this.speed * TEMPO)).concat(this.anims); // attacks play faster at 2x
@@ -773,3 +779,9 @@ export class BattleStage {
     }
   }
 }
+
+/** Settings → Attack frames: how many frames a second the battle draws while attacks are moving (10 to 60). */
+const ATK_FPS_KEY = 'sj.atkFps';
+let atkFps = (() => { try { const v = Number(localStorage.getItem(ATK_FPS_KEY)); return v >= 10 && v <= 60 ? v : 60; } catch { return 60; } })();
+export const getAtkFps = () => atkFps;
+export function setAtkFps(v: number) { atkFps = Math.max(10, Math.min(60, Math.round(v))); try { localStorage.setItem(ATK_FPS_KEY, String(atkFps)); } catch { /* */ } }

@@ -4,6 +4,7 @@ import { Inventory } from '../inventory';
 import { UNIT_BY_ID, UnitDef } from '../units';
 import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
+import { nameUnits } from '../unitNames';
 import { bossPrizes, extraPrize, Prize } from '../prizes';
 import { prizeReveal } from './store';
 import { thumbs } from '../thumbs';
@@ -173,10 +174,11 @@ export function openRpg(ctx: RpgCtx) {
     const body = el('div', 'rpg-body'); // the part that scrolls
     const foes = foesOf(l);
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
+    nameAll(mine, foes, l);
     // your team on top, the enemies below; every card is the same size. A boss shows its boosted health and
     // damage and a BOSS tag; the units it buffs show their buffed numbers in white.
     // an enemy unit you've never had yourself stays a mystery: a black silhouette with a white "?", no name, no abilities
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<b>${known(f) ? f.u.name : '???'}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${known(f) ? unitAttrs(f.u) : ''}</div>`;
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${known(f) ? unitAttrs(f.u) : ''}</div>`;
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
       <h3 class="rpg-sec me">Your Team</h3>
@@ -242,16 +244,23 @@ export function openRpg(ctx: RpgCtx) {
   }
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
+    /** its own first name in this fight (Steve) */ nick: string;
     /** health scale of its level */ k: number; boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
+  /** Gives everyone in a fight a first name: your units by their team spot (the same in every fight), the enemies by
+   *  the level and their spot in it. */
+  const nameAll = (mine: Fighter[], foes: Fighter[], l: Level) => {
+    const names = nameUnits([...mine.map((f, i) => ({ type: f.u.id, seed: i * 3 })), ...foes.map((f, i) => ({ type: f.u.id, seed: l.id * 5 + i * 3 }))]);
+    [...mine, ...foes].forEach((f, i) => { f.nick = names[i]; });
+  };
   function fighter(u0: UnitDef, k: number, side: 'me' | 'foe', boss = 1, buff = 0): Fighter {
     const u: UnitDef = boss > 1 ? { ...u0, ...bossStats(u0, boss), abilities: bossAbilities(u0.abilities) } : u0; // a boss's good stats go up too; no lifesteal
     // level scaling only adds health; a boss gets its health and damage boosted (every other stat stays the same)
     const bm = Math.max(1, Math.round(u.hp * k * boss)), ba = Math.round(u.atk * boss);
     const max = Math.max(1, Math.round(bm * (1 + buff))), atk = Math.round(ba * (1 + buff));
-    return { u, side, max, hp: max, atk, k, boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
+    return { u, side, max, hp: max, atk, k, nick: '', boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
   }
 
   function battle(l: Level) {
@@ -260,6 +269,7 @@ export function openRpg(ctx: RpgCtx) {
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     const foes = foesOf(l);
+    nameAll(mine, foes, l);
     const view = el('div', 'rpg-3d');
     const tags = el('div', 'rpg-tags');
     const banner = el('div', 'rpg-banner');
@@ -294,7 +304,7 @@ export function openRpg(ctx: RpgCtx) {
     ctl.append(autoBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
-    const nm = (f: Fighter) => `<b class="${f.side}">${nameOf(f)}</b>`;
+    const nm = (f: Fighter) => `<b class="${f.side}">${nameOf(f)}${known(f) ? ` <i class="nick">${f.nick}</i>` : ''}</b>`;
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;
     let busy = false;
@@ -372,7 +382,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       if (auto && turn === 'me' && !busy) autoSoon();
       banner.className = 'rpg-banner ' + turn;
-      banner.innerHTML = auto && turn !== 'over' ? 'Auto mode' : acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' ? (picked ? `${nameOf(picked)}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
+      banner.innerHTML = auto && turn !== 'over' ? 'Auto mode' : acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' ? (picked ? `${nm(picked)}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
     }
     paint();
 
@@ -582,7 +592,7 @@ export function openRpg(ctx: RpgCtx) {
       let prizes: Prize[] = [];
       if (win && l.bosses && !ctx.inv.bossPrizes.includes(l.id)) {
         const extra = extraPrize(l, ctx.inv.acc);
-        prizes = [...bossPrizes(l), ...(extra ? [extra] : [])].filter((p) => (p.kind === 'acc' ? ctx.inv.grantAcc(p.id) : ctx.inv.grantEmote(p.id)));
+        prizes = [...bossPrizes(l), ...(extra ? [extra] : [])].filter((p) => (p.kind === 'acc' ? ctx.inv.grantAcc(p.id, l.id) : ctx.inv.grantEmote(p.id)));
         ctx.inv.bossPrizes.push(l.id); ctx.inv.save();
       }
       // player XP: more for harder levels, less for replays, a little even for losing

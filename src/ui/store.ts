@@ -9,7 +9,8 @@ import { unitAttrs, statsTable } from './unitStats';
 import { ICONS } from './icons';
 import { el, modal, $ } from './hud';
 import type { Prize } from '../prizes';
-import { UNIT_EMOTES } from '../prizes';
+import { UNIT_EMOTES, bossPrizes } from '../prizes';
+import { LEVELS, areaName } from '../rpgmap';
 
 export interface Seller { id: string; pid: string; name: string; items: Listing[]; }
 export interface StoreCtx {
@@ -233,12 +234,34 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     }, !inv.canDelete(uid), inv.canDelete(uid) ? 'Delete' : 'You can’t delete your last skin');
   };
 
+  /** Where an accessory came from: the boss and level that gave it (and that level's info), or the Shop and what it
+   *  cost. Accessories won or bought before this was kept are worked out from your boss wins, or the Shop. */
+  const accOrigin = (id: string) => {
+    const a = ACC_BY_ID.get(id)!, from = inv.accFrom[id];
+    const when = from?.at ? ` on ${new Date(from.at).toLocaleDateString()}` : '';
+    let lvId = from?.lv;
+    if (!lvId && from?.price === undefined) lvId = LEVELS.find((l) => inv.bossPrizes.includes(l.id) && bossPrizes(l).some((p) => p.kind === 'acc' && p.id === id))?.id;
+    const l = lvId ? LEVELS.find((x) => x.id === lvId) : undefined;
+    if (l) {
+      const b = l.enemies.filter((e) => e[2] > 1), u = UNIT_BY_ID.get(b[0]?.[0] ?? '');
+      const extra = !bossPrizes(l).some((p) => p.id === id); // the extra accessory very hard boss levels give
+      return `<div class="acc-from"><b>Won from a boss${when}</b>
+        <span>Boss: <b>${u ? esc(u.name) : '?'}</b>${b.length > 1 ? ` ×${b.length}` : ''} (x${b[0]?.[2] ?? 1} health and damage)</span>
+        <span>Level <b>${l.id}</b> · ${esc(l.name)} · ${esc(areaName(l))}</span>
+        <span>Difficulty: <b>${l.difficulty}</b> · Estimated Level <b>${l.est}</b> · ${l.enemies.length} enemies</span>
+        <span>Level reward: ${coin(l.reward)}${l.gems ? ` · ${gem(l.gems)}` : ''}</span>
+        ${extra ? '<span>The bonus accessory for beating a very hard boss level</span>' : ''}</div>`;
+    }
+    if (from?.price !== undefined) return `<div class="acc-from"><b>Bought in the Shop${when}</b><span>Price paid: ${coin(from.price)}</span></div>`;
+    if (!a.unitOnly) return `<div class="acc-from"><b>From the Shop</b><span>Shop price: ${coin(a.price)}</span></div>`;
+    return '';
+  };
   const accs = () => s.fill(inv.acc.filter((id) => ACC_BY_ID.has(id)).sort((x, y) => ACC_BY_ID.get(x)!.price - ACC_BY_ID.get(y)!.price).map((id) => {
     const a = ACC_BY_ID.get(id)!;
     return { key: id, img: () => thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
       const on = inv.accOn[a.slot] === id;
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
-      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`);
+      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`, accOrigin(id));
       s.action(row, on ? 'Take off' : 'Equip', on ? 'ghost' : 'go', () => { inv.toggleAcc(id); ctx.applyLook(); ctx.audio.play('pop'); accs(); });
     } };
   }), 'No accessories yet.<br>Buy some in the Shop!');
