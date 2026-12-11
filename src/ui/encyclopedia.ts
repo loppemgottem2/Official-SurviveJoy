@@ -9,7 +9,7 @@ import { encodeSkin } from '../skin';
 import { thumbs } from '../thumbs';
 import { Avatar } from '../avatar';
 import * as THREE from 'three';
-import { LEVELS, areaName } from '../rpgmap';
+import { LEVELS, areaName, unitSize } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { nameUnits } from '../unitNames';
 import { ICONS } from './icons';
@@ -63,7 +63,7 @@ export function seedTop(inv: Inventory): Promise<void> {
 
 export interface EncyCard { key: string; img?: () => string; html?: string; name: string; badge: string; rarity?: UnitDef['rarity']; select(): void; }
 export interface EncyView {
-  show3d(u: UnitDef): void; mystery(): void;
+  show3d(u: UnitDef, size?: number): void; mystery(): void;
   detail(name: string, rarity: UnitDef['rarity'] | undefined, status: string, extra?: string): void;
 }
 
@@ -86,63 +86,70 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
     const t: EncyTop | undefined = list[i], u = t && UNIT_BY_ID.get(t.type);
     if (!t || !u) return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span></div><div class="ency-3d"><div class="ency-q">?</div></div>`, name: '???', badge: '', select: () => { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Not met yet', '<p class="ency-note">Meet stronger enemies in levels to fill this spot.</p>'); } };
     const l = LEVELS.find((x) => x.id === t.lv);
-    return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">Unit Lv ${t.lvl}</span></div><div class="ency-3d" data-top="${t.key}"></div>`, name: `${u.name} ${t.nick}`, rarity: u.rarity, badge: kw(t.kills, t.wins), select: () => {
-      v.show3d(u);
+    return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">Unit Lv ${t.lvl}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas></div>`, name: `${u.name} ${t.nick}`, rarity: u.rarity, badge: kw(t.kills, t.wins), select: () => {
+      v.show3d(u, unitSize(t.boss));
       v.detail(`#${i + 1} ${u.name} ${t.nick}`, u.rarity, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
         `<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>Level ${t.lv}${l ? ` · ${areaName(l)}` : ''}</p>`);
     } };
   });
 }
 
-/** The Top 30 cards each show their enemy as a live, turning 3D model. One shared canvas over the card list draws
- *  them all (a box per card), at the same scale for every card so sizes match the battles: a boss stands 1.4x as
- *  tall as everyone else. Stops by itself once the cards are gone. */
+/** The Top 30 cards each show their enemy as a live, turning 3D model, all drawn at one true scale: a normal unit
+ *  fills its box, and a boss is really its size times bigger (1.4x-2.4x), in a taller box, standing on the
+ *  same floor line as the cards next to it. One hidden 3D renderer draws each model and copies it into a small
+ *  canvas inside its own card, so the models scroll with their cards exactly (no jitter). Stops once the cards are gone. */
 export function liveTop(grid: HTMLElement, inv: Inventory) {
-  const host = grid.parentElement!;
-  const canvas = document.createElement('canvas'); canvas.className = 'ency-live';
-  host.append(canvas);
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setScissorTest(true); r.setClearColor(0, 0);
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setClearColor(0, 0);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 2.3));
   const dl = new THREE.DirectionalLight('#ffffff', 1.3); dl.position.set(2, 4, 5); scene.add(dl);
-  // the camera frames a boss with a tall hat (about 4.7 high) the same way in every box
-  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60), FRAME_H = 4.7;
-  const dist = (FRAME_H / 2) / Math.tan(THREE.MathUtils.degToRad(15));
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80), TAN = Math.tan(THREE.MathUtils.degToRad(15));
+  const NORMAL_H = 3.6; // world height a normal card's box shows (a 3.1 tall unit with a hat, and a little room)
   const slots = [...grid.querySelectorAll<HTMLElement>('.ency-3d[data-top]')].map((el, i) => {
     const t = inv.ency.top.find((x) => x.key === el.dataset.top)!, u = UNIT_BY_ID.get(t.type)!;
     const av = new Avatar(u.make()); av.shadow.visible = false; av.setAccessories(u.acc);
-    av.root.scale.setScalar(t.boss > 1 ? 1.4 : 1); av.root.visible = false; scene.add(av.root);
-    return { el, av, spin: -0.5 + i * 0.4 };
+    const size = unitSize(t.boss);
+    av.root.scale.setScalar(size); av.root.visible = false; scene.add(av.root);
+    av.update(0.016, 0, true, 0); // a calm standing pose; only the turning moves
+    return { el, cv: el.querySelector('canvas')!, av, size, spin: -0.5 + i * 0.4 };
   });
-  let alive = true, last = performance.now();
+  // box heights: a boss's box is its size times a normal one's
+  const layout = () => {
+    // one grid column's width (read from the grid itself)
+    const col = parseFloat(getComputedStyle(grid).gridTemplateColumns.split(' ')[0]) || 100;
+    // a normal box is 3/4 of a column tall, so even a 2.4x boss is narrower than its column; it also stays small
+    // enough that a 2.4x boss's box fits in the visible list
+    const base = Math.max(36, Math.min(col * 0.75, grid.clientHeight * 0.27));
+    for (const s of slots) s.el.style.height = `${Math.round(base * s.size)}px`;
+    return base;
+  };
+  let base = layout(), alive = true, last = performance.now(), lastW = grid.clientWidth;
   const loop = () => {
     if (!alive) return;
     if (!grid.isConnected || !slots.length || !slots[0].el.isConnected) { stop(); return; }
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
-    const g = grid.getBoundingClientRect(), h = host.getBoundingClientRect();
-    // the canvas covers just the card list (it scrolls under it)
-    canvas.style.left = `${g.left - h.left}px`; canvas.style.top = `${g.top - h.top}px`;
-    canvas.style.width = `${g.width}px`; canvas.style.height = `${g.height}px`;
-    const pr = r.getPixelRatio();
-    if (canvas.width !== Math.round(g.width * pr) || canvas.height !== Math.round(g.height * pr)) r.setSize(g.width, g.height, false);
-    r.setScissor(0, 0, g.width, g.height); r.setViewport(0, 0, g.width, g.height); r.clear();
+    if (grid.clientWidth !== lastW) { lastW = grid.clientWidth; base = layout(); }
+    const g = grid.getBoundingClientRect(), pr = Math.min(2, devicePixelRatio);
     for (const s of slots) {
       const b = s.el.getBoundingClientRect();
       if (b.bottom < g.top || b.top > g.bottom || b.width < 4 || b.height < 4) continue; // scrolled out of sight
-      const x = b.left - g.left, y = g.bottom - b.bottom; // WebGL counts from the bottom
-      // only the part inside the list is drawn
-      const y0 = Math.max(0, y), y1 = Math.min(g.height, y + b.height);
-      if (y1 <= y0) continue;
-      r.setViewport(x, y, b.width, b.height); r.setScissor(x, y0, b.width, y1 - y0);
-      s.spin += dt * 0.8; s.av.root.rotation.y = s.spin; s.av.update(dt, 0, true, 0);
+      const W = Math.round(b.width * pr), H = Math.round(b.height * pr);
+      if (s.cv.width !== W || s.cv.height !== H) { s.cv.width = W; s.cv.height = H; }
+      if (r.domElement.width < W || r.domElement.height < H) r.setSize(Math.max(W, r.domElement.width), Math.max(H, r.domElement.height), false);
+      // the same world size per pixel in every box: a normal box shows NORMAL_H, a bigger box shows more
+      const viewH = NORMAL_H * (b.height / base);
       cam.aspect = b.width / b.height; cam.updateProjectionMatrix();
-      cam.position.set(0, FRAME_H / 2, dist / Math.min(1, cam.aspect / 0.7)); cam.lookAt(0, FRAME_H / 2 - 0.05, 0);
-      s.av.root.visible = true; r.render(scene, cam); s.av.root.visible = false;
+      cam.position.set(0, viewH / 2, (viewH / 2) / TAN); cam.lookAt(0, viewH / 2, 0);
+      s.spin += dt * 0.6; s.av.root.rotation.y = s.spin;
+      r.setViewport(0, 0, W / r.getPixelRatio(), H / r.getPixelRatio()); r.setScissorTest(true); r.setScissor(0, 0, W, H);
+      r.clear(); s.av.root.visible = true; r.render(scene, cam); s.av.root.visible = false;
+      const ctx = s.cv.getContext('2d')!; ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(r.domElement, 0, r.domElement.height - H, W, H, 0, 0, W, H);
     }
     requestAnimationFrame(loop);
   };
-  const stop = () => { alive = false; slots.forEach((s) => s.av.dispose()); r.dispose(); canvas.remove(); };
+  const stop = () => { alive = false; slots.forEach((s) => s.av.dispose()); r.dispose(); };
   requestAnimationFrame(loop);
   return stop;
 }

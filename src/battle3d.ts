@@ -122,7 +122,9 @@ export class BattleStage {
     // (head to feet) fits on screen
     this.camera.updateProjectionMatrix();
     const pts: THREE.Vector3[] = [];
-    for (const u of this.units) for (const y of [0, 3.1 * u.size]) for (const dx of [-0.9 * u.size, 0.9 * u.size]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : u.size))); // feet include the ring in front
+    // framed exactly as before units got their boss/buff sizes: a boss counts as 1.4x, everyone else as 1x
+    const fit = (u: Unit3D) => (u.size >= 1.35 ? 1.4 : 1);
+    for (const u of this.units) for (const y of [0, 3.1 * fit(u)]) for (const dx of [-0.9 * fit(u), 0.9 * fit(u)]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : fit(u)))); // feet include the ring in front
     if (!pts.length) pts.push(new THREE.Vector3(-3.6, 0, 0), new THREE.Vector3(3.6, 3, 0));
     const zMid = pts.reduce((a, p) => a + p.z, 0) / pts.length;
     const xs = pts.map((p) => p.x), xMid = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -144,7 +146,7 @@ export class BattleStage {
     const front = Math.min(3, n), row = Math.floor(i / 3), col = i % 3, inRow = row === 0 ? front : n - 3;
     const z = (col - (inRow - 1) / 2) * 2.5 - row * 1.6 + (n > 3 ? 0.4 : 0);
     const home = new THREE.Vector3(side * (2.8 + row * 3.4 + Math.abs(col - (inRow - 1) / 2) * 0.3), this.groundY, z);
-    av.root.position.copy(home); av.root.scale.setScalar(size); // a boss is 1.4x as big, circle included
+    av.root.position.copy(home); av.root.scale.setScalar(size); // bosses (1.4x-2.4x) and buffed units are bigger, circle included
     const face = side < 0 ? Math.PI / 2 : -Math.PI / 2;
     av.root.rotation.y = face;
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 32), new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.95, depthWrite: false }));
@@ -157,6 +159,19 @@ export class BattleStage {
     this.units.push(u);
     this.resize();
     return u;
+  }
+
+  /** Grows or shrinks a unit (model, circle and tap area) smoothly to a new size, e.g. when a boss's buff starts or ends. */
+  resizeUnit(u: Unit3D, size: number, ms = 600) {
+    const from = u.size, t0 = performance.now();
+    const step = () => {
+      if (!this.units.includes(u)) return;
+      const k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
+      u.size = from + (size - from) * e;
+      u.av.root.scale.setScalar(u.size); u.ring.scale.setScalar(u.size);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
   }
 
   /** Which unit's floor circle is under the screen point (client coordinates), if any. Taps go straight through

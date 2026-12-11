@@ -73,7 +73,7 @@ export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.col
   <i class="crate f-front">${bands}${LOCK}</i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
   <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
-interface Card { key: string; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; dbl?(): void; }
+interface Card { key: string; wide?: boolean; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; dbl?(): void; }
 
 /** Shared layout: tab rows on top, a grid of cards on the left and a details panel on the right. */
 function shell(title: string, ctx: StoreCtx) {
@@ -106,7 +106,7 @@ function shell(title: string, ctx: StoreCtx) {
     detail.classList.remove('blank');
     if (!cards.some((c) => c.key === selected)) selected = cards[0].key;
     for (const c of cards) {
-      const d = el('button', 'scard' + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : ''));
+      const d = el('button', 'scard' + (c.wide ? ' wide' : '') + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : ''));
       if (c.rarity) d.style.setProperty('--rar', RARITY_COLOR[c.rarity]);
       d.innerHTML = (c.html ?? (typeof c.img === 'function' ? '<img alt="">' : `<img alt="" src="${c.img}">`)) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>` + (c.count !== undefined ? `<span class="sc-count">${c.count}</span>` : '');
       if (!c.html && typeof c.img === 'function') {
@@ -328,7 +328,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   // ---- encyclopedia: enemies met (heads, kills, wins) and the 15 strongest single enemies met ----
   let encyTab = 'Enemies';
   const encyView: EncyView = {
-    show3d: (u) => { s.showCrate(null); s.preview.showSkin(encodeSkin(u.make()), u.acc); },
+    show3d: (u, size) => { s.showCrate(null); s.preview.showSkin(encodeSkin(u.make()), u.acc, size); },
     mystery: () => s.showMystery(),
     detail: (name, rarity, status, extra = '') => { s.detailHtml(name, rarity, status, extra); },
   };

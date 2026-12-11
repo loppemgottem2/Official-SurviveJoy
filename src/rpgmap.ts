@@ -40,6 +40,11 @@ export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round
 
 /** A boss's buff for the rest of its team: 9% of the boss's own boost (a x90 boss, +8900%, gives +801% health and damage). */
 export const buffOf = (boss: number) => (boss - 1) * 0.09;
+/** How big a unit stands: a boss grows with its boost, 1.4x at x1.5 up to 2.4x at x6 (the biggest boost); a unit
+ *  buffed by a boss grows a little with the buff (up to about 1.2x), and shrinks back when the buff ends. */
+export const unitSize = (boss: number, buff = 0) => boss > 1
+  ? Math.min(2.4, Math.max(1.4, 1.4 + Math.log(boss / 1.5) / Math.log(4)))
+  : 1 + Math.max(0, buff) * 0.5;
 
 /** How strong an enemy team is: its total health (armor and block count as extra health) times its total
  *  damage per turn (misses, lethality and crits counted in). Bosses are boosted, and their buff (the biggest

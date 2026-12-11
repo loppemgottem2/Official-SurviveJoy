@@ -819,9 +819,12 @@ button, input, textarea, select { font-family: inherit; }
 .ency-boss { color: #c0182a; display: inline-flex; gap: .2em; align-items: center; } .ency-boss svg { width: 1em; height: 1em; }
 /* Top 30: a row with the rank and unit level, then the live 3D model's box, then the name and kills/wins (nothing overlaps) */
 .store-left { position: relative; }
-.ency-live { position: absolute; pointer-events: none; z-index: 2; }
+
 .ency-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 2px; min-height: 1.2em; }
 .ency-head .ency-rank { position: static; }
 .ency-lv { font-size: calc(var(--u) * .75); font-weight: 900; color: var(--violet-d); white-space: nowrap; }
-.scard .ency-3d { width: 100%; aspect-ratio: 3 / 4; display: grid; place-items: center; }
+.scard .ency-3d { width: 100%; aspect-ratio: 3 / 4; display: grid; place-items: center; margin-top: auto; }
+.scard .ency-3d[data-top] { aspect-ratio: auto; } .scard .ency-3d canvas { width: 100%; height: 100%; display: block; }
+/* every card in a row stands on the same floor line (a boss's taller box makes its row taller) */
+.store-grid:has(.ency-3d[data-top]) { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 7.2), 1fr)); }
 .scard .ency-3d .ency-q { margin: 0; width: 70%; }

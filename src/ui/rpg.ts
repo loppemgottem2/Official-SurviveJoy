@@ -14,7 +14,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -344,7 +344,7 @@ export function openRpg(ctx: RpgCtx) {
     let busy = false;
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
-      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, f.boss > 1 ? 1.4 : 1);
+      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff));
       const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}</div><div class="rpg-hp"><i></i></div>`);
       f.card = tag; tags.append(tag);
       // tap the skull above a boss to learn what it does
@@ -574,6 +574,7 @@ export function openRpg(ctx: RpgCtx) {
         if (f.boss > 1 || f.hp <= 0 || f.buff === buff) continue;
         const max = Math.max(1, Math.round(f.base.max * (1 + buff)));
         f.hp = Math.max(1, Math.round((f.hp * max) / f.max)); f.max = max; f.atk = Math.round(f.base.atk * (1 + buff)); f.buff = buff; changed = true;
+        if (f.u3) stage.resizeUnit(f.u3, unitSize(1, buff)); // buffed units shrink back to normal when the buff ends
       }
       if (changed) pop(dead, buff ? `${ICONS.strong}BUFF +${Math.round(buff * 100)}%` : `${ICONS.strong}BUFF ENDS`, 'buff-end', 3, 380);
     }
