@@ -296,7 +296,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   };
   const groupKey = (type: string) => 'type:' + type;
   // ---- team: 6 slots on top, your whole collection below ----
-  // tap a unit to see it, double tap to put it in the team; tap a team slot to take it out
+  // tap a unit to see it and put it in the team; tap a team slot to take it out
   const toggle = (uid: string) => {
     const grid = $('.store-grid', s.body), top = grid.scrollTop;
     if (inv.inTeam(uid)) {
@@ -318,10 +318,10 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       if (d) { slot.style.setProperty('--rar', RARITY_COLOR[d.rarity]); slot.title = d.name; slot.onclick = () => toggle(o!.uid); } // tap a team slot to take it out
       slots.append(slot);
     }
-    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Double tap a unit to add it. Tap it in the team to take it out.</small>`;
+    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit to add it. Tap it in the team to take it out.</small>`;
     // one card per kind of unit: the number is how many of it aren't in the team yet
     s.fill(groupedUnits((uid) => inv.inTeam(uid)).map(({ u, uids }) =>
-      unitCard(groupKey(u.id), u, { count: uids.length, dbl: () => toggle(uids[0]) }),
+      unitCard(groupKey(u.id), u, { count: uids.length, tap: () => toggle(uids[0]) }),
     ), inv.units.length ? 'All your units are in your team.' : 'No team units.<br>Open crates in the Shop to get some!');
   };
 
