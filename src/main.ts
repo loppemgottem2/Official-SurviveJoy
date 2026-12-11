@@ -41,6 +41,9 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// if the phone drops the world's 3D context (too many 3D views open at once), let it come back instead of leaving
+// the sky-blue page showing through a blank canvas
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 260);
 const world = new World();
 world.setLightBoost(lightBoost()); onBrightness(() => world.setLightBoost(lightBoost()));
@@ -539,6 +542,10 @@ function frame() {
   camYaw -= input.lookDX * 0.006;
   camPitch = THREE.MathUtils.clamp(camPitch + input.lookDY * 0.005, -0.15, 1.25);
   camDist = THREE.MathUtils.clamp(camDist + input.zoomDelta, 3.5, 16);
+  // a bad camera value (NaN) renders nothing but the sky colour, so reset it if one ever slips in
+  if (!Number.isFinite(camYaw)) camYaw = 0;
+  if (!Number.isFinite(camPitch)) camPitch = 0.38;
+  if (!Number.isFinite(camDist)) camDist = 8.5;
 
   // movement relative to camera
   const ax = rpgOpen() ? { x: 0, y: 0 } : input.axis();
@@ -599,6 +606,7 @@ function frame() {
 
   // camera follow
   camTarget.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.7, body.pos.z), 1 - Math.exp(-10 * dt));
+  if (!Number.isFinite(camTarget.x + camTarget.y + camTarget.z)) camTarget.set(body.pos.x, body.pos.y + 1.7, body.pos.z);
   const cp = Math.cos(camPitch);
   camera.position.set(
     camTarget.x + Math.sin(camYaw) * cp * camDist,

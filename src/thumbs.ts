@@ -154,5 +154,7 @@ export class Preview {
   }
 
   private clearAcc() { if (this.acc) { this.acc.removeFromParent(); this.acc = null; } }
-  dispose() { this.alive = false; this.r.dispose(); this.av?.dispose(); }
+  // forceContextLoss frees the browser's 3D context now (phones only allow ~16; when they run out the oldest one,
+  // the world view, goes blank and the whole screen shows the sky-blue page behind it)
+  dispose() { this.alive = false; this.r.dispose(); this.r.forceContextLoss(); this.av?.dispose(); }
 }

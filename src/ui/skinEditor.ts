@@ -287,7 +287,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     if (save) onSave(skin); audio.play(save ? 'coin' : 'close'); audio.setTrack('lobby');
     alive = false; ro.disconnect();
     root.classList.remove('open');
-    setTimeout(() => { root.remove(); av.dispose(); renderer.dispose(); onClose?.(); }, 250);
+    setTimeout(() => { root.remove(); av.dispose(); renderer.dispose(); renderer.forceContextLoss(); onClose?.(); }, 250);
   };
   $('[data-a=save]', root).onclick = () => close(true);
   $('[data-a=cancel]', root).onclick = () => close(false);

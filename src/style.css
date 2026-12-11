@@ -815,6 +815,7 @@ button, input, textarea, select { font-family: inherit; }
 .ency-rank { position: absolute; left: 4px; top: 3px; font-size: calc(var(--u) * .95); color: #fff; background: #5a2fb0; padding: 1px 4px; }
 .ency-kw { display: inline-flex; gap: .6em; align-items: center; } .ency-kw > span { display: inline-flex; gap: .2em; align-items: center; }
 .ency-kw svg { width: 1em; height: 1em; } .ency-kw > span:first-child { color: #c0182a; } .ency-kw > span:last-child { color: #c88a00; }
+.ency-rar { font-size: 13px; font-weight: 900; color: #1f7ae0; margin: 4px 0 0; } .ency-rar b { color: #0b5ed7; }
 .ency-note { font-size: 12px; line-height: 1.5; color: inherit; opacity: .85; margin: 6px 0 0; }
 .ency-boss { color: #c0182a; display: inline-flex; gap: .2em; align-items: center; } .ency-boss svg { width: 1em; height: 1em; }
 /* Top 30: a row with the rank and unit level, then the live 3D model's box, then the name and kills/wins (nothing overlaps) */
