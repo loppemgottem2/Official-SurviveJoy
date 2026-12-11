@@ -564,7 +564,7 @@ function frame() {
     let near = Infinity;
     if (me.emote === 'idle_dance' && me.root.visible) near = 0;
     for (const r of remotes.values()) if (r.av.emote === 'idle_dance') near = Math.min(near, r.av.root.position.distanceTo(body.pos));
-    const DANCE_VOL = 1.2, FULL = 5, GONE = 32;
+    const DANCE_VOL = 0.9, FULL = 5, GONE = 32; // on the SFX channel (about 1.9x the music channel), so this is ~40% louder than before
     audio.setDanceMusic(rpgOpen() ? 0 : DANCE_VOL * Math.max(0, Math.min(1, 1 - (near - FULL) / (GONE - FULL))));
   }
 
@@ -573,7 +573,10 @@ function frame() {
   if (portalCooldown <= 0 && !rpgOpen() && Math.hypot(body.pos.x - world.portalPos.x, body.pos.z - world.portalPos.z) < 2.2) {
     portalCooldown = 4; audio.play('join'); path = []; body.target = null;
     me.root.visible = false; // you vanish into the portal while the RPG is open
-    openRpg({ inv, audio, onClose: () => {
+    openRpg({ inv, audio, openTeam: () => {
+      openBag(storeCtx, 'Team');
+      const m = [...document.querySelectorAll<HTMLElement>('.modal-back')].pop(); if (m) m.style.zIndex = '70'; // over the RPG
+    }, onClose: () => {
       body.pos.set(world.portalPos.x, 0, world.portalPos.z + 4); body.vel.set(0, 0, 0); body.yaw = 0;
       me.root.visible = true; portalCooldown = 1.5;
     } });

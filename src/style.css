@@ -40,6 +40,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .col { position: absolute; display: flex; flex-direction: column; gap: calc(var(--u) * 1); top: calc(var(--col-top) + var(--safe-t)); }
 .col.left { left: calc(var(--u) * 1.2 + var(--safe-l)); }
 .col.right { right: calc(var(--u) * 1.2 + var(--safe-r)); }
+.col.right { align-items: flex-end; }
+/* Settings, then Shop and Bag to its left */
+.col-row { display: flex; flex-direction: row-reverse; gap: inherit; }
 /* short screens (phones sideways): smaller side buttons so the right column (5 buttons) stays clear of the jump button */
 @media (orientation: landscape) and (max-height: 520px) {
   .col { gap: calc(var(--u) * .55); top: calc(var(--u) * 5.6 + var(--safe-t)); }
@@ -436,13 +439,19 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .rpg-sheet h2 { margin: 0 0 8px; font-size: clamp(20px, 6vmin, 34px); }
 .rpg-sheet p { margin: 8px 0; font-size: clamp(14px, 4vmin, 20px); }
 .rpg-sheet .mini-coin { vertical-align: -2px; }
-.rpg-foes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.rpg-mini { background: #3d2c72; border-radius: 0; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 200px; height: 176px; overflow: hidden; } /* every card the same size */
+.rpg-foes { display: flex; gap: 10px; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #8a6ae0 transparent; }
+.rpg-foes > .rpg-mini { flex: none; }
+.rpg-foes > .rpg-warn { flex: 1; }
+/* centred when they all fit, scrolls sideways when they don't */
+.rpg-foes > :first-child { margin-left: auto; } .rpg-foes > :last-child { margin-right: auto; }
+.rpg-ulv { color: #ffd34a; } .rpg-ulv b { color: #fff; font-weight: normal; }
+.rpg-mini { background: #3d2c72; border-radius: 0; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 200px; height: 192px; overflow: hidden; } /* every card the same size */
 .rpg-mini img { width: 72px; height: 72px; object-fit: contain; flex: none; } .rpg-mini.foe img { transform: scaleX(-1); }
 .rpg-mini small { opacity: .9; }
 .rpg-warn { color: #ffb4b4; }
 .rpg-row { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 6px; }
 .rpg-row .pill-btn { margin: 0; font-size: clamp(16px, 4.6vmin, 24px); }
+.rpg-row .rpg-team { background: linear-gradient(#ffcf5a, #ff9e2c 60%, #e0700f); }
 .rpg-ghost { padding: .45em 1.3em; border-radius: 0; background: #4a3a80; color: #fff; border: 2px solid #fff; font-size: clamp(14px, 4vmin, 20px); font-weight: 700; }
 .rpg-result.win h2 { color: #ffd84a; }
 .rpg-result.lose h2 { color: #ff7d8a; }
@@ -530,6 +539,13 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-ctl button.on { background: var(--gold); color: #1a1030; }
 .rpg-ctl { align-items: flex-end; }
 .rpg-speeds { display: flex; flex-direction: column; gap: 8px; }
+/* Auto well apart from the speed button */
+.rpg-ctl { gap: 26px; }
+.rpg-ctl .rpg-speed { min-width: 58px; justify-content: center; }
+/* the other speeds, stacked above the speed button while it's open */
+.rpg-speed-menu { display: none; flex-direction: column; gap: 8px; }
+.rpg-speed-menu.open { display: flex; }
+.rpg-speed-menu button { min-width: 58px; justify-content: center; }
 /* settings: save backups */
 .save-card .row { margin-top: 4px; }
 .save-load textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 6px; border: 2px solid #d9c9ff; background: #fff; color: var(--ink); user-select: text; -webkit-user-select: text; resize: vertical; }
@@ -631,9 +647,9 @@ button, input, textarea, select { font-family: inherit; }
 .st-head { width: 1.5em; height: 1.5em; flex: none; background-size: contain; background-position: center; background-repeat: no-repeat; image-rendering: pixelated; }
 .st-rar { color: color-mix(in srgb, var(--rar) 75%, #fff); text-shadow: 0 0 6px color-mix(in srgb, var(--rar) 45%, transparent); }
 .st-v.ic-heart { color: #ff5a7e; } .st-v.ic-sword { color: #ffb84a; } .st-v.ic-miss { color: #c4c4dc; } .st-v.ic-critical { color: #ff9e2c; }
-.st-v.ic-lethality { color: #ff6a6a; } .st-v.ic-armor { color: #9fb6e8; } .st-v.ic-blocking { color: #6fa8ff; }
+.st-v.ic-lethality { color: #75758a; } .st-v.ic-armor { color: #9fb6e8; } .st-v.ic-blocking { color: #6fa8ff; }
 .stats-table .ic-heart svg { color: #ff5a7e; } .stats-table .ic-sword svg { color: #ffb84a; } .stats-table .ic-miss svg { color: #c4c4dc; }
-.stats-table .ic-lethality svg { color: #ff6a6a; } .stats-table .ic-armor svg { color: #9fb6e8; } .stats-table .ic-blocking svg { color: #6fa8ff; }
+.stats-table .ic-lethality svg { color: #75758a; } .stats-table .ic-armor svg { color: #9fb6e8; } .stats-table .ic-blocking svg { color: #6fa8ff; }
 .st-type { color: #ffd34a; } .st-type i { font-style: normal; font-size: 8px; color: #b9a6ee; }
 .st-abils { display: inline-flex; align-items: center; gap: 0.5em; vertical-align: middle; } .st-ab { display: inline-flex; align-items: center; gap: 0.25em; } .st-ab svg { width: 1em; height: 1em; } .st-ab b { font-weight: normal; }
 .stats-table .ic-lifesteal { color: #ff5a78; } .stats-table .ic-rally { color: #ffcf4a; } .stats-table .ic-weaken { color: #c79cff; }

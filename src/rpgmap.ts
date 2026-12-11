@@ -608,11 +608,11 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   }
   const vis = visible(won);
   for (const id of vis) { // only the dots you can reach show: green = beaten, blue = playable;
-    // boss levels: bright red, and light orange once beaten
+    // boss levels: bright red, and bright yellow once beaten
     if (id === 0) continue;
     const p = node(id), done = isWon(won, id), boss = LEVELS[id - 1].bosses > 0;
-    const fill = boss ? (done ? '#ffc070' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
-    const dark = boss ? (done ? '#e88a2a' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
+    const fill = boss ? (done ? '#ffe83a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
+    const dark = boss ? (done ? '#d6a800' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
       const d = Math.hypot(dx + 0.5, dy + 0.5);
       if (d > 4) continue;

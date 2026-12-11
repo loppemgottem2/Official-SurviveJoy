@@ -16,7 +16,7 @@ import { drawPortalPixels } from '../portalArt';
 import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance } from '../rpgmap';
 import { el, $ } from './hud';
 
-export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; }
+export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
 
 const KEY = 'sj.rpg';
 // map progress (with a backup copy, like the rest of your save)
@@ -176,7 +176,7 @@ export function openRpg(ctx: RpgCtx) {
     // your team on top, the enemies below; every card is the same size. A boss shows its boosted health and
     // damage and a BOSS tag; the units it buffs show their buffed numbers in white.
     // an enemy unit you've never had yourself stays a mystery: a black silhouette with a white "?", no name, no abilities
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<b>${known(f) ? f.u.name : '???'}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small>${known(f) ? unitAttrs(f.u) : ''}</div>`;
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<b>${known(f) ? f.u.name : '???'}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${known(f) ? unitAttrs(f.u) : ''}</div>`;
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
       <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
       <h3 class="rpg-sec me">Your Team</h3>
@@ -188,6 +188,15 @@ export function openRpg(ctx: RpgCtx) {
     // Estimated Team Level of your team: scored like a level (the enemy team's is its Estimated Level Difficulty),
     // worked out just after the sheet shows so it opens at once
     if (mine.length) setTimeout(() => { const b = body.querySelector('.rpg-power.me b'); if (b) b.textContent = String(teamPower(myTeam().map((u) => [u.id, 1, 1]))); }, 30);
+    // each unit's own Estimated Level (as if it were a level with just that unit, boss boost included), one at a
+    // time with a break in between so the sheet stays smooth while they're worked out
+    const cards = [...mine, ...foes], ulv = [...body.querySelectorAll('.rpg-ulv b')];
+    const nextUnit = (i: number) => {
+      if (i >= cards.length || !back.isConnected) return;
+      const f = cards[i]; ulv[i].textContent = String(teamPower([[f.u.id, f.k, f.boss]]));
+      setTimeout(() => nextUnit(i + 1), 16);
+    };
+    setTimeout(() => nextUnit(0), 60);
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
     const foot = el('div', 'rpg-foot');
     foot.innerHTML = `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
@@ -233,7 +242,7 @@ export function openRpg(ctx: RpgCtx) {
   }
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
-    boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
+    /** health scale of its level */ k: number; boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
@@ -242,7 +251,7 @@ export function openRpg(ctx: RpgCtx) {
     // level scaling only adds health; a boss gets its health and damage boosted (every other stat stays the same)
     const bm = Math.max(1, Math.round(u.hp * k * boss)), ba = Math.round(u.atk * boss);
     const max = Math.max(1, Math.round(bm * (1 + buff))), atk = Math.round(ba * (1 + buff));
-    return { u, side, max, hp: max, atk, boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
+    return { u, side, max, hp: max, atk, k, boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
   }
 
   function battle(l: Level) {
@@ -260,20 +269,28 @@ export function openRpg(ctx: RpgCtx) {
     stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stage.units.length = 0; stopBattle = null; };
     stage.onSfx = (n) => ctx.audio.play(n);
     // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
-    // 2x / 3x: everything (attacks, waits, enemy turns) happens twice / three times as fast; tap the lit one again
-    // for normal speed. Auto and speed start off in every battle.
-    let auto = false, speed = 1; stage.speed = speed;
+    // Speed: everything (attacks, waits, enemy turns) happens 1x to 5x as fast. The speed button shows the speed;
+    // tapping it opens the other speeds above it (tap it again to close them). The speed you pick is remembered
+    // for your next battles. Auto starts off in every battle.
+    let auto = false, speed = SPEEDS.includes(savedSpeed()) ? savedSpeed() : 1; stage.speed = speed;
     const wait = (fn: () => void, ms: number) => setTimeout(fn, ms / speed);
     const ctl = el('div', 'rpg-ctl');
-    const autoBtn = el('button', 'hb rpg-auto'), fastBtn = el('button', 'hb rpg-fast', '2x'), fast3Btn = el('button', 'hb rpg-fast', '3x');
+    const autoBtn = el('button', 'hb rpg-auto'), speedBtn = el('button', 'hb rpg-fast rpg-speed');
+    const menu = el('div', 'rpg-speed-menu');
+    const opts = SPEEDS.slice().reverse().map((n) => { const b = el('button', 'hb rpg-fast', n + 'x'); b.onclick = () => setSpeed(n); menu.append(b); return [n, b] as const; });
     const showCtl = () => {
       autoBtn.innerHTML = (auto ? ICONS.pause : ICONS.auto) + `<span>${auto ? 'Pause' : 'Auto'}</span>`;
-      autoBtn.classList.toggle('on', auto); fastBtn.classList.toggle('on', speed === 2); fast3Btn.classList.toggle('on', speed === 3);
+      autoBtn.classList.toggle('on', auto);
+      speedBtn.textContent = speed + 'x'; speedBtn.classList.toggle('on', speed !== 1);
+      for (const [n, b] of opts) b.style.display = n === speed ? 'none' : ''; // the one you're on is the button itself
     };
     autoBtn.onclick = () => { auto = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
-    const setSpeed = (n: number) => { speed = speed === n ? 1 : n; stage.speed = speed; ctx.audio.play('click'); showCtl(); };
-    fastBtn.onclick = () => setSpeed(2); fast3Btn.onclick = () => setSpeed(3);
-    const speeds = el('div', 'rpg-speeds'); speeds.append(fastBtn, fast3Btn); // 2x on top, 3x under it
+    speedBtn.onclick = () => { ctx.audio.play('click'); menu.classList.toggle('open'); };
+    const setSpeed = (n: number) => {
+      speed = n; stage.speed = speed; menu.classList.remove('open'); ctx.audio.play('click'); showCtl();
+      try { localStorage.setItem(SPEED_KEY, String(n)); } catch { /* */ }
+    };
+    const speeds = el('div', 'rpg-speeds'); speeds.append(menu, speedBtn);
     ctl.append(autoBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
@@ -584,7 +601,11 @@ export function openRpg(ctx: RpgCtx) {
         const map = el('button', 'hb ' + (win ? 'pill-btn' : 'rpg-ghost'), 'Map');
         map.onclick = () => { ctx.audio.play('click'); showMap(l.id); };
         row.append(map);
-        if (!win) { const again = el('button', 'hb pill-btn', 'Try again'); again.onclick = () => { ctx.audio.play('join'); battle(l); }; row.append(again); }
+        if (!win) {
+          const again = el('button', 'hb pill-btn', 'Try again'); again.onclick = () => { ctx.audio.play('join'); battle(l); }; row.append(again);
+          // change your team, then come back here to try again
+          const team = el('button', 'hb pill-btn rpg-team', 'Team'); team.onclick = () => { ctx.audio.play('open'); ctx.openTeam(); }; row.append(team);
+        }
         sheet.append(row); back.append(sheet); ov.append(back);
       }, 700);
     }
@@ -592,6 +613,10 @@ export function openRpg(ctx: RpgCtx) {
 }
 
 export const rpgOpen = () => !!open;
+
+/** Battle speeds, and the one you picked last (kept between battles). */
+const SPEEDS = [1, 2, 3, 4, 5], SPEED_KEY = 'sj.speed';
+const savedSpeed = () => { try { return Number(localStorage.getItem(SPEED_KEY)) || 1; } catch { return 1; } };
 
 /** A small pixel skull (bosses). */
 const SKULL = `<span class="skull">${ICONS.skull}</span>`;

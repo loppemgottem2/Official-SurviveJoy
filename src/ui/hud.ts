@@ -44,8 +44,10 @@ export class Hud {
     r.append(cur);
 
     const right = el('div', 'col right');
-    // Shop and Bag sit under Mail; Play sits under Emotes
-    right.append(btn('settings', 'gear', 'sq teal'), btn('mail', 'mail', 'sq teal'), btn('shop', 'shop', 'sq green'), btn('bag', 'bag', 'sq orange'), btn('daily', 'gift', 'sq pink'));
+    // Shop sits next to Settings and Bag next to Shop (a row, leftwards from Settings); Play sits under Emotes
+    const top = el('div', 'col-row');
+    top.append(btn('settings', 'gear', 'sq teal'), btn('shop', 'shop', 'sq green'), btn('bag', 'bag', 'sq orange'));
+    right.append(top, btn('mail', 'mail', 'sq teal'), btn('daily', 'gift', 'sq pink'));
     r.append(right);
     const left = el('div', 'col left');
     left.append(btn('chat', 'chat', 'sq violet'), btn('friends', 'friends', 'sq violet'), btn('emotes', 'smile', 'sq violet'), btn('play', 'play', 'sq play'));

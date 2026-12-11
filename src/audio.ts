@@ -191,11 +191,11 @@ export class Audio {
 
   private dance: { gain: GainNode; step: number; next: number; vol: number; quietAt: number } | null = null;
   /** Boss music coming from someone doing the Shell Dance: 0 = nobody near (it fades out and stops), up to 1 right
-   *  next to them. Goes through the music channel, so the music volume and on/off apply. */
+   *  next to them. It's an emote's sound, so it goes through the sound effects channel: the SFX volume and on/off apply. */
   setDanceMusic(vol: number) {
     const c = this.ctx; if (!c) return;
     if (vol <= 0 && !this.dance) return;
-    if (!this.dance) { const g = c.createGain(); g.gain.value = 0; g.connect(this.music); this.dance = { gain: g, step: 0, next: c.currentTime + 0.05, vol: 0, quietAt: 0 }; }
+    if (!this.dance) { const g = c.createGain(); g.gain.value = 0; g.connect(this.sfx); this.dance = { gain: g, step: 0, next: c.currentTime + 0.05, vol: 0, quietAt: 0 }; }
     const d = this.dance;
     if (vol <= 0 && d.vol > 0) d.quietAt = c.currentTime;
     d.vol = vol; d.gain.gain.setTargetAtTime(vol, c.currentTime, 0.15);
