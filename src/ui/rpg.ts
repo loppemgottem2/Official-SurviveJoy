@@ -197,9 +197,13 @@ export function openRpg(ctx: RpgCtx) {
     const nextUnit = (i: number) => {
       if (i >= cards.length || !back.isConnected) return;
       const f = cards[i]; ulv[i].textContent = String(teamPower([[f.u.id, f.k, f.boss]]));
+      fitCard(ulv[i].closest('.rpg-mini') as HTMLElement);
       setTimeout(() => nextUnit(i + 1), 16);
     };
     setTimeout(() => nextUnit(0), 60);
+    // long names / many abilities (an Apprentice) never get cut off: a card's text shrinks until it all fits
+    const fitAll = () => body.querySelectorAll<HTMLElement>('.rpg-sheet.lvl .rpg-mini, .rpg-mini').forEach(fitCard);
+    requestAnimationFrame(fitAll); document.fonts?.ready.then(() => { if (back.isConnected) fitAll(); });
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
     const foot = el('div', 'rpg-foot');
     foot.innerHTML = `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
@@ -231,6 +235,17 @@ export function openRpg(ctx: RpgCtx) {
     // ignore taps for a moment so it doesn't close itself (or press a button) straight away.
     back.style.pointerEvents = 'none'; setTimeout(() => { back.style.pointerEvents = ''; }, 400);
     back.append(sheet); ov.append(back);
+  }
+
+  /** Shrinks a level-popup unit card's text (name, stats, abilities) just enough that none of it is cut off. */
+  function fitCard(c: HTMLElement | null) {
+    const mi = c?.querySelector<HTMLElement>('.rpg-mi'); if (!c || !mi) return;
+    mi.style.zoom = '';
+    const cs = getComputedStyle(c), availH = c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const availW = mi.clientWidth, needH = mi.scrollHeight;
+    const needW = Math.max(availW, ...[...mi.querySelectorAll<HTMLElement>(':scope > *, .unit-attrs')].map((e) => e.scrollWidth));
+    const z = Math.min(1, availH / Math.max(1, needH), availW / Math.max(1, needW));
+    if (z < 0.995) mi.style.zoom = String(Math.max(0.5, z * 0.98));
   }
 
   function myTeam(): UnitDef[] {

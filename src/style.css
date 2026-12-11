@@ -789,7 +789,8 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-sheet.lvl .rpg-mini > img, .rpg-sheet.lvl .rpg-mini > .rpg-shade { width: 40px; height: 56px; flex: none; }
 .rpg-sheet.lvl .rpg-mini > .rpg-shade img { width: 40px; height: 56px; }
 .rpg-mi { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; flex: 1; line-height: 1.12; }
-.rpg-mi > b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rpg-mi > b { font-size: 12px; white-space: nowrap; }
+.rpg-sheet.lvl .rpg-mini { overflow: hidden; } .rpg-sheet.lvl .rpg-mini .unit-attrs { flex-wrap: nowrap; white-space: nowrap; }
 .rpg-mi > small { font-size: 11px; white-space: nowrap; }
 .rpg-sheet.lvl .rpg-mini .unit-attrs { justify-content: flex-start; gap: 1px 2px; margin: 1px 0 0; }
 .rpg-sheet.lvl .rpg-mini .ua { gap: 0; letter-spacing: -.3px; }
