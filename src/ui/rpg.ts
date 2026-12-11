@@ -273,6 +273,18 @@ export function openRpg(ctx: RpgCtx) {
     const view = el('div', 'rpg-3d');
     const tags = el('div', 'rpg-tags');
     const banner = el('div', 'rpg-banner');
+    /** Keeps the line at the bottom from going under the Auto / speed buttons: centred when it fits, slid left
+     *  as far as it needs when it's long (and onto two lines if it's wider than the space left of them). */
+    const fitBanner = () => {
+      if (!banner.isConnected) return;
+      banner.style.transform = ''; banner.style.maxWidth = ''; banner.classList.remove('wrap');
+      const stop = ctl.getBoundingClientRect().left - 8, left = page.getBoundingClientRect().left + 8;
+      banner.style.maxWidth = `${Math.max(80, stop - left)}px`;
+      if (banner.scrollWidth > banner.clientWidth + 1) banner.classList.add('wrap'); // still too long: two lines
+      const over = banner.getBoundingClientRect().right - stop;
+      if (over > 0) banner.style.transform = `translateX(calc(-50% - ${over}px))`;
+    };
+    window.addEventListener('resize', () => requestAnimationFrame(fitBanner));
     page.append(view, tags, banner);
     const stage = new BattleStage(view, l.theme);
     let autoTimer = 0;
@@ -383,6 +395,7 @@ export function openRpg(ctx: RpgCtx) {
       if (auto && turn === 'me' && !busy) autoSoon();
       banner.className = 'rpg-banner ' + turn;
       banner.innerHTML = auto && turn !== 'over' ? 'Auto mode' : acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' ? (picked ? `${nm(picked)}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
+      fitBanner();
     }
     paint();
 
