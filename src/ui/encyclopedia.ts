@@ -1,12 +1,14 @@
 // Bag → Team → Encyclopedia: the enemies you've met. "Enemies" lists every enemy kind (a head picture, how many of
 // your units it knocked out and how many fights its team won); kinds you haven't fought yet are a "?".
-// "Top 15" lists the strongest single enemies you've met by their unit level, bosses included. Picking one shows
+// "Top 30" lists the strongest single enemies you've met by their unit level, bosses included. Picking one shows
 // it in 3D (drag to spin it).
 import type { Inventory, EncyTop } from '../inventory';
 import { TOP_N } from '../inventory';
 import { UNITS, UNIT_BY_ID, UnitDef } from '../units';
 import { encodeSkin } from '../skin';
 import { thumbs } from '../thumbs';
+import { Avatar } from '../avatar';
+import * as THREE from 'three';
 import { LEVELS, areaName } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { nameUnits } from '../unitNames';
@@ -27,10 +29,12 @@ const head = (u: UnitDef) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true)
 export const skinOf = (u: UnitDef) => encodeSkin(u.make());
 export const kw = (kills: number, wins: number) => `<span class="ency-kw"><span title="Your units knocked out">${ICONS.skull}${kills}</span><span title="Fights won against you">${ICONS.star}${wins}</span></span>`;
 
-/** Fills the Top 15 from levels you beat before the Encyclopedia existed (once; a bit at a time). */
+/** Fills the Top 30 from levels you beat before the Encyclopedia existed (once; a bit at a time). */
 let seeding: Promise<void> | null = null;
+/** bumped when the list grew from 15 to 30, so it fills in again (kills and wins already counted are kept) */
+export const SEED_V = 2;
 export function seedTop(inv: Inventory): Promise<void> {
-  if (inv.ency.seeded) return Promise.resolve();
+  if ((inv.ency.seeded ?? 0) >= SEED_V) return Promise.resolve();
   if (seeding) return seeding;
   const won = new Set(loadWon());
   type C = { key: string; type: string; k: number; boss: number; lv: number; nick: string };
@@ -50,7 +54,7 @@ export function seedTop(inv: Inventory): Promise<void> {
       if (i < cands.length) { setTimeout(next, 0); return; }
       const seen = new Set<string>();
       inv.ency.top = inv.ency.top.sort((a, b) => b.lvl - a.lvl).filter((x) => (seen.has(x.key) ? false : (seen.add(x.key), true))).slice(0, TOP_N);
-      inv.ency.seeded = 1; inv.save(); seeding = null; done();
+      inv.ency.seeded = SEED_V; inv.save(); seeding = null; done();
     };
     setTimeout(next, 0);
   });
@@ -80,12 +84,65 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
   const list = [...inv.ency.top].sort((a, b) => b.lvl - a.lvl);
   return Array.from({ length: TOP_N }, (_, i) => {
     const t: EncyTop | undefined = list[i], u = t && UNIT_BY_ID.get(t.type);
-    if (!t || !u) return { key: 't:' + i, html: `<div class="ency-q">?</div><span class="ency-rank">#${i + 1}</span>`, name: '???', badge: '', select: () => { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Not met yet', '<p class="ency-note">Meet stronger enemies in levels to fill this spot.</p>'); } };
+    if (!t || !u) return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span></div><div class="ency-3d"><div class="ency-q">?</div></div>`, name: '???', badge: '', select: () => { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Not met yet', '<p class="ency-note">Meet stronger enemies in levels to fill this spot.</p>'); } };
     const l = LEVELS.find((x) => x.id === t.lv);
-    return { key: 't:' + i, html: `<img alt="" src="${head(u)}"><span class="ency-rank">#${i + 1}</span>`, name: `${u.name} ${t.nick}`, rarity: u.rarity, badge: `Unit Lv ${t.lvl}`, select: () => {
+    return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">Unit Lv ${t.lvl}</span></div><div class="ency-3d" data-top="${t.key}"></div>`, name: `${u.name} ${t.nick}`, rarity: u.rarity, badge: kw(t.kills, t.wins), select: () => {
       v.show3d(u);
       v.detail(`#${i + 1} ${u.name} ${t.nick}`, u.rarity, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
         `<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>Level ${t.lv}${l ? ` · ${areaName(l)}` : ''}</p>`);
     } };
   });
+}
+
+/** The Top 30 cards each show their enemy as a live, turning 3D model. One shared canvas over the card list draws
+ *  them all (a box per card), at the same scale for every card so sizes match the battles: a boss stands 1.4x as
+ *  tall as everyone else. Stops by itself once the cards are gone. */
+export function liveTop(grid: HTMLElement, inv: Inventory) {
+  const host = grid.parentElement!;
+  const canvas = document.createElement('canvas'); canvas.className = 'ency-live';
+  host.append(canvas);
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setScissorTest(true); r.setClearColor(0, 0);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 2.3));
+  const dl = new THREE.DirectionalLight('#ffffff', 1.3); dl.position.set(2, 4, 5); scene.add(dl);
+  // the camera frames a boss with a tall hat (about 4.7 high) the same way in every box
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60), FRAME_H = 4.7;
+  const dist = (FRAME_H / 2) / Math.tan(THREE.MathUtils.degToRad(15));
+  const slots = [...grid.querySelectorAll<HTMLElement>('.ency-3d[data-top]')].map((el, i) => {
+    const t = inv.ency.top.find((x) => x.key === el.dataset.top)!, u = UNIT_BY_ID.get(t.type)!;
+    const av = new Avatar(u.make()); av.shadow.visible = false; av.setAccessories(u.acc);
+    av.root.scale.setScalar(t.boss > 1 ? 1.4 : 1); av.root.visible = false; scene.add(av.root);
+    return { el, av, spin: -0.5 + i * 0.4 };
+  });
+  let alive = true, last = performance.now();
+  const loop = () => {
+    if (!alive) return;
+    if (!grid.isConnected || !slots.length || !slots[0].el.isConnected) { stop(); return; }
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const g = grid.getBoundingClientRect(), h = host.getBoundingClientRect();
+    // the canvas covers just the card list (it scrolls under it)
+    canvas.style.left = `${g.left - h.left}px`; canvas.style.top = `${g.top - h.top}px`;
+    canvas.style.width = `${g.width}px`; canvas.style.height = `${g.height}px`;
+    const pr = r.getPixelRatio();
+    if (canvas.width !== Math.round(g.width * pr) || canvas.height !== Math.round(g.height * pr)) r.setSize(g.width, g.height, false);
+    r.setScissor(0, 0, g.width, g.height); r.setViewport(0, 0, g.width, g.height); r.clear();
+    for (const s of slots) {
+      const b = s.el.getBoundingClientRect();
+      if (b.bottom < g.top || b.top > g.bottom || b.width < 4 || b.height < 4) continue; // scrolled out of sight
+      const x = b.left - g.left, y = g.bottom - b.bottom; // WebGL counts from the bottom
+      // only the part inside the list is drawn
+      const y0 = Math.max(0, y), y1 = Math.min(g.height, y + b.height);
+      if (y1 <= y0) continue;
+      r.setViewport(x, y, b.width, b.height); r.setScissor(x, y0, b.width, y1 - y0);
+      s.spin += dt * 0.8; s.av.root.rotation.y = s.spin; s.av.update(dt, 0, true, 0);
+      cam.aspect = b.width / b.height; cam.updateProjectionMatrix();
+      cam.position.set(0, FRAME_H / 2, dist / Math.min(1, cam.aspect / 0.7)); cam.lookAt(0, FRAME_H / 2 - 0.05, 0);
+      s.av.root.visible = true; r.render(scene, cam); s.av.root.visible = false;
+    }
+    requestAnimationFrame(loop);
+  };
+  const stop = () => { alive = false; slots.forEach((s) => s.av.dispose()); r.dispose(); canvas.remove(); };
+  requestAnimationFrame(loop);
+  return stop;
 }

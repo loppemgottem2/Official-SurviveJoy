@@ -20,7 +20,7 @@ const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catc
 
 export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; }
 export interface Ency { types: Record<string, { kills: number; wins: number }>; top: EncyTop[]; seeded?: number; }
-export const TOP_N = 15;
+export const TOP_N = 30;
 
 export class Inventory {
   playerId: string;

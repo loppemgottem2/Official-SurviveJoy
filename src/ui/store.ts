@@ -12,7 +12,7 @@ import type { Prize } from '../prizes';
 import { UNIT_EMOTES, bossPrizes } from '../prizes';
 import { LEVELS, areaName } from '../rpgmap';
 import { teamPower } from '../teamSim';
-import { enemyCards, topCards, seedTop, EncyView } from './encyclopedia';
+import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView } from './encyclopedia';
 
 export interface Seller { id: string; pid: string; name: string; items: Listing[]; }
 export interface StoreCtx {
@@ -334,11 +334,11 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   };
   const ency = () => {
     const row = el('div', 'store-sub ency-tabs'); s.extra.append(row);
-    s.tabs(row, ['Enemies', 'Top 15'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    s.tabs(row, ['Enemies', 'Top 30'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
     if (encyTab === 'Enemies') { s.fill(enemyCards(inv, encyView), ''); return; }
-    if (inv.ency.seeded) { s.fill(topCards(inv, encyView), ''); return; }
+    if ((inv.ency.seeded ?? 0) >= SEED_V) { s.fill(topCards(inv, encyView), ''); liveTop($('.store-grid', s.body), inv); return; }
     s.page('<div class="stats-locked">Looking through the levels you beat…</div>');
-    seedTop(inv).then(() => { if (tab === 'Team' && teamTab === 'Encyclopedia' && encyTab === 'Top 15' && s.body.isConnected) render(); });
+    seedTop(inv).then(() => { if (tab === 'Team' && teamTab === 'Encyclopedia' && encyTab === 'Top 30' && s.body.isConnected) render(); });
   };
 
   // ---- saved teams: up to 10 team layouts to switch between ----

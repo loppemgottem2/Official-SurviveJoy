@@ -817,3 +817,11 @@ button, input, textarea, select { font-family: inherit; }
 .ency-kw svg { width: 1em; height: 1em; } .ency-kw > span:first-child { color: #c0182a; } .ency-kw > span:last-child { color: #c88a00; }
 .ency-note { font-size: 12px; line-height: 1.5; color: inherit; opacity: .85; margin: 6px 0 0; }
 .ency-boss { color: #c0182a; display: inline-flex; gap: .2em; align-items: center; } .ency-boss svg { width: 1em; height: 1em; }
+/* Top 30: a row with the rank and unit level, then the live 3D model's box, then the name and kills/wins (nothing overlaps) */
+.store-left { position: relative; }
+.ency-live { position: absolute; pointer-events: none; z-index: 2; }
+.ency-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 2px; min-height: 1.2em; }
+.ency-head .ency-rank { position: static; }
+.ency-lv { font-size: calc(var(--u) * .75); font-weight: 900; color: var(--violet-d); white-space: nowrap; }
+.scard .ency-3d { width: 100%; aspect-ratio: 3 / 4; display: grid; place-items: center; }
+.scard .ency-3d .ency-q { margin: 0; width: 70%; }
