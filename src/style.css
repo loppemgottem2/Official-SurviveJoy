@@ -144,7 +144,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tab.small { font-size: calc(var(--u) * .8); }
 .tab.on { background: var(--gold); color: var(--ink); box-shadow: 0 2px 0 var(--gold-d); }
 .ed-work { flex: 1; display: flex; gap: calc(var(--u) * .7); min-height: 0; align-items: center; justify-content: center; }
-.grid-wrap { height: 100%; aspect-ratio: 1; max-width: 75%; display: grid; place-items: center; min-height: 0; }
+.grid-wrap { height: 100%; aspect-ratio: 1; max-width: 75%; position: relative; min-height: 0; min-width: 0; }
+/* the drawing grid always fits inside its box (tall arm/leg sides used to spill over the colors) */
+.grid-wrap > .grid { position: absolute; inset: 0; margin: auto; box-sizing: border-box; }
 .grid { max-width: 100%; max-height: 100%; width: auto; height: auto; image-rendering: pixelated; border-radius: 0; border: 3px solid #fff; touch-action: none; background: #fff; }
 .tools { display: grid; grid-template-columns: repeat(3, calc(var(--u) * 3)); gap: 6px; }
 .tool { width: calc(var(--u) * 3); height: calc(var(--u) * 3); padding: calc(var(--u) * .55); border-radius: 0; background: rgba(255,255,255,.2); font-size: calc(var(--u) * .85); }
@@ -559,7 +561,7 @@ button, input, textarea, select { font-family: inherit; }
 .info-ic { flex: none; }
 .ic-heart { color: #e0245e; } .ic-sword { color: #6a6a80; } .ic-miss { color: #8a8aa0; } .ic-critical { color: #ff9e2c; }
 .ic-lethality { color: #3b3b46; } .ic-armor { color: #6e7a96; } .ic-blocking { color: #3a6df0; }
-.ic-lifesteal { color: #b0102e; } .ic-rally { color: #d9304a; } .ic-weaken { color: #8a52e0; }
+.ic-lifesteal { color: #b0102e; } .ic-rally { color: #a3121e; } .ic-weaken { color: #8a52e0; }
 .info-h { margin: calc(var(--u) * .4) 0 0; font-size: calc(var(--u) * 1.4); color: #fff; text-shadow: 0 2px 0 #2a0f70; background: var(--violet, #7b4dff); padding: calc(var(--u) * .3) calc(var(--u) * .8); }
 .info-row b { font-size: calc(var(--u) * 1.3); }
 .info-row p { margin: 2px 0 0; font-size: calc(var(--u) * 1); }
@@ -583,7 +585,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-pop.block { color: #8fd3ff; --o: #062a4a; }
 .rpg-pop.armor { color: #c9ced8; --o: #22262e; }
 .rpg-pop.weak { color: #c79bff; --o: #250a4a; }
-.rpg-pop.rally { color: #ffd84a; --o: #4a3200; animation-duration: 2.6s; } /* rally news stays up longer */
+.rpg-pop.rally { color: #a3121e; --o: #ffe2e2; animation-duration: 2.6s; } /* rally news stays up longer */
 .rpg-pop.rally-end { color: #b8a77a; --o: #2e2410; animation-duration: 2.2s; }
 /* weakened units show a purple arrow over their health bar */
 /* status arrows over the health bar: purple down = weakened, yellow up = rallied; more effects stack upward */
@@ -606,12 +608,12 @@ button, input, textarea, select { font-family: inherit; }
 /* the crate/craft reveal is on a dark screen: its numbers and attack type in white */
 .co-reward .ua b, .co-reward .ua.st { color: #fff; } .co-reward .ua.ab b { color: inherit; }
 .rpg-mini .ic-lethality, .rpg-mini .ic-miss { color: #b9b9cc; } .rpg-mini .ic-armor { color: #a9b6d4; } .rpg-mini .ic-blocking { color: #7fa6ff; }
-.rpg-mini .ic-lifesteal { color: #ff5a78; } .rpg-mini .ic-rally { color: #ff7a8c; } .rpg-mini .ic-weaken { color: #b98cff; } .rpg-mini .ua.st { color: #b9b9cc; }
+.rpg-mini .ic-lifesteal { color: #ff5a78; } .rpg-mini .ic-rally { color: #a3121e; } .rpg-mini .ic-weaken { color: #b98cff; } .rpg-mini .ua.st { color: #b9b9cc; }
 .sd-status .unit-attrs { width: 100%; justify-content: flex-start; }
 .ua.ic-miss svg { color: #8a8aa0; } .ua.ic-critical svg { color: #ff9e2c; } .ua.ic-lethality svg { color: #3b3b46; } .ua.ic-armor svg { color: #6e7a96; }
-.ua.ic-blocking svg { color: #3a6df0; } .ua.ic-lifesteal svg { color: #b0102e; } .ua.ic-rally svg { color: #d9304a; } .ua.ic-weaken svg { color: #8a52e0; } .ua.st svg { color: #6a6a80; }
+.ua.ic-blocking svg { color: #3a6df0; } .ua.ic-lifesteal svg { color: #b0102e; } .ua.ic-rally svg { color: #a3121e; } .ua.ic-weaken svg { color: #8a52e0; } .ua.st svg { color: #6a6a80; }
 .rpg-mini .ua.ic-lethality svg, .rpg-mini .ua.ic-miss svg, .rpg-mini .ua.st svg { color: #b9b9cc; } .rpg-mini .ua.ic-armor svg { color: #a9b6d4; } .rpg-mini .ua.ic-blocking svg { color: #7fa6ff; }
-.rpg-mini .ua.ic-lifesteal svg { color: #ff5a78; } .rpg-mini .ua.ic-rally svg { color: #ff7a8c; } .rpg-mini .ua.ic-weaken svg { color: #b98cff; }
+.rpg-mini .ua.ic-lifesteal svg { color: #ff5a78; } .rpg-mini .ua.ic-rally svg { color: #a3121e; } .rpg-mini .ua.ic-weaken svg { color: #b98cff; }
 .ic-blessed { color: #e0a800; } .ua.ic-blessed svg { color: #e0a800; } .rpg-mini .ua.ic-blessed svg { color: #ffe680; }
 .rpg-pop.blessed { color: #fff2a8; --o: #4a3a00; }
 .ic-piercing { color: #4a8a9a; } .ua.ic-piercing svg { color: #4a8a9a; } .rpg-mini .ua.ic-piercing svg { color: #8fd6e6; }
@@ -654,7 +656,7 @@ button, input, textarea, select { font-family: inherit; }
 .stats-table .ic-lethality svg { color: #75758a; } .stats-table .ic-armor svg { color: #9fb6e8; } .stats-table .ic-blocking svg { color: #6fa8ff; }
 .st-type { color: #ffd34a; } .st-type i { font-style: normal; font-size: 8px; color: #b9a6ee; }
 .st-abils { display: inline-flex; align-items: center; gap: 0.5em; vertical-align: middle; } .st-ab { display: inline-flex; align-items: center; gap: 0.25em; } .st-ab svg { width: 1em; height: 1em; } .st-ab b { font-weight: normal; }
-.stats-table .ic-lifesteal { color: #ff5a78; } .stats-table .ic-rally { color: #ffcf4a; } .stats-table .ic-weaken { color: #c79cff; }
+.stats-table .ic-lifesteal { color: #ff5a78; } .stats-table .ic-rally { color: #a3121e; } .stats-table .ic-weaken { color: #c79cff; }
 .stats-table .ic-splash { color: #5ad0ff; } .stats-table .ic-piercing { color: #8cf07a; } .stats-table .ic-blessed { color: #fff3a8; }
 .st-none { color: #6e5fa0; }
 /* level popup: the reward line, Back and Fight! always stay at the bottom centre, even while the enemy list scrolls */
@@ -700,7 +702,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-info-x.rpg-info-x { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; } .rpg-info-x svg { width: 11px; height: 11px; }
 .rpg-info > b:not(:first-child) { margin-top: 6px; } .rpg-info > b[class^="t-"] { display: block; font-size: 13px; }
 .rpg-info svg { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; }
-.rpg-info .t-boss { color: #ffd84a; } .rpg-info .t-rally { color: #ffd84a; } .rpg-info .t-buff { color: #fff; }
+.rpg-info .t-boss { color: #ffd84a; } .rpg-info .t-rally { color: #a3121e; } .rpg-info .t-buff { color: #fff; }
 .rpg-info .crown { width: 14px; height: 10px; }
 .ic-mysticshell { color: #3fae5a; } .ua.ic-mysticshell svg { color: #3fae5a; } .rpg-mini .ua.ic-mysticshell svg { color: #8ff0a0; } .stats-table .ic-mysticshell { color: #8ff0a0; }
 
@@ -804,3 +806,13 @@ button, input, textarea, select { font-family: inherit; }
   .rpg-sheet.lvl .rpg-row { margin: 0; }
 }
 .rpg-sheet.lvl .rpg-shade i { font-size: 24px; }
+/* ---- Bag → Team → Encyclopedia ---- */
+.ency-tabs { margin-bottom: 6px; }
+.scard .ency-q { width: 64%; aspect-ratio: 1; margin: 6% auto 0; display: grid; place-items: center; font-size: calc(var(--u) * 2.6); color: #8a6ae0; background: rgba(90,47,176,.12); border: 2px dashed rgba(90,47,176,.35); }
+.sd-crate .ency-q.big { font-size: min(30vmin, 140px); color: #8a6ae0; text-shadow: 0 6px 0 rgba(42,15,112,.35); }
+.scard { position: relative; }
+.ency-rank { position: absolute; left: 4px; top: 3px; font-size: calc(var(--u) * .95); color: #fff; background: #5a2fb0; padding: 1px 4px; }
+.ency-kw { display: inline-flex; gap: .6em; align-items: center; } .ency-kw > span { display: inline-flex; gap: .2em; align-items: center; }
+.ency-kw svg { width: 1em; height: 1em; } .ency-kw > span:first-child { color: #c0182a; } .ency-kw > span:last-child { color: #c88a00; }
+.ency-note { font-size: 12px; line-height: 1.5; color: inherit; opacity: .85; margin: 6px 0 0; }
+.ency-boss { color: #c0182a; display: inline-flex; gap: .2em; align-items: center; } .ency-boss svg { width: 1em; height: 1em; }

@@ -167,11 +167,11 @@ export class BattleStage {
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
     if (!ray.ray.intersectPlane(floor, at)) return undefined;
-    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); a little extra so edge taps count
+    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); taps count just inside it
     for (const u of this.units) {
       if (u.dead) continue;
       const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
-      if (d < 1.0 && d < bd) { bd = d; best = u; }
+      if (d < 0.85 && d < bd) { bd = d; best = u; }
     }
     return best;
   }

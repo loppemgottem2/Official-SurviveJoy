@@ -12,6 +12,7 @@ import type { Prize } from '../prizes';
 import { UNIT_EMOTES, bossPrizes } from '../prizes';
 import { LEVELS, areaName } from '../rpgmap';
 import { teamPower } from '../teamSim';
+import { enemyCards, topCards, seedTop, EncyView } from './encyclopedia';
 
 export interface Seller { id: string; pid: string; name: string; items: Listing[]; }
 export interface StoreCtx {
@@ -72,7 +73,7 @@ export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.col
   <i class="crate f-front">${bands}${LOCK}</i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
   <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
-interface Card { key: string; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; }
+interface Card { key: string; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; dbl?(): void; }
 
 /** Shared layout: tab rows on top, a grid of cards on the left and a details panel on the right. */
 function shell(title: string, ctx: StoreCtx) {
@@ -87,7 +88,7 @@ function shell(title: string, ctx: StoreCtx) {
   body.innerHTML = `<div class="store-sub"></div><div class="store-main"><div class="store-left"><div class="store-extra"></div><div class="store-grid"></div></div><div class="store-detail"><div class="sd-view"><div class="sd-crate"></div></div><div class="sd-info"></div></div></div>`;
   const view = $('.sd-view', body); view.prepend(preview.canvas);
   const grid = $('.store-grid', body), info = $('.sd-info', body), detail = $('.store-detail', body), crateView = $('.sd-crate', body);
-  let selected = '';
+  let selected = ''; let lastTap = { key: '', t: 0 };
 
   const tabs = (row: HTMLElement, names: string[], cur: string, on: (n: string) => void) => {
     row.innerHTML = '';
@@ -116,7 +117,13 @@ function shell(title: string, ctx: StoreCtx) {
           (img as HTMLImageElement & { show?: () => void }).show = show; lazy.observe(img);
         }
       }
-      d.onclick = () => { ctx.audio.play('click'); selected = c.key; grid.querySelectorAll('.scard').forEach((x) => x.classList.remove('on')); d.classList.add('on'); c.select(); c.tap?.(); };
+      d.onclick = () => {
+        // a card with dbl: one tap just shows it, a quick second tap on the same card does the action
+        const now = performance.now(), twice = !!c.dbl && lastTap.key === c.key && now - lastTap.t < 400;
+        lastTap = twice ? { key: '', t: 0 } : { key: c.key, t: now };
+        if (twice) { c.dbl!(); return; }
+        ctx.audio.play('click'); selected = c.key; grid.querySelectorAll('.scard').forEach((x) => x.classList.remove('on')); d.classList.add('on'); c.select(); c.tap?.();
+      };
       grid.append(d);
     }
     cards.find((c) => c.key === selected)!.select();
@@ -131,7 +138,9 @@ function shell(title: string, ctx: StoreCtx) {
   };
   /** Show a crate in the detail view instead of the 3D preview. */
   const showCrate = (c: Crate | null) => { view.classList.toggle('crate-mode', !!c); preview.paused = !!c; crateView.innerHTML = c ? crateHtml(c) : ''; };
-  return { body, close, preview, tabs, fill, page, detailHtml, action, showCrate, top: tabsRow, sub: $('.store-sub', body), extra: $('.store-extra', body), setSel: (k: string) => { selected = k; } };
+  /** A big "?" instead of the 3D preview (something not discovered yet). */
+  const showMystery = () => { view.classList.add('crate-mode'); preview.paused = true; crateView.innerHTML = '<div class="ency-q big">?</div>'; };
+  return { body, close, preview, tabs, fill, page, detailHtml, action, showCrate, showMystery, top: tabsRow, sub: $('.store-sub', body), extra: $('.store-extra', body), setSel: (k: string) => { selected = k; } };
 }
 
 /** Big reveal overlay used by crates and the combiner. */
@@ -180,7 +189,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.tabs(s.top, ['Skins', 'Accessories', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs();
-    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Stats' ? (UNITS.every((u) => inv.seen.includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
+    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Stats' ? (UNITS.every((u) => inv.seen.includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
   };
 
   // what the symbols on units mean
@@ -287,11 +296,10 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   };
   const groupKey = (type: string) => 'type:' + type;
   // ---- team: 6 slots on top, your whole collection below ----
-  // tap a unit to put it in the team or take it out (no buttons)
+  // tap a unit to see it, double tap to put it in the team; tap a team slot to take it out
   const toggle = (uid: string) => {
     const grid = $('.store-grid', s.body), top = grid.scrollTop;
     if (inv.inTeam(uid)) {
-      if (inv.team.length <= 1) { ctx.toast('Your team needs at least one unit'); return; }
       inv.removeFromTeam(uid); ctx.audio.play('close');
     } else {
       if (inv.team.length >= TEAM_SIZE) { ctx.toast('Your team is full'); return; }
@@ -310,11 +318,27 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       if (d) { slot.style.setProperty('--rar', RARITY_COLOR[d.rarity]); slot.title = d.name; slot.onclick = () => toggle(o!.uid); } // tap a team slot to take it out
       slots.append(slot);
     }
-    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit to add it. Tap it in the team to take it out.</small>`;
+    $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Double tap a unit to add it. Tap it in the team to take it out.</small>`;
     // one card per kind of unit: the number is how many of it aren't in the team yet
     s.fill(groupedUnits((uid) => inv.inTeam(uid)).map(({ u, uids }) =>
-      unitCard(groupKey(u.id), u, { count: uids.length, tap: () => toggle(uids[0]) }),
+      unitCard(groupKey(u.id), u, { count: uids.length, dbl: () => toggle(uids[0]) }),
     ), inv.units.length ? 'All your units are in your team.' : 'No team units.<br>Open crates in the Shop to get some!');
+  };
+
+  // ---- encyclopedia: enemies met (heads, kills, wins) and the 15 strongest single enemies met ----
+  let encyTab = 'Enemies';
+  const encyView: EncyView = {
+    show3d: (u) => { s.showCrate(null); s.preview.showSkin(encodeSkin(u.make()), u.acc); },
+    mystery: () => s.showMystery(),
+    detail: (name, rarity, status, extra = '') => { s.detailHtml(name, rarity, status, extra); },
+  };
+  const ency = () => {
+    const row = el('div', 'store-sub ency-tabs'); s.extra.append(row);
+    s.tabs(row, ['Enemies', 'Top 15'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    if (encyTab === 'Enemies') { s.fill(enemyCards(inv, encyView), ''); return; }
+    if (inv.ency.seeded) { s.fill(topCards(inv, encyView), ''); return; }
+    s.page('<div class="stats-locked">Looking through the levels you beat…</div>');
+    seedTop(inv).then(() => { if (tab === 'Team' && teamTab === 'Encyclopedia' && encyTab === 'Top 15' && s.body.isConnected) render(); });
   };
 
   // ---- saved teams: up to 10 team layouts to switch between ----

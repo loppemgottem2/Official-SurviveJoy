@@ -96,6 +96,13 @@ export class Preview {
 
   constructor() {
     this.r.setPixelRatio(Math.min(2, devicePixelRatio));
+    // drag sideways to spin it yourself; it keeps turning slowly on its own when you let go
+    let dragX: number | null = null, held = 0;
+    this.canvas.style.touchAction = 'pan-y';
+    this.canvas.addEventListener('pointerdown', (e) => { dragX = e.clientX; held = 1; this.canvas.setPointerCapture?.(e.pointerId); });
+    this.canvas.addEventListener('pointermove', (e) => { if (dragX === null) return; this.spin += (e.clientX - dragX) * 0.015; dragX = e.clientX; });
+    const up = () => { dragX = null; held = 0; };
+    this.canvas.addEventListener('pointerup', up); this.canvas.addEventListener('pointercancel', up);
     const loop = () => {
       if (!this.alive) return;
       if (this.paused) { this.last = performance.now(); requestAnimationFrame(loop); return; }
@@ -104,7 +111,7 @@ export class Preview {
       const pr = this.r.getPixelRatio();
       // re-fit when either side changes (a button appearing below can make the view shorter)
       if (w && h && (this.canvas.width !== Math.round(w * pr) || this.canvas.height !== Math.round(h * pr))) { this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.frame(); }
-      this.spin += dt * 0.8;
+      if (!held) this.spin += dt * 0.8;
       if (this.av) { this.av.root.rotation.y = this.spin; this.av.update(dt, 0, true, 0); }
       if (this.acc) this.acc.rotation.y = this.spin;
       this.r.render(this.scene, this.cam);

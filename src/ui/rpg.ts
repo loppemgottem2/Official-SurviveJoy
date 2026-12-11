@@ -21,7 +21,7 @@ export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** ope
 
 const KEY = 'sj.rpg';
 // map progress (with a backup copy, like the rest of your save)
-function loadWon(): number[] {
+export function loadWon(): number[] {
   for (const k of [KEY, KEY + '.bak']) {
     try {
       const d = JSON.parse(localStorage.getItem(k) || 'null');
@@ -245,7 +245,7 @@ export function openRpg(ctx: RpgCtx) {
   }
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
-    /** its own first name in this fight (Steve) */ nick: string;
+    /** its own first name in this fight (Steve) */ nick: string; /** an enemy's spot: "level:slot" (Encyclopedia) */ key?: string;
     /** health scale of its level */ k: number; boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
@@ -271,6 +271,12 @@ export function openRpg(ctx: RpgCtx) {
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     const foes = foesOf(l);
     nameAll(mine, foes, l);
+    // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
+    // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
+    foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
+    foes.forEach((f, i) => setTimeout(() => ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl: teamPower([[f.u.id, f.k, f.boss]]), nick: f.nick, lv: l.id }), 400 + i * 40));
+    /** an enemy knocked out one of your units */
+    const ko = (a: Fighter, t: Fighter) => { if (a.side === 'foe' && t.side === 'me' && a.key) ctx.inv.encyKill(a.u.id, a.key); };
     const view = el('div', 'rpg-3d');
     const tags = el('div', 'rpg-tags');
     const banner = el('div', 'rpg-banner');
@@ -326,7 +332,7 @@ export function openRpg(ctx: RpgCtx) {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, f.boss > 1 ? 1.4 : 1);
       const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}</div><div class="rpg-hp"><i></i></div>`);
       f.card = tag; tags.append(tag);
-      // tap the skull above a boss or the RALLY label above a rallying unit to learn what they do
+      // tap the skull above a boss to learn what it does
       const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); explain(tag, text()); }; };
       info('.rpg-skull', () => bossText(f));
     });
@@ -352,10 +358,6 @@ export function openRpg(ctx: RpgCtx) {
       return `<b class="t-boss">${SKULL} ${known(f) ? `BOSS · ${f.u.name}` : '??? BOSS'}</b>A bigger ${nameOf(f)} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: crit ${f.u.crit}%, lethality ${f.u.leth}%, armor ${f.u.armor}%, block ${f.u.block}%.`
         + (f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-100 damage.` : '')
         + `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`;
-    }
-    function rallyText(side: Fighter['side']) {
-      const who = [...mine, ...foes].filter((r) => r.side === side && r.hp > 0 && r.u.abilities.includes('rally')).map((r) => nameOf(r));
-      return `<b class="t-rally">${ICONS.strong} Rally +10%</b>While ${who.length ? `the ${[...new Set(who)].join(' / ')}` : 'a rallying unit'} is alive, ${side === 'me' ? 'your' : 'its'} whole team deals <b>+10%</b> damage. More ralliers don't add more. It stacks with a boss Buff.`;
     }
     place(mine, -1); place(foes, 1);
     // name + health tags float above each unit
@@ -481,7 +483,7 @@ export function openRpg(ctx: RpgCtx) {
           pop(t, `${ICONS.mysticshell}MYSTIC SHELL`, 'shell-label', -2.6);
           pop(t, `-${dmg}`, 'dmg big shell');
           t.hp = Math.max(0, t.hp - dmg);
-          if (t.hp <= 0) { stage.die(t.u3!); sfx('ko', 120); if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', 1, 300); if (t.boss > 1) rebuff(t); }
+          if (t.hp <= 0) { stage.die(t.u3!); sfx('ko', 120); ko(a, t); if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', 1, 300); if (t.boss > 1) rebuff(t); }
           paint();
         }, then);
         return;
@@ -541,7 +543,7 @@ export function openRpg(ctx: RpgCtx) {
       if (r.pierced) { sfx('pierce', 40); pop(t, `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
       if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
       if (t.hp <= 0) {
-        stage.die(t.u3!); sfx('ko', 120);
+        stage.die(t.u3!); sfx('ko', 120); ko(a, t);
         if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300); // only when the last rallier falls
         if (t.boss > 1) rebuff(t);
       }
@@ -575,7 +577,7 @@ export function openRpg(ctx: RpgCtx) {
     setTimeout(() => {
       let any = false;
       const shown = new Set<Fighter['side']>();
-      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); if (!shown.has(f.side)) { shown.add(f.side); pop(f, `${ICONS.rally}RALLY +10%`, 'rally', 0, 0, () => explain(f.card!, rallyText(f.side))); } } // +10% per team, not per rallier
+      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); if (!shown.has(f.side)) { shown.add(f.side); pop(f, `${ICONS.rally}RALLY +10%`, 'rally', 0, 0); } } // +10% per team, not per rallier
       if (any) sfx('rally');
     }, 500);
 
@@ -600,6 +602,7 @@ export function openRpg(ctx: RpgCtx) {
       const won = loadWon(); const first = win && !won.includes(l.id);
       const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 0;
       const gems = win && first ? l.gems : 0;
+      if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
       if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first) saveWon([...won, l.id]); }
       // secret boss rewards: the boss's gear and emotes (plus one extra accessory on very hard boss levels), once per
       // boss level; anything you already own isn't given again
@@ -626,7 +629,7 @@ export function openRpg(ctx: RpgCtx) {
         map.onclick = () => { ctx.audio.play('click'); showMap(l.id); };
         row.append(map);
         if (!win) {
-          const again = el('button', 'hb pill-btn', 'Try again'); again.onclick = () => { ctx.audio.play('join'); battle(l); }; row.append(again);
+          const again = el('button', 'hb pill-btn', 'Try again'); again.onclick = () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); }; row.append(again);
           // change your team, then come back here to try again
           const team = el('button', 'hb pill-btn rpg-team', 'Team'); team.onclick = () => { ctx.audio.play('open'); ctx.openTeam(); }; row.append(team);
         }

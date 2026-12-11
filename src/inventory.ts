@@ -18,6 +18,10 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
 
+export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; }
+export interface Ency { types: Record<string, { kills: number; wins: number }>; top: EncyTop[]; seeded?: number; }
+export const TOP_N = 15;
+
 export class Inventory {
   playerId: string;
   coins = 0;
@@ -34,6 +38,9 @@ export class Inventory {
   bossPrizes: number[] = [];
   /** where each accessory came from: the boss level that gave it (lv) or the Shop price paid (price), and when */
   accFrom: Record<string, { lv?: number; price?: number; at: number }> = {};
+  /** Encyclopedia: enemy unit kinds you've fought (kills = your units they knocked out, wins = fights their team won)
+   *  and the strongest single enemies you've met (each one is a spot in a level: "lv:slot"). */
+  ency: Ency = { types: {}, top: [] };
   units: OwnedUnit[] = [];
   /** Unit uids in your team (up to TEAM_SIZE). */
   team: string[] = [];
@@ -78,6 +85,7 @@ export class Inventory {
       this.emotes = Array.isArray(data.emotes) ? data.emotes.filter((e) => typeof e === 'string') : [];
       this.bossPrizes = Array.isArray(data.bossPrizes) ? data.bossPrizes.filter((n) => typeof n === 'number') : [];
       this.accFrom = data.accFrom && typeof data.accFrom === 'object' ? data.accFrom : {};
+      this.ency = data.ency && typeof data.ency === 'object' && data.ency.types && Array.isArray(data.ency.top) ? data.ency : { types: {}, top: [] };
       this.seen = Array.isArray(data.seen) ? data.seen.filter((t) => UNIT_BY_ID.has(t)) : [];
       this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
       if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
@@ -113,7 +121,7 @@ export class Inventory {
   }
 
   save() {
-    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, bossPrizes: this.bossPrizes, accFrom: this.accFrom, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
+    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, bossPrizes: this.bossPrizes, accFrom: this.accFrom, ency: this.ency, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
     set(KEY, json); set(BACKUP, json);
     this.onChange?.();
   }
@@ -181,6 +189,18 @@ export class Inventory {
   buyAcc(id: string, price: number) { if (this.acc.includes(id) || !this.spend(price)) return false; this.acc.push(id); this.accFrom[id] = { price, at: Date.now() }; this.save(); return true; }
   grantEmote(id: string) { if (this.emotes.includes(id)) return false; this.emotes.push(id); this.save(); return true; }
   /** lv: the boss level that gave it */
+  /** An enemy kind met in battle (shows up in the Encyclopedia). */
+  meetType(type: string) { if (!this.ency.types[type]) { this.ency.types[type] = { kills: 0, wins: 0 }; this.save(); } }
+  /** One of the strongest enemies met: kept if it's in the top 15 by its unit level. */
+  meetTop(e: Omit<EncyTop, 'kills' | 'wins'>) {
+    const old = this.ency.top.find((x) => x.key === e.key);
+    if (old) { Object.assign(old, e); } else this.ency.top.push({ ...e, kills: 0, wins: 0 });
+    this.ency.top.sort((a, b) => b.lvl - a.lvl); this.ency.top.length = Math.min(this.ency.top.length, TOP_N); this.save();
+  }
+  /** An enemy knocked out one of your units. */
+  encyKill(type: string, key: string) { this.meetType(type); this.ency.types[type].kills++; const t = this.ency.top.find((x) => x.key === key); if (t) t.kills++; this.save(); }
+  /** The enemy team beat you: every kind (once) and every top enemy in it gets a win. */
+  encyWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); this.ency.types[t].wins++; } for (const t of this.ency.top) if (keys.includes(t.key)) t.wins++; this.save(); }
   grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) return false; this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }
   toggleAcc(id: string) {
     const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;

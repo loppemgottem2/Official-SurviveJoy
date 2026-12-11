@@ -228,7 +228,8 @@ const GEM_BONUS: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 2, Ext
  *  estimated level past 131, and another +2% for every one past 200 (e.g. Level 181: +50%, Level 231: x2.6,
  *  Level 250: x3.2, Level 300: x4.7). */
 const superBonus = (est: number) => 1 + Math.max(0, est - 131) / 100 + Math.max(0, est - 200) / 50;
-const coinsFor = (est: number, d: Difficulty) => Math.round((60 + 2.5 * est) * DIFF_BONUS[d] * superBonus(est) / 5) * 5;
+const COIN_RATE = 0.7; // RPG pays 30% less than it used to
+const coinsFor = (est: number, d: Difficulty) => Math.round((60 + 2.5 * est) * DIFF_BONUS[d] * superBonus(est) * COIN_RATE / 5) * 5;
 const gemsFor = (est: number, d: Difficulty, hardPlus: boolean) => (d === 'Hard' && !hardPlus ? 0 : Math.round(GEM_BONUS[d] * (1 + est / 30) * superBonus(est)));
 
 /** Numbers the spots area by area (in ORDER), each area as a trail starting where you walk in. */

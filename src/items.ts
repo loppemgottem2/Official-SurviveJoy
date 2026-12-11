@@ -27,13 +27,13 @@ function glassArms(g: THREE.Group, c: string, y: number) {
 // Head group origin sits at the neck; the head cube spans y 0..0.86, x/z -0.43..0.43.
 // Back items attach to the body group (torso spans y 0..0.78, back face at z -0.22).
 export const ACCESSORIES: Accessory[] = [
-  { id: 'party_hat', name: 'Party Hat', slot: 'head', price: 150, build() {
+  { id: 'party_hat', name: 'Party Hat', slot: 'head', price: 220, build() {
     const g = new THREE.Group();
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 4), mat('#ff5fa8')); cone.rotation.y = Math.PI / 4; cone.position.y = 1.17; g.add(cone);
     bx(g, 0.5, 0.08, 0.5, 0, 0.92, 0, '#ffd23c'); bx(g, 0.16, 0.16, 0.16, 0, 1.52, 0, '#ffffff'); return g; } },
-  { id: 'beanie', name: 'Cozy Beanie', slot: 'head', price: 120, build() {
+  { id: 'beanie', name: 'Cozy Beanie', slot: 'head', price: 180, build() {
     const g = new THREE.Group(); bx(g, 0.94, 0.32, 0.94, 0, 0.78, 0, '#1f9ea8'); bx(g, 0.96, 0.1, 0.96, 0, 0.64, 0, '#0f4c5c'); bx(g, 0.22, 0.22, 0.22, 0, 1.03, 0, '#ffffff'); return g; } },
-  { id: 'cat_ears', name: 'Cat Ears', slot: 'head', price: 180, build() {
+  { id: 'cat_ears', name: 'Cat Ears', slot: 'head', price: 270, build() {
     const g = new THREE.Group();
     for (const sd of [-1, 1]) { // stepped pixel triangles with pink insides
       const x = sd * 0.25;
@@ -41,9 +41,9 @@ export const ACCESSORIES: Accessory[] = [
       bx(g, 0.14, 0.1, 0.02, x, 0.95, 0.065, '#ff7a8a'); bx(g, 0.06, 0.08, 0.02, x, 1.04, 0.065, '#ff7a8a');
     }
     return g; } },
-  { id: 'top_hat', name: 'Top Hat', slot: 'head', price: 350, build() {
+  { id: 'top_hat', name: 'Top Hat', slot: 'head', price: 520, build() {
     const g = new THREE.Group(); bx(g, 1.16, 0.06, 1.16, 0, 0.89, 0, '#2a1e3a'); bx(g, 0.72, 0.62, 0.72, 0, 1.22, 0, '#2a1e3a'); bx(g, 0.74, 0.12, 0.74, 0, 0.98, 0, '#d9304a'); return g; } },
-  { id: 'headphones', name: 'Beat Phones', slot: 'head', price: 300, build() {
+  { id: 'headphones', name: 'Beat Phones', slot: 'head', price: 450, build() {
     const g = new THREE.Group(), c = '#3b3b46';
     bx(g, 0.8, 0.08, 0.16, 0, 0.94, 0, c); // band over the top
     for (const sd of [-1, 1]) {
@@ -53,12 +53,12 @@ export const ACCESSORIES: Accessory[] = [
       bx(g, 0.03, 0.26, 0.26, sd * 0.455, 0.42, 0, '#2a1e3a');   // soft cushion
     }
     return g; } },
-  { id: 'crown', name: 'Royal Crown', slot: 'head', price: 900, build() {
+  { id: 'crown', name: 'Royal Crown', slot: 'head', price: 1350, build() {
     const g = new THREE.Group(); const c = '#ffd23c';
     bx(g, 0.9, 0.16, 0.08, 0, 0.94, 0.41, c); bx(g, 0.9, 0.16, 0.08, 0, 0.94, -0.41, c); bx(g, 0.08, 0.16, 0.9, 0.41, 0.94, 0, c); bx(g, 0.08, 0.16, 0.9, -0.41, 0.94, 0, c);
     for (const [x, z] of [[-0.41, 0.41], [0.41, 0.41], [-0.41, -0.41], [0.41, -0.41], [0, 0.41], [0, -0.41]]) bx(g, 0.1, 0.18, 0.1, x, 1.1, z, c);
     bx(g, 0.14, 0.12, 0.04, 0, 0.94, 0.46, '#d9304a', 0.4); return g; } },
-  { id: 'sunglasses', name: 'Cool Shades', slot: 'face', price: 140, build() {
+  { id: 'sunglasses', name: 'Cool Shades', slot: 'face', price: 210, build() {
     const g = new THREE.Group(), f = '#111118';
     bx(g, 0.94, 0.06, 0.03, 0, 0.47, 0.455, f); // top of the frame, right across to the arms
     for (const sd of [-1, 1]) {
@@ -67,12 +67,12 @@ export const ACCESSORIES: Accessory[] = [
     }
     bx(g, 0.1, 0.04, 0.03, 0, 0.42, 0.455, f); // bridge
     glassArms(g, f, 0.47); return g; } },
-  { id: 'mustache', name: 'Fancy Mustache', slot: 'face', price: 100, build() {
+  { id: 'mustache', name: 'Fancy Mustache', slot: 'face', price: 150, build() {
     const g = new THREE.Group(), c = '#5a2e1c';
     bx(g, 0.3, 0.08, 0.04, 0, 0.21, 0.455, c);
     for (const sd of [-1, 1]) { bx(g, 0.1, 0.08, 0.04, sd * 0.19, 0.18, 0.455, c); bx(g, 0.06, 0.1, 0.04, sd * 0.26, 0.22, 0.455, c); } // curled ends
     return g; } },
-  { id: 'backpack', name: 'Adventure Pack', slot: 'back', price: 200, build() {
+  { id: 'backpack', name: 'Adventure Pack', slot: 'back', price: 300, build() {
     const g = new THREE.Group();
     bx(g, 0.58, 0.6, 0.24, 0, 0.42, -0.34, '#c47a4a');           // bag
     bx(g, 0.6, 0.2, 0.26, 0, 0.66, -0.34, '#8b4a2b');            // top flap
@@ -80,13 +80,13 @@ export const ACCESSORIES: Accessory[] = [
     bx(g, 0.4, 0.2, 0.06, 0, 0.26, -0.48, '#8b4a2b');            // front pocket
     for (const sd of [-1, 1]) { bx(g, 0.08, 0.1, 0.5, sd * 0.2, 0.74, -0.04, '#5a2e1c'); bx(g, 0.08, 0.6, 0.03, sd * 0.2, 0.46, 0.235, '#5a2e1c'); } // shoulder straps
     return g; } },
-  { id: 'cape', name: 'Hero Cape', slot: 'back', price: 400, build() {
+  { id: 'cape', name: 'Hero Cape', slot: 'back', price: 600, build() {
     const g = new THREE.Group(); const m = bx(g, 0.74, 1.05, 0.05, 0, 0.22, -0.26, '#d9304a'); m.rotation.x = 0.12; return g; },
     animate(g, t) { g.children[0].rotation.x = 0.12 + Math.sin(t * 3) * 0.05; } },
   // formerly crate items, now sold in the Shop
-  { id: 'bunny_ears', name: 'Bunny Ears', slot: 'head', price: 450, build() {
+  { id: 'bunny_ears', name: 'Bunny Ears', slot: 'head', price: 680, build() {
     const g = new THREE.Group(); for (const s of [-1, 1]) { bx(g, 0.18, 0.56, 0.1, s * 0.2, 1.14, 0, '#ffffff'); bx(g, 0.08, 0.42, 0.11, s * 0.2, 1.13, 0.01, '#ffb3d0'); } return g; } },
-  { id: 'star_glasses', name: 'Star Specs', slot: 'face', price: 450, build() {
+  { id: 'star_glasses', name: 'Star Specs', slot: 'face', price: 680, build() {
     const g = new THREE.Group(), gold = '#ffd23c';
     bx(g, 0.94, 0.05, 0.03, 0, 0.47, 0.455, gold);
     for (const sd of [-1, 1]) { // a chunky pixel star on each eye
@@ -97,7 +97,7 @@ export const ACCESSORIES: Accessory[] = [
       bx(g, 0.06, 0.06, 0.035, x - 0.05, y + 0.05, z + 0.01, '#ffd0e6', 0.4);
     }
     glassArms(g, gold, 0.47); return g; } },
-  { id: 'wings', name: 'Angel Wings', slot: 'back', price: 1000, build() {
+  { id: 'wings', name: 'Angel Wings', slot: 'back', price: 1500, build() {
     // same shape as always (a big upper panel and a smaller lower one), now with feather detail
     const g = new THREE.Group(), W = '#ffffff', LINE = '#dce9f5', TIP = '#cfe6ff';
     for (const sd of [-1, 1]) {
@@ -114,7 +114,7 @@ export const ACCESSORIES: Accessory[] = [
     }
     return g; },
     animate(g, t) { for (const w of g.children) w.rotation.y = (w.userData.side as number) * (0.5 + Math.sin(t * 4) * 0.25); } },
-  { id: 'halo', name: 'Golden Halo', slot: 'head', price: 2000, build() {
+  { id: 'halo', name: 'Golden Halo', slot: 'head', price: 3000, build() {
     const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 6, 20), mat('#ffd23c', 0.8)); m.rotation.x = Math.PI / 2; m.position.y = 1.15; g.add(m); return g; },
     animate(g, t) { g.children[0].position.y = 1.15 + Math.sin(t * 2.5) * 0.05; g.children[0].rotation.z = t; } },
   // gear worn only by team units
@@ -320,11 +320,11 @@ export interface CatalogSkin { id: string; name: string; price: number; rarity: 
 export const STYLE_NAMES = ['Pixel', 'Bloop', 'Taffy', 'Jinx', 'Mochi', 'Rocket'];
 const lookSkin = (l: Look) => catalogSkin(() => makeLegacy(l));
 export const PRESET_SKINS: CatalogSkin[] = [
-  { id: 'p_red', name: 'Red Classic', price: 100, rarity: 'common', make: lookSkin(PRESETS[0]) },
-  { id: 'p_sky', name: 'Sky Racer', price: 100, rarity: 'common', make: lookSkin(PRESETS[1]) },
-  { id: 'p_sun', name: 'Sunny', price: 100, rarity: 'common', make: lookSkin(PRESETS[2]) },
-  { id: 'p_neon', name: 'Neon Pop', price: 100, rarity: 'common', make: lookSkin(PRESETS[3]) },
-  ...STYLE_NAMES.map((n, i) => ({ id: 'p_npc' + i, name: n + ' Style', price: 100, rarity: 'common' as Rarity, make: lookSkin(seededLook(1000 + i * 77)) })),
+  { id: 'p_red', name: 'Red Classic', price: 200, rarity: 'common', make: lookSkin(PRESETS[0]) },
+  { id: 'p_sky', name: 'Sky Racer', price: 200, rarity: 'common', make: lookSkin(PRESETS[1]) },
+  { id: 'p_sun', name: 'Sunny', price: 200, rarity: 'common', make: lookSkin(PRESETS[2]) },
+  { id: 'p_neon', name: 'Neon Pop', price: 200, rarity: 'common', make: lookSkin(PRESETS[3]) },
+  ...STYLE_NAMES.map((n, i) => ({ id: 'p_npc' + i, name: n + ' Style', price: 200, rarity: 'common' as Rarity, make: lookSkin(seededLook(1000 + i * 77)) })),
 ];
 
 function patterned(base: Look, paint: (s: Legacy) => void) { const s = makeLegacy(base); paint(s); return s; }
@@ -332,7 +332,7 @@ const ZEBRA: Look = { skin: 9, hair: 0, shirt: 5, pants: 5, shoes: 0, eyes: 0, a
 const GALAXY: Look = { skin: 28, hair: 26, shirt: 31, pants: 31, shoes: 26, eyes: 5, accent: 30 };
 /** Special skins sold in the Shop (they used to come from crates). */
 export const SPECIAL_SKINS: CatalogSkin[] = [
-  { id: 'c_zebra', name: 'Zebra Suit', price: 100, rarity: 'uncommon', make: catalogHD(() => patterned(ZEBRA, (s) => {
+  { id: 'c_zebra', name: 'Zebra Suit', price: 200, rarity: 'uncommon', make: catalogHD(() => patterned(ZEBRA, (s) => {
     for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) for (let y = 0; y < N; y += 3) for (let x = 0; x < N; x++) if (p === 1 || y > 2) s[idx(p, f, x, y)] = 0;
   }), () => {
     // full-resolution stripes: 2 black rows every 5, skipping the sleeves and shoes
@@ -340,11 +340,11 @@ export const SPECIAL_SKINS: CatalogSkin[] = [
     for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) { const [w, h] = faceDims(p, f); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (y % 5 < 2 && (p !== 2 && p !== 3 || y > 7) && (p < 4 || y < 13)) s[hidx(p, f, x, y)] = 0; }
     return s;
   }) },
-  { id: 'c_robot', name: 'Robo Suit', price: 100, rarity: 'uncommon', make: catalogSkin(() => patterned({ skin: 3, hair: 2, shirt: 2, pants: 1, shoes: 1, eyes: 22, accent: 22 }, (s) => {
+  { id: 'c_robot', name: 'Robo Suit', price: 200, rarity: 'uncommon', make: catalogSkin(() => patterned({ skin: 3, hair: 2, shirt: 2, pants: 1, shoes: 1, eyes: 22, accent: 22 }, (s) => {
     for (let x = 1; x < 7; x++) s[idx(0, 4, x, 4)] = 22; s[idx(0, 4, 3, 6)] = 1; s[idx(0, 4, 4, 6)] = 1;
     for (let y = 1; y < 7; y++) { s[idx(1, 4, 1, y)] = 3; s[idx(1, 4, 6, y)] = 3; }
   }), true, (s) => { for (let y = 15; y < 22; y++) for (let x = 0; x < 22; x++) if (s[hidx(0, 4, x, y)] === 13) s[hidx(0, 4, x, y)] = 3; }) },
-  { id: 'c_galaxy', name: 'Galaxy Walker', price: 100, rarity: 'rare', make: catalogHD(() => patterned(GALAXY, (s) => {
+  { id: 'c_galaxy', name: 'Galaxy Walker', price: 200, rarity: 'rare', make: catalogHD(() => patterned(GALAXY, (s) => {
     const r = rng(42); for (const p of [1, 2, 3, 4, 5]) for (let f = 0; f < 6; f++) for (let i = 0; i < 6; i++) s[idx(p, f, Math.floor(r() * N), Math.floor(r() * N))] = [5, 16, 28, 22][Math.floor(r() * 4)];
   }), () => {
     // more, smaller stars at full resolution
