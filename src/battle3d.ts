@@ -125,16 +125,26 @@ export class BattleStage {
     // framed exactly as before units got their boss/buff sizes: a boss counts as 1.4x, everyone else as 1x
     const fit = (u: Unit3D) => (u.size >= 1.35 ? 1.4 : 1);
     for (const u of this.units) for (const y of [0, 3.1 * fit(u)]) for (const dx of [-0.9 * fit(u), 0.9 * fit(u)]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : fit(u)))); // feet include the ring in front
+    // a boss bigger than that: back off just enough to see its health bar and the icons stacked above it (~70px)
+    const bars = this.units.filter((u) => u.size > 1.45).map((u) => new THREE.Vector3(u.home.x, u.home.y + 2.85 * u.size, u.home.z));
+    const barTop = 1 - 34 / Math.max(1, h / 2); // the bar and the skull just above it
     if (!pts.length) pts.push(new THREE.Vector3(-3.6, 0, 0), new THREE.Vector3(3.6, 3, 0));
     const zMid = pts.reduce((a, p) => a + p.z, 0) / pts.length;
     const xs = pts.map((p) => p.x), xMid = (Math.min(...xs) + Math.max(...xs)) / 2;
     // high up and set back from the middle of the fight, looking down at it; it moves in as close as it
     // can while every unit (head to feet) still fits, so small fights get a tighter view than 6 vs 6
-    for (let d = 3; d < 40; d += 0.2) {
-      this.camera.position.set(xMid, 1 + d * 0.78, zMid + d * 0.8);
-      this.camera.lookAt(xMid, 0.9, zMid - 0.4);
+    // with a big boss the view first pans up (keeping everyone's feet in), and only backs off if that isn't enough
+    const fits = (lift: number, low: number) => {
       this.camera.updateMatrixWorld();
-      if (pts.every((p) => { const q = p.clone().project(this.camera); return Math.abs(q.x) < 0.92 && q.y < 0.7 && q.y > -0.86; })) break;
+      return pts.every((p) => { const q = p.clone().project(this.camera); return Math.abs(q.x) < 0.92 && q.y < 0.7 && q.y > low; })
+        && bars.every((p) => p.clone().project(this.camera).y < barTop) && lift >= 0;
+    };
+    search: for (let d = 3; d < 40; d += 0.2) {
+      for (let lift = 0; lift <= (bars.length ? 3 : 0); lift += 0.1) {
+        this.camera.position.set(xMid, 1 + d * 0.78 + lift, zMid + d * 0.8);
+        this.camera.lookAt(xMid, 0.9 + lift, zMid - 0.4);
+        if (fits(lift, bars.length ? -0.9 : -0.86)) break search;
+      }
     }
     this.camera.updateProjectionMatrix();
   };
