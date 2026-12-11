@@ -11,6 +11,7 @@ import { el, modal, $ } from './hud';
 import type { Prize } from '../prizes';
 import { UNIT_EMOTES, bossPrizes } from '../prizes';
 import { LEVELS, areaName } from '../rpgmap';
+import { teamPower } from '../teamSim';
 
 export interface Seller { id: string; pid: string; name: string; items: Listing[]; }
 export interface StoreCtx {
@@ -249,7 +250,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
         <span>Boss: <b>${u ? esc(u.name) : '?'}</b>${b.length > 1 ? ` ×${b.length}` : ''} (x${b[0]?.[2] ?? 1} health and damage)</span>
         <span>Level <b>${l.id}</b> · ${esc(l.name)} · ${esc(areaName(l))}</span>
         <span>Difficulty: <b>${l.difficulty}</b> · Estimated Level <b>${l.est}</b> · ${l.enemies.length} enemies</span>
-        <span>Level reward: ${coin(l.reward)}${l.gems ? ` · ${gem(l.gems)}` : ''}</span>
+        <span>Boss's estimated level: <b>${u ? teamPower([[u.id, b[0][1], b[0][2]]]) : '?'}</b></span>
         ${extra ? '<span>The bonus accessory for beating a very hard boss level</span>' : ''}</div>`;
     }
     if (from?.price !== undefined) return `<div class="acc-from"><b>Bought in the Shop${when}</b><span>Price paid: ${coin(from.price)}</span></div>`;

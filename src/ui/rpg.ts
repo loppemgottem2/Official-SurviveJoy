@@ -175,18 +175,19 @@ export function openRpg(ctx: RpgCtx) {
     const foes = foesOf(l);
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     nameAll(mine, foes, l);
-    // your team on top, the enemies below; every card is the same size. A boss shows its boosted health and
-    // damage and a BOSS tag; the units it buffs show their buffed numbers in white.
+    // both teams side by side in one strip that scrolls sideways: yours, then the enemies. Each team is stacked two
+    // high (6 units = 3 columns of 2; an odd one out sits in the middle of its column). Every card is the same size,
+    // picture on the left. A boss shows its boosted health and damage and a BOSS tag; the units it buffs show their
+    // buffed numbers in white.
     // an enemy unit you've never had yourself stays a mystery: a black silhouette with a white "?", no name, no abilities
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}${f.boss > 1 ? ` <em class="boss-tag">${SKULL}BOSS</em>` : ''}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${known(f) ? unitAttrs(f.u) : ''}</div>`;
-    body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b></p>
-      <p class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></p>
-      <h3 class="rpg-sec me">Your Team</h3>
-      ${mine.length ? '<p class="rpg-power me">Estimated Team Level: <b>…</b></p>' : ''}
-      <div class="rpg-foes">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div>
-      <h3 class="rpg-sec foe">Enemy Team</h3>
-      <p class="rpg-power foe">Estimated Team Level: <b>${l.est}</b></p>
-      <div class="rpg-foes">${foes.map(card).join('')}</div>`;
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${known(f) ? unitAttrs(f.u) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
+    body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
+      <div class="rpg-sides">
+        <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
+          <div class="rpg-grid">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div></section>
+        <section class="rpg-lvside foe"><h3 class="rpg-sec foe">Enemy Team <span class="rpg-power foe">· Team Level <b>${l.est}</b></span></h3>
+          <div class="rpg-grid">${foes.map(card).join('')}</div></section>
+      </div>`;
     // Estimated Team Level of your team: scored like a level (the enemy team's is its Estimated Level Difficulty),
     // worked out just after the sheet shows so it opens at once
     if (mine.length) setTimeout(() => { const b = body.querySelector('.rpg-power.me b'); if (b) b.textContent = String(teamPower(myTeam().map((u) => [u.id, 1, 1]))); }, 30);

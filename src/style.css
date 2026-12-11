@@ -768,3 +768,38 @@ button, input, textarea, select { font-family: inherit; }
 
 /* the battle line, when too long for the space beside the buttons: two lines instead of cut off */
 .rpg-battle .rpg-banner.wrap { white-space: normal; text-overflow: clip; line-height: 1.25; text-align: center; }
+
+/* level popup: both teams in one strip that scrolls sideways (no scrolling down), each team two units high */
+.rpg-sheet.lvl .rpg-body { padding: 10px 16px 6px; }
+.rpg-sheet.lvl h2 { margin: 0 0 2px; font-size: clamp(18px, 5vmin, 28px); }
+.rpg-sheet.lvl .rpg-area { margin: 0 0 6px; font-size: 13px; padding: 0 34px; }
+.rpg-sheet.lvl .rpg-est { font-size: inherit; margin: 0; }
+.rpg-sides { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #8a6ae0 transparent; }
+.rpg-sides > :first-child { margin-left: auto; } .rpg-sides > :last-child { margin-right: auto; } /* centred when it all fits */
+.rpg-lvside { flex: none; display: flex; flex-direction: column; align-items: flex-start; }
+.rpg-sheet.lvl .rpg-sec { margin: 0 0 5px; font-size: 13px; letter-spacing: 0; white-space: nowrap; }
+.rpg-sheet.lvl .rpg-power { margin: 0; font-size: inherit; }
+.rpg-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); gap: 6px; }
+.rpg-grid > .rpg-mini:last-child:nth-child(odd) { grid-row: span 2; align-self: center; } /* the odd one out: middle of its column */
+.rpg-grid > .rpg-warn { grid-row: span 2; max-width: 200px; margin: 0; }
+.rpg-sheet.lvl .rpg-mini { width: 208px; height: 80px; flex-direction: row; align-items: center; gap: 4px; padding: 4px 5px; text-align: left; }
+.rpg-sheet.lvl .rpg-mini > img, .rpg-sheet.lvl .rpg-mini > .rpg-shade { width: 40px; height: 56px; flex: none; }
+.rpg-sheet.lvl .rpg-mini > .rpg-shade img { width: 40px; height: 56px; }
+.rpg-mi { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; flex: 1; line-height: 1.12; }
+.rpg-mi > b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rpg-mi > small { font-size: 11px; white-space: nowrap; }
+.rpg-sheet.lvl .rpg-mini .unit-attrs { justify-content: flex-start; gap: 1px 2px; margin: 1px 0 0; }
+.rpg-sheet.lvl .rpg-mini .ua { gap: 0; letter-spacing: -.3px; }
+.rpg-sheet.lvl .rpg-mini .ua { font-size: 10px; } .rpg-sheet.lvl .rpg-mini .ua svg { width: 10px; height: 10px; }
+.rpg-sheet.lvl .rpg-mini .boss-tag { top: 3px; left: 3px; font-size: 9px; padding: 1px 3px; }
+/* phones held sideways: the reward line and the buttons side by side, so nothing has to scroll */
+@media (max-height: 500px) {
+  .rpg-sheet.lvl .rpg-body { padding-top: 6px; }
+  .rpg-sheet.lvl h2 { font-size: 18px; }
+  .rpg-sheet.lvl .rpg-area { margin-bottom: 3px; }
+  .rpg-sheet.lvl .rpg-sec { margin-bottom: 3px; }
+  .rpg-sheet.lvl .rpg-foot { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 4px 16px 8px; }
+  .rpg-sheet.lvl .rpg-foot .rpg-reward { margin: 0; font-size: 16px !important; }
+  .rpg-sheet.lvl .rpg-row { margin: 0; }
+}
+.rpg-sheet.lvl .rpg-shade i { font-size: 24px; }
