@@ -776,6 +776,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-sheet.lvl .rpg-est { font-size: inherit; margin: 0; }
 .rpg-sides { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #8a6ae0 transparent; }
 .rpg-sides > :first-child { margin-left: auto; } .rpg-sides > :last-child { margin-right: auto; } /* centred when it all fits */
+.rpg-lvside.foe { border-left: 4px solid #fff; padding-left: 12px; border-radius: 2px; }
 .rpg-lvside { flex: none; display: flex; flex-direction: column; align-items: flex-start; }
 .rpg-sheet.lvl .rpg-sec { margin: 0 0 5px; font-size: 13px; letter-spacing: 0; white-space: nowrap; }
 .rpg-sheet.lvl .rpg-power { margin: 0; font-size: inherit; }

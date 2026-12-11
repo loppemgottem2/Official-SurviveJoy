@@ -165,6 +165,14 @@ export class Audio {
     o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.02);
   }
 
+  /** low-passed noise puff: smooth, not hissy */
+  private soft(dest: AudioNode, t: number, dur: number, vol: number, lp: number) {
+    const c = this.ctx!;
+    const s = c.createBufferSource(); s.buffer = this.noise;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    s.connect(f).connect(g).connect(dest); s.start(t); s.stop(t + dur + 0.02);
+  }
   private hit(dest: AudioNode, t: number, dur: number, vol: number, hp: number) {
     const c = this.ctx!;
     const s = c.createBufferSource(); s.buffer = this.noise;
@@ -311,8 +319,8 @@ export class Audio {
     const t = this.ctx.currentTime, d = this.sfx;
     switch (name) {
       case 'click': this.tone(d, 'square', 880, t, 0.06, 0.12, { slideTo: 1320 }); break;
-      case 'jump': this.tone(d, 'square', 300, t, 0.18, 0.12, { slideTo: 720 }); break;
-      case 'land': this.hit(d, t, 0.08, 0.2, 400); break;
+      case 'jump': this.tone(d, 'sine', 260, t, 0.2, 0.085, { slideTo: 560, attack: 0.02 }); this.tone(d, 'sine', 520, t, 0.14, 0.012, { slideTo: 1100, attack: 0.02 }); break;
+      case 'land': this.tone(d, 'sine', 130, t, 0.16, 0.08, { slideTo: 55, attack: 0.004 }); this.soft(d, t, 0.1, 0.03, 900); break;
       case 'open': this.tone(d, 'triangle', 523, t, 0.1, 0.2); this.tone(d, 'triangle', 784, t + 0.07, 0.14, 0.2); break;
       case 'close': this.tone(d, 'triangle', 659, t, 0.08, 0.18); this.tone(d, 'triangle', 440, t + 0.06, 0.1, 0.18); break;
       case 'pop': this.tone(d, 'sine', 600, t, 0.1, 0.3, { slideTo: 1200 }); break;
