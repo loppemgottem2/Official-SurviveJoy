@@ -7,7 +7,7 @@ import { TOP_N } from '../inventory';
 import { UNITS, UNIT_BY_ID, UnitDef } from '../units';
 import { encodeSkin } from '../skin';
 import { thumbs } from '../thumbs';
-import { Avatar } from '../avatar';
+import { Avatar, bodyFrame, fitBody } from '../avatar';
 import * as THREE from 'three';
 import { LEVELS, areaName, unitSize } from '../rpgmap';
 import { teamPower } from '../teamSim';
@@ -114,9 +114,8 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
   });
 }
 
-/** The Top 30 cards each show their enemy as a live, turning 3D model, all drawn at one true scale: a normal unit
- *  fills its box, and a boss is really its size times bigger (1.4x-2.4x), in a taller box, standing on the
- *  same floor line as the cards next to it. All of them turn together at one angle.
+/** The Top 30 cards each show their enemy as a live, turning 3D model, all seen by the same camera framed on a
+ *  normal-size unit, so a boss is really its size times bigger (1.2x-1.6x) and may stick out past the top. All of them turn together at one angle.
  *  Kept light: cards that look the same (same kind, same size) share one model, each such model is drawn once a
  *  frame (30 times a second) into one shared picture, that picture is read back once, and every visible card copies
  *  its part from it. Only cards on screen are drawn. Stops once the cards are gone. */
@@ -127,7 +126,9 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 2.3));
   const dl = new THREE.DirectionalLight('#ffffff', 1.3); dl.position.set(2, 4, 5); scene.add(dl);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80), TAN = Math.tan(THREE.MathUtils.degToRad(15));
-  const NORMAL_H = 3.6; // world height a normal card's box shows (a 3.1 tall unit with a hat, and a little room)
+  // one camera for every box: exactly fits a typical one of these units at normal size (feet to the top of its head
+  // or hat; the middle value over the cards, so one unusually tall hat doesn't leave empty room above everyone)
+  const fr: { top: number; r: number }[] = [];
   const PR = Math.min(1.5, devicePixelRatio || 1);
   type Group = { av: Avatar; size: number; W: number; H: number; x: number; y: number; on: boolean };
   const groups = new Map<string, Group>();
@@ -141,23 +142,26 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
       av.update(0.016, 0, true, 0); // a calm standing pose; only the turning moves
       g = { av, size, W: 0, H: 0, x: 0, y: 0, on: false }; groups.set(gk, g);
     }
+    fr.push(bodyFrame(g.av));
     const cv = el.querySelector('canvas')!;
     return { el, cv, ctx: cv.getContext('2d', { willReadFrequently: true })!, g, vis: false };
   });
+  const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1] ?? 0;
+  const FIT = fitBody({ top: mid(fr.map((f) => f.top)), r: mid(fr.map((f) => f.r)) }, TAN);
   // one CPU-side copy of the shared picture: a single read back from the 3D view per frame, then cheap copies
   const atlas = document.createElement('canvas'), actx = atlas.getContext('2d', { willReadFrequently: true })!;
-  // box heights: a boss's box is its size times a normal one's
+  // every box is the same height
   let base = 0, bw = 0;
   const layout = () => {
     // one grid column's width (read from the grid itself)
     const col = parseFloat(getComputedStyle(grid).gridTemplateColumns.split(' ')[0]) || 100;
-    // a normal box is 3/4 of a column tall, so even a 2.4x boss is narrower than its column; it also stays small
-    // enough that a 2.4x boss's box fits in the visible list
+    // a normal box is 3/4 of a column tall, and it stays small
+    // enough that a few rows fit in the visible list
     base = Math.max(36, Math.min(col * 0.75, grid.clientHeight * 0.27));
-    for (const s of slots) s.el.style.height = `${Math.round(base * s.g.size)}px`;
+    for (const s of slots) s.el.style.height = `${Math.round(base)}px`;
     bw = slots[0]?.el.clientWidth ?? 0;
     for (const s of slots) {
-      const W = Math.max(1, Math.round(bw * PR)), H = Math.max(1, Math.round(base * s.g.size * PR));
+      const W = Math.max(1, Math.round(bw * PR)), H = Math.max(1, Math.round(base * PR));
       s.g.W = W; s.g.H = H;
       if (s.cv.width !== W || s.cv.height !== H) { s.cv.width = W; s.cv.height = H; }
     }
@@ -191,10 +195,10 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     r.setScissorTest(true);
     for (const g of groups.values()) {
       if (!g.on) continue;
-      // the same world size per pixel in every box: a normal box shows NORMAL_H, a bigger box shows more
-      const viewH = NORMAL_H * g.size;
+      // every box uses the same camera, framed on a normal-size unit, so a bigger boss really looks bigger
+      // (its head can go past the top of the box)
       cam.aspect = g.W / g.H; cam.updateProjectionMatrix();
-      cam.position.set(0, viewH / 2, (viewH / 2) / TAN); cam.lookAt(0, viewH / 2, 0);
+      cam.position.set(0, FIT.y, FIT.d); cam.lookAt(0, FIT.y, 0);
       g.av.root.rotation.y = spin; // every model turns together
       const gy = RH - g.y - g.H; // WebGL counts rows from the bottom
       r.setViewport(g.x, gy, g.W, g.H); r.setScissor(g.x, gy, g.W, g.H);

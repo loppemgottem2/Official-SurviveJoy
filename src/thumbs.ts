@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Avatar } from './avatar';
+import { Avatar, bodyFrame, fitBody } from './avatar';
 import { ACC_BY_ID } from './items';
 import { decodeSkin, encodeSkin, Skin } from './skin';
 
@@ -129,16 +129,16 @@ export class Preview {
     this.size = size; this.av.root.scale.setScalar(size ?? 1);
     this.frame();
   }
-  /** set: the camera stays put for every unit (framed for the biggest, a 2.4x boss) so their real sizes show */
+  /** set: the camera stays put for every unit, framed on a normal-size unit, so a boss really looks bigger (its head can go past the top) */
   private size: number | undefined;
 
   /** Camera close enough that the character fills the view; backs off in narrow views so it still fits. */
   private tall = false;
   private frame() {
     if (!this.av || !this.av.root.visible) return;
-    if (this.size !== undefined) { // fixed camera, feet at the bottom: a normal unit is small, a 2.4x boss fills it
-      const H = 3.4 * 2.4, d = (H / 2) / Math.tan(THREE.MathUtils.degToRad(15)) * Math.max(1, 0.8 / this.cam.aspect);
-      this.cam.position.set(0, H / 2, d); this.cam.lookAt(0, H / 2, 0); return;
+    if (this.size !== undefined) { // fixed camera, feet at the bottom, top of the view exactly at a normal unit's head: a boss sticks out the top
+      const f = fitBody(bodyFrame(this.av), Math.tan(THREE.MathUtils.degToRad(15))), d = f.d * Math.max(1, 0.8 / this.cam.aspect);
+      this.cam.position.set(0, f.y, d); this.cam.lookAt(0, f.y, 0); return;
     }
     const d = (this.tall ? 6.1 : 5.5) * Math.max(1, 0.8 / this.cam.aspect);
     this.cam.position.set(0, 1.4, d); this.cam.lookAt(0, this.tall ? 1.38 : 1.25, 0);

@@ -112,6 +112,20 @@ function makeBubble(text: string) {
   return s;
 }
 
+/** A unit at normal size: how tall it is (feet to the top of its head or hat), and how far its head (with what it
+ *  wears) reaches toward a camera while it turns. Used to frame a camera exactly on a normal unit. */
+export function bodyFrame(av: Avatar) {
+  const sc = av.root.scale.y || 1;
+  av.root.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(av.head), ry = av.root.position.y;
+  const half = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 / sc;
+  return { top: (b.max.y - ry) / sc, r: half * Math.SQRT2 };
+}
+/** Camera distance and aim height that fit a normal unit's whole body exactly in a view of this vertical half-angle. */
+export function fitBody(f: { top: number; r: number }, tanHalf: number) {
+  return { y: f.top / 2, d: f.r + (f.top / 2) / tanHalf };
+}
+
 export class Avatar {
   root = new THREE.Group();
   inner = new THREE.Group();
