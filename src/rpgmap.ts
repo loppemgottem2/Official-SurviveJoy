@@ -635,12 +635,19 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
       if (weird === 'swarm') { const u = unitFor(l.area, p); return Array.from({ length: 4 + Math.floor(rnd() * 3) }, () => [u, 1, 1]); } // a swarm of one unit
       if (weird === 'elite') { const strong = ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.25 && (GATE[u] ?? 0) >= 0.25); return Array.from({ length: 2 + Math.floor(rnd() * 2) }, () => [pick(strong), 1, 1] as Foe); } // two or three strong units
       if (weird === 'odd') return Array.from({ length: 3 + Math.floor(rnd() * 4) }, () => [pick(ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.1)), 1, 1]); // units from all over
-      const size = Math.min(p < 0.05 ? 1 + Math.floor(rnd() * 3) : pick(SIZES), p < 0.1 ? 2 : p < 0.18 ? 3 : p < 0.25 ? 4 : 6); // small teams near the portal // an ordinary level: 1-6 units that (mostly) fit the area
+      if (p < 0.12) { // near the portal: one to three units, mostly weak ones (a lone Goblin or Skeleton is still easy)
+        const near = ['peasant', 'farmer', 'archer', 'peasant', 'farmer', 'archer', 'goblin', 'skeleton', 'apprentice', 'zombie'];
+        return Array.from({ length: pick([1, 1, 2, 2, 2, 3]) }, () => [pick(near), 1, 1] as Foe);
+      }
+      const size = Math.min(pick(SIZES), p < 0.1 ? 4 : p < 0.18 ? 4 : p < 0.25 ? 5 : 6); // small teams near the portal // an ordinary level: 1-6 units that (mostly) fit the area
       return Array.from({ length: size }, () => [unitFor(l.area, p), 1, 1]);
     };
     const teams: Foe[][] = [];
     for (let c = 0; c < 40 && teams.length < 10; c++) { const t = fresh(make); if (t && !teams.some((x) => keyOf(x) === keyOf(t))) teams.push(t); }
-    if (!teams.length) teams.push(fresh(() => Array.from({ length: 1 + Math.floor(rnd() * 6) }, () => [pick(ALL_UNITS), 1, 1] as Foe))!);
+    if (!teams.length) { // every small team was taken: a bigger team of weak units
+      const weak = p < 0.12 ? ['peasant', 'farmer', 'archer'] : ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p);
+      for (let n = 2; n <= 6 && !teams.length; n++) { const t = fresh(() => Array.from({ length: n }, () => [pick(weak), 1, 1] as Foe)); if (t) teams.push(t); }
+    }
     const key = `${l.x},${l.y}`, want2 = target + (weird === 'normal' ? 0 : Math.log(1.3));
     let i = GAP_PICK[key] ?? -1;
     if (!(i >= 0 && i < teams.length) || taken.has(keyOf(teams[i]))) {
