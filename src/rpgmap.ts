@@ -493,8 +493,8 @@ const GAP_NAMES: Record<AreaId, string[]> = {
 };
 const CASTLE = { x: 352, y: 128 };
 
-/** Adds 50-80 levels in the gaps between the first ones: each sits where there's room (away from every dot and
- *  trail), joins its neighbours by clear trails, and gets its own team: ordinary ones with 1-6 units that fit the
+/** Adds about 180 levels along the trails between the first ones (the trails become longer chains of levels),
+ *  each with its own team: ordinary ones with 1-6 units that fit the
  *  area (sometimes a unit from somewhere else, like Wizards in the cemetery), odd ones (a swarm of one unit, a
  *  couple of tough elites, a team of glass cannons), lone bosses with no other units, and a boss of every unit. */
 function addGapLevels(levels: Level[], roads: [number, number][]) {
@@ -505,26 +505,44 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     const L2 = (B.x - A.x) ** 2 + (B.y - A.y) ** 2 || 1, t = Math.max(0, Math.min(1, ((q.x - A.x) * (B.x - A.x) + (q.y - A.y) * (B.y - A.y)) / L2));
     return Math.hypot(A.x + (B.x - A.x) * t - q.x, A.y + (B.y - A.y) * t - q.y);
   };
-  const okSpot = (x: number, y: number) => x > 8 && x < MW - 8 && y > 9 && y < MH - 12 && y < seaY(x) - 7 && !nearRiver(x, y) &&
-    Math.hypot(x - HOME.x, y - HOME.y) > 14 && !SOLID.some(([bx, by, w, h]) => x > bx - 5 && x < bx + w + 5 && y > by - 5 && y < by + h + 5);
-  // 1) spots: again and again, the free place furthest from every dot (and clear of every trail)
-  const cand: { x: number; y: number }[] = [];
-  for (let y = 10; y < MH - 12; y += 2) for (let x = 9; x < MW - 8; x += 2) if (okSpot(x, y)) cand.push({ x, y });
-  const dist = cand.map((c) => Math.min(Math.hypot(c.x - HOME.x, c.y - HOME.y), ...levels.map((l) => Math.hypot(c.x - l.x, c.y - l.y))));
-  const clear = cand.map((c) => roads.every(([a, b]) => segD(c, P(a), P(b)) >= 4.5)); // in the spaces between the trails
-  const used: Record<AreaId, number> = { meadow: 0, farm: 0, forest: 0, hills: 0, church: 0, beach: 0, cemetery: 0, castle: 0 };
-  for (let k = 0; k < 186; k++) {
-    let bi = -1, bd = 8.2; // never closer than 8.2 to another dot (the dots are small)
-    for (let i = 0; i < cand.length; i++) if (clear[i] && dist[i] > bd) { bd = dist[i]; bi = i; }
-    if (bi < 0) break;
-    const c = cand[bi], area = areaAt(c.x, c.y);
-    const nm = GAP_NAMES[area], r = Math.floor(used[area] / nm.length), name = nm[used[area]++ % nm.length] + ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII'][Math.min(7, r)];
-    levels.push({ id: levels.length + 1, x: c.x, y: c.y, name, area, theme: AREAS[area].theme, enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0 });
-    for (let i = 0; i < cand.length; i++) dist[i] = Math.min(dist[i], Math.hypot(cand[i].x - c.x, cand[i].y - c.y));
+  // 1) new levels ON the trails: the longest stretch between two dots gets another dot, again and again, each
+  //    stretch's dots spread evenly along it, so the trails become longer chains of levels (no dead ends: every new
+  //    level sits between two others). Never on the water, a building or the portal, never too close to another dot.
+  const GAP = 6.5;
+  const okDot = (q: { x: number; y: number }) => q.x > 6 && q.x < MW - 6 && q.y > 6 && q.y < MH - 8 && q.y < seaY(q.x) - 4 &&
+    !(q.y < 214 && Math.abs(q.x - riverX(q.y)) < 5.5) && Math.hypot(q.x - HOME.x, q.y - HOME.y) > 9 &&
+    !SOLID.some(([bx, by, w, h]) => q.x > bx - 2 && q.x < bx + w + 2 && q.y > by - 2 && q.y < by + h + 2);
+  type Seg = { a: number; b: number; len: number; k: number; pts: { x: number; y: number }[]; dead?: boolean };
+  const segs: Seg[] = roads.map(([a, b]) => ({ a, b, len: Math.hypot(P(a).x - P(b).x, P(a).y - P(b).y), k: 0, pts: [] }));
+  const ptsOf = (s: Seg, k: number) => Array.from({ length: k }, (_, i) => ({ x: Math.round(P(s.a).x + ((P(s.b).x - P(s.a).x) * (i + 1)) / (k + 1)), y: Math.round(P(s.a).y + ((P(s.b).y - P(s.a).y) * (i + 1)) / (k + 1)) }));
+  const room = (s: Seg, cand: { x: number; y: number }[]) => cand.every((q) => okDot(q) &&
+    levels.every((l) => l.id === s.a || l.id === s.b || Math.hypot(l.x - q.x, l.y - q.y) >= GAP) &&
+    segs.every((o) => o === s || o.pts.every((p) => Math.hypot(p.x - q.x, p.y - q.y) >= GAP)));
+  for (let added = 0; added < 180;) {
+    const order2 = segs.filter((s) => !s.dead && s.len / (s.k + 2) >= GAP).sort((x, y) => y.len / (y.k + 2) - x.len / (x.k + 2));
+    let done = false;
+    for (const s of order2) {
+      const cand = ptsOf(s, s.k + 1);
+      if (room(s, cand)) { s.k++; s.pts = cand; added++; done = true; break; }
+      s.dead = true; // no room for one more here
+    }
+    if (!done) break;
   }
-  const N = levels.length;
-  // 2) trails: join each new dot to dots up to 40 away when the line is fully clear (no trail crossed, no dot or
-  //    building in the way, no water except at a bridge, not hugging another trail); at least one trail each
+  const used: Record<AreaId, number> = { meadow: 0, farm: 0, forest: 0, hills: 0, church: 0, beach: 0, cemetery: 0, castle: 0 };
+  const chained: [number, number][] = [];
+  for (const s of segs) {
+    if (!s.k) { chained.push([s.a, s.b]); continue; }
+    let prev = s.a;
+    for (const q of s.pts) {
+      const area = areaAt(q.x, q.y), nm = GAP_NAMES[area], r = Math.floor(used[area] / nm.length);
+      const name = nm[used[area]++ % nm.length] + ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'][Math.min(9, r)];
+      levels.push({ id: levels.length + 1, x: q.x, y: q.y, name, area, theme: AREAS[area].theme, enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0 });
+      chained.push([prev, levels.length]); prev = levels.length;
+    }
+    chained.push([prev, s.b]);
+  }
+  roads.length = 0; roads.push(...chained);
+  // helpers for any extra trail (a way round a boss level): fully clear lines only
   const X = (a: number, b: number, c: number, d: number) => {
     if (a === c || a === d || b === c || b === d) return false;
     const o = (A: { x: number; y: number }, B: { x: number; y: number }, C: { x: number; y: number }) => Math.sign((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x));
@@ -541,36 +559,8 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     }
     return false;
   };
-  const ang = (o: number, a: number, b: number) => {
-    const O = P(o), A = P(a), B = P(b), u = Math.atan2(A.y - O.y, A.x - O.x), v = Math.atan2(B.y - O.y, B.x - O.x);
-    const d = Math.abs(u - v) % (2 * Math.PI); return Math.min(d, 2 * Math.PI - d);
-  };
-  const tight = (a: number, b: number, lim: number) => roads.some(([c, d]) =>
-    (c === a && ang(a, b, d) < lim) || (d === a && ang(a, b, c) < lim) || (c === b && ang(b, a, d) < lim) || (d === b && ang(b, a, c) < lim));
   const has = (a: number, b: number) => roads.some(([c, d]) => (c === a && d === b) || (c === b && d === a));
-  const fits = (a: number, b: number, lim: number) => !has(a, b) && !roads.some(([c, d]) => X(a, b, c, d)) && !over(a, b) && !blocked(P(a), P(b), STRUCT2) && !wet(a, b) && !tight(a, b, lim);
-  const pairs: [number, number, number][] = [];
-  for (let a = n0 + 1; a <= N; a++) for (let b = 0; b <= N; b++) {
-    if (b === a || (b > n0 && b < a)) continue;
-    const d = Math.hypot(P(a).x - P(b).x, P(a).y - P(b).y); if (d < 40) pairs.push([a, b, d]);
-  }
-  pairs.sort((x, y) => x[2] - y[2]);
-  for (const [a, b] of pairs) if (fits(a, b, 0.45)) roads.push([a, b]);
-  for (let a = n0 + 1; a <= N; a++) if (!roads.some((r) => r.includes(a))) { // still alone: the closest link that crosses nothing
-    const best = pairs.filter((p) => p[0] === a || p[1] === a).find(([x, y]) => fits(x, y, 0.15));
-    if (best) roads.push([best[0], best[1]]);
-  }
-  // a dot no trail can reach goes (rare)
-  {
-    const seen = new Set([0]), q = [0];
-    while (q.length) { const a = q.shift()!; for (const [x, y] of roads) { const b = x === a ? y : y === a ? x : -1; if (b >= 0 && !seen.has(b)) { seen.add(b); q.push(b); } } }
-    for (let id = N; id > n0; id--) if (!seen.has(id)) {
-      levels.splice(id - 1, 1);
-      for (let i = roads.length - 1; i >= 0; i--) if (roads[i].includes(id)) roads.splice(i, 1);
-      for (const r of roads) { if (r[0] > id) r[0]--; if (r[1] > id) r[1]--; }
-      levels.forEach((l, i) => { l.id = i + 1; });
-    }
-  }
+  const fits = (a: number, b: number) => !has(a, b) && !roads.some(([c, d]) => X(a, b, c, d)) && !over(a, b) && !blocked(P(a), P(b), STRUCT2) && !wet(a, b);
   // 3) teams. How strong an ordinary level is at each point between the portal and the castle, from the first levels
   const progOf = (p: { x: number; y: number }) => { const dh = Math.hypot(p.x - HOME.x, p.y - HOME.y), dc = Math.hypot(p.x - CASTLE.x, p.y - CASTLE.y); return dh / (dh + dc); };
   const ref = levels.slice(0, n0).filter((l) => !l.bosses).map((l) => ({ p: progOf(l), v: Math.log(teamPower(l.enemies)) })).sort((a, b) => a.p - b.p);
@@ -612,7 +602,7 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     let added = false;
     for (const l of shut) {
       const opts = [0, ...levels.map((o) => o.id)].filter((o) => seen.has(o) && !bossIds.has(o)).map((o) => [o, Math.hypot(P(o).x - l.x, P(o).y - l.y)] as [number, number]).filter((o) => o[1] < 55).sort((x, y) => x[1] - y[1]);
-      const ok = opts.find(([o]) => fits(o, l.id, 0.15));
+      const ok = opts.find(([o]) => fits(o, l.id));
       if (ok) { roads.push([ok[0], l.id]); added = true; break; }
     }
     if (!added) break;
