@@ -1,5 +1,6 @@
 import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
+import { valueLine, unitValue, accValue, skinValue } from '../value';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
 /** 0.1% Shiny chance per crate (sj.shiny in storage overrides it, for testing) */
 const shinyChance = () => { try { const v = Number(localStorage.getItem('sj.shiny')); return v > 0 ? v : SHINY_CHANCE; } catch { return SHINY_CHANCE; } };
@@ -243,7 +244,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     const k = inv.find(uid); if (!k) return render();
     s.preview.showSkin(k.data, inv.equipped === uid ? inv.accIds() : []);
     const status = k.price ? `On sale for ${coin(k.price)} · ${ICONS.heart}<b>${k.likes?.length ?? 0}</b>` : inv.equipped === uid ? 'Equipped' : 'Owned';
-    const row = s.detailHtml(k.name, undefined, status);
+    const row = s.detailHtml(k.name, undefined, status, valueLine(skinValue(k)));
     if (selling) {
       const box = el('div', 'sell-box', `<label>Price <input id="sell-price" type="number" inputmode="numeric" min="${MIN_PRICE}" max="${MAX_PRICE}" value="100"></label><div class="sell-net"></div>`);
       row.before(box);
@@ -291,14 +292,14 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     return { key: id, img: () => thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
       const on = inv.accOn[a.slot] === id;
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
-      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`, accOrigin(id));
+      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`, valueLine(accValue(id)) + accOrigin(id));
       s.action(row, on ? 'Take off' : 'Equip', on ? 'ghost' : 'go', () => { inv.toggleAcc(id); ctx.applyLook(); ctx.audio.play('pop'); accs(); });
     } };
   }), 'No accessories yet.<br>Buy some in the Shop!');
 
   const unitCard = (uid: string, u: UnitDef, extra: Partial<Card> = {}): Card => ({
     key: uid, img: () => unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), shiny: u.shiny, ...extra,
-    select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`); },
+    select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`, valueLine(unitValue(u))); },
   });
   // your units, rarest first, with the same kind of unit side by side
   const RANK = { legendary: 0, rare: 1, uncommon: 2, common: 3 } as const;
@@ -442,7 +443,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     return { key: p.id, img: () => thumbs.skin(data), name: p.name, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
       s.preview.showSkin(data);
       const owned = inv.ownsCatalog(p.id);
-      const row = s.detailHtml(p.name, undefined, owned ? 'Owned' : coin(price));
+      const row = s.detailHtml(p.name, undefined, owned ? 'Owned' : coin(price), valueLine(price));
       s.action(row, owned ? 'Owned' : `Buy ${coin(price)}`, 'go', () => {
         if (inv.spend(price)) { inv.addSkin(p.name, data, p.id); ctx.audio.play('coin'); ctx.toast(`${p.name} added to your Bag`); presets(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
       }, owned || inv.coins < price, inv.coins < price ? 'Not enough coins' : '');
@@ -461,7 +462,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       badge: `${coin(l.price)} <i class="likes">${ICONS.heart}${l.likes}</i>`,
       select: () => {
         s.preview.showSkin(l.skin);
-        const row = s.detailHtml(l.name, undefined, `${mine ? 'Your listing' : 'Sold by ' + esc(seller.name)} · ${coin(l.price)} · ${ICONS.heart}<b>${l.likes}</b>`);
+        const row = s.detailHtml(l.name, undefined, `${mine ? 'Your listing' : 'Sold by ' + esc(seller.name)} · ${coin(l.price)} · ${ICONS.heart}<b>${l.likes}</b>`, valueLine(150 + 25 * l.likes));
         if (mine) { s.action(row, 'Manage in Bag', 'ghost', () => { s.close(); openBag(ctx); }); return; }
         s.action(row, `Buy ${coin(l.price)}`, 'go', () => ctx.buy(seller, l), inv.coins < l.price, inv.coins < l.price ? 'Not enough coins' : '');
         const on = ctx.liked(seller, l);
@@ -475,7 +476,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     select: () => {
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), a.id]);
       const owned = inv.acc.includes(a.id);
-      const row = s.detailHtml(a.name, undefined, owned ? 'Owned' : `${coin(a.price)} · ${a.slot} slot`);
+      const row = s.detailHtml(a.name, undefined, owned ? 'Owned' : `${coin(a.price)} · ${a.slot} slot`, valueLine(accValue(a.id)));
       s.action(row, owned ? 'Owned' : `Buy ${coin(a.price)}`, 'go', () => {
         if (inv.buyAcc(a.id, a.price)) { ctx.audio.play('coin'); ctx.toast(`${a.name} added to your Bag`); accs(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
       }, owned || inv.coins < a.price);

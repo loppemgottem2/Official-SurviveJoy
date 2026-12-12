@@ -7,6 +7,7 @@ import './style.css';
 import '@fontsource/pixelify-sans/600.css';
 import { Social, Online } from './social';
 import { openFriends, openMail, showPlayerCard, socialChanged, closePlayerCard, SocialCtx } from './ui/social';
+import { initTrade, openTrading, handleTradeDm, tradePeerLeft } from './ui/trade';
 import { World } from './world';
 import { Avatar, Emote, WORLD_FONT } from './avatar';
 import { PlayerBody, RADIUS } from './player';
@@ -23,6 +24,7 @@ import { decodeSkin, encodeSkin, randomSkin } from './skin';
 import { thumbs } from './thumbs';
 import { UNIT_BY_ID } from './units';
 import { UNIT_EMOTES, emoteRarity } from './prizes';
+import { emoteValue, toGems } from './value';
 import { myPlace } from './place';
 import { watchForUpdates } from './update';
 
@@ -86,7 +88,7 @@ function addRemote(p: PlayerInfo) {
   scene.add(av.root);
   remotes.set(p.id, { av, info: { ...p, acc: p.acc || [], market: p.market || [] }, target: new THREE.Vector3(p.x, p.y, p.z), ry: p.ry, spd: 0, g: true, vy: 0, lastY: p.y });
 }
-function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } }
+function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } tradePeerLeft(id); }
 function clearRemotes() { [...remotes.keys()].forEach(removeRemote); }
 
 // ---------- friends + private messages ----------
@@ -94,6 +96,7 @@ const onlinePlayers = (): Online[] => [...remotes.entries()].map(([id, r]) => ({
 const social = new Social(() => ({ pid: inv.playerId, name: myName }), onlinePlayers, (id, d) => net.dm(id, d), (m) => { hud.toast(m); audio.play('pop'); });
 social.onChange = socialChanged;
 const socialCtx: SocialCtx = { social, online: onlinePlayers, audio, toast: (m) => hud.toast(m) };
+initTrade({ inv, audio, toast: (m) => hud.toast(m), online: onlinePlayers, dm: (id, d) => net.dm(id, d), applyLook: () => applyLook() });
 
 // ---------- HUD ----------
 const hud = new Hud({ click: () => audio.play('click'), menu: (id) => openMenu(id), jump: () => { jumpQueued = true; } }, myName);
@@ -116,14 +119,14 @@ function openMenu(id: string) {
       const { body: b, close } = modal('EMOTES', undefined, 'small');
       const grid = el('div', 'emote-grid');
       ([['wave', '👋', 'Wave'], ['dance', '🕺', 'Dance'], ['cheer', '🙌', 'Cheer'], ['clap', '👏', 'Clap']] as const).forEach(([e, ic, l]) => {
-        const btn = el('button', 'hb emote', `<i>${ic}</i><span>${l}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarity(e)}</b></em>`);
+        const btn = el('button', 'hb emote', `<i>${ic}</i><span>${l}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarity(e)}</b></em><em class="emote-val">Estimated Value: <b>0</b></em>`);
         btn.onclick = () => { audio.play('pop'); doEmote(e); close(); };
         grid.append(btn);
       });
       // unit emotes won from bosses: the unit's own idle animation
       for (const id of inv.emotes) {
         const info = UNIT_EMOTES[id], u = info && UNIT_BY_ID.get(info.unit); if (!u) continue;
-        const btn = el('button', 'hb emote unit-emote', `<img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 160, true)}"><span>${info.name}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarity(id)}</b></em>`);
+        const btn = el('button', 'hb emote unit-emote', `<img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 160, true)}"><span>${info.name}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarity(id)}</b></em><em class="emote-val">Estimated Value: <b>${emoteValue(id).toLocaleString()}</b> coins · <b>${toGems(emoteValue(id))}</b> gems</em>`);
         btn.onclick = () => { audio.play('pop'); doEmote(id as Emote); close(); };
         grid.append(btn);
       }
@@ -157,6 +160,7 @@ function openMenu(id: string) {
       break;
     case 'friends': openFriends(socialCtx); break;
     case 'mail': openMail(socialCtx); break;
+    case 'trade': openTrading(); break;
     default: {
       const titles: Record<string, string> = { friends: 'FRIENDS', mail: 'MAIL', daily: 'DAILY GIFT' };
       const { body: b } = modal(titles[id] ?? id.toUpperCase(), undefined, 'small');
@@ -228,6 +232,7 @@ const storeCtx: StoreCtx = {
 };
 
 function handleDm(from: string, d: Record<string, unknown>) {
+  if (handleTradeDm(from, d)) return;
   if (social.handle(from, d)) return;
   const r = remotes.get(from);
   if (d.k === 'buy' && typeof d.lid === 'string') {
@@ -416,6 +421,9 @@ const net = new Net({
   dm: handleDm,
   status(st) { if (st !== 'online') clearRemotes(); },
 }, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), market: inv.listings() }));
+
+// test hooks, only with a local signaling server (?peer=host:port)
+if (new URLSearchParams(location.search).has('peer')) Object.assign(window, { __net: net, __remotes: remotes });
 
 // ---------- input ----------
 const input = new Input(canvas);

@@ -7,6 +7,9 @@ export const TEAM_SIZE = 6;
 export const MAX_SAME = 6; // at most this many of the same unit in the bag
 export const SAVED_TEAMS = 10; // how many team layouts you can save
 export interface OwnedSkin { uid: string; name: string; data: string; from?: string; price?: number; likes?: string[]; }
+export const TRADES_A_DAY = 3;
+const TRADE_KEY = 'sj.trades';
+const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local day
 export const SELL_FEE = 0.1; // 10% of every sale is removed as a market fee
 export const MIN_PRICE = 10, MAX_PRICE = 99999;
 
@@ -189,6 +192,19 @@ export class Inventory {
 
   // ---- accessories ----
   buyAcc(id: string, price: number) { if (this.acc.includes(id) || !this.spend(price)) return false; this.acc.push(id); this.accFrom[id] = { price, at: Date.now() }; this.save(); return true; }
+  /** Trading: take an accessory or emote out of your bag (it's taken off first if you're wearing it). */
+  removeAcc(id: string) {
+    if (!this.acc.includes(id)) return false;
+    this.acc = this.acc.filter((x) => x !== id);
+    for (const k of Object.keys(this.accOn) as Slot[]) if (this.accOn[k] === id) delete this.accOn[k];
+    delete this.accFrom[id]; this.save(); return true;
+  }
+  removeEmote(id: string) { if (!this.emotes.includes(id)) return false; this.emotes = this.emotes.filter((x) => x !== id); this.save(); return true; }
+  /** Trading: you can make TRADES_A_DAY trades a day (counted per day on this device). */
+  tradesLeft() {
+    try { const d = JSON.parse(localStorage.getItem(TRADE_KEY) || 'null'); return d && d.day === today() ? Math.max(0, TRADES_A_DAY - d.n) : TRADES_A_DAY; } catch { return TRADES_A_DAY; }
+  }
+  useTrade() { const n = TRADES_A_DAY - this.tradesLeft() + 1; try { localStorage.setItem(TRADE_KEY, JSON.stringify({ day: today(), n })); } catch { /* */ } }
   grantEmote(id: string) { if (this.emotes.includes(id)) return false; this.emotes.push(id); this.save(); return true; }
   /** lv: the boss level that gave it */
   /** An enemy kind met in battle (shows up in the Encyclopedia). */

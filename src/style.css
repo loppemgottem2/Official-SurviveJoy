@@ -30,7 +30,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   border: calc(var(--u) * .22) solid #fff; box-shadow: 0 calc(var(--u) * .35) 0 rgba(0,0,0,.28); }
 .sq.teal { background: linear-gradient(#35d4e2, var(--teal) 55%, var(--teal-d)); }
 .sq.violet { background: linear-gradient(#9a72ff, var(--violet) 55%, var(--violet-d)); }
-.sq.green { background: linear-gradient(#7ee86a, #3cbf3a 55%, #23862a); }
+.sq.green { background: linear-gradient(#8dff6e, #2fd43c 55%, #14a024); }
+.sq.dgreen { background: linear-gradient(#3fa65a, #1f7a3a 55%, #0f4f22); }
 .sq.orange { background: linear-gradient(#ffcf5a, #ff9e2c 60%, #e0700f); }
 .sq.play { background: radial-gradient(circle at 40% 30%, #8a6bff, var(--violet) 55%, var(--violet-d)); }
 .sq.play::after { content: ""; position: absolute; inset: calc(var(--u) * -.45); border: 3px solid rgba(255,255,255,.7); animation: ring 2s infinite; pointer-events: none; }
@@ -891,3 +892,48 @@ button, input, textarea, select { font-family: inherit; }
 @keyframes shinySweep { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 @keyframes shinyEdge { 0% { box-shadow: 0 0 0 2px #9feaff, 0 0 10px #9feaff; } 33% { box-shadow: 0 0 0 2px #ffd0fa, 0 0 12px #ffd0fa; } 66% { box-shadow: 0 0 0 2px #fff6a8, 0 0 10px #fff6a8; } 100% { box-shadow: 0 0 0 2px #9feaff, 0 0 10px #9feaff; } }
 @keyframes shinyText { from { filter: brightness(1); } to { filter: brightness(1.5); } }
+/* Estimated Value: blue line under an item's name */
+.est-val { font-size: 13px; font-weight: 900; color: #1f7ae0; margin: 4px 0 0; } .est-val b { color: #0b5ed7; }
+.emote-val { font-style: normal; font-size: calc(var(--u) * .55); font-weight: 900; color: #1f7ae0; line-height: 1.1; text-align: center; } .emote-val b { color: #0b5ed7; }
+/* trading */
+.modal.trade { width: min(96vw, calc(var(--u) * 60)); }
+.modal.trading { width: min(92vw, calc(var(--u) * 38)); }
+.tr-help { font-size: calc(var(--u) * .7); margin: 0 0 6px; line-height: 1.35; }
+.tr-left { font-weight: 900; margin: 0 0 8px; } .tr-left b { color: #1f7a3a; }
+.tr-list .tr-ask:disabled { filter: grayscale(1); opacity: .5; }
+.tr-sides { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * .6); }
+.tr-side { background: rgba(255,255,255,.55); border: 2px solid #d9c9ff; padding: 6px; position: relative; }
+.tr-side.them { border-color: #9fd7b0; }
+.tr-side h4 { margin: 0 0 4px; font-size: calc(var(--u) * .8); display: flex; justify-content: space-between; } .tr-side h4 small { opacity: .6; }
+.tr-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tr-slot { aspect-ratio: 1; background: #fff; border: 2px solid #d9c9ff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; position: relative; overflow: hidden; color: var(--ink); }
+.tr-slot.empty { background: rgba(255,255,255,.4); border-style: dashed; }
+.tr-slot img { width: 80%; height: 70%; object-fit: contain; }
+.tr-slot span { font-size: calc(var(--u) * .42); line-height: 1; text-align: center; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 800; }
+.tr-slot .mini-coin.big, .tr-slot .mini-gem.big { width: 55%; height: 55%; }
+.tr-slot.shiny::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.8) 47%, rgba(170,240,255,.55) 50%, transparent 60%); background-size: 300% 100%; animation: shinySweep 2.4s linear infinite; pointer-events: none; }
+.tr-val { margin: 4px 0 0; font-size: calc(var(--u) * .55); font-weight: 900; color: #1f7ae0; } .tr-val b { color: #0b5ed7; }
+.tr-ok { font-style: normal; font-weight: 900; color: #1f9a3a; margin-right: .5em; }
+.tr-side h4 + .tr-slots { margin-top: 2px; }
+.tr-btns { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+.tr-btns .pill-btn { margin: 0; }
+.tr-accept.on { background: linear-gradient(#ffe36a, #e0a800) !important; color: #1a1030 !important; }
+.tr-accept:disabled { filter: grayscale(1); opacity: .55; }
+.tr-why { text-align: center; color: #d93a3a; font-weight: 900; margin: 4px 0; font-size: calc(var(--u) * .62); }
+.tr-note { text-align: center; opacity: .7; margin: 4px 0; font-size: calc(var(--u) * .55); }
+.tr-done { text-align: center; font-weight: 900; color: #1f9a3a; font-size: calc(var(--u) * .9); margin: 10px 0 0; }
+.tr-pick { margin-top: 6px; }
+.tr-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
+.tr-tabs .stab { padding: 3px 8px; font-size: calc(var(--u) * .6); }
+.tr-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 3.6), 1fr)); gap: 4px; max-height: calc(var(--u) * 9); overflow: auto; }
+.tr-tile { background: #fff; border: 2px solid #d9c9ff; display: flex; flex-direction: column; align-items: center; padding: 2px; position: relative; overflow: hidden; color: var(--ink); }
+.tr-tile img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.tr-tile span { font-size: calc(var(--u) * .42); font-weight: 800; line-height: 1.05; text-align: center; }
+.tr-tile i { position: absolute; top: 2px; left: 2px; font-style: normal; font-size: calc(var(--u) * .38); background: #ffd84a; padding: 0 3px; }
+.tr-tile.off { opacity: .5; } .tr-tile:disabled { opacity: .45; }
+.tr-tile.shiny::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.8) 47%, rgba(170,240,255,.55) 50%, transparent 60%); background-size: 300% 100%; animation: shinySweep 2.4s linear infinite; pointer-events: none; }
+.tr-amount { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; font-weight: 800; }
+.tr-amount input { width: 6em; font: inherit; padding: 4px; }
+.trade-invite { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 200; background: #fff; color: var(--ink); border: 3px solid #1f7a3a; padding: 8px 12px; box-shadow: 0 4px 0 rgba(0,0,0,.25); font-weight: 800; text-align: center; animation: fadein .2s; }
+.trade-invite .ti-btns { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+.trade-invite .pill-btn { margin: 0; }
