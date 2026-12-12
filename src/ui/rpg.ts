@@ -617,7 +617,6 @@ export function openRpg(ctx: RpgCtx) {
         f.reviveAt = undefined; f.revivals++;
         f.hp = f.max; f.weak = 0; f.used = false;
         stage.revive(f.u3!, f.revivals); sfx('heal'); sfx('bless', 150);
-        pop(f, `${ICONS.revival}REVIVAL${f.revivals > 1 ? ` x${f.revivals}` : ''} · HITS ON IT MISS +${f.revivals * 10}%`, 'revive', 0, 200);
         if (f.boss > 1) rebuff(f);
       }
     }
