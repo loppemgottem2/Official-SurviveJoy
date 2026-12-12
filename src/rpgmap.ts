@@ -418,7 +418,7 @@ function build() {
   const hop2 = new Array<number>(N + 1).fill(Infinity); hop2[0] = 0;
   for (const q = [0]; q.length;) { const a = q.shift()!; for (const [x, y] of roads) { const b = x === a ? y : y === a ? x : -1; if (b >= 0 && hop2[b] === Infinity) { hop2[b] = hop2[a] + 1; q.push(b); } } }
   const prog2 = (l: Level) => { const dh = Math.hypot(l.x - HOME.x, l.y - HOME.y), dc = Math.hypot(l.x - CASTLE.x, l.y - CASTLE.y); return dh / (dh + dc); };
-  const sorted = Array.from({ length: N }, (_, i) => i + 1).sort((a, b) => (a === n0 ? 1 : 0) - (b === n0 ? 1 : 0) || hop2[a] - hop2[b] || prog2(levels[a - 1]) - prog2(levels[b - 1]));
+  const sorted = Array.from({ length: N }, (_, i) => i + 1).sort((a, b) => (a === 1 ? 0 : 1) - (b === 1 ? 0 : 1) || (a === n0 ? 1 : 0) - (b === n0 ? 1 : 0) || hop2[a] - hop2[b] || prog2(levels[a - 1]) - prog2(levels[b - 1]));
   const fin = new Array<number>(N + 1); fin[0] = 0; sorted.forEach((old, r) => { fin[old] = r + 1; });
   for (const r of roads) { r[0] = fin[r[0]]; r[1] = fin[r[1]]; }
   levels = sorted.map((old, r) => ({ ...levels[old - 1], id: r + 1 }));
@@ -656,6 +656,13 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     }
     l.enemies = teams[i]; taken.add(keyOf(teams[i]));
     GAP_CANDS.set(key, { kind: weird, teams });
+  }
+  // the levels right by the portal stay easy: small teams of the weakest units (each still different)
+  const EASY = [['forager', 'forager'], ['farmer', 'forager'], ['forager', 'forager', 'peasant'], ['peasant', 'farmer', 'forager'], ['farmer', 'farmer', 'forager'], ['forager', 'forager', 'forager'], ['peasant', 'peasant', 'forager', 'forager']];
+  for (const l of levels.slice(n0).filter((x) => !x.bosses && progOf(x) < 0.08).sort((a, b) => progOf(a) - progOf(b))) {
+    const t = EASY.map((e) => e.map((u) => [u, 1, 1] as Foe)).find((e) => !taken.has(keyOf(e)));
+    if (!t) break;
+    taken.delete(keyOf(l.enemies)); l.enemies = t; taken.add(keyOf(t)); GAP_CANDS.delete(`${l.x},${l.y}`);
   }
 }
 /** The candidate teams of each level in the gaps (by its spot "x,y"), for tools/gap-teams.cjs. */
