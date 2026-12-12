@@ -1,7 +1,7 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
-import { LEVEL_TEAMS, LEVEL_K, LEVEL_EST, LEVEL_DIFF, LEVEL_RAND6 } from './levelTeams';
+import { LEVEL_TEAMS, GAP_PICK, LEVEL_EST, LEVEL_DIFF, LEVEL_RAND6 } from './levelTeams';
 import { UNIT_BY_ID } from './units';
 
 export const MW = 400, MH = 225; // map size in map pixels
@@ -422,8 +422,6 @@ function build() {
   const fin = new Array<number>(N + 1); fin[0] = 0; sorted.forEach((old, r) => { fin[old] = r + 1; });
   for (const r of roads) { r[0] = fin[r[0]]; r[1] = fin[r[1]]; }
   levels = sorted.map((old, r) => ({ ...levels[old - 1], id: r + 1 }));
-  // ordinary levels tuned in the battle simulator to play like their number (tools/level-tune.cjs)
-  if (LEVEL_K.length === N) for (const l of levels) if (!l.bosses && LEVEL_K[l.id - 1] !== 1) l.enemies = l.enemies.map(([u, k, b, nb]) => [u, Math.round(k * LEVEL_K[l.id - 1] * 100) / 100, b, nb] as Foe);
   // only half the bosses buff their team (every other boss level along the trail)
   let bi = 0; for (const l of levels) if (l.bosses) { if (bi++ % 2 === 1) for (const e of l.enemies) if (e[2] > 1) e[3] = 1; }
   // Estimated Level Difficulty: the level number a team this strong would normally have. The ordinary levels
@@ -513,14 +511,14 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
   const cand: { x: number; y: number }[] = [];
   for (let y = 10; y < MH - 12; y += 2) for (let x = 9; x < MW - 8; x += 2) if (okSpot(x, y)) cand.push({ x, y });
   const dist = cand.map((c) => Math.min(Math.hypot(c.x - HOME.x, c.y - HOME.y), ...levels.map((l) => Math.hypot(c.x - l.x, c.y - l.y))));
-  const clear = cand.map((c) => roads.every(([a, b]) => segD(c, P(a), P(b)) >= 6));
+  const clear = cand.map((c) => roads.every(([a, b]) => segD(c, P(a), P(b)) >= 4.5)); // in the spaces between the trails
   const used: Record<AreaId, number> = { meadow: 0, farm: 0, forest: 0, hills: 0, church: 0, beach: 0, cemetery: 0, castle: 0 };
-  for (let k = 0; k < 80; k++) {
-    let bi = -1, bd = 12; // never closer than 12 to another dot
+  for (let k = 0; k < 186; k++) {
+    let bi = -1, bd = 8.2; // never closer than 8.2 to another dot (the dots are small)
     for (let i = 0; i < cand.length; i++) if (clear[i] && dist[i] > bd) { bd = dist[i]; bi = i; }
     if (bi < 0) break;
     const c = cand[bi], area = areaAt(c.x, c.y);
-    const name = GAP_NAMES[area][used[area]++ % GAP_NAMES[area].length] + (used[area] > GAP_NAMES[area].length ? ' II' : '');
+    const nm = GAP_NAMES[area], r = Math.floor(used[area] / nm.length), name = nm[used[area]++ % nm.length] + ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII'][Math.min(7, r)];
     levels.push({ id: levels.length + 1, x: c.x, y: c.y, name, area, theme: AREAS[area].theme, enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0 });
     for (let i = 0; i < cand.length; i++) dist[i] = Math.min(dist[i], Math.hypot(cand[i].x - c.x, cand[i].y - c.y));
   }
@@ -532,7 +530,7 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     const o = (A: { x: number; y: number }, B: { x: number; y: number }, C: { x: number; y: number }) => Math.sign((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x));
     return o(P(a), P(b), P(c)) !== o(P(a), P(b), P(d)) && o(P(c), P(d), P(a)) !== o(P(c), P(d), P(b));
   };
-  const over = (a: number, b: number) => levels.some((q) => q.id !== a && q.id !== b && segD(q, P(a), P(b)) < 6) || (a !== 0 && b !== 0 && segD(HOME, P(a), P(b)) < 8);
+  const over = (a: number, b: number) => levels.some((q) => q.id !== a && q.id !== b && segD(q, P(a), P(b)) < 4.5) || (a !== 0 && b !== 0 && segD(HOME, P(a), P(b)) < 8);
   const wet = (a: number, b: number) => {
     const A = P(a), B = P(b), ba = a > 0 && levels[a - 1].theme === 'bridge', bb = b > 0 && levels[b - 1].theme === 'bridge';
     const steps = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) * 2);
@@ -582,10 +580,6 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     return w ? s / w : ref[0].v;
   };
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
-  const fitK = (team: Foe[], target: number, lo = 0.5, hi = 4) => { // health scale that makes the team as strong as target
-    const k = Math.exp(target - Math.log(teamPower(team.map(([u, , b]) => [u, 1, b] as Foe))));
-    return Math.round(Math.max(lo, Math.min(hi, k)) * 20) / 20;
-  };
   const unitFor = (area: AreaId, p: number) => {
     if (rnd() < 0.15) { const away = ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.05 && !POOL[area].includes(u)); if (away.length) return pick(away); } // a visitor from elsewhere
     const here = POOL[area].filter((u) => (GATE[u] ?? 0) <= p + 0.05);
@@ -622,44 +616,50 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     }
     if (!added) break;
   }
+  // every team is different: no level is a copy of another (same units, same bosses, in any order)
+  const keyOf = (t: Foe[]) => t.map(([u, , b]) => u + (b > 1 ? '*' + b : '')).sort().join(',');
+  const taken = new Set(levels.slice(0, n0).map((l) => keyOf(l.enemies)));
+  const fresh = (make: () => Foe[]) => { for (let i = 0; i < 60; i++) { const t = make(); if (!taken.has(keyOf(t))) return t; } return null; };
   let bossNo = 0;
   for (const id of newIds) {
     const l = levels[id - 1], p = progOf(l), target = want(p);
     const btype = bossOf.get(id);
-    if (btype) {
-      const mult = Math.round((1.5 + rnd() * 3.5) * 10) / 10; // x1.5-x5
-      if (bossNo++ % 2 === 0) { // a lone boss, no other units: much stronger than the levels around it
-        const k = fitK([[btype, 1, mult]], target + Math.log(2 + rnd() * 2), 0.5, 6);
-        l.enemies = [[btype, k, mult]];
-      } else { // a boss with a team: its own kind or the area's units
-        const size = 3 + Math.floor(rnd() * 4), own = rnd() < 0.5;
-        const rest = Array.from({ length: size - 1 }, () => (own ? btype : unitFor(l.area, Math.max(p, 0.3))));
-        const k = fitK([...rest.map((u) => [u, 1, 1] as Foe), [btype, 1, mult]], target + Math.log(1.6 + rnd() * 1.6));
-        const all: Foe[] = [...rest.map((u) => [u, k, 1] as Foe), [btype, k, mult]];
-        const slots = size >= 6 ? 4 : size === 5 ? 3 : size === 4 ? 3 : 1; // the boss stands in the back row's middle
-        const out: Foe[] = []; let r = 0; for (let i = 0; i < size; i++) out.push(i === slots ? all[size - 1] : all[r++]);
-        l.enemies = out;
-      }
-      l.bosses = 1; continue;
+    if (btype) { // every unit keeps its own health; only the boss gets its boss boost
+      const lone = bossNo++ % 2 === 0;
+      const t = fresh(() => {
+        const mult = Math.round((1.5 + rnd() * 3.5) * 10) / 10; // x1.5-x5
+        if (lone) return [[btype, 1, mult]]; // a lone boss, no other units
+        const size = 3 + Math.floor(rnd() * 4), own = rnd() < 0.5; // a boss with a team: its own kind or the area's units
+        const rest: Foe[] = Array.from({ length: size - 1 }, () => [own ? btype : unitFor(l.area, Math.max(p, 0.3)), 1, 1]);
+        const slot = size >= 6 ? 4 : size >= 4 ? 3 : 1; // the boss stands in the back row's middle
+        return [...rest.slice(0, slot), [btype, 1, mult], ...rest.slice(slot)];
+      })!;
+      l.enemies = t; l.bosses = 1; taken.add(keyOf(t)); continue;
     }
-    const kind = rnd();
-    if (kind < 0.08 && p > 0.15) { // a swarm: six of one unit, each a little weaker
-      const u = unitFor(l.area, p); const team: Foe[] = Array.from({ length: 6 }, () => [u, 1, 1]);
-      const k = fitK(team, target + Math.log(1.3), 0.3, 3); l.enemies = team.map(([u2]) => [u2, k, 1]);
-    } else if (kind < 0.15 && p > 0.2) { // elites: two strong units with lots of health
-      const strong = ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.25 && (GATE[u] ?? 0) >= 0.25);
-      const team: Foe[] = [[pick(strong), 1, 1], [pick(strong), 1, 1]];
-      const k = fitK(team, target + Math.log(1.5), 0.5, 6); l.enemies = team.map(([u]) => [u, k, 1]);
-    } else if (kind < 0.21 && p > 0.3) { // glass cannons: a full team of strong units with very little health
-      const team: Foe[] = Array.from({ length: 6 }, () => [pick(ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.3)), 1, 1]);
-      const k = fitK(team, target + Math.log(1.4), 0.2, 1); l.enemies = team.map(([u]) => [u, k, 1]);
-    } else { // an ordinary level: 1-6 units that (mostly) fit the area
-      const size = p < 0.05 ? 1 + Math.floor(rnd() * 3) : pick(SIZES);
-      const team: Foe[] = Array.from({ length: size }, () => [unitFor(l.area, p), 1, 1]);
-      const k = fitK(team, target + Math.log(0.85 + rnd() * 0.4), 0.5, 4); l.enemies = team.map(([u]) => [u, k, 1]);
+    // ten different candidate teams; the one closest in strength to the levels around it is used (picked in the
+    // battle simulator by tools/gap-teams.cjs, a quick guess until then)
+    const kind = rnd(), weird = kind < 0.08 && p > 0.15 ? 'swarm' : kind < 0.15 && p > 0.2 ? 'elite' : kind < 0.21 && p > 0.3 ? 'odd' : 'normal';
+    const make = (): Foe[] => {
+      if (weird === 'swarm') { const u = unitFor(l.area, p); return Array.from({ length: 4 + Math.floor(rnd() * 3) }, () => [u, 1, 1]); } // a swarm of one unit
+      if (weird === 'elite') { const strong = ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.25 && (GATE[u] ?? 0) >= 0.25); return [[pick(strong), 1, 1], [pick(strong), 1, 1]]; } // two strong units
+      if (weird === 'odd') return Array.from({ length: 3 + Math.floor(rnd() * 4) }, () => [pick(ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.1)), 1, 1]); // units from all over
+      const size = p < 0.05 ? 1 + Math.floor(rnd() * 3) : pick(SIZES); // an ordinary level: 1-6 units that (mostly) fit the area
+      return Array.from({ length: size }, () => [unitFor(l.area, p), 1, 1]);
+    };
+    const teams: Foe[][] = [];
+    for (let c = 0; c < 40 && teams.length < 10; c++) { const t = fresh(make); if (t && !teams.some((x) => keyOf(x) === keyOf(t))) teams.push(t); }
+    if (!teams.length) teams.push(fresh(() => Array.from({ length: 1 + Math.floor(rnd() * 6) }, () => [pick(ALL_UNITS), 1, 1] as Foe))!);
+    const key = `${l.x},${l.y}`, want2 = target + (weird === 'normal' ? 0 : Math.log(1.3));
+    let i = GAP_PICK[key] ?? -1;
+    if (!(i >= 0 && i < teams.length) || taken.has(keyOf(teams[i]))) {
+      i = teams.map((t, j) => [Math.abs(Math.log(teamPower(t)) - want2), j]).filter(([, j]) => !taken.has(keyOf(teams[j]))).sort((a, b) => a[0] - b[0])[0]?.[1] ?? 0;
     }
+    l.enemies = teams[i]; taken.add(keyOf(teams[i]));
+    GAP_CANDS.set(key, { kind: weird, teams });
   }
 }
+/** The candidate teams of each level in the gaps (by its spot "x,y"), for tools/gap-teams.cjs. */
+export const GAP_CANDS = new Map<string, { kind: string; teams: Foe[][] }>();
 
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
  *  bosses. A boss is one of the level's own units, 1.2x-1.6x as big, with its health and damage boosted by a random
@@ -849,10 +849,10 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     const p = node(id), done = isWon(won, id), boss = LEVELS[id - 1].bosses > 0;
     const fill = boss ? (done ? '#ffe83a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
     const dark = boss ? (done ? '#d6a800' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
-    for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) { // smaller dots, so the levels in the gaps fit
-      const d = Math.hypot(dx + 0.5, dy + 0.5);
-      if (d > 3) continue;
-      g.fillStyle = d > 2.1 ? '#1a1030' : dy > -1 && d > 1.2 ? dark : fill;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { // small dots, so all the levels fit
+      const d = Math.hypot(dx, dy);
+      if (d > 2.3) continue;
+      g.fillStyle = d > 1.5 ? '#1a1030' : dy > 0 ? dark : fill;
       g.fillRect(p.x + dx, p.y + dy, 1, 1);
     }
     g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(p.x - 1, p.y - 1, 1, 1);

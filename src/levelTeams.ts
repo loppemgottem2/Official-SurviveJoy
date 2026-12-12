@@ -1,10 +1,10 @@
 // Enemy team for every level, by level number: each fits its area of the map (Peasants and Farmers in the meadow,
 // Farmers and raiding Werewolves on the farm, Goblins and Archers in the hills and forest, Apprentices and Wizards
 // at the church, Shell Warriors and Zombies on the beach, the undead in the cemetery, the guard at the castle).
-// [stat scale, ...enemy units] by level number (1-131). Difficulty tags: node tools/level-rate.cjs --write
+// [stat scale, ...enemy units] by level number on the first 131-level trail. Difficulty tags: node tools/level-rate.cjs --write
 export const LEVEL_TEAMS: [number, ...string[]][] = [
   [1, 'peasant'], // Lv 1 meadow: starting team wins 100%, random 6 units win 100%
-  [1, 'peasant'], // Lv 2 meadow: starting team wins 100%, random 6 units win 100%
+  [1, 'forager'], // (was a copy of Lv 1) Lv 2 meadow: starting team wins 100%, random 6 units win 100%
   [1, 'peasant', 'peasant'], // Lv 3 meadow: starting team wins 100%, random 6 units win 100%
   [1, 'farmer'], // Lv 4 meadow: starting team wins 100%, random 6 units win 100%
   [1, 'peasant', 'peasant', 'peasant'], // Lv 5 meadow: starting team wins 85%, random 6 units win 100%
@@ -151,3 +151,5 @@ export const EST_TEAMS: string[][] = [["shellwarrior","apprentice","werewolf","k
 export const EST_CURVES: { x: number[]; v: number[]; slope: number }[] = [{"x":[2,4.5,9.25,13,15.5,21.75,27,32.22,38,42.33,50,54,65.08,83.95,102.73,117,129,139,155.32,174.64,181.5,191.69,203.5,208],"v":[-0.9128,-0.53,-0.1545,-0.1531,0.0681,0.1567,0.1722,0.4816,0.6159,0.6237,0.6522,0.7429,0.7781,0.852,1.0989,1.1239,1.2218,1.259,1.3376,1.3513,1.413,1.5137,1.5192,1.7377],"slope":0.01158},{"x":[2,4.5,8,10.5,12,13.5,21.09,32.8,41.6,49,53,75.94,109.36,145.64,174.64,192.73,206.75],"v":[-2.5058,-2.0834,-1.7156,-1.6573,-1.5191,-1.4874,-1.3197,-0.9028,-0.8552,-0.7531,-0.7104,-0.6636,-0.3794,-0.3082,-0.2543,-0.1852,-0.1479],"slope":0.005},{"x":[2,4.5,8,10.5,12,13.5,21.09,31,39.88,49,75.24,109.36,145.64,174.64,193.79,208],"v":[-2.7815,-2.4307,-2.0281,-1.9732,-1.8401,-1.7855,-1.597,-1.1784,-1.0734,-0.9611,-0.8762,-0.578,-0.4948,-0.4887,-0.3377,-0.2294],"slope":0.00777}];
 /** Health scale on top of each level's team (by level number), so ordinary levels play like their number. Made by tools/level-tune.cjs. */
 export const LEVEL_K: number[] = [];
+/** Which candidate team each level in the gaps uses (by its spot "x,y"), picked in the battle simulator so it plays like its number. Made by tools/gap-teams.cjs. */
+export const GAP_PICK: Record<string, number> = {};
