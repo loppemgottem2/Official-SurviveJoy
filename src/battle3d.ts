@@ -8,6 +8,7 @@ import type { Skin } from './skin';
 import { lightBoost, onBrightness } from './brightness';
 import type { SfxName } from './audio';
 import type { AttackStyle, Move, Rig } from './units';
+import { BONES_PER_HIT } from './rpgmap';
 
 export type HitKind = 'hit' | 'miss' | 'crit' | 'block';
 
@@ -346,7 +347,7 @@ export class BattleStage {
         break;
       case 'bone':
         this.swipe('arc', at, 1.6 * s, flip * 0.4, flip * -1.8, op * 0.8);
-        if (!miss) for (let i = 0; i < 7; i++) { // bones burst out far, bounce and tumble on the ground, and lie there a while before fading
+        if (!miss) for (let i = 0; i < BONES_PER_HIT; i++) { // bones burst out far, bounce and tumble on the ground, and lie there a while before fading
           const ang = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 6;
           this.spark(at, '#f1ecdc', 1, 2.6, 'bone', 14, new THREE.Vector3(Math.cos(ang) * sp, 4 + Math.random() * 5, Math.sin(ang) * sp * 0.7), t.home.y + 0.15);
         }

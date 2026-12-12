@@ -14,7 +14,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -525,7 +525,7 @@ export function openRpg(ctx: RpgCtx) {
       const finish = () => { if (animDone && pending === 0) then(); };
       stage.attack(a.u3!, t.u3!, a.u.style, r.kind, () => {
         land(a, t, r, false);
-        if (has(a, 'brokenbone') && r.kind !== 'miss' && chance(boneChance())) brokenBone(a, t);
+        if (has(a, 'brokenbone') && r.kind !== 'miss') for (let b = 0; b < BONES_PER_HIT; b++) if (chance(boneChance())) brokenBone(a, t); // every bone rolls on its own
         for (const n of near) {                         // splash: half damage, its own rolls, no weaken
           if (n.hp <= 0) continue;
           const rn = roll(a, n, 0.5);
