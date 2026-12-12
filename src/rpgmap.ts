@@ -41,9 +41,9 @@ export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round
 /** Rally: +25% damage for the whole team while a rallying unit is alive (doesn't stack). */
 export const RALLY = 0.25;
 /** Broken Bone: % chance a Skeleton's hit throws out a black bone (1000 damage to whoever it touches, either team). */
-export const BONE_CHANCE = 0.01;
+export const BONE_CHANCE = 0.05;
 /** Revival: a knocked-out Skeleton comes back after this many turns (each team's turn counts as one). */
-export const REVIVE_TURNS = 4;
+export const REVIVE_TURNS = 6;
 /** Revival: the most times one Skeleton can come back in a battle. */
 export const MAX_REVIVES = 7;
 /** A boss's buff for the rest of its team: 9% of the boss's own boost (a x90 boss, +8900%, gives +801% health and damage). */

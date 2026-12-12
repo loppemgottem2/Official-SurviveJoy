@@ -46,3 +46,10 @@ export function extraPrize(l: Level, owned: string[]): Prize | null {
   const pool = ACCESSORIES.filter((a) => !a.unitOnly && !owned.includes(a.id));
   return pool.length ? acc(pool[(l.id * 7) % pool.length].id) : null;
 }
+
+/** Estimated Rarity of an emote: the free ones are 1; a boss emote goes up with the level number that gives it and
+ *  that level's Estimated Level Difficulty (later and harder = rarer). */
+export const emoteRarity = (id: string): number => {
+  for (const l of LEVELS) if (l.bosses && bossPrizes(l).some((p) => p.kind === 'emote' && p.id === id)) return Math.round(0.8 * l.id + 0.6 * l.est);
+  return 1;
+};

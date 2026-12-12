@@ -22,7 +22,7 @@ import { Inventory } from './inventory';
 import { decodeSkin, encodeSkin, randomSkin } from './skin';
 import { thumbs } from './thumbs';
 import { UNIT_BY_ID } from './units';
-import { UNIT_EMOTES } from './prizes';
+import { UNIT_EMOTES, emoteRarity } from './prizes';
 import { myPlace } from './place';
 import { watchForUpdates } from './update';
 
@@ -116,14 +116,14 @@ function openMenu(id: string) {
       const { body: b, close } = modal('EMOTES', undefined, 'small');
       const grid = el('div', 'emote-grid');
       ([['wave', '👋', 'Wave'], ['dance', '🕺', 'Dance'], ['cheer', '🙌', 'Cheer'], ['clap', '👏', 'Clap']] as const).forEach(([e, ic, l]) => {
-        const btn = el('button', 'hb emote', `<i>${ic}</i><span>${l}</span>`);
+        const btn = el('button', 'hb emote', `<i>${ic}</i><span>${l}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarity(e)}</b></em>`);
         btn.onclick = () => { audio.play('pop'); doEmote(e); close(); };
         grid.append(btn);
       });
       // unit emotes won from bosses: the unit's own idle animation
       for (const id of inv.emotes) {
         const info = UNIT_EMOTES[id], u = info && UNIT_BY_ID.get(info.unit); if (!u) continue;
-        const btn = el('button', 'hb emote unit-emote', `<img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 160, true)}"><span>${info.name}</span>`);
+        const btn = el('button', 'hb emote unit-emote', `<img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 160, true)}"><span>${info.name}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarity(id)}</b></em>`);
         btn.onclick = () => { audio.play('pop'); doEmote(id as Emote); close(); };
         grid.append(btn);
       }

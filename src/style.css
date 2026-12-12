@@ -119,6 +119,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .emote { display: flex; flex-direction: column; align-items: center; padding: calc(var(--u) * .8) 0; border-radius: 0; background: linear-gradient(#fff, #f1e6ff); border: 2px solid #d9c9ff; font-weight: 800; color: var(--ink); }
 .emote i { font-style: normal; font-size: calc(var(--u) * 2.6); }
 .emote img { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); object-fit: contain; } .unit-emote span { font-size: .8em; text-align: center; line-height: 1.1; padding: 0 2px; }
+.emote-rar { font-style: normal; font-size: calc(var(--u) * .62); font-weight: 900; color: #1f7ae0; line-height: 1.1; text-align: center; margin-top: 2px; } .emote-rar b { color: #0b5ed7; }
 .modal.chat { width: min(92vw, calc(var(--u) * 40)); height: min(80vh, calc(var(--u) * 34)); }
 .modal.chat .modal-body { display: flex; flex-direction: column; flex: 1; gap: calc(var(--u) * .6); min-height: 0; }
 .chat-log { flex: 1; overflow: auto; background: #fff; border-radius: 0; padding: calc(var(--u) * .6); border: 2px solid #eee2ff; min-height: 0; user-select: text; }
