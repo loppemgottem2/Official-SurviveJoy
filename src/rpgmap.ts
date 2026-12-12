@@ -1,7 +1,7 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme } from './battle3d';
-import { LEVEL_TEAMS, LEVEL_EST, LEVEL_DIFF, LEVEL_RAND6 } from './levelTeams';
+import { LEVEL_TEAMS, LEVEL_K, LEVEL_EST, LEVEL_DIFF, LEVEL_RAND6 } from './levelTeams';
 import { UNIT_BY_ID } from './units';
 
 export const MW = 400, MH = 225; // map size in map pixels
@@ -422,6 +422,8 @@ function build() {
   const fin = new Array<number>(N + 1); fin[0] = 0; sorted.forEach((old, r) => { fin[old] = r + 1; });
   for (const r of roads) { r[0] = fin[r[0]]; r[1] = fin[r[1]]; }
   levels = sorted.map((old, r) => ({ ...levels[old - 1], id: r + 1 }));
+  // ordinary levels tuned in the battle simulator to play like their number (tools/level-tune.cjs)
+  if (LEVEL_K.length === N) for (const l of levels) if (!l.bosses && LEVEL_K[l.id - 1] !== 1) l.enemies = l.enemies.map(([u, k, b, nb]) => [u, Math.round(k * LEVEL_K[l.id - 1] * 100) / 100, b, nb] as Foe);
   // only half the bosses buff their team (every other boss level along the trail)
   let bi = 0; for (const l of levels) if (l.bosses) { if (bi++ % 2 === 1) for (const e of l.enemies) if (e[2] > 1) e[3] = 1; }
   // Estimated Level Difficulty: the level number a team this strong would normally have. The ordinary levels
