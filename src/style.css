@@ -583,8 +583,8 @@ button, input, textarea, select { font-family: inherit; }
 @keyframes critWord { 0% { transform: translate(-50%, -50%) scale(2.4); opacity: 0 } 12% { transform: translate(-50%, -50%) scale(.9); opacity: 1 } 20% { transform: translate(-50%, -50%) scale(1.1) } 30% { transform: translate(-50%, -55%) scale(1) } 80% { opacity: 1 } 100% { transform: translate(-50%, -120%); opacity: 0 } }
 .rpg-pop.heal { font-size: clamp(26px, 9vmin, 54px); color: #4dff6a; --o: #053a10; }
 .rpg-pop.miss { font-size: clamp(22px, 7vmin, 42px); color: #e8ecf5; --o: #2b3140; animation-name: missPop; }
-/* a dodge: the miss animation, in the Dodging stat's cyan blue with a soft blur of it */
-.rpg-pop.miss.dodge { color: #5fe0d2; --o: #0b4a44; filter: drop-shadow(0 0 6px rgba(25, 181, 165, .9)) drop-shadow(0 0 14px rgba(25, 181, 165, .6)); }
+/* a dodge: the miss animation, in the Dodging stat's cyan blue */
+.rpg-pop.miss.dodge { color: #5fe0d2; --o: #0b4a44; }
 @keyframes missPop { 0% { transform: translate(-50%, -50%) scale(.5); opacity: 0 } 15% { transform: translate(-30%, -60%) scale(1.1); opacity: 1 } 30% { transform: translate(-50%, -70%) scale(1) rotate(-6deg) } 75% { opacity: 1 } 100% { transform: translate(-70%, -170%) rotate(-6deg); opacity: 0 } }
 .rpg-pop.block { color: #8fd3ff; --o: #062a4a; }
 .rpg-pop.armor { color: #c9ced8; --o: #22262e; }
