@@ -346,7 +346,10 @@ export class BattleStage {
         break;
       case 'bone':
         this.swipe('arc', at, 1.6 * s, flip * 0.4, flip * -1.8, op * 0.8);
-        if (!miss) for (let i = 0; i < 6; i++) this.spark(at, '#f1ecdc', 1, 0.6, 'bone', 3.5, undefined, t.home.y + 0.15); // bones fall like before, land and slowly fade
+        if (!miss) for (let i = 0; i < 7; i++) { // bones burst out far, bounce and tumble on the ground, and lie there a while before fading
+          const ang = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 4;
+          this.spark(at, '#f1ecdc', 1, 2.2, 'bone', 14, new THREE.Vector3(Math.cos(ang) * sp, 3 + Math.random() * 4, Math.sin(ang) * sp * 0.7), t.home.y + 0.15);
+        }
         break;
       case 'arrow':
         this.swipe('star', at, 1.0 * s, 0, 0.3, op);
@@ -390,6 +393,28 @@ export class BattleStage {
     const dir = new THREE.Vector3().subVectors(t.home, a.home).setY(0).normalize();
     this.impactFx(t, style, hit, dir);
     if (hit === 'miss') this.dodge(t, dir); else this.recoil(t, dir, hit === 'crit' ? 1.6 : hit === 'block' ? 0.5 : 1);
+  }
+
+  /** The Angel's holy shot keeps going through its target into the unit behind it (onHit when it gets there). */
+  passThrough(t: Unit3D, n: Unit3D, hit: HitKind, onHit: () => void) {
+    const from = t.home.clone().setY(t.home.y + 1.35 * t.size), to = n.home.clone().setY(n.home.y + 1.35 * n.size);
+    const dir = new THREE.Vector3().subVectors(n.home, t.home).setY(0).normalize();
+    if (hit === 'miss') to.addScaledVector(new THREE.Vector3(-dir.z, 0, dir.x), 0.9).y += 0.5;
+    const shot = this.sprite('orb', '#ffe680', 0.65); shot.position.copy(from); this.scene.add(shot);
+    const fly = Math.max(0.12, from.distanceTo(to) / 11);
+    let time = 0, landed = false, trail = 0;
+    this.anims.push((dt) => {
+      time += dt; const k = time / fly;
+      shot.position.lerpVectors(from, to, Math.min(1, k));
+      trail -= dt; if (trail <= 0) { trail = 0.02; this.asAttack(() => this.spark(shot.position, '#fff6c4', 0.5, 0.3)); }
+      if (!landed && k >= 1) {
+        landed = true; shot.removeFromParent(); (shot.material as THREE.Material).dispose();
+        this.onSfx?.('holy'); this.impactFx(n, 'holy', hit, dir);
+        if (hit === 'miss') this.dodge(n, dir); else this.recoil(n, dir, hit === 'crit' ? 1.6 : hit === 'block' ? 0.5 : 1);
+        onHit(); return false;
+      }
+      return true;
+    });
   }
 
   /** Lifesteal: green sparkles rise around a unit. */
@@ -579,11 +604,78 @@ export class BattleStage {
       const dt = d * R; time += dt;
       v.y -= gravity * dt / slow;
       sp.position.addScaledVector(v, dt);
-      if (floor !== undefined && sp.position.y < floor) { sp.position.y = floor; v.set(0, 0, 0); } // landed: lie on the ground
+      if (floor !== undefined && sp.position.y < floor) {
+        sp.position.y = floor;
+        if (kind === 'bone' && v.y < -2) { v.y = -v.y * 0.4; v.x *= 0.55; v.z *= 0.55; } // bones bounce, losing speed each time
+        else v.set(0, 0, 0); // landed: lie on the ground
+      }
       if (v.lengthSq() > 0) m.rotation += spin * dt;
       m.opacity = L > 1 ? Math.min(1, Math.max(0, (1 - time / life) / 0.55)) : Math.max(0, 1 - time / life); // attack sparks stay solid, then fade
       if (time >= life) { sp.removeFromParent(); m.dispose(); return false; }
       return true;
+    });
+  }
+
+  /** Broken Bone: a black bone flies out of the hit, tumbling and bouncing along the ground. For its first 0.4 s it can't
+   *  hurt anyone; after that the first unit (either team) whose body it touches is hit (onTouch) and the bone is gone.
+   *  If it touches no one it lies still and fades. */
+  blackBone(at: Unit3D, onTouch: (u: Unit3D) => void) {
+    const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: '#111116', emissive: '#1a0a2a' });
+    const shaft = new THREE.Mesh(geo, m); shaft.scale.set(0.16, 0.16, 0.9); g.add(shaft);
+    for (const z of [-0.45, 0.45]) for (const x of [-0.1, 0.1]) { const k = new THREE.Mesh(geo, m); k.scale.set(0.18, 0.2, 0.2); k.position.set(x, 0, z); g.add(k); }
+    g.position.copy(at.home).setY(at.home.y + 1.3 * at.size);
+    this.scene.add(g);
+    const ang = Math.random() * Math.PI * 2, spd = 5 + Math.random() * 4;
+    const v = new THREE.Vector3(Math.cos(ang) * spd, 4 + Math.random() * 3, Math.sin(ang) * spd * 0.8);
+    const spin = new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16);
+    const floor = this.groundY + 0.12;
+    this.onSfx?.('bone');
+    let time = 0, still = 0, gone = false;
+    const end = () => { gone = true; g.removeFromParent(); m.dispose(); };
+    this.anims.push((dt) => {
+      if (gone) return false;
+      time += dt;
+      v.y -= 14 * dt; g.position.addScaledVector(v, dt);
+      g.rotation.x += spin.x * dt; g.rotation.y += spin.y * dt; g.rotation.z += spin.z * dt;
+      if (g.position.y < floor) {
+        g.position.y = floor;
+        if (v.y < -2) { v.y = -v.y * 0.45; v.x *= 0.7; v.z *= 0.7; spin.multiplyScalar(0.6); } // bounce
+        else { v.y = 0; v.x *= 1 - Math.min(1, 4 * dt); v.z *= 1 - Math.min(1, 4 * dt); spin.multiplyScalar(1 - Math.min(1, 5 * dt)); } // slide and stop
+      }
+      if (time > 0.4) { // the first 0.4 s it can't hurt anyone
+        for (const u of this.units) {
+          if (u.dead) continue;
+          const p = u.av.root.position, r = 0.55 * u.size;
+          if (Math.hypot(g.position.x - p.x, g.position.z - p.z) < r && g.position.y < p.y + 2.5 * u.size && g.position.y > p.y - 0.2) {
+            this.asAttack(() => { this.burst(g.position, '#2a1a3a', 16, 5, 0.6); this.ringFx(g.position.clone(), '#6a2aa8', 2.4, 1); });
+            this.shake = 0.5; end(); onTouch(u); return false;
+          }
+        }
+      }
+      if (v.lengthSq() < 0.01 && g.position.y <= floor + 0.001) still += dt;
+      if (still > 3 || time > 12) { end(); return false; } // touched no one: it lies there a moment, then is gone
+      return true;
+    });
+  }
+
+  /** Revival: a knocked-out unit rises back out of the ground, a little more light blue and glowing each time (level). */
+  revive(u: Unit3D, level: number) {
+    u.dead = false; u.av.root.visible = true;
+    u.av.root.rotation.set(0, u.face, 0);
+    const k = Math.min(1, level * 0.18);
+    u.av.material.color.set('#ffffff').lerp(new THREE.Color('#9fdcff'), k);
+    u.av.material.emissive.set('#5ec8ff'); u.av.material.emissiveIntensity = Math.min(0.9, level * 0.22);
+    let glow = u.av.root.getObjectByName('revive-glow') as THREE.Sprite | undefined;
+    if (!glow) { glow = this.sprite('orb', '#8fdcff', 1); glow.name = 'revive-glow'; (glow.material as THREE.SpriteMaterial).depthTest = true; glow.renderOrder = 1; glow.position.y = 1.3; u.av.root.add(glow); }
+    glow.scale.setScalar(2.4 + level * 0.4); (glow.material as THREE.SpriteMaterial).opacity = Math.min(0.75, 0.18 * level);
+    const at = u.home.clone().setY(u.home.y + 1.3 * u.size);
+    this.ringFx(at, '#9fdcff', 3 * u.size, 1); this.ringFx(at, '#ffffff', 2.2 * u.size, 0.8, 0.3);
+    this.burst(at, '#9fdcff', 18, 3, 1.2, -3);
+    let time = 0;
+    this.anims.push((dt) => {
+      time += dt; const e = Math.min(1, time / 0.8);
+      u.av.root.position.copy(u.home).setY(u.home.y - (1 - e * e * (3 - 2 * e)) * 2.2);
+      return e < 1;
     });
   }
 

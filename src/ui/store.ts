@@ -49,9 +49,9 @@ function box(cls: string, x: number, y: number, w: number, h: number, d: number,
     + f('lf', d, h, (w - d) / 2, 0, `rotateY(-90deg) translateZ(${w / 2}cqw)`)
     + f('rt', d, h, (w - d) / 2, 0, `rotateY(90deg) translateZ(${w / 2}cqw)`) + '</i>';
 }
-/** A round tube (8-sided prism) of length len along X, centred on x/y, then rotated around Z. */
+/** A round tube (6-sided prism; few faces so a spinning crate stays light) of length len along X, centred on x/y, then rotated around Z. */
 function tube(x: number, y: number, len: number, thick: number, rot: number) {
-  const sides = 10, R = thick / 2, w = 2 * R * Math.tan(Math.PI / sides) + 0.08;
+  const sides = 6, R = thick / 2, w = 2 * R * Math.tan(Math.PI / sides) + 0.08;
   let faces = '';
   for (let k = 0; k < sides; k++) {
     const ang = (k / sides) * 360, rad = (ang * Math.PI) / 180;
@@ -63,7 +63,7 @@ function tube(x: number, y: number, len: number, thick: number, rot: number) {
 }
 /** Padlock: a gold body with a keyhole and a round tube shackle (two legs and a bent arc). */
 const LOCK = (() => {
-  const t = 2.8, r = 4.9, cx = 9, cy = -2.4, n = 12, seg = 2 * r * Math.sin(Math.PI / n / 2) + t * 0.5;
+  const t = 2.8, r = 4.9, cx = 9, cy = -2.4, n = 7, seg = 2 * r * Math.sin(Math.PI / n / 2) + t * 0.5;
   let shackle = tube(cx - r, cy + 1.8, 3.8, t, 90) + tube(cx + r, cy + 1.8, 3.8, t, 90);
   for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI; shackle += tube(cx + r * Math.cos(a), cy - r * Math.sin(a), seg, t, 90 - (a * 180) / Math.PI); }
   return `<i class="lock3d">${shackle}${box('lkb', 9, 7.5, 18, 15, 7, 0, '<b></b>')}</i>`;
@@ -89,6 +89,18 @@ function shell(title: string, ctx: StoreCtx) {
   const view = $('.sd-view', body); view.prepend(preview.canvas);
   const grid = $('.store-grid', body), info = $('.sd-info', body), detail = $('.store-detail', body), crateView = $('.sd-crate', body);
   let selected = ''; let lastTap = { key: '', t: 0 };
+  // the details never push the Buy / Equip / Open buttons out of view or squash them: the 3D view gives up room
+  // first (CSS), then the text shrinks until everything fits (the buttons keep their size)
+  let fitQueued = false;
+  const fitInfo = () => {
+    fitQueued = false;
+    if (!detail.isConnected) return;
+    let k = 1; info.style.setProperty('--fs', '1');
+    while (detail.scrollHeight > detail.clientHeight + 1 && k > 0.62) { k -= 0.06; info.style.setProperty('--fs', String(k)); }
+  };
+  const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitInfo); } };
+  new MutationObserver(queueFit).observe(info, { childList: true, subtree: true, characterData: true });
+  new ResizeObserver(queueFit).observe(detail);
 
   const tabs = (row: HTMLElement, names: string[], cur: string, on: (n: string) => void) => {
     row.innerHTML = '';
@@ -205,11 +217,15 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['blocking', 'Blocking', 'Percentage chance that half of incoming damage doesn\'t reduce your health.'],
   ]) + `<h3 class="info-h">Unit Abilities</h3>` + infoRows([
     ['lifesteal', 'Lifesteal', 'Attacks heal all of the damage dealt. Bosses don’t have it.'],
-    ['rally', 'Rally', 'Increases every team units damage by 10% until the rallying unit dies they stop rallying. Doesn\'t stack: more rallying units still give 10%.'],
-    ['weaken', 'Weaken', 'Reduces an attacked units damage by 50% of own damage and its armor by 5% until the end of its next turn.'],
+    ['rally', 'Rally', 'Increases every team units damage by 25% until the rallying unit dies they stop rallying. Doesn\'t stack: more rallying units still give 25%.'],
+    ['weaken', 'Weaken', 'Reduces an attacked units damage by 1-50% (random) and its armor by 5% until the end of its next turn. Doesn\'t stack: a stronger weaken replaces a weaker one.'],
     ['splash', 'Splash', 'Attacks also hit the units around the attacked unit for half damage. Each splash hit can still miss, be blocked or soaked by armor. Only the attacked unit is weakened.'],
+    ['ultrapiercing', 'Ultra Piercing', 'Reduces armor effectiveness by 70% and increases own damage by 70% if the attacked unit has 16-50% armor. Hits twice if it has 1-15% armor and three times if it has 16-50% armor. Doesn\'t stack with Piercing.'],
     ['piercing', 'Piercing', 'Reduces armor effectiveness by 50% and increases own damage by 50% if the attacked unit has 0-15% armor.'],
-    ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken and Piercing abilities.'],
+    ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Ultra Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
+    ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it.'],
+    ['brokenbone', 'Broken Bone', '0.01% chance a hit throws out a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
+    ['revival', 'Revival', 'Comes back from the dead with full health 2 turns after being knocked out, a little more light blue and glowing each time. Each revival adds 10% to its miss chance (it stacks).'],
     ['mysticshell', 'Poisonous Mystic Shell', '0.001% chance to throw its poisonous mystic shell instead of attacking: it always hits and does 1-100 damage at random, through armor and blocking. A boss Shell Warrior throws it far more often (4% per x of its boost, up to 35%). The shell stays on the ground.'],
   ]));
 

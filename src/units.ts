@@ -3,7 +3,7 @@
 import { Rarity, RARITIES } from './items';
 import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx, rgbOf, customColor } from './skin';
 
-export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing' | 'splash' | 'mysticshell';
+export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing' | 'splash' | 'mysticshell' | 'spiritual' | 'ultrapiercing' | 'brokenbone' | 'revival';
 /** How a unit attacks: melee styles run up and hit; arrow/magic/holy shoot from where they stand. */
 export type AttackStyle = 'punch' | 'slash' | 'stab' | 'claw' | 'bite' | 'bone' | 'arrow' | 'bolt' | 'magic' | 'holy';
 export const RANGED_STYLES: AttackStyle[] = ['arrow', 'bolt', 'magic', 'holy'];
@@ -17,8 +17,8 @@ const ATTRS: Record<string, UnitAttrs> = {
   // ---- common ----
   peasant:    { miss: 9, crit: 5,  leth: 50, armor: 0,  block: 5,  abilities: [], style: 'punch' },
   farmer:     { miss: 5, crit: 10, leth: 60, armor: 0,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
-  goblin:     { miss: 5, crit: 14, leth: 75, armor: 15,  block: 0,  abilities: ['piercing'], style: 'slash' }, // sneaky dagger: wild but lucky
-  skeleton:   { miss: 10, crit: 8,  leth: 69, armor: 25, block: 0,  abilities: [], style: 'bone' },        // bony, hard to hurt
+  goblin:     { miss: 5, crit: 14, leth: 75, armor: 15,  block: 0,  abilities: ['ultrapiercing'], style: 'slash' }, // sneaky dagger: wild but lucky
+  skeleton:   { miss: 10, crit: 8,  leth: 69, armor: 25, block: 0,  abilities: ['brokenbone', 'revival'], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
   guard:      { miss: 2,  crit: 20,  leth: 75, armor: 15, block: 15, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
   archer:     { miss: 12, crit: 18, leth: 60, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
@@ -26,14 +26,14 @@ const ATTRS: Record<string, UnitAttrs> = {
   zombie:     { miss: 10, crit: 15,  leth: 68, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 25, crit: 5, leth: 50, armor: 0,  block: 10, abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   forager:    { miss: 10, crit: 4, leth: 45, armor: 0,  block: 5,  abilities: [], style: 'punch' }, // a little weaker than a Peasant
-  shellwarrior: { miss: 3, crit: 15, leth: 70, armor: 5, block: 38,  abilities: ['mysticshell'], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
+  shellwarrior: { miss: 3, crit: 15, leth: 70, armor: 5, block: 38,  abilities: ['mysticshell', 'weaken', 'spiritual'], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
   // ---- rare ----
   knight:     { miss: 5,  crit: 20, leth: 80, armor: 40, block: 40, abilities: ['piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 17, leth: 90, armor: 10, block: 10, abilities: [], style: 'claw' },
   wizard:     { miss: 6,  crit: 15, leth: 70, armor: 5,  block: 15, abilities: ['weaken', 'splash'], style: 'magic' },
   // ---- legendary ----
   king:       { miss: 3,  crit: 15, leth: 70, armor: 17, block: 13, abilities: ['rally', 'piercing'], style: 'slash' },
-  angel:      { miss: 3,  crit: 18, leth: 65, armor: 20, block: 17, abilities: ['blessed'], style: 'holy' },
+  angel:      { miss: 45, crit: 18, leth: 65, armor: 20, block: 17, abilities: ['blessed'], style: 'holy' },
 };
 /** How a unit stands around in battle. */
 export type Idle = 'calm' | 'rest' | 'sentry' | 'archer' | 'crossbow' | 'knight' | 'king' | 'goblin' | 'skeleton' | 'zombie' | 'apprentice' | 'werewolf' | 'wizard' | 'angel' | 'forager' | 'dance';
@@ -247,7 +247,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'v'); rows(s, p, SIDES, 5, 5, 'L'); }
     for (const p of [4, 5]) rows(s, p, SIDES, 0, 5, 'v');
     return s; } },
-  { id: 'werewolf', name: 'Werewolf', rarity: 'rare', crate: 'blue', hp: 130, atk: 20, acc: ['wolf_ears'], make() {
+  { id: 'werewolf', name: 'Werewolf', rarity: 'rare', crate: 'blue', hp: 250, atk: 20, acc: ['wolf_ears'], make() {
     const s = base({ skin: 6, hair: 6, shirt: 6, pants: 23, shoes: 6, eyes: 15, accent: 6 });
     for (const p of [0, 1, 2, 3]) fillPart(s, p, K.B);
     px(s, 0, FRONT, ['BBBBBBBB', 'BbBBBBbB', 'BBBBBBBB', 'ByyBByyB', 'BykBBkyB', 'BBttttBB', 'BBtkktBB', 'BwBttBwB']);
@@ -262,7 +262,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'N'); rows(s, p, SIDES, 5, 5, 'y'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 5, 'N'); px(s, p, FRONT, ['........', '..y.....', '........', '.....y..', '........', '........', '........', '........']); }
     return s; } },
-  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 120, atk: 23, acc: ['halo', 'wings'], make() {
+  { id: 'angel', name: 'Angel', rarity: 'legendary', crate: 'blue', hp: 200, atk: 23, acc: ['halo', 'wings'], make() {
     const s = base({ skin: 10, hair: 15, shirt: 5, pants: 5, shoes: 15, eyes: 24, accent: 15 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yYyyyyYy', 'y......y', '........', '.w....w.', '.u....u.', '...nn...', '........']);
     rows(s, 0, [LEFT, RIGHT, BACK], 4, 6, 'y');

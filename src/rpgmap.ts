@@ -38,6 +38,12 @@ export const bossAbilities = <A extends string>(abilities: A[]) => abilities.fil
  *  boost up to 35% at x6, the biggest boost (x3 boss: 18%). */
 export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round((35 / 6) * boss)) : 0.001);
 
+/** Rally: +25% damage for the whole team while a rallying unit is alive (doesn't stack). */
+export const RALLY = 0.25;
+/** Broken Bone: % chance a Skeleton's hit throws out a black bone (1000 damage to whoever it touches, either team). */
+export const BONE_CHANCE = 0.01;
+/** Revival: a knocked-out Skeleton comes back after this many turns (each team's turn counts as one). */
+export const REVIVE_TURNS = 2;
 /** A boss's buff for the rest of its team: 9% of the boss's own boost (a x90 boss, +8900%, gives +801% health and damage). */
 export const buffOf = (boss: number) => (boss - 1) * 0.09;
 /** How big a unit stands: a boss grows with its boost, 1.2x at x1.5 up to 1.6x at x6 and above; a unit
@@ -52,7 +58,7 @@ export const unitSize = (boss: number, buff = 0) => boss > 1
 export function teamPower(enemies: [string, number, number][]) {
   const us = enemies.map(([t, k, b]) => ({ u: UNIT_BY_ID.get(t)!, k, b })).filter((x) => x.u);
   const buff = Math.max(0, ...us.map((x) => buffOf(x.b)));
-  const rally = us.some((x) => x.u.abilities.includes('rally')) ? 1.1 : 1;
+  const rally = us.some((x) => x.u.abilities.includes('rally')) ? 1 + RALLY : 1;
   let hp = 0, dmg = 0;
   for (const { u, k, b } of us) {
     const m = b > 1 ? b : 1 + buff;

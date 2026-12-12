@@ -2,14 +2,14 @@
 // stats, boss boosts, boss buffs, rally and the Poisonous Mystic Shell, played like Auto. Used by
 // tools/level-est.cjs for every level, and in the game to score any team (yours or the enemy's) as if it were a level.
 import { UNITS } from './units';
-import { buffOf, bossStats, bossAbilities, shellChance } from './rpgmap';
+import { buffOf, bossStats, bossAbilities, shellChance, RALLY, REVIVE_TURNS } from './rpgmap';
 import { EST_CURVES, EST_TEAMS } from './levelTeams';
 
 /** A team to test: [unit, health scale, boss boost (1 = not a boss)] */
 export type SimTeam = [string, number, number][];
 const U = new Map(UNITS.map((u) => [u.id, u]));
 
-interface F { st: { miss: number; crit: number; leth: number; armor: number; block: number }; ab: string[]; boss: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
+interface F { id: string; st: { miss: number; crit: number; leth: number; armor: number; block: number }; ab: string[]; boss: number; reviveAt?: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
 
 /** A simulator using the random number source R (0..1) */
 export function makeSim(R: () => number) {
@@ -19,19 +19,24 @@ export function makeSim(R: () => number) {
     const u = U.get(id)!, st = boss > 1 ? { ...u, ...bossStats(u, boss) } : u;
     const bm = Math.max(1, Math.round(u.hp * k * boss * x)), ba = u.atk * boss * x;
     const max = Math.max(1, Math.round(bm * (1 + buff)));
-    return { st, ab: boss > 1 ? bossAbilities(u.abilities) : u.abilities, boss, buff, base: { max: bm, atk: ba }, max, hp: max, atk: ba * (1 + buff), weak: 0 };
+    return { id, st: { ...st }, ab: boss > 1 ? bossAbilities(u.abilities) : u.abilities, boss, buff, base: { max: bm, atk: ba }, max, hp: max, atk: ba * (1 + buff), weak: 0 };
   }
   const alive = (l: F[]) => l.filter((f) => f.hp > 0);
-  const rallyOf = (l: F[]) => (l.some((f) => f.hp > 0 && f.ab.includes('rally')) ? 0.1 : 0);
+  const rallyOf = (l: F[]) => (l.some((f) => f.hp > 0 && f.ab.includes('rally')) ? RALLY : 0);
+  const armOf = (t: F) => Math.max(0, t.st.armor - (t.weak > 0 ? 5 : 0));
   function roll(a: F, t: F, rally: number, scale: number) {
-    const pOn = a.ab.includes('piercing'), pierce = pOn && !t.ab.includes('blessed');
+    const blessed = t.ab.includes('blessed');
+    const pierce = a.ab.includes('piercing') && !blessed, ultra = a.ab.includes('ultrapiercing') && !blessed;
     if (ch(a.st.miss)) return 0;
-    let d = (a.atk * (1 + rally) - a.weak) * scale;
-    const arm = Math.max(0, t.st.armor - (t.weak > 0 ? 5 : 0));
+    let d = a.atk * (1 + rally) * (1 - a.weak / 100) * scale;
+    const arm = armOf(t);
     if (!ch(a.st.leth)) d *= 1 - (1 + R() * 69) / 100;
     if (pierce && arm <= 15) d *= 1.5;
+    if (ultra && arm >= 16 && arm <= 50) d *= 1.7;
+    if (t.ab.includes('spiritual') && (a.id === 'knight' || a.id === 'crossbowman')) d *= 0.5;
+    if (blessed && a.boss > 1) d *= 0.85;
     if (ch(a.st.crit)) d *= 1.35 + R() * 0.65;
-    d -= d * arm * (pierce ? 0.5 : 1) / 100;
+    d -= d * arm * (ultra ? 0.3 : pierce ? 0.5 : 1) / 100;
     if (ch(t.st.block)) d /= 2;
     return Math.max(1, Math.round(d));
   }
@@ -44,22 +49,39 @@ export function makeSim(R: () => number) {
       f.hp = Math.max(1, Math.round((f.hp * max) / f.max)); f.max = max; f.atk = f.base.atk * (1 + buff); f.buff = buff;
     }
   }
-  function damage(x: F, dmg: number, side: F[]) { x.hp = Math.max(0, x.hp - dmg); if (x.hp <= 0 && x.boss > 1) rebuff(side); }
+  let turnNo = 0;
+  function damage(x: F, dmg: number, side: F[]) {
+    x.hp = Math.max(0, x.hp - dmg);
+    if (x.hp <= 0) { if (x.boss > 1) rebuff(side); x.weak = 0; if (x.ab.includes('revival')) x.reviveAt = turnNo + REVIVE_TURNS; }
+  }
+  /** a team's turn ended: Skeletons whose time has come get back up (full health, 10% more misses each time) */
+  function turnPassed(all: F[][]) {
+    turnNo++;
+    for (const side of all) for (const f of side) if (f.hp <= 0 && f.reviveAt !== undefined && turnNo >= f.reviveAt) {
+      f.reviveAt = undefined; f.hp = f.max; f.st.miss = Math.min(100, f.st.miss + 10); if (f.boss > 1) rebuff(side);
+    }
+  }
   function strike(a: F, t: F, side: F[], other: F[]) {
     if (a.ab.includes('mysticshell') && ch(shellChance(a.boss))) { damage(t, 1 + Math.floor(R() * 100), other); return; }
     const targets = [t];
-    if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j]) targets.push(al[j]); }
+    if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j] && !al[j].ab.includes('spiritual')) targets.push(al[j]); }
+    let hits = 1;
+    if (a.ab.includes('ultrapiercing') && !t.ab.includes('blessed')) { const arm = armOf(t); hits = arm >= 16 && arm <= 50 ? 3 : arm >= 1 ? 2 : 1; }
+    for (let h = 1; h < hits; h++) targets.push(t);
+    if (a.id === 'angel') { const b = other[other.indexOf(t) + 3]; if (b && b.hp > 0) targets.push(b); } // the Angel's shot goes on to the one behind
     targets.forEach((x, idx) => {
       if (x.hp <= 0) return;
-      const dmg = roll(a, x, rallyOf(side), idx ? 0.5 : 1); if (!dmg) return;
+      const main = idx === 0, splashed = !main && x !== t && idx <= 2 && a.ab.includes('splash');
+      const dmg = roll(a, x, rallyOf(side), splashed ? 0.5 : 1); if (!dmg) return;
       const before = x.hp; damage(x, dmg, other); const dealt = before - x.hp;
       const blessed = x.ab.includes('blessed');
       if (a.ab.includes('lifesteal') && dealt > 0 && a.hp > 0 && !blessed) a.hp = Math.min(a.max, a.hp + Math.max(1, Math.round(dealt)));
-      if (!idx && a.ab.includes('weaken') && x.hp > 0 && !blessed) x.weak = Math.max(x.weak, Math.max(1, Math.round(a.atk * 0.5)));
+      if (main && a.ab.includes('weaken') && x.hp > 0 && !blessed && !x.ab.includes('spiritual')) x.weak = Math.max(x.weak, 1 + Math.floor(R() * 50));
     });
   }
   /** a test team (played like Auto) against a team; x scales the test team's health and damage */
   function fight(myIds: string[], enemies: SimTeam, x = 1) {
+    turnNo = 0;
     const me = myIds.map((id) => mk(id, 1, 1, 0, x));
     const buff = Math.max(0, ...enemies.map((e) => buffOf(e[2])));
     const en = enemies.map(([id, k, b]) => mk(id, k, b, b > 1 ? 0 : buff));
@@ -69,10 +91,10 @@ export function makeSim(R: () => number) {
         const ko = left.filter((f) => f.hp <= a.atk).sort((p, q) => q.atk - p.atk || p.hp - q.hp);
         strike(a, ko[0] ?? left.sort((p, q) => q.atk - p.atk || p.hp - q.hp)[0], me, en);
       }
-      me.forEach((f) => { f.weak = 0; });
+      me.forEach((f) => { f.weak = 0; }); turnPassed([me, en]);
       if (!alive(en).length) return true;
       for (const a of alive(en)) { if (a.hp <= 0) continue; const t = alive(me); if (!t.length) return false; strike(a, t[Math.floor(R() * t.length)], en, me); }
-      en.forEach((f) => { f.weak = 0; });
+      en.forEach((f) => { f.weak = 0; }); turnPassed([me, en]);
       if (!alive(me).length) return false;
     }
     return false;

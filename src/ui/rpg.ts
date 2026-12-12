@@ -1,7 +1,7 @@
 // RPG mode: a 2D pixel map of levels (see rpgmap.ts; you only see the level dots next to ones you've beaten)
 // and turn-based battles between your team and the enemy's team.
 import { Inventory } from '../inventory';
-import { UNIT_BY_ID, UnitDef } from '../units';
+import { UNIT_BY_ID, UnitDef, Ability } from '../units';
 import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
 import { nameUnits } from '../unitNames';
@@ -14,7 +14,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, REVIVE_TURNS } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -261,7 +261,8 @@ export function openRpg(ctx: RpgCtx) {
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
     /** its own first name in this fight (Steve) */ nick: string; /** an enemy's spot: "level:slot" (Encyclopedia) */ key?: string;
-    /** health scale of its level */ k: number; boss: number; buff: number; base: { max: number; atk: number }; /** damage taken off this unit's attacks during its next turn (weaken) */ weak: number; img: string; card?: HTMLElement; u3?: Unit3D; }
+    /** health scale of its level */ k: number; boss: number; buff: number; base: { max: number; atk: number }; /** % taken off this unit's attacks until the end of its next turn (weaken, 1-50) */ weak: number; img: string;
+    /** Revival: times revived, and the turn number it comes back on while knocked out */ revivals: number; reviveAt?: number; card?: HTMLElement; u3?: Unit3D; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
@@ -276,7 +277,7 @@ export function openRpg(ctx: RpgCtx) {
     // level scaling only adds health; a boss gets its health and damage boosted (every other stat stays the same)
     const bm = Math.max(1, Math.round(u.hp * k * boss)), ba = Math.round(u.atk * boss);
     const max = Math.max(1, Math.round(bm * (1 + buff))), atk = Math.round(ba * (1 + buff));
-    return { u, side, max, hp: max, atk, k, nick: '', boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
+    return { u, side, max, hp: max, atk, k, nick: '', boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, revivals: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
   }
 
   function battle(l: Level) {
@@ -428,7 +429,7 @@ export function openRpg(ctx: RpgCtx) {
       hit(who, f, () => {
         busy = false;
         if (!alive(foes).length) return end(true);
-        if (alive(mine).every((m) => m.used)) { turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else paint();
+        if (alive(mine).every((m) => m.used)) { turn = 'foe'; for (const m of mine) m.weak = 0; turnPassed(); paint(); wait(enemyTurn, 500); } else paint();
       });
     }
 
@@ -446,27 +447,39 @@ export function openRpg(ctx: RpgCtx) {
     function autoSoon() { clearTimeout(autoTimer); if (auto && turn === 'me' && !busy) autoTimer = window.setTimeout(autoMove, 450 / speed); }
 
     // ---- the attack math (see Bag → Team → Info) ----
-    // rally doesn't stack: +10% while at least one rallying unit on that side is still alive
-    const rallyBonus = (side: Fighter['side']) => [...mine, ...foes].some((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('rally')) ? 0.1 : 0;
+    // rally doesn't stack: +25% while at least one rallying unit on that side is still alive
+    const rallyBonus = (side: Fighter['side']) => [...mine, ...foes].some((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('rally')) ? RALLY : 0;
     const chance = (pct: number) => Math.random() * 100 < pct;
+    const has = (f: Fighter, ab: Ability) => f.u.abilities.includes(ab);
+    /** armor right now: weakened units have 5% less */
+    const armOf = (t: Fighter) => Math.max(0, t.u.armor - (t.weak > 0 ? 5 : 0));
+    /** Ultra Piercing hits a lightly armored unit twice (1-15% armor) and a medium armored one three times (16-50%). */
+    const hitsOf = (a: Fighter, t: Fighter) => {
+      if (!has(a, 'ultrapiercing') || has(t, 'blessed')) return 1;
+      const arm = armOf(t); return arm >= 16 && arm <= 50 ? 3 : arm >= 1 && arm <= 15 ? 2 : 1;
+    };
     function roll(a: Fighter, t: Fighter, scale = 1) {
-      // piercing (weapons and arrows) cuts through armor, unless the target is Blessed
-      const pierceOn = a.u.abilities.includes('piercing');
-      const pierce = pierceOn && !t.u.abilities.includes('blessed');
-      const resist = pierceOn && !pierce;
-      if (chance(a.u.miss)) return { kind: 'miss' as HitKind, dmg: 0, armor: 0, blocked: 0, pierced: false, soft: false, resist: false };
-      let d = (a.atk * (1 + rallyBonus(a.side)) - a.weak) * scale;     // rally boost (stacks on a boss buff, already in atk), weaken penalty (splash: half)
-      const arm = Math.max(0, t.u.armor - (t.weak > 0 ? 5 : 0));     // weakened: 5% less armor
+      // piercing (weapons and arrows) cuts through armor, unless the target is Blessed; Ultra Piercing cuts through more
+      const blessed = has(t, 'blessed'), pOn = has(a, 'piercing'), uOn = has(a, 'ultrapiercing');
+      const pierce = pOn && !blessed, ultra = uOn && !blessed;
+      const resist = (pOn || uOn) && blessed;
+      const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false };
+      if (chance(a.u.miss)) return { kind: 'miss' as HitKind, ...no };
+      let d = a.atk * (1 + rallyBonus(a.side)) * (1 - a.weak / 100) * scale; // rally boost (stacks on a boss buff, already in atk), weaken: 1-50% less (splash: half)
+      const arm = armOf(t);
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
-      const soft = pierce && arm <= 15;
-      if (soft) d *= 1.5;                                               // piercing vs light armor: +50%
+      const soft = (pierce && arm <= 15) || (ultra && arm >= 16 && arm <= 50);
+      if (soft) d *= ultra ? 1.7 : 1.5;                                 // piercing vs light armor: +50%; ultra piercing vs 16-50% armor: +70%
+      const spirit = has(t, 'spiritual') && (a.u.id === 'knight' || a.u.id === 'crossbowman');
+      if (spirit) d *= 0.5;                                             // Spiritual: knights and crossbowmen only do half damage
+      if (blessed && a.boss > 1) d *= 0.85;                             // Blessed: bosses do 15% less damage to it
       const crit = chance(a.u.crit);
       if (crit) d *= 1.35 + Math.random() * 0.65;                       // critical: 35-100% more
-      const armor = d * arm * (pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing)
+      const armor = d * arm * (ultra ? 0.3 : pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing, 30% vs ultra piercing)
       const block = chance(t.u.block); let blocked = 0;
       if (block) { blocked = d / 2; d -= blocked; }                     // block: half doesn't hurt
       const kind: HitKind = crit ? 'crit' : block ? 'block' : 'hit';
-      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked), pierced: pierce, soft, resist };
+      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked), pierced: pierce || ultra, ultra, soft, resist, spirit };
     }
 
     // floating text over a unit; `row` stacks several lines (damage, then labels below it)
@@ -492,21 +505,27 @@ export function openRpg(ctx: RpgCtx) {
     function hit(a: Fighter, t: Fighter, done: () => void) {
       acting = [a, t]; paint();
       const then = () => { acting = null; done(); };
-      if (a.u.abilities.includes('mysticshell') && chance(shellChance(a.boss))) { // Poisonous Mystic Shell: always hits, 1-100 damage
+      if (has(a, 'mysticshell') && chance(shellChance(a.boss))) { // Poisonous Mystic Shell: always hits, 1-100 damage
         const dmg = 1 + Math.floor(Math.random() * 100);
         stage.shellThrow(a.u3!, t.u3!, () => {
           pop(t, `${ICONS.mysticshell}MYSTIC SHELL`, 'shell-label', -2.6);
           pop(t, `-${dmg}`, 'dmg big shell');
           t.hp = Math.max(0, t.hp - dmg);
-          if (t.hp <= 0) { stage.die(t.u3!); sfx('ko', 120); ko(a, t); if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', 1, 300); if (t.boss > 1) rebuff(t); }
+          if (t.hp <= 0) kill(a, t, 1);
           paint();
         }, then);
         return;
       }
+      const hits = hitsOf(a, t);                       // Ultra Piercing: 1-3 hits
       const r = roll(a, t);
-      const near = a.u.abilities.includes('splash') ? around(t) : []; // picked before the hit lands
+      const near = has(a, 'splash') ? around(t) : [];  // picked before the hit lands
+      const behind = a.u.style === 'holy' ? behindOf(a, t) : undefined; // the Angel's shot goes on to the unit behind
+      // the turn goes on once the attack's animation and every extra hit have finished
+      let pending = 0, animDone = false;
+      const finish = () => { if (animDone && pending === 0) then(); };
       stage.attack(a.u3!, t.u3!, a.u.style, r.kind, () => {
         land(a, t, r, false);
+        if (has(a, 'brokenbone') && r.kind !== 'miss' && chance(boneChance())) brokenBone(a, t);
         for (const n of near) {                         // splash: half damage, its own rolls, no weaken
           if (n.hp <= 0) continue;
           const rn = roll(a, n, 0.5);
@@ -514,18 +533,100 @@ export function openRpg(ctx: RpgCtx) {
           if (rn.kind !== 'miss') pop(n, 'SPLASH', 'splash', -1.4, 0);
           land(a, n, rn, true);
         }
+        for (let k = 1; k < hits; k++) {                // Ultra Piercing: the extra hits, each with its own roll
+          pending++;
+          wait(() => {
+            if (t.hp > 0 && turn !== 'over' && stage.units.length) {
+              const rk = roll(a, t);
+              stage.splashHit(a.u3!, t.u3!, a.u.style, rk.kind);
+              pop(t, `${ICONS.ultrapiercing}HIT x${k + 1}`, 'pierce', -1.4, 0);
+              land(a, t, rk, true);
+              paint();
+            }
+            pending--; finish();
+          }, 280 * k);
+        }
+        if (behind) {
+          pending++;
+          const rb = roll(a, behind);
+          stage.passThrough(t.u3!, behind.u3!, rb.kind, () => {
+            if (behind.hp > 0 && turn !== 'over') { pop(behind, `${ICONS.blessed}PASS THROUGH`, 'blessed', -1.4, 0); land(a, behind, rb, true); paint(); }
+            pending--; finish();
+          });
+        }
         paint();
-      }, then);
+      }, () => { animDone = true; finish(); });
     }
 
-    /** Enemies standing right next to t (front-row neighbours and the one just behind or in front). */
+    /** Enemies standing right next to t (front-row neighbours and the one just behind or in front). Spiritual units
+     *  can't be splashed. */
     function around(t: Fighter) {
-      return [...mine, ...foes].filter((f) => f !== t && f.side === t.side && f.hp > 0 && f.u3!.home.distanceTo(t.u3!.home) < 3.7);
+      return [...mine, ...foes].filter((f) => f !== t && f.side === t.side && f.hp > 0 && !has(f, 'spiritual') && f.u3!.home.distanceTo(t.u3!.home) < 3.7);
+    }
+    /** The unit standing behind t as seen from a (straight behind, or diagonally if a shot it diagonally). */
+    function behindOf(a: Fighter, t: Fighter) {
+      const d = t.u3!.home.clone().sub(a.u3!.home).setY(0).normalize();
+      let best: Fighter | undefined, bd = Infinity;
+      for (const f of alive(t.side === 'me' ? mine : foes)) {
+        if (f === t) continue;
+        const v = f.u3!.home.clone().sub(t.u3!.home).setY(0), along = v.dot(d);
+        if (along < 0.5 || along > 6.5) continue;
+        const perp = v.addScaledVector(d, -along).length();
+        if (perp > 1.7) continue;
+        if (along + perp * 2 < bd) { bd = along + perp * 2; best = f; }
+      }
+      return best;
+    }
+
+    /** Broken Bone: a black bone flies out of the hit. The first unit it touches (either team, even the Skeleton's
+     *  own) takes 1000 damage. */
+    const boneChance = () => { try { const v = Number(localStorage.getItem('sj.boneChance')); return v > 0 ? v : BONE_CHANCE; } catch { return BONE_CHANCE; } };
+    function brokenBone(a: Fighter, t: Fighter) {
+      pop(t, `${ICONS.brokenbone}BROKEN BONE!`, 'bone-label', -2.6, 0);
+      stage.blackBone(t.u3!, (u) => {
+        const f = [...mine, ...foes].find((x) => x.u3 === u);
+        if (!f || f.hp <= 0 || turn === 'over') return;
+        f.hp = Math.max(0, f.hp - 1000);
+        sfx('crit'); pop(f, `${ICONS.brokenbone}BROKEN BONE`, 'bone-label', -2.6, 0); pop(f, '-1000', 'dmg big bone');
+        if (f.hp <= 0) kill(a, f, 1);
+        paint(); checkEnd();
+      });
+    }
+    /** a side was wiped out outside of a normal attack (a black bone): the battle ends */
+    function checkEnd() {
+      if (turn === 'over') return;
+      if (!alive(foes).length) end(true); else if (!alive(mine).length) end(false);
+    }
+
+    /** t was knocked out (by a, if anyone). */
+    function kill(a: Fighter | null, t: Fighter, row: number) {
+      stage.die(t.u3!); sfx('ko', 120); if (a) ko(a, t);
+      if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
+      if (t.boss > 1) rebuff(t);
+      t.weak = 0;
+      if (has(t, 'revival')) t.reviveAt = turnNo + REVIVE_TURNS;
+    }
+
+    /** One team's turn ended. Revival: knocked-out Skeletons whose time has come get back up with full health, a
+     *  little more light blue and glowing each time, and 10% more likely to miss (it stacks). */
+    let turnNo = 0;
+    function turnPassed() {
+      turnNo++;
+      for (const f of [...mine, ...foes]) {
+        if (f.hp > 0 || f.reviveAt === undefined || turnNo < f.reviveAt) continue;
+        f.reviveAt = undefined; f.revivals++;
+        f.u = { ...f.u, miss: Math.min(100, f.u.miss + 10) };
+        f.hp = f.max; f.weak = 0; f.used = false;
+        stage.revive(f.u3!, f.revivals); sfx('heal'); sfx('bless', 150);
+        pop(f, `${ICONS.revival}REVIVAL${f.revivals > 1 ? ` x${f.revivals}` : ''} · MISS +10%`, 'revive', 0, 200);
+        if (f.boss > 1) rebuff(f);
+      }
     }
 
     /** One hit landing on t: damage, popups and the attacker's abilities. */
     function land(a: Fighter, t: Fighter, r: ReturnType<typeof roll>, splash: boolean) {
       if (r.kind === 'miss') { sfx('miss'); pop(t, 'MISS', 'miss'); return; }
+      if (t.hp <= 0) return;
       const before = t.hp;
       t.hp = Math.max(0, t.hp - r.dmg);
       const dealt = before - t.hp;
@@ -537,31 +638,33 @@ export function openRpg(ctx: RpgCtx) {
       } else pop(t, `-${r.dmg}`, 'dmg');
       if (r.blocked) { sfx('block', 60); pop(t, `${ICONS.blocking}BLOCK ${r.blocked}`, 'block', row++, 80); }
       if (r.armor) { if (!r.blocked) sfx('armor', 60); pop(t, `${ICONS.armor}ARMOR ${r.armor}`, 'armor', row++, 140); }
-      const blessed = t.u.abilities.includes('blessed');
-      let shielded = false;
-      if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0 && blessed) shielded = true;
-      else if (a.u.abilities.includes('lifesteal') && dealt > 0 && a.hp > 0) {
+      const blessed = has(t, 'blessed'), spiritual = has(t, 'spiritual');
+      let shielded = false, spirit = r.spirit;
+      if (has(a, 'lifesteal') && dealt > 0 && a.hp > 0 && blessed) shielded = true;
+      else if (has(a, 'lifesteal') && dealt > 0 && a.hp > 0) {
         const heal = Math.min(a.max - a.hp, Math.max(1, Math.round(dealt)));
         if (heal > 0) {
           a.hp += heal; stage.healFx(a.u3!); sfx('heal', 150);
           pop(a, `+${heal}`, 'heal', 0, 150);
         }
       }
-      if (a.u.abilities.includes('weaken') && t.hp > 0 && blessed && !splash) shielded = true;
-      else if (a.u.abilities.includes('weaken') && t.hp > 0 && !splash) {
-        const w = Math.max(1, Math.round(a.atk * 0.5));
-        t.weak = Math.max(t.weak, w);                 // weakened again: refreshed, not stacked
-        stage.weakenFx(t.u3!); sfx('weaken', 200);
-        pop(t, `${ICONS.weaken}WEAKENED -${w} · ARMOR -5%`, 'weak', row++, 220);
+      if (has(a, 'weaken') && t.hp > 0 && !splash) {
+        if (blessed) shielded = true;
+        else if (spiritual) spirit = true;           // Spiritual: can't be weakened
+        else {
+          // Weaken: 1-50% less damage and 5% less armor until the end of its next turn. Doesn't stack: a stronger
+          // weaken replaces a weaker one, a weaker one changes nothing.
+          const w = 1 + Math.floor(Math.random() * 50);
+          stage.weakenFx(t.u3!); sfx('weaken', 200);
+          if (w > t.weak) { t.weak = w; pop(t, `${ICONS.weaken}WEAKENED -${w}% · ARMOR -5%`, 'weak', row++, 220); }
+          else pop(t, `${ICONS.weaken}WEAKEN -${w}% · STILL -${t.weak}%`, 'weak', row++, 220);
+        }
       }
       if (r.resist) shielded = true;
-      if (r.pierced) { sfx('pierce', 40); pop(t, `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
+      if (r.pierced) { sfx('pierce', 40); pop(t, r.ultra ? `${ICONS.ultrapiercing}ULTRA PIERCE${r.soft ? ' +70%' : ''}` : `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
       if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
-      if (t.hp <= 0) {
-        stage.die(t.u3!); sfx('ko', 120); ko(a, t);
-        if (t.u.abilities.includes('rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row++, 300); // only when the last rallier falls
-        if (t.boss > 1) rebuff(t);
-      }
+      if (spirit) { stage.blessFx(t.u3!); pop(t, `${ICONS.spiritual}SPIRITUAL${r.spirit ? ' ½' : ''}`, 'spirit', row++, 240); }
+      if (t.hp <= 0) kill(a, t, row++);
     }
 
     /** A boss fell: its team's buff drops to the strongest boss still standing (or ends). Health shrinks with it,
@@ -593,7 +696,7 @@ export function openRpg(ctx: RpgCtx) {
     setTimeout(() => {
       let any = false;
       const shown = new Set<Fighter['side']>();
-      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); if (!shown.has(f.side)) { shown.add(f.side); pop(f, `${ICONS.rally}RALLY +10%`, 'rally', 0, 0); } } // +10% per team, not per rallier
+      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); if (!shown.has(f.side)) { shown.add(f.side); pop(f, `${ICONS.rally}RALLY +25%`, 'rally', 0, 0); } } // +25% per team, not per rallier
       if (any) sfx('rally');
     }, 500);
 
@@ -602,7 +705,7 @@ export function openRpg(ctx: RpgCtx) {
       const step = () => {
         if (turn === 'over') return;
         const f = queue.shift();
-        if (!f) { turn = 'me'; for (const m of mine) m.used = false; for (const e of foes) e.weak = 0; paint(); return; }
+        if (!f) { turn = 'me'; for (const m of mine) m.used = false; for (const e of foes) e.weak = 0; turnPassed(); paint(); return; }
         if (f.hp <= 0) return step();
         const targets = alive(mine);
         hit(f, targets[Math.floor(Math.random() * targets.length)], () => { // enemies pick who to hit at random
@@ -614,6 +717,7 @@ export function openRpg(ctx: RpgCtx) {
     }
 
     function end(win: boolean) {
+      if (turn === 'over') return;
       turn = 'over'; paint();
       const won = loadWon(); const first = win && !won.includes(l.id);
       const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 0;

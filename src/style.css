@@ -352,7 +352,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @media (orientation: portrait) { .team-bar .cb-slot { width: calc(var(--u) * 3.6); } }
 
 /* 3D crate: a CSS cube */
-.crate3d { position: relative; aspect-ratio: 1; container-type: inline-size; perspective: 900px; }
+.crate3d { position: relative; aspect-ratio: 1; container-type: inline-size; perspective: 900px; contain: layout style; }
 .crate3d .cube { position: absolute; left: 20%; top: 20%; width: 60%; height: 60%; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-32deg); }
 .cube .crate { position: absolute; inset: -0.35cqw; width: auto; border-radius: 0; box-shadow: inset 0 0 0 4px var(--cd); backface-visibility: hidden; }
 .cube .cr-band { left: 0; right: 0; border-radius: 0; }
@@ -366,12 +366,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .cube .crate::after { content: ""; position: absolute; inset: 0; background: var(--shade, transparent); pointer-events: none; }
 .sd-crate .cube { will-change: transform; }
 
-.crate3d::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 4%; height: 9%; border-radius: 50%; background: rgba(0,0,0,.18); filter: blur(3px); z-index: -1; }
+.crate3d::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: 3%; height: 11%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.2), rgba(0,0,0,.12) 60%, transparent); z-index: -1; } /* a soft shadow without a blur filter (cheaper while the crate turns) */
 
 /* 3D padlock */
 .lock3d { position: absolute; left: 21cqw; top: 25cqw; width: 18cqw; height: 15cqw; transform-style: preserve-3d; transform: translateZ(3.6cqw); }
 .bx { position: absolute; transform-style: preserve-3d; }
-.bf { position: absolute; box-sizing: border-box; }
+.bf { position: absolute; box-sizing: border-box; backface-visibility: hidden; } /* faces turned away aren't drawn */
 .lkb .bf { background: linear-gradient(#ffe680, #e6ae00 55%, #b88200); }
 .lkb .bk, .lkb .bt { background: #9a6c00; } .lkb .lf, .lkb .rt { background: linear-gradient(#f0c020, #a87800); } .lkb .tp { background: #ffe680; }
 .lkb .fr { border: 1px solid #8a5e00; border-radius: 0; }
@@ -829,3 +829,21 @@ button, input, textarea, select { font-family: inherit; }
 /* every card in a row stands on the same floor line (a boss's taller box makes its row taller) */
 .store-grid:has(.ency-3d[data-top]) { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 7.2), 1fr)); }
 .scard .ency-3d .ency-q { margin: 0; width: 70%; }
+
+/* Spiritual, Ultra Piercing, Broken Bone, Revival */
+.ic-spiritual { color: #3aa8a0; } .ua.ic-spiritual svg { color: #3aa8a0; } .rpg-mini .ua.ic-spiritual svg { color: #8ff0e6; } .stats-table .ic-spiritual { color: #8ff0e6; }
+.ic-ultrapiercing { color: #2e7a3a; } .ua.ic-ultrapiercing svg { color: #2e7a3a; } .rpg-mini .ua.ic-ultrapiercing svg { color: #9af08a; } .stats-table .ic-ultrapiercing { color: #9af08a; }
+.ic-brokenbone { color: #2a2a33; } .ua.ic-brokenbone svg { color: #2a2a33; } .rpg-mini .ua.ic-brokenbone svg { color: #d8d8e8; } .stats-table .ic-brokenbone { color: #d8d8e8; }
+.ic-revival { color: #3a9ad8; } .ua.ic-revival svg { color: #3a9ad8; } .rpg-mini .ua.ic-revival svg { color: #9fdcff; } .stats-table .ic-revival { color: #9fdcff; }
+.rpg-pop.spirit { color: #a8fff4; --o: #0a3a36; }
+.rpg-pop.revive { color: #bfe8ff; --o: #0a2a4a; }
+.rpg-pop.bone-label { color: #e8e8f0; --o: #000000; font-size: clamp(16px, 4.8vmin, 28px); }
+.rpg-pop.dmg.bone { color: #ffffff; --o: #2a0040; }
+
+/* Shop/Bag details: buttons keep their full size; the 3D view shrinks first, then the text (zoom --fs, set in store.ts) */
+.sd-info { flex: none; }
+.sd-info > :not(.sd-actions) { zoom: var(--fs, 1); }
+.sd-actions, .sd-actions .sbtn { flex-shrink: 0; }
+@media (orientation: landscape) {
+  .store-detail > .sd-view { flex: 1 1 calc(var(--u) * 17); height: auto; min-height: calc(var(--u) * 8); max-height: calc(var(--u) * 17); }
+}
