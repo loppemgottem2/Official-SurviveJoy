@@ -537,10 +537,13 @@ export function openRpg(ctx: RpgCtx) {
       const blessed = has(t, 'blessed'), pOn = has(a, 'piercing'), uOn = has(a, 'ultrapiercing');
       const pierce = pOn && !blessed, ultra = uOn && !blessed;
       const resist = (pOn || uOn) && blessed;
-      const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false, guard: '' };
+      const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false, guard: '', dodged: false };
       const guarded = t.guard === 'dodge' && a.boss <= 1 ? 'DODGE GUARD' : t.guard === 'boss' && a.boss > 1 ? 'BOSS GUARD' : '';
       if (guarded) return { kind: 'miss' as HitKind, ...no, guard: guarded };
-      if (chance(Math.min(100, a.u.miss + t.u.dodge + 10 * t.revivals))) return { kind: 'miss' as HitKind, ...no };
+      // a miss (the attacker's miss chance, plus 10% for each time a Skeleton revived) or a dodge (the target's dodging); they add up
+      const mr = Math.random() * 100, missP = a.u.miss + 10 * t.revivals;
+      if (mr < missP) return { kind: 'miss' as HitKind, ...no };
+      if (mr < missP + t.u.dodge) return { kind: 'miss' as HitKind, ...no, dodged: true };
       let d = a.atk * (1 + rallyBonus(a.side)) * (1 - a.weak / 100) * scale; // rally boost (stacks on a boss buff, already in atk), weaken: 1-50% less (splash: half)
       const arm = armOf(t);
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
@@ -711,7 +714,7 @@ export function openRpg(ctx: RpgCtx) {
 
     /** One hit landing on t: damage, popups and the attacker's abilities. */
     function land(a: Fighter, t: Fighter, r: ReturnType<typeof roll>, splash: boolean) {
-      if (r.kind === 'miss') { sfx(r.guard ? 'bless' : 'miss'); pop(t, r.guard ? `${ICONS.blocking}${r.guard}` : 'MISS', r.guard ? 'guard' : 'miss'); return; }
+      if (r.kind === 'miss') { sfx(r.guard ? 'bless' : 'miss'); pop(t, r.guard ? `${ICONS.blocking}${r.guard}` : r.dodged ? 'DODGE' : 'MISS', r.guard ? 'guard' : r.dodged ? 'miss dodge' : 'miss'); return; }
       if (t.hp <= 0) return;
       const before = t.hp;
       t.hp = Math.max(0, t.hp - r.dmg);
