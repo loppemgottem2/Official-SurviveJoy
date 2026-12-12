@@ -620,7 +620,7 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
       const lone = bossNo++ % 2 === 0;
       const t = fresh(() => {
         const mult = Math.round((1.5 + rnd() * 3.5) * 10) / 10; // x1.5-x5
-        if (lone) return [[btype, 1, mult]]; // a lone boss, no other units
+        if (lone) return [[btype, 1, 5]]; // a lone boss, no other units: always the biggest boost (x5)
         const size = 3 + Math.floor(rnd() * 4), own = rnd() < 0.5; // a boss with a team: its own kind or the area's units
         const rest: Foe[] = Array.from({ length: size - 1 }, () => [own ? btype : unitFor(l.area, Math.max(p, 0.3)), 1, 1]);
         const slot = size >= 6 ? 4 : size >= 4 ? 3 : 1; // the boss stands in the back row's middle
