@@ -476,7 +476,7 @@ const POOL: Record<AreaId, string[]> = {
 };
 const ALL_UNITS = ['peasant', 'farmer', 'forager', 'goblin', 'archer', 'skeleton', 'apprentice', 'zombie', 'werewolf', 'guard', 'wizard', 'shellwarrior', 'crossbowman', 'knight', 'angel', 'king'];
 /** How far along the trail (0 = portal, 1 = Castle Door) a unit starts showing up in an ordinary team. */
-const GATE: Record<string, number> = { farmer: 0.03, forager: 0.05, goblin: 0.06, archer: 0.1, skeleton: 0.16, apprentice: 0.22, zombie: 0.26,
+const GATE: Record<string, number> = { farmer: 0.03, forager: 0.15, goblin: 0.06, archer: 0.1, skeleton: 0.16, apprentice: 0.22, zombie: 0.26,
   shellwarrior: 0.28, werewolf: 0.3, guard: 0.33, wizard: 0.38, crossbowman: 0.43, knight: 0.52, angel: 0.65, king: 0.72 };
 /** Where each unit's boss lives. */
 const HOME_OF: Record<string, AreaId> = { peasant: 'meadow', farmer: 'farm', forager: 'forest', goblin: 'hills', archer: 'forest', skeleton: 'cemetery',
@@ -581,6 +581,7 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
   };
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const unitFor = (area: AreaId, p: number) => {
+    if (p < 0.12) { const easy = POOL[area].filter((u) => (GATE[u] ?? 0) <= p && u !== 'forager'); if (easy.length) return pick(easy); return pick(['peasant', 'farmer']); } // near the portal: only the weakest units
     if (rnd() < 0.15) { const away = ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.05 && !POOL[area].includes(u)); if (away.length) return pick(away); } // a visitor from elsewhere
     const here = POOL[area].filter((u) => (GATE[u] ?? 0) <= p + 0.05);
     return here.length ? pick(here) : pick(['peasant', 'farmer'].filter((u) => (GATE[u] ?? 0) <= p + 0.05));
@@ -623,6 +624,7 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
   let bossNo = 0;
   for (const id of newIds) {
     const l = levels[id - 1], p = progOf(l), target = want(p);
+    seed = (Math.floor(hash(l.x * 31 + 7, l.y * 17 + 3) * 4294967296) ^ 0x5bd1e995) >>> 0; // its own dice: changing one level never changes another
     const btype = bossOf.get(id);
     if (btype) { // every unit keeps its own health; only the boss gets its boss boost
       const lone = bossNo++ % 2 === 0;
@@ -658,7 +660,7 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     GAP_CANDS.set(key, { kind: weird, teams });
   }
   // the levels right by the portal stay easy: small teams of the weakest units (each still different)
-  const EASY = [['forager', 'forager'], ['farmer', 'forager'], ['forager', 'forager', 'peasant'], ['peasant', 'farmer', 'forager'], ['farmer', 'farmer', 'forager'], ['forager', 'forager', 'forager'], ['peasant', 'peasant', 'forager', 'forager']];
+  const EASY = [['farmer', 'farmer', 'farmer'], ['archer', 'farmer'], ['peasant', 'peasant', 'farmer', 'farmer'], ['peasant', 'peasant', 'peasant', 'farmer'], ['archer', 'peasant', 'peasant'], ['peasant', 'farmer', 'farmer', 'farmer'], ['archer', 'peasant', 'farmer'], ['farmer', 'farmer', 'farmer', 'farmer']]; // no Foragers: one heals to full every turn
   for (const l of levels.slice(n0).filter((x) => !x.bosses && progOf(x) < 0.08).sort((a, b) => progOf(a) - progOf(b))) {
     const t = EASY.map((e) => e.map((u) => [u, 1, 1] as Foe)).find((e) => !taken.has(keyOf(e)));
     if (!t) break;
