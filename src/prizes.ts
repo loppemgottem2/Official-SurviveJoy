@@ -28,8 +28,9 @@ const BY_BOSS: Record<string, Prize[][]> = {
   apprentice: [[acc('apprentice_hat'), acc('w_wand'), emote('idle_apprentice')]],
   knight: [[acc('knight_helm'), acc('w_sword'), acc('w_shield_knight'), emote('idle_knight')]],
 };
-/** Boss levels estimated at least this hard are "very hard": they also give one extra accessory. */
-export const VERY_HARD = 140;
+/** Boss levels estimated at least this hard are "very hard": they also give one extra accessory (140 on the old
+ *  131-level trail; the same share of the way on the longer one). */
+export const VERY_HARD = Math.round((140 * LEVELS.length) / 131);
 
 const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? '';
 /** The boss's own gear and emotes for this level (empty for bosses with nothing to give, like the Peasant). */

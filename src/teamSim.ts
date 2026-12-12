@@ -2,24 +2,24 @@
 // stats, boss boosts, boss buffs, rally and the Poisonous Mystic Shell, played like Auto. Used by
 // tools/level-est.cjs for every level, and in the game to score any team (yours or the enemy's) as if it were a level.
 import { UNITS } from './units';
-import { buffOf, bossStats, bossAbilities, shellChance, RALLY, REVIVE_ROUNDS, MAX_REVIVES } from './rpgmap';
+import { foeBuff, type Foe, buffOf, bossStats, bossAbilities, shellChance, RALLY, REVIVE_ROUNDS, MAX_REVIVES } from './rpgmap';
 import { EST_CURVES, EST_TEAMS } from './levelTeams';
 
 /** A team to test: [unit, health scale, boss boost (1 = not a boss)] */
-export type SimTeam = [string, number, number][];
+export type SimTeam = Foe[];
 const U = new Map(UNITS.map((u) => [u.id, u]));
 
-interface F { id: string; st: { miss: number; crit: number; leth: number; armor: number; block: number; dodge: number }; ab: string[]; boss: number; reviveAt?: number; revivals?: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
+interface F { id: string; st: { miss: number; crit: number; leth: number; armor: number; block: number; dodge: number }; ab: string[]; boss: number; nb?: boolean; reviveAt?: number; revivals?: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
 
 /** A simulator using the random number source R (0..1) */
 export function makeSim(R: () => number) {
   const ch = (p: number) => R() * 100 < p;
   /** One fighter. k = health scale, boss = boss boost (1 = none), buff = boss buff it starts with, x = test-team scale */
-  function mk(id: string, k: number, boss: number, buff: number, x = 1): F {
+  function mk(id: string, k: number, boss: number, buff: number, x = 1, nb = false): F {
     const u = U.get(id)!, st = boss > 1 ? { ...u, ...bossStats(u, boss) } : u;
     const bm = Math.max(1, Math.round(u.hp * k * boss * x)), ba = u.atk * boss * x;
     const max = Math.max(1, Math.round(bm * (1 + buff)));
-    return { id, st: { ...st }, ab: boss > 1 ? bossAbilities(u.abilities) : u.abilities, boss, buff, base: { max: bm, atk: ba }, max, hp: max, atk: ba * (1 + buff), weak: 0 };
+    return { id, st: { ...st }, ab: boss > 1 ? bossAbilities(u.abilities) : u.abilities, boss, nb, buff, base: { max: bm, atk: ba }, max, hp: max, atk: ba * (1 + buff), weak: 0 };
   }
   const alive = (l: F[]) => l.filter((f) => f.hp > 0);
   const rallyOf = (l: F[]) => (l.some((f) => f.hp > 0 && f.ab.includes('rally')) ? RALLY : 0);
@@ -42,7 +42,7 @@ export function makeSim(R: () => number) {
   }
   /** a boss fell: its side's buff drops to the strongest boss left (health keeps the same share of the bar) */
   function rebuff(side: F[]) {
-    const buff = Math.max(0, ...alive(side).map((f) => buffOf(f.boss)));
+    const buff = Math.max(0, ...alive(side).map((f) => (f.nb ? 0 : buffOf(f.boss))));
     for (const f of side) {
       if (f.boss > 1 || f.hp <= 0 || f.buff === buff) continue;
       const max = Math.max(1, Math.round(f.base.max * (1 + buff)));
@@ -84,8 +84,8 @@ export function makeSim(R: () => number) {
   function fight(myIds: string[], enemies: SimTeam, x = 1) {
     roundNo = 0;
     const me = myIds.map((id) => mk(id, 1, 1, 0, x));
-    const buff = Math.max(0, ...enemies.map((e) => buffOf(e[2])));
-    const en = enemies.map(([id, k, b]) => mk(id, k, b, b > 1 ? 0 : buff));
+    const buff = Math.max(0, ...enemies.map(foeBuff));
+    const en = enemies.map(([id, k, b, nb]) => mk(id, k, b, b > 1 ? 0 : buff, 1, !!nb));
     for (let round = 0; round < 80; round++) {
       for (const a of alive(me).sort((p, q) => q.atk - p.atk)) {
         if (a.hp <= 0) continue; const left = alive(en); if (!left.length) return true;

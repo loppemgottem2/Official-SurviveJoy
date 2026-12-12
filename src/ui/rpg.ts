@@ -14,7 +14,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, v4Won, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -26,15 +26,16 @@ export function loadWon(): number[] {
     try {
       const d = JSON.parse(localStorage.getItem(k) || 'null');
       if (d && Array.isArray(d.won)) {
-        if (d.v === 3) return d.won;
-        if (d.v === 2) { const won = renumberWon(d.won); saveWon(won); return won; } // numbered before the portal trail: same spots, new numbers
-        const won = renumberWon(upgradeWon(d.won)); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
+        if (d.v === 4) return d.won;
+        if (d.v === 3) { const won = v4Won(d.won); saveWon(won); return won; } // saved before the levels in the gaps: same spots, new numbers
+        if (d.v === 2) { const won = v4Won(renumberWon(d.won)); saveWon(won); return won; } // numbered before the portal trail: same spots, new numbers
+        const won = v4Won(renumberWon(upgradeWon(d.won))); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
       }
     } catch { /* try the backup */ }
   }
   return [];
 }
-function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 3, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
+function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 4, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
 
 // ---------------- battle shop ----------------
 type Guard = 'dodge' | 'crit' | 'boss';
@@ -283,13 +284,13 @@ export function openRpg(ctx: RpgCtx) {
   // ---- battle ----
   /** The enemy team of a level: bosses boosted, everyone else buffed by the strongest boss (buffs don't stack). */
   function foesOf(l: Level) {
-    const buff = Math.max(0, ...l.enemies.map(([, , b]) => buffOf(b)));
-    return l.enemies.map(([t, k, b]) => fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff));
+    const buff = Math.max(0, ...l.enemies.map(foeBuff));
+    return l.enemies.map(([t, k, b, nb]) => ({ ...fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff), nb: !!nb }));
   }
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
     /** its own first name in this fight (Steve) */ nick: string; /** an enemy's spot: "level:slot" (Encyclopedia) */ key?: string;
-    /** health scale of its level */ k: number; boss: number; buff: number; base: { max: number; atk: number }; /** % taken off this unit's attacks until the end of its next turn (weaken, 1-50) */ weak: number; img: string;
+    /** health scale of its level */ k: number; boss: number; /** a boss that doesn't buff its team */ nb?: boolean; buff: number; base: { max: number; atk: number }; /** % taken off this unit's attacks until the end of its next turn (weaken, 1-50) */ weak: number; img: string;
     /** Revival: times revived, and the turn number it comes back on while knocked out */ revivals: number; reviveAt?: number; card?: HTMLElement; u3?: Unit3D;
     /** battle shop protection for this turn */ guard?: Guard; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
@@ -428,7 +429,7 @@ export function openRpg(ctx: RpgCtx) {
       const pct = Math.round(buffOf(f.boss) * 100);
       return `<b class="t-boss">${SKULL} ${known(f) ? `BOSS · ${f.u.name}` : '??? BOSS'}</b>A bigger ${nameOf(f)} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: crit ${f.u.crit}%, lethality ${f.u.leth}%, armor ${f.u.armor}%, block ${f.u.block}%.`
         + (f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-100 damage.` : '')
-        + `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`;
+        + (f.nb ? `<br><b class="t-buff">No buff</b>This boss fights alone: it doesn't buff the rest of its team.` : `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`);
     }
     place(mine, -1); place(foes, 1);
     // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
@@ -756,7 +757,7 @@ export function openRpg(ctx: RpgCtx) {
      *  keeping the same share of the bar. */
     function rebuff(dead: Fighter) {
       const side = dead.side === 'me' ? mine : foes;
-      const buff = Math.max(0, ...alive(side).map((f) => buffOf(f.boss)));
+      const buff = Math.max(0, ...alive(side).map((f) => (f.nb ? 0 : buffOf(f.boss))));
       let changed = false;
       for (const f of side) {
         if (f.boss > 1 || f.hp <= 0 || f.buff === buff) continue;
@@ -770,8 +771,8 @@ export function openRpg(ctx: RpgCtx) {
     // a boss's buff shines at the start: white arrows on everyone it buffs
     setTimeout(() => {
       for (const side of [mine, foes]) {
-        const b = side.filter((f) => f.boss > 1).sort((a, c) => c.boss - a.boss)[0];
-        if (!b) continue;
+        const b = side.filter((f) => f.boss > 1 && !f.nb).sort((a, c) => c.boss - a.boss)[0];
+        if (!b || !side.some((f) => f.buff > 0)) continue;
         for (const f of side) if (f.buff > 0) stage.buffFx(f.u3!);
         pop(b, `${ICONS.strong}BOSS BUFF +${Math.round(buffOf(b.boss) * 100)}%`, 'buff', 1.2);
       }
