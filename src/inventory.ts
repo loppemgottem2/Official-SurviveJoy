@@ -2,7 +2,7 @@ import { ACC_BY_ID, Slot, PRESET_SKINS } from './items';
 import { UNIT_BY_ID } from './units';
 import { decodeSkin, encodeSkin, Skin } from './skin';
 
-export interface OwnedUnit { uid: string; type: string; }
+export interface OwnedUnit { uid: string; type: string; /** a Shiny unit (reflective, +5% armor, can't be crafted) */ shiny?: boolean; }
 export const TEAM_SIZE = 6;
 export const MAX_SAME = 6; // at most this many of the same unit in the bag
 export const SAVED_TEAMS = 10; // how many team layouts you can save
@@ -132,6 +132,8 @@ export class Inventory {
   ownsCatalog(id: string) { return this.skins.some((s) => s.from === id); }
 
   spend(n: number) { if (this.coins < n) return false; this.coins -= n; this.save(); return true; }
+  /** takes up to n coins (never below 0) */
+  lose(n: number) { this.coins = Math.max(0, this.coins - n); this.save(); }
   earn(n: number) { this.coins += n; this.save(); }
   earnGems(n: number) { this.gems += n; this.save(); }
   spendGems(n: number) { if (this.gems < n) return false; this.gems -= n; this.save(); return true; }
@@ -210,10 +212,10 @@ export class Inventory {
   /** How many units of one type you have. */
   countUnit(type: string) { return this.units.filter((u) => u.type === type).length; }
   /** Adds a unit to the bag, unless you already have MAX_SAME of that type (then nothing is added and it returns null). */
-  addUnit(type: string) {
+  addUnit(type: string, shiny = false) {
     if (!this.seen.includes(type)) this.seen.push(type);
     if (this.countUnit(type) >= MAX_SAME) { this.save(); return null; }
-    const u = { uid: newId(), type }; this.units.push(u); this.save(); return u;
+    const u: OwnedUnit = shiny ? { uid: newId(), type, shiny: true } : { uid: newId(), type }; this.units.push(u); this.save(); return u;
   }
   removeUnits(uids: string[]) { this.units = this.units.filter((u) => !uids.includes(u.uid)); this.team = this.team.filter((id) => !uids.includes(id)); this.save(); }
   /** Save the current team into slot i (0-9). */

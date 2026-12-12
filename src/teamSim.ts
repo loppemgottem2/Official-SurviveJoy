@@ -9,7 +9,7 @@ import { EST_CURVES, EST_TEAMS } from './levelTeams';
 export type SimTeam = [string, number, number][];
 const U = new Map(UNITS.map((u) => [u.id, u]));
 
-interface F { id: string; st: { miss: number; crit: number; leth: number; armor: number; block: number }; ab: string[]; boss: number; reviveAt?: number; revivals?: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
+interface F { id: string; st: { miss: number; crit: number; leth: number; armor: number; block: number; dodge: number }; ab: string[]; boss: number; reviveAt?: number; revivals?: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
 
 /** A simulator using the random number source R (0..1) */
 export function makeSim(R: () => number) {
@@ -27,7 +27,7 @@ export function makeSim(R: () => number) {
   function roll(a: F, t: F, rally: number, scale: number) {
     const blessed = t.ab.includes('blessed');
     const pierce = a.ab.includes('piercing') && !blessed, ultra = a.ab.includes('ultrapiercing') && !blessed;
-    if (ch(Math.min(100, a.st.miss + 10 * (t.revivals ?? 0)))) return 0;
+    if (ch(Math.min(100, a.st.miss + t.st.dodge + 10 * (t.revivals ?? 0)))) return 0;
     let d = a.atk * (1 + rally) * (1 - a.weak / 100) * scale;
     const arm = armOf(t);
     if (!ch(a.st.leth)) d *= 1 - (1 + R() * 69) / 100;
@@ -62,6 +62,7 @@ export function makeSim(R: () => number) {
     }
   }
   function strike(a: F, t: F, side: F[], other: F[]) {
+    if (a.ab.includes('forage') && a.hp < a.max) a.hp = a.max; // a hurt Forager heals to full first
     if (a.ab.includes('mysticshell') && ch(shellChance(a.boss))) { damage(t, 1 + Math.floor(R() * 100), other); return; }
     const targets = [t];
     if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j] && !al[j].ab.includes('spiritual')) targets.push(al[j]); }

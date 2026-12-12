@@ -1,7 +1,7 @@
 // RPG mode: a 2D pixel map of levels (see rpgmap.ts; you only see the level dots next to ones you've beaten)
 // and turn-based battles between your team and the enemy's team.
 import { Inventory } from '../inventory';
-import { UNIT_BY_ID, UnitDef, Ability } from '../units';
+import { UNIT_BY_ID, UnitDef, Ability, defOf } from '../units';
 import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
 import { nameUnits } from '../unitNames';
@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
 import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
-import { el, $ } from './hud';
+import { el, $, modal } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
 
@@ -36,9 +36,24 @@ export function loadWon(): number[] {
 }
 function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 3, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
 
+// ---------------- battle shop ----------------
+type Guard = 'dodge' | 'crit' | 'boss';
+/** What the battle shop sells: protection for one of your units until your next turn. Each can be bought twice a battle. */
+const GUARDS: { id: Guard; name: string; price: number; color: string; desc: string }[] = [
+  { id: 'dodge', name: 'Dodge Guard', price: 2500, color: '#8fd8ff', desc: 'One unit dodges every hit from non-boss enemies for one turn.' },
+  { id: 'crit', name: 'Critical Block', price: 1500, color: '#4f8fff', desc: 'Every critical hit on one unit is blocked for one turn.' },
+  { id: 'boss', name: 'Boss Guard', price: 5000, color: '#1c3fc4', desc: 'Every boss hit and every critical hit on one unit misses for one turn.' },
+];
+const GUARD_USES = 2;
+/** Crazy Goblin: chance per battle that one enemy goblin goes crazy, and the health it gains */
+const CRAZY_CHANCE = 0.1, CRAZY_HP = 300;
+
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
 let stopBattle: (() => void) | null = null;
+/** true while a battle is being fought (not won or lost yet): leaving then costs LEAVE_COST coins */
+let fighting: (() => boolean) | null = null;
+const LEAVE_COST = 200;
 
 export function openRpg(ctx: RpgCtx) {
   if (open) return;
@@ -56,7 +71,20 @@ export function openRpg(ctx: RpgCtx) {
     ov.innerHTML = '';
     const x = el('button', 'hb rpg-x', ICONS.close);
     // in a battle the X goes back to the map; on the map it leaves
-    x.onclick = () => { ctx.audio.play('close'); if (cls === 'rpg-map') close(); else showMap(lastLevel); };
+    x.onclick = () => {
+      ctx.audio.play('close');
+      if (cls === 'rpg-map') { close(); return; }
+      if (!fighting?.()) { showMap(lastLevel); return; }
+      // leaving in the middle of a fight costs coins: ask first
+      const { body, close: shut, card } = modal('LEAVE?', undefined, 'small leave-ask');
+      (card.parentElement as HTMLElement).style.zIndex = '80'; // above the battle
+      body.innerHTML = `<p class="leave-q">Do you wanna leave?<br>You’ll lose <b>${LEAVE_COST}</b> coins.</p>`;
+      const row = el('div', 'leave-row');
+      const stay = el('button', 'hb pill-btn leave-stay', 'Stay'), go = el('button', 'hb pill-btn leave-go', 'Leave');
+      stay.onclick = () => { ctx.audio.play('click'); shut(); };
+      go.onclick = () => { shut(); if (!fighting?.()) { showMap(lastLevel); return; } ctx.inv.lose(LEAVE_COST); ctx.audio.play('error'); showMap(lastLevel); };
+      row.append(stay, go); body.append(row);
+    };
     const page = el('div', 'rpg-page ' + cls);
     ov.append(page, x);
     return page;
@@ -249,7 +277,7 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   function myTeam(): UnitDef[] {
-    return ctx.inv.team.map((uid) => ctx.inv.units.find((u) => u.uid === uid)).filter(Boolean).map((u) => UNIT_BY_ID.get(u!.type)!).filter(Boolean);
+    return ctx.inv.team.map((uid) => ctx.inv.units.find((u) => u.uid === uid)).filter(Boolean).map((u) => defOf(u!)!).filter(Boolean);
   }
 
   // ---- battle ----
@@ -262,7 +290,8 @@ export function openRpg(ctx: RpgCtx) {
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
     /** its own first name in this fight (Steve) */ nick: string; /** an enemy's spot: "level:slot" (Encyclopedia) */ key?: string;
     /** health scale of its level */ k: number; boss: number; buff: number; base: { max: number; atk: number }; /** % taken off this unit's attacks until the end of its next turn (weaken, 1-50) */ weak: number; img: string;
-    /** Revival: times revived, and the turn number it comes back on while knocked out */ revivals: number; reviveAt?: number; card?: HTMLElement; u3?: Unit3D; }
+    /** Revival: times revived, and the turn number it comes back on while knocked out */ revivals: number; reviveAt?: number; card?: HTMLElement; u3?: Unit3D;
+    /** battle shop protection for this turn */ guard?: Guard; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
@@ -311,7 +340,8 @@ export function openRpg(ctx: RpgCtx) {
     page.append(view, tags, banner);
     const stage = new BattleStage(view, l.theme);
     let autoTimer = 0;
-    stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stage.units.length = 0; stopBattle = null; };
+    stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; };
+    fighting = () => turn !== 'over';
     stage.onSfx = (n) => ctx.audio.play(n);
     // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
     // Speed: everything (attacks, waits, enemy turns) happens 1x to 5x as fast. The speed button shows the speed;
@@ -336,7 +366,31 @@ export function openRpg(ctx: RpgCtx) {
       try { localStorage.setItem(SPEED_KEY, String(n)); } catch { /* */ }
     };
     const speeds = el('div', 'rpg-speeds'); speeds.append(menu, speedBtn);
-    ctl.append(autoBtn, speeds); page.append(ctl); showCtl();
+    // the battle shop: one-turn protection for one of your units (bought with coins, twice each a battle)
+    let guardPick: Guard | null = null;
+    const guardUsed: Record<Guard, number> = { dodge: 0, crit: 0, boss: 0 };
+    const setGuard = (f: Fighter, g: Guard | undefined) => { f.guard = g; stage.guard(f.u3!, g ? GUARDS.find((x) => x.id === g)!.color : null); };
+    const shopBtn = el('button', 'hb rpg-bshop-btn', `${ICONS.blocking}<span>Shop</span>`);
+    shopBtn.onclick = () => {
+      ctx.audio.play('open');
+      if (auto) { auto = false; showCtl(); }
+      const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-bshop');
+      sh.innerHTML = `<h3>${ICONS.blocking} Battle Shop</h3><p class="bs-coins">Coins: <b>${ctx.inv.coins}</b></p>`;
+      const shut = () => back.remove();
+      for (const g of GUARDS) {
+        const left = GUARD_USES - guardUsed[g.id];
+        const row = el('div', 'bs-row', `<span class="bs-dot" style="--c:${g.color}"></span><div><b>${g.name}</b><p>${g.desc}</p><i>${left}/${GUARD_USES} left this battle</i></div>`);
+        const buy = el('button', 'hb pill-btn bs-buy', `${g.price.toLocaleString()} coins`) as HTMLButtonElement;
+        const can = left > 0 && ctx.inv.coins >= g.price && turn === 'me' && !busy && !!alive(mine).length;
+        buy.disabled = !can;
+        buy.onclick = () => { if (!can) return; ctx.audio.play('click'); guardPick = g.id; picked = null; shut(); paint(); };
+        row.append(buy); sh.append(row);
+      }
+      if (turn !== 'me' || busy) sh.insertAdjacentHTML('beforeend', '<p class="bs-note">You can buy on your turn.</p>');
+      const x = el('button', 'hb pill-btn bs-close', 'Close'); x.onclick = () => { ctx.audio.play('close'); guardPick = null; shut(); paint(); };
+      sh.append(x); back.append(sh); page.append(back);
+    };
+    ctl.append(shopBtn, autoBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
     const nm = (f: Fighter) => `<b class="${f.side}">${nameOf(f)}${known(f) ? ` <i class="nick">${f.nick}</i>` : ''}</b>`;
@@ -346,6 +400,7 @@ export function openRpg(ctx: RpgCtx) {
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff));
+      if (f.u.shiny) stage.shiny(f.u3);
       const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}</div><div class="rpg-hp"><i></i></div>`);
       f.card = tag; tags.append(tag);
       // tap the skull above a boss to learn what it does
@@ -376,6 +431,15 @@ export function openRpg(ctx: RpgCtx) {
         + `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`;
     }
     place(mine, -1); place(foes, 1);
+    // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
+    const gobs = foes.filter((f) => f.u.id === 'goblin' && f.boss <= 1);
+    const crazyChance = (() => { try { const v = Number(localStorage.getItem('sj.crazy')); return v > 0 ? v : CRAZY_CHANCE; } catch { return CRAZY_CHANCE; } })();
+    if (gobs.length && Math.random() < crazyChance) {
+      const g = gobs[Math.floor(Math.random() * gobs.length)];
+      g.crazy = true; g.base.max += CRAZY_HP; g.max += CRAZY_HP; g.hp = g.max;
+      stage.crazy(g.u3!);
+      pop(g, `${ICONS.ultrapiercing}CRAZY GOBLIN! +${CRAZY_HP} HP`, 'crazy', -1.4, 900);
+    }
     // name + health tags float above each unit
     stage.onFrame = () => {
       for (const f of [...mine, ...foes]) {
@@ -413,13 +477,22 @@ export function openRpg(ctx: RpgCtx) {
       }
       if (auto && turn === 'me' && !busy) autoSoon();
       banner.className = 'rpg-banner ' + turn;
-      banner.innerHTML = auto && turn !== 'over' ? 'Auto mode' : acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' ? (picked ? `${nm(picked)}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
+      banner.innerHTML = auto && turn !== 'over' ? 'Auto mode' : acting && turn !== 'over' ? `${nm(acting[0])} attacking ${nm(acting[1])}` : turn === 'me' ? guardPick ? `Tap one of your units to give it <b>${GUARDS.find((g) => g.id === guardPick)!.name}</b>` : (picked ? `${nm(picked)}: tap an enemy to hit!` : 'Your turn · tap a teammate, then an enemy') : turn === 'foe' ? 'Enemy turn…' : '';
       fitBanner();
     }
     paint();
 
     const alive = (list: Fighter[]) => list.filter((f) => f.hp > 0);
     function tap(f: Fighter, byAuto = false) {
+      if (guardPick) { // the battle shop: put the bought protection on one of your units
+        if (f.side !== 'me' || f.hp <= 0 || turn !== 'me' || busy) return;
+        const g = GUARDS.find((x) => x.id === guardPick)!;
+        if (f.guard) { ctx.audio.play('error'); pop(f, 'ALREADY GUARDED', 'miss'); return; }
+        if (!ctx.inv.spend(g.price)) { ctx.audio.play('error'); guardPick = null; paint(); return; }
+        guardUsed[g.id]++; guardPick = null; setGuard(f, g.id); ctx.audio.play('bless');
+        pop(f, `${ICONS.blocking}${g.name.toUpperCase()}`, 'guard', -1.4); paint(); showCtl();
+        return;
+      }
       if (turn !== 'me' || busy || f.hp <= 0) return;
       if (auto && !byAuto) return; // auto is playing: pause it to take over
       if (f.side === 'me') { if (!f.used) { picked = picked === f ? null : f; ctx.audio.play('click'); paint(); } return; }
@@ -463,8 +536,10 @@ export function openRpg(ctx: RpgCtx) {
       const blessed = has(t, 'blessed'), pOn = has(a, 'piercing'), uOn = has(a, 'ultrapiercing');
       const pierce = pOn && !blessed, ultra = uOn && !blessed;
       const resist = (pOn || uOn) && blessed;
-      const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false };
-      if (chance(Math.min(100, a.u.miss + 10 * t.revivals))) return { kind: 'miss' as HitKind, ...no };
+      const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false, guard: '' };
+      const guarded = t.guard === 'dodge' && a.boss <= 1 ? 'DODGE GUARD' : t.guard === 'boss' && a.boss > 1 ? 'BOSS GUARD' : '';
+      if (guarded) return { kind: 'miss' as HitKind, ...no, guard: guarded };
+      if (chance(Math.min(100, a.u.miss + t.u.dodge + 10 * t.revivals))) return { kind: 'miss' as HitKind, ...no };
       let d = a.atk * (1 + rallyBonus(a.side)) * (1 - a.weak / 100) * scale; // rally boost (stacks on a boss buff, already in atk), weaken: 1-50% less (splash: half)
       const arm = armOf(t);
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
@@ -474,12 +549,13 @@ export function openRpg(ctx: RpgCtx) {
       if (spirit) d *= 0.5;                                             // Spiritual: knights and crossbowmen only do half damage
       if (blessed && a.boss > 1) d *= 0.85;                             // Blessed: bosses do 15% less damage to it
       const crit = chance(a.u.crit);
+      if (crit && (t.guard === 'crit' || t.guard === 'boss')) return { kind: 'miss' as HitKind, ...no, guard: t.guard === 'crit' ? 'CRIT BLOCKED' : 'BOSS GUARD' }; // bought protection
       if (crit) d *= 1.35 + Math.random() * 0.65;                       // critical: 35-100% more
       const armor = d * arm * (ultra ? 0.3 : pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing, 30% vs ultra piercing)
       const block = chance(t.u.block); let blocked = 0;
       if (block) { blocked = d / 2; d -= blocked; }                     // block: half doesn't hurt
       const kind: HitKind = crit ? 'crit' : block ? 'block' : 'hit';
-      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked), pierced: pierce || ultra, ultra, soft, resist, spirit };
+      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked), pierced: pierce || ultra, ultra, soft, resist, spirit, guard: '' };
     }
 
     // floating text over a unit; `row` stacks several lines (damage, then labels below it)
@@ -504,6 +580,17 @@ export function openRpg(ctx: RpgCtx) {
 
     function hit(a: Fighter, t: Fighter, done: () => void) {
       acting = [a, t]; paint();
+      // Forage: a hurt Forager first runs off for a mushroom or some wood and heals back to full, then attacks
+      if (has(a, 'forage') && a.hp > 0 && a.hp < a.max) {
+        stage.forage(a.u3!, () => {
+          const gain = a.max - a.hp; a.hp = a.max;
+          pop(a, `${ICONS.forage}FORAGED`, 'forage', -1.4, 0); pop(a, `+${gain}`, 'heal'); paint();
+        }, () => { if (turn === 'over' || !stage.units.length) { acting = null; done(); return; } strike(a, t, done); });
+        return;
+      }
+      strike(a, t, done);
+    }
+    function strike(a: Fighter, t: Fighter, done: () => void) {
       const then = () => { acting = null; done(); };
       if (has(a, 'mysticshell') && chance(shellChance(a.boss))) { // Poisonous Mystic Shell: always hits, 1-100 damage
         const dmg = 1 + Math.floor(Math.random() * 100);
@@ -623,7 +710,7 @@ export function openRpg(ctx: RpgCtx) {
 
     /** One hit landing on t: damage, popups and the attacker's abilities. */
     function land(a: Fighter, t: Fighter, r: ReturnType<typeof roll>, splash: boolean) {
-      if (r.kind === 'miss') { sfx('miss'); pop(t, 'MISS', 'miss'); return; }
+      if (r.kind === 'miss') { sfx(r.guard ? 'bless' : 'miss'); pop(t, r.guard ? `${ICONS.blocking}${r.guard}` : 'MISS', r.guard ? 'guard' : 'miss'); return; }
       if (t.hp <= 0) return;
       const before = t.hp;
       t.hp = Math.max(0, t.hp - r.dmg);
@@ -703,7 +790,7 @@ export function openRpg(ctx: RpgCtx) {
       const step = () => {
         if (turn === 'over') return;
         const f = queue.shift();
-        if (!f) { turn = 'me'; for (const m of mine) m.used = false; for (const e of foes) e.weak = 0; roundEnded(); paint(); return; }
+        if (!f) { turn = 'me'; for (const m of mine) { m.used = false; setGuard(m, undefined); } for (const e of foes) e.weak = 0; roundEnded(); paint(); return; }
         if (f.hp <= 0) return step();
         const targets = alive(mine);
         hit(f, targets[Math.floor(Math.random() * targets.length)], () => { // enemies pick who to hit at random

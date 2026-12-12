@@ -1,6 +1,8 @@
 import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
-import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate } from '../units';
+import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
+/** 0.1% Shiny chance per crate (sj.shiny in storage overrides it, for testing) */
+const shinyChance = () => { try { const v = Number(localStorage.getItem('sj.shiny')); return v > 0 ? v : SHINY_CHANCE; } catch { return SHINY_CHANCE; } };
 import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
 import type { Listing } from '../net';
@@ -73,7 +75,7 @@ export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.col
   <i class="crate f-front">${bands}${LOCK}</i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
   <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
-interface Card { key: string; wide?: boolean; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; dbl?(): void; }
+interface Card { /** a Shiny unit: shimmering edges */ shiny?: boolean; key: string; wide?: boolean; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; dbl?(): void; }
 
 /** Shared layout: tab rows on top, a grid of cards on the left and a details panel on the right. */
 function shell(title: string, ctx: StoreCtx) {
@@ -118,7 +120,7 @@ function shell(title: string, ctx: StoreCtx) {
     detail.classList.remove('blank');
     if (!cards.some((c) => c.key === selected)) selected = cards[0].key;
     for (const c of cards) {
-      const d = el('button', 'scard' + (c.wide ? ' wide' : '') + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : ''));
+      const d = el('button', 'scard' + (c.wide ? ' wide' : '') + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : '') + (c.shiny ? ' shiny' : ''));
       if (c.rarity) d.style.setProperty('--rar', RARITY_COLOR[c.rarity]);
       d.innerHTML = (c.html ?? (typeof c.img === 'function' ? '<img alt="">' : `<img alt="" src="${c.img}">`)) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>` + (c.count !== undefined ? `<span class="sc-count">${c.count}</span>` : '');
       if (!c.html && typeof c.img === 'function') {
@@ -161,8 +163,8 @@ const full = (u: UnitDef) => `You already have ${MAX_SAME} ${esc(u.name)} units,
 function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, after: () => void) {
   const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate'));
   ov.innerHTML = `${crate ? `<div class="co-crate">${crateHtml(crate)}</div>` : '<div class="co-crate co-merge"><i></i><i></i><i></i><i></i></div>'}
-    <div class="co-reward" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt=""></div>
-    <div class="co-info">${rarTag(u.rarity)}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`;
+    <div class="co-reward${u.shiny ? ' shiny' : ''}" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt=""></div>
+    <div class="co-info">${rarTag(u.rarity)}${u.shiny ? '<b class="co-shiny">✦ SHINY! ✦ +5% armor · can’t be crafted</b>' : ''}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`;
   document.getElementById('ui')!.append(ov);
   // make the unit's picture once the crate is on screen and shaking, so opening it doesn't freeze
   const img = $('.co-pic img', ov);
@@ -215,6 +217,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['lethality', 'Lethality', 'Percentage chance of damage value staying the same without a random 1-70% damage value reduction in attacks.'],
     ['armor', 'Armor', 'Percentage of damage reduced.'],
     ['blocking', 'Blocking', 'Percentage chance that half of incoming damage doesn\'t reduce your health.'],
+    ['dodging', 'Dodging', 'Like Miss but in reverse: percentage chance that attacks on this unit miss. It adds to the attacker\'s own miss chance.'],
   ]) + `<h3 class="info-h">Unit Abilities</h3>` + infoRows([
     ['lifesteal', 'Lifesteal', 'Attacks heal all of the damage dealt. Bosses don’t have it.'],
     ['rally', 'Rally', 'Increases every team units damage by 25% until the rallying unit dies they stop rallying. Doesn\'t stack: more rallying units still give 25%.'],
@@ -225,6 +228,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Ultra Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
     ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it.'],
     ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.03% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
+    ['forage', 'Forage', 'Before it attacks, if it has lost any health, it always runs off to find a mushroom or some wood first and heals back to full health. With full health it just attacks.'],
     ['revival', 'Revival', 'Comes back from the dead with full health on the 3rd new round after being knocked out (a round is your turn plus the enemy turn; up to 3 times a battle), a little more light blue and glowing each time. Each revival makes attacks on it 10% more likely to miss (it stacks).'],
     ['mysticshell', 'Poisonous Mystic Shell', '0.001% chance to throw its poisonous mystic shell instead of attacking: it always hits and does 1-100 damage at random, through armor and blocking. A boss Shell Warrior throws it far more often (4% per x of its boost, up to 35%). The shell stays on the ground.'],
   ]));
@@ -293,13 +297,13 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   }), 'No accessories yet.<br>Buy some in the Shop!');
 
   const unitCard = (uid: string, u: UnitDef, extra: Partial<Card> = {}): Card => ({
-    key: uid, img: () => unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), ...extra,
+    key: uid, img: () => unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), shiny: u.shiny, ...extra,
     select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`); },
   });
   // your units, rarest first, with the same kind of unit side by side
   const RANK = { legendary: 0, rare: 1, uncommon: 2, common: 3 } as const;
-  const sortedUnits = () => inv.units.map((o, i) => ({ o, u: UNIT_BY_ID.get(o.type)!, i }))
-    .sort((a, b) => RANK[a.u.rarity] - RANK[b.u.rarity] || UNITS.indexOf(a.u) - UNITS.indexOf(b.u) || a.i - b.i);
+  const sortedUnits = () => inv.units.map((o, i) => ({ o, u: defOf(o)!, i }))
+    .sort((a, b) => RANK[a.u.rarity] - RANK[b.u.rarity] || UNITS.indexOf(UNIT_BY_ID.get(a.o.type)!) - UNITS.indexOf(UNIT_BY_ID.get(b.o.type)!) || Number(!!a.u.shiny) - Number(!!b.u.shiny) || a.i - b.i);
   /** One card per kind of unit, with how many of it are free (the ones `skip` leaves out don't count; a kind
    *  with none free has no card). Tapping the card uses the first free one. */
   const groupedUnits = (skip: (uid: string) => boolean) => {
@@ -310,7 +314,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     }
     return groups;
   };
-  const groupKey = (type: string) => 'type:' + type;
+  const groupKey = (u: UnitDef) => 'type:' + u.id + (u.shiny ? ':shiny' : '');
   // ---- team: 6 slots on top, your whole collection below ----
   // tap a unit to see it and put it in the team; tap a team slot to take it out
   const toggle = (uid: string) => {
@@ -321,7 +325,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       if (inv.team.length >= TEAM_SIZE) { ctx.toast('Your team is full'); return; }
       if (inv.addToTeam(uid)) ctx.audio.play('pop');
     }
-    const o = inv.units.find((x) => x.uid === uid); if (o) s.setSel(groupKey(o.type));
+    const o = inv.units.find((x) => x.uid === uid); if (o) s.setSel(groupKey(defOf(o)!));
     team(); grid.scrollTop = top;
   };
   const team = () => {
@@ -329,15 +333,15 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     $('.team-star', s.extra).onclick = () => { ctx.audio.play('open'); savedTeams(); };
     const slots = $('.cb-slots', s.extra);
     for (let i = 0; i < TEAM_SIZE; i++) {
-      const o = inv.units.find((u) => u.uid === inv.team[i]); const d = o && UNIT_BY_ID.get(o.type);
-      const slot = el('button', 'cb-slot' + (d ? ' full' : ''), d ? `<img alt="" src="${unitImg(d)}">` : '+');
+      const o = inv.units.find((u) => u.uid === inv.team[i]); const d = o && defOf(o);
+      const slot = el('button', 'cb-slot' + (d ? ' full' : '') + (d?.shiny ? ' shiny' : ''), d ? `<img alt="" src="${unitImg(d)}">` : '+');
       if (d) { slot.style.setProperty('--rar', RARITY_COLOR[d.rarity]); slot.title = d.name; slot.onclick = () => toggle(o!.uid); } // tap a team slot to take it out
       slots.append(slot);
     }
     $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit to add it. Tap it in the team to take it out.</small>`;
     // one card per kind of unit: the number is how many of it aren't in the team yet
     s.fill(groupedUnits((uid) => inv.inTeam(uid)).map(({ u, uids }) =>
-      unitCard(groupKey(u.id), u, { count: uids.length, tap: () => toggle(uids[0]) }),
+      unitCard(groupKey(u), u, { count: uids.length, tap: () => toggle(uids[0]) }),
     ), inv.units.length ? 'All your units are in your team.' : 'No team units.<br>Open crates in the Shop to get some!');
   };
 
@@ -360,7 +364,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   // ---- saved teams: up to 10 team layouts to switch between ----
   const savedTeams = () => {
     const { body: b } = modal('SAVED TEAMS', undefined, 'small');
-    const pics = (ids: string[]) => ids.map((id) => { const o = inv.units.find((u) => u.uid === id), d = o && UNIT_BY_ID.get(o.type); return d ? `<img alt="" src="${unitImg(d)}" style="--rar:${RARITY_COLOR[d.rarity]}" title="${esc(d.name)}">` : '<i class="svt-gone" title="You no longer have this unit">?</i>'; }).join('');
+    const pics = (ids: string[]) => ids.map((id) => { const o = inv.units.find((u) => u.uid === id), d = o && defOf(o); return d ? `<img alt="" src="${unitImg(d)}" style="--rar:${RARITY_COLOR[d.rarity]}" title="${esc(d.name)}">` : '<i class="svt-gone" title="You no longer have this unit">?</i>'; }).join('');
     const draw = () => {
       b.innerHTML = `<p class="muted svt-help">Save your current team in a slot, then tap Use to switch back to it any time. Up to ${SAVED_TEAMS} teams.</p><div class="svt-list"></div>`;
       const list = $('.svt-list', b);
@@ -408,11 +412,12 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     };
     // one card per kind of unit: the number is how many of it you can still pick (units in your team can't be used)
     s.fill(groupedUnits((uid) => picks.includes(uid) || inv.inTeam(uid)).map(({ u, uids }) => {
-      const card = unitCard(groupKey(u.id), u, { count: uids.length });
+      const card = unitCard(groupKey(u), u, { count: uids.length });
       card.tap = () => {
+        if (u.shiny) { ctx.toast('Shiny units can’t be used to craft'); return; }
         if (rar && u.rarity !== rar) { ctx.toast(`Pick ${RAR_LABEL[rar]} units only`); return; }
         if (picks.length >= 4) { ctx.toast('All 4 slots are full'); return; }
-        picks.push(uids[0]); s.setSel(groupKey(u.id)); combiner();
+        picks.push(uids[0]); s.setSel(groupKey(u)); combiner();
       };
       return card;
     }), inv.units.length ? 'Every unit you have is in your team or picked.' : 'No team units yet.');
@@ -491,7 +496,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
         : `<div class="ro-u locked" style="--rar:${RARITY_COLOR[u.rarity]}" title="???"><i>?</i><span>???</span></div>`).join('')}</div></div>`;
       s.action(row, `Open ${cost}`, 'go', () => {
         if (!(c.gems ? inv.spendGems(c.price) : inv.spend(c.price))) { ctx.audio.play('error'); return; }
-        const u = rollCrate(c); const got = inv.addUnit(u.id);
+        const base = rollCrate(c), shiny = Math.random() < shinyChance(); const got = inv.addUnit(base.id, shiny); const u = shiny ? shinyOf(base) : base;
         reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Team.' : full(u), () => { s.setSel(c.id); crates(); });
       }, have < c.price, have < c.price ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '');
     },

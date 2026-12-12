@@ -3,6 +3,7 @@
 import { idlePose, attackPose, STRIKE } from './idle';
 import { mysticShellMesh } from './items';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Avatar } from './avatar';
 import type { Skin } from './skin';
 import { lightBoost, onBrightness } from './brightness';
@@ -85,7 +86,9 @@ const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147
 
 export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; rig: Rig; seed: number; /** 1 = normal, 1.4 = a boss */ size: number;
   /** current attack: `at` = seconds since the strike began (negative while running up) */
-  act?: { move: Move; at: number }; }
+  act?: { move: Move; at: number };
+  /** a blue circle around its floor circle: bought protection from the battle shop */ guardRing?: THREE.Mesh;
+  /** a Crazy Goblin: twitches, wobbles and jitters about */ crazy?: boolean; }
 
 export class BattleStage {
   readonly renderer: THREE.WebGLRenderer;
@@ -179,7 +182,7 @@ export class BattleStage {
       if (!this.units.includes(u)) return;
       const k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
       u.size = from + (size - from) * e;
-      u.av.root.scale.setScalar(u.size); u.ring.scale.setScalar(u.size);
+      u.av.root.scale.setScalar(u.size); u.ring.scale.setScalar(u.size); u.guardRing?.scale.setScalar(u.size);
       if (k < 1) requestAnimationFrame(step);
     };
     if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
@@ -539,6 +542,16 @@ export class BattleStage {
     av.head.rotation.x = p.headX;
     av.inner.position.y = p.lift;
     if (wR) wR.rotation.x = p.wR; if (wL) wL.rotation.x = p.wL;
+    if (u.crazy && !u.dead) { // jittery, wobbly, never still: hops, twists and head shakes on uneven rhythms
+      const s = t + u.seed;
+      av.inner.position.x = Math.sin(s * 2.3) * 0.28 + Math.sin(s * 19.1) * 0.06;
+      av.inner.position.z = Math.cos(s * 1.7) * 0.3 + Math.sin(s * 15.3) * 0.05;
+      av.inner.position.y = p.lift + Math.max(0, Math.sin(s * 9.4)) * 0.22;
+      av.body.rotation.z = p.tilt + Math.sin(s * 11.2) * 0.35;
+      av.body.rotation.y = Math.sin(s * 3.1) * 0.6 + (Math.sin(s * 23) > 0.92 ? 0.8 : 0);
+      av.head.rotation.z = Math.sin(s * 17.5) * 0.45;
+      av.armR.rotation.x += Math.sin(s * 13.3) * 0.9; av.armL.rotation.x += Math.cos(s * 12.1) * 0.9;
+    }
   }
 
   // ---------------- particles ----------------
@@ -680,6 +693,97 @@ export class BattleStage {
     });
   }
 
+  /** Shiny unit: a glossy, reflective body (mirror-like room reflections over its skin) that glints now and then. */
+  private env?: THREE.Texture;
+  shiny(u: Unit3D) {
+    if (!this.env) { const pm = new THREE.PMREMGenerator(this.renderer); this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
+    const old = u.av.material;
+    const m = new THREE.MeshStandardMaterial({ map: old.map, metalness: 0.65, roughness: 0.12, envMap: this.env, envMapIntensity: 1.6, emissive: '#1a2a36' });
+    u.av.root.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === old) me.material = m; });
+    u.av.material = m as unknown as THREE.MeshLambertMaterial; old.dispose(); // (same color/emissive fields: revives still tint it)
+    let next = 0.4;
+    this.anims.push((dt) => {
+      if (!this.units.includes(u)) return false;
+      next -= dt;
+      if (next <= 0 && !u.dead) { // a glint: a little white star somewhere on its body
+        next = 0.5 + Math.random() * 0.9;
+        const at = u.av.root.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.9, (0.6 + Math.random() * 1.9) * u.size, (Math.random() - 0.5) * 0.9));
+        this.spark(at, '#ffffff', 0.55, 0.45);
+      }
+      return true;
+    });
+  }
+
+  /** Makes a unit crazy: it twitches, wobbles and jitters around its spot from now on (with a burst of purple sparks). */
+  crazy(u: Unit3D) {
+    u.crazy = true;
+    const at = u.home.clone().setY(u.home.y + 1.3 * u.size);
+    this.burst(at, '#c86bff', 16, 3, 0.9, -2); this.ringFx(at, '#c86bff', 2.4 * u.size, 0.9);
+  }
+
+  /** Shows (color) or removes (null) the blue circle around a unit's floor circle. */
+  guard(u: Unit3D, color: string | null) {
+    if (!color) { if (u.guardRing) { u.guardRing.removeFromParent(); u.guardRing.geometry.dispose(); (u.guardRing.material as THREE.Material).dispose(); u.guardRing = undefined; } return; }
+    if (!u.guardRing) {
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.16, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false }));
+      r.rotation.x = -Math.PI / 2; r.position.set(u.home.x, this.groundY + 0.09, u.home.z); r.renderOrder = 2; r.scale.setScalar(u.size);
+      this.scene.add(r); u.guardRing = r;
+      const at = u.home.clone().setY(u.home.y + 1.2 * u.size); this.ringFx(at, color, 2.4 * u.size, 0.9); this.burst(at, color, 10, 2, 0.7, -2);
+    }
+    (u.guardRing.material as THREE.MeshBasicMaterial).color.set(color);
+  }
+
+  /** Forage: the unit runs off behind its line, finds a mushroom or a piece of wood on the ground, picks it up and
+   *  eats it (healing at that moment), then runs back home. */
+  forage(u: Unit3D, onHeal: () => void, done: () => void) {
+    const back = new THREE.Vector3(u.home.x < 0 ? -1 : 1, 0, (Math.random() - 0.5) * 0.8).normalize();
+    const spot = u.home.clone().addScaledVector(back, 2.4 * u.size);
+    const item = new THREE.Group();
+    const mats: THREE.Material[] = [];
+    const box = (c: string, sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
+      const m = new THREE.MeshLambertMaterial({ color: c }); mats.push(m);
+      const b = new THREE.Mesh(geo, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); item.add(b); return b;
+    };
+    if (Math.random() < 0.6) { // a red spotted mushroom
+      box('#f3ead6', 0.16, 0.26, 0.16, 0, 0.13, 0); box('#d8352a', 0.44, 0.16, 0.44, 0, 0.32, 0);
+      box('#ffffff', 0.08, 0.04, 0.08, 0.1, 0.41, 0.08); box('#ffffff', 0.08, 0.04, 0.08, -0.12, 0.41, -0.05);
+    } else { // a piece of wood
+      const log = box('#8a5a2b', 0.62, 0.18, 0.18, 0, 0.09, 0); log.rotation.y = Math.random() * Math.PI;
+    }
+    item.position.copy(spot).setY(this.groundY + 0.02); item.scale.setScalar(0.01);
+    this.scene.add(item);
+    const T = 0.45, PICK = 0.6, EAT = 0.45;
+    let time = 0, healed = false;
+    u.av.root.rotation.y = Math.atan2(back.x, back.z);
+    this.anims.push((dt) => {
+      time += dt;
+      if (!this.units.includes(u)) { item.removeFromParent(); mats.forEach((m) => m.dispose()); return false; }
+      item.scale.setScalar(Math.min(1, time / 0.25));
+      if (time < T) { // run out
+        const k = time / T, e = k * k * (3 - 2 * k); u.av.root.position.lerpVectors(u.home, spot, e * 0.82); u.av.update(dt, 1, true, 0);
+      } else if (time < T + PICK) { // crouch and pick it up
+        const k = (time - T) / PICK; u.av.update(dt, 0, true, 0);
+        u.av.root.position.y = u.home.y - Math.sin(k * Math.PI) * 0.25;
+        if (k > 0.5) item.position.lerpVectors(spot.clone().setY(this.groundY + 0.02), u.av.root.position.clone().setY(u.home.y + 1.4 * u.size), (k - 0.5) * 2);
+      } else if (time < T + PICK + EAT) { // eat it: it shrinks away, green sparkles
+        const k = (time - T - PICK) / EAT; item.scale.setScalar(Math.max(0.01, 1 - k)); u.av.update(dt, 0, true, 0);
+        if (!healed) {
+          healed = true; this.onSfx?.('heal');
+          const at = u.av.root.position.clone().setY(u.home.y + 1.3 * u.size);
+          this.burst(at, '#7dff8a', 14, 2.5, 0.9, -2); this.ringFx(at, '#7dff8a', 2.2 * u.size, 0.9);
+          onHeal();
+        }
+      } else { // run back
+        item.removeFromParent();
+        const k = Math.min(1, (time - T - PICK - EAT) / T), e = k * k * (3 - 2 * k);
+        u.av.root.rotation.y = Math.atan2(-back.x, -back.z);
+        u.av.root.position.lerpVectors(spot.clone().lerp(u.home, 0.18), u.home, e); u.av.update(dt, 1, true, 0);
+        if (k >= 1) { u.av.root.position.copy(u.home); u.av.root.rotation.y = u.face; mats.forEach((m) => m.dispose()); done(); return false; }
+      }
+      return true;
+    });
+  }
+
   /** Knocked out: tips over backwards and sinks into the ground. */
   die(u: Unit3D) {
     u.dead = true; u.ring.visible = false;
@@ -721,6 +825,7 @@ export class BattleStage {
     this.offBright?.(); this.onFrame = undefined; this.onSfx = undefined;
     window.removeEventListener('resize', this.resize);
     for (const u of this.units) u.av.dispose();
+    this.env?.dispose(); this.env = undefined;
     this.anims = [];
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh && o.geometry !== geo) o.geometry.dispose();

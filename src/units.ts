@@ -3,17 +3,17 @@
 import { Rarity, RARITIES } from './items';
 import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx, rgbOf, customColor } from './skin';
 
-export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing' | 'splash' | 'mysticshell' | 'spiritual' | 'ultrapiercing' | 'brokenbone' | 'revival';
+export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing' | 'splash' | 'mysticshell' | 'spiritual' | 'ultrapiercing' | 'brokenbone' | 'revival' | 'forage';
 /** How a unit attacks: melee styles run up and hit; arrow/magic/holy shoot from where they stand. */
 export type AttackStyle = 'punch' | 'slash' | 'stab' | 'claw' | 'bite' | 'bone' | 'arrow' | 'bolt' | 'magic' | 'holy';
 export const RANGED_STYLES: AttackStyle[] = ['arrow', 'bolt', 'magic', 'holy'];
 /** Battle attributes, all percentages (see Bag → Team → Info). */
-export interface UnitAttrs { miss: number; crit: number; leth: number; armor: number; block: number; abilities: Ability[]; style: AttackStyle; }
-export interface UnitDef extends UnitAttrs { rig: Rig; id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
+export interface UnitAttrs { miss: number; crit: number; leth: number; armor: number; block: number; /** % chance attacks on it miss (on top of the attacker's own miss) */ dodge: number; abilities: Ability[]; style: AttackStyle; }
+export interface UnitDef extends UnitAttrs { /** a Shiny version (0.1% from crates): reflective, +5% armor, can't be crafted */ shiny?: boolean; rig: Rig; id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
 
 // Attributes per unit. Rarer units get better odds overall (less missing, more crits and lethality,
 // more armor/blocking) and the abilities fit the character.
-const ATTRS: Record<string, UnitAttrs> = {
+const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   // ---- common ----
   peasant:    { miss: 9, crit: 5,  leth: 50, armor: 0,  block: 5,  abilities: [], style: 'punch' },
   farmer:     { miss: 5, crit: 10, leth: 60, armor: 0,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
@@ -25,7 +25,7 @@ const ATTRS: Record<string, UnitAttrs> = {
   crossbowman: { miss: 2, crit: 30, leth: 90, armor: 15, block: 8,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
   zombie:     { miss: 10, crit: 15,  leth: 68, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 25, crit: 5, leth: 50, armor: 0,  block: 10, abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
-  forager:    { miss: 10, crit: 4, leth: 45, armor: 0,  block: 5,  abilities: [], style: 'punch' }, // a little weaker than a Peasant
+  forager:    { miss: 10, crit: 4, leth: 45, armor: 0,  block: 5,  dodge: 20, abilities: ['forage'], style: 'punch' }, // a little weaker than a Peasant
   shellwarrior: { miss: 3, crit: 15, leth: 70, armor: 5, block: 38,  abilities: ['mysticshell', 'weaken', 'spiritual'], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
   // ---- rare ----
   knight:     { miss: 5,  crit: 20, leth: 80, armor: 40, block: 40, abilities: ['piercing'], style: 'slash' },
@@ -60,7 +60,7 @@ const RIGS: Record<string, Rig> = {
   shellwarrior: { weapons: ['w_claw_hammer'], idle: 'dance', move: 'chop' },
 };
 
-const DEFAULT_ATTRS: UnitAttrs = { miss: 10, crit: 5, leth: 25, armor: 0, block: 0, abilities: [], style: 'punch' };
+const DEFAULT_ATTRS: UnitAttrs = { dodge: 0, miss: 10, crit: 5, leth: 25, armor: 0, block: 0, abilities: [], style: 'punch' };
 
 // Palette keys for the pixel maps below ('.' keeps what is already there).
 const K: Record<string, number> = {
@@ -272,7 +272,7 @@ export const UNITS: UnitDef[] = ([
     return s; } },
 ] as unknown[]) as UnitDef[];
 // units are drawn on the old 8x8 grid over a base look; show them as that look in full detail plus their painted parts
-for (const u of UNITS) { Object.assign(u, { ...DEFAULT_ATTRS, ...ATTRS[u.id] }); u.rig = RIGS[u.id] ?? { weapons: [], idle: 'calm', move: 'jab' }; u.acc = [...u.acc, ...u.rig.weapons]; }
+for (const u of UNITS) { Object.assign(u, { ...DEFAULT_ATTRS, ...ATTRS[u.id], dodge: ATTRS[u.id]?.dodge ?? 0 }); u.rig = RIGS[u.id] ?? { weapons: [], idle: 'calm', move: 'jab' }; u.acc = [...u.acc, ...u.rig.weapons]; }
 for (const u of UNITS) u.make = catalogSkin(u.make.bind(u) as unknown as () => Legacy, false, DETAIL[u.id]);
 export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
 
@@ -305,3 +305,15 @@ export function rollCombine(r: Rarity): UnitDef | null {
   const pool = UNITS.filter((u) => u.rarity === n);
   return pool[Math.floor(Math.random() * pool.length)];
 }
+
+/** Shiny units: the rare (0.1% from any crate) reflective version of a unit, with 5% more armor. One copy per kind,
+ *  so the same Shiny kind is always the same object (cards group them together). */
+export const SHINY_CHANCE = 0.001, SHINY_ARMOR = 5;
+const SHINY = new Map<string, UnitDef>();
+export function shinyOf(u: UnitDef): UnitDef {
+  let s = SHINY.get(u.id);
+  if (!s) { s = { ...u, name: 'Shiny ' + u.name, armor: Math.min(100, u.armor + SHINY_ARMOR), shiny: true }; SHINY.set(u.id, s); }
+  return s;
+}
+/** The unit an owned unit is (its Shiny version if it's shiny). */
+export const defOf = (o: { type: string; shiny?: boolean }) => { const u = UNIT_BY_ID.get(o.type); return u && o.shiny ? shinyOf(u) : u; };

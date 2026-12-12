@@ -848,3 +848,46 @@ button, input, textarea, select { font-family: inherit; }
 @media (orientation: landscape) {
   .store-detail > .sd-view { flex: 1 1 calc(var(--u) * 17); height: auto; min-height: calc(var(--u) * 8); max-height: calc(var(--u) * 17); }
 }
+/* leaving a battle early: costs coins, so ask */
+.leave-q { text-align: center; font-weight: 800; font-size: calc(var(--u) * 1.1); line-height: 1.5; margin: calc(var(--u) * .4) 0 calc(var(--u) * 1); }
+.leave-q b { color: #c98a00; }
+.leave-row { display: flex; gap: calc(var(--u) * .8); justify-content: center; }
+.leave-row .pill-btn { min-width: calc(var(--u) * 6); }
+.leave-go { background: linear-gradient(#ff6a6a, #d93a3a) !important; border-color: #a82424 !important; color: #fff !important; }
+.ic-dodging, .ua.ic-dodging svg, .st-v.ic-dodging, .stats-table .ic-dodging svg { color: #19b5a5; }
+.rpg-mini .ic-dodging, .rpg-mini .ua.ic-dodging svg { color: #5fe0d2; }
+.ic-forage, .ua.ic-forage svg, .st-ab.ic-forage svg { color: #c0462e; }
+/* battle shop (next to Auto) */
+.rpg-ctl .rpg-bshop-btn { background: #1f6fd0; }
+.rpg-bshop { background: #2b1d55; border: 4px solid #fff; box-shadow: 0 8px 0 #120a28; padding: 12px 16px; width: min(92vw, 520px); max-height: 90vh; overflow: auto; text-align: left; }
+.rpg-bshop h3 { margin: 0 0 4px; text-align: center; font-size: clamp(18px, 5vmin, 28px); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.rpg-bshop h3 svg { width: 1em; height: 1em; color: #8fd8ff; }
+.bs-coins { text-align: center; margin: 0 0 8px; font-size: clamp(13px, 3.6vmin, 17px); } .bs-coins b { color: var(--gold); }
+.bs-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 2px solid rgba(255,255,255,.15); }
+.bs-row > div { flex: 1; min-width: 0; }
+.bs-row b { font-size: clamp(14px, 4vmin, 19px); }
+.bs-row p { margin: 2px 0; font-size: clamp(11px, 3.2vmin, 14px); opacity: .85; }
+.bs-row i { font-style: normal; font-size: clamp(10px, 3vmin, 13px); color: #ffd84a; }
+.bs-dot { width: 26px; height: 26px; border-radius: 50%; border: 5px solid var(--c); box-shadow: inset 0 0 0 4px #ff4d5e; flex: none; }
+.bs-buy { margin: 0 !important; white-space: nowrap; padding: 6px 10px !important; font-size: clamp(12px, 3.4vmin, 15px) !important; }
+.bs-buy:disabled { filter: grayscale(1); opacity: .5; }
+.bs-note { text-align: center; color: #ffd84a; margin: 6px 0 0; }
+.bs-close { display: block !important; margin: 10px auto 0 !important; background: linear-gradient(#9a8ac4, #6a5a9a) !important; }
+.rpg-pop.guard { color: #8fd8ff; --o: #0a2a5a; }
+.rpg-pop.forage { color: #7dff8a; --o: #053a10; }
+.rpg-pop.guard svg, .rpg-pop.forage svg { width: .9em; height: .9em; vertical-align: -2px; }
+.rpg-pop.crazy { color: #e08bff; --o: #3a0a5a; }
+.rpg-pop.crazy svg { width: .9em; height: .9em; vertical-align: -2px; }
+/* Shiny units: a moving glare across the card and a shimmering rainbow-white edge */
+.scard.shiny, .cb-slot.shiny { overflow: hidden; animation: shinyEdge 1.6s linear infinite; }
+.scard.shiny::after, .cb-slot.shiny::after, .co-reward.shiny .co-pic::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.8) 47%, rgba(170,240,255,.55) 50%, rgba(255,215,250,.4) 53%, transparent 60%);
+  background-size: 300% 100%; animation: shinySweep 2.4s linear infinite; }
+.co-reward.shiny .co-pic::after { -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent); mask-image: radial-gradient(closest-side, #000 55%, transparent); }
+.scard.shiny .sc-name { color: #1a8fb8; }
+.cb-slot.shiny { position: relative; }
+.co-reward.shiny .co-pic { position: relative; }
+.co-shiny { display: block; margin-top: 6px; font-size: clamp(13px, 3.8vmin, 22px); color: #bff4ff; text-shadow: 0 0 8px #6fe0ff, 0 2px 0 rgba(0,0,0,.4); animation: shinyText 1.2s ease-in-out infinite alternate; }
+@keyframes shinySweep { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+@keyframes shinyEdge { 0% { box-shadow: 0 0 0 2px #9feaff, 0 0 10px #9feaff; } 33% { box-shadow: 0 0 0 2px #ffd0fa, 0 0 12px #ffd0fa; } 66% { box-shadow: 0 0 0 2px #fff6a8, 0 0 10px #fff6a8; } 100% { box-shadow: 0 0 0 2px #9feaff, 0 0 10px #9feaff; } }
+@keyframes shinyText { from { filter: brightness(1); } to { filter: brightness(1.5); } }
