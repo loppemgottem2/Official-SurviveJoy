@@ -14,7 +14,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, REVIVE_TURNS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -429,7 +429,7 @@ export function openRpg(ctx: RpgCtx) {
       hit(who, f, () => {
         busy = false;
         if (!alive(foes).length) return end(true);
-        if (alive(mine).every((m) => m.used)) { turn = 'foe'; for (const m of mine) m.weak = 0; turnPassed(); paint(); wait(enemyTurn, 500); } else paint();
+        if (alive(mine).every((m) => m.used)) { turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else paint();
       });
     }
 
@@ -464,7 +464,7 @@ export function openRpg(ctx: RpgCtx) {
       const pierce = pOn && !blessed, ultra = uOn && !blessed;
       const resist = (pOn || uOn) && blessed;
       const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false };
-      if (chance(a.u.miss)) return { kind: 'miss' as HitKind, ...no };
+      if (chance(Math.min(100, a.u.miss + 10 * t.revivals))) return { kind: 'miss' as HitKind, ...no };
       let d = a.atk * (1 + rallyBonus(a.side)) * (1 - a.weak / 100) * scale; // rally boost (stacks on a boss buff, already in atk), weaken: 1-50% less (splash: half)
       const arm = armOf(t);
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
@@ -604,21 +604,20 @@ export function openRpg(ctx: RpgCtx) {
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
       t.weak = 0;
-      if (has(t, 'revival') && t.revivals < MAX_REVIVES) t.reviveAt = turnNo + REVIVE_TURNS; // up to 7 times a battle
+      if (has(t, 'revival') && t.revivals < MAX_REVIVES) t.reviveAt = roundNo + REVIVE_ROUNDS; // on the 3rd new round, up to 7 times a battle
     }
 
-    /** One team's turn ended. Revival: knocked-out Skeletons whose time has come get back up with full health, a
-     *  little more light blue and glowing each time, and 10% more likely to miss (it stacks). */
-    let turnNo = 0;
-    function turnPassed() {
-      turnNo++;
+    /** A full round (your turn, then the enemy's) ended. Revival: knocked-out Skeletons whose time has come get back
+     *  up with full health, a little more light blue and glowing each time, and attacks on them miss 10% more (stacks). */
+    let roundNo = 0;
+    function roundEnded() {
+      roundNo++;
       for (const f of [...mine, ...foes]) {
-        if (f.hp > 0 || f.reviveAt === undefined || turnNo < f.reviveAt) continue;
+        if (f.hp > 0 || f.reviveAt === undefined || roundNo < f.reviveAt) continue;
         f.reviveAt = undefined; f.revivals++;
-        f.u = { ...f.u, miss: Math.min(100, f.u.miss + 10) };
         f.hp = f.max; f.weak = 0; f.used = false;
         stage.revive(f.u3!, f.revivals); sfx('heal'); sfx('bless', 150);
-        pop(f, `${ICONS.revival}REVIVAL${f.revivals > 1 ? ` x${f.revivals}` : ''} · MISS +10%`, 'revive', 0, 200);
+        pop(f, `${ICONS.revival}REVIVAL${f.revivals > 1 ? ` x${f.revivals}` : ''} · HITS ON IT MISS +${f.revivals * 10}%`, 'revive', 0, 200);
         if (f.boss > 1) rebuff(f);
       }
     }
@@ -705,7 +704,7 @@ export function openRpg(ctx: RpgCtx) {
       const step = () => {
         if (turn === 'over') return;
         const f = queue.shift();
-        if (!f) { turn = 'me'; for (const m of mine) m.used = false; for (const e of foes) e.weak = 0; turnPassed(); paint(); return; }
+        if (!f) { turn = 'me'; for (const m of mine) m.used = false; for (const e of foes) e.weak = 0; roundEnded(); paint(); return; }
         if (f.hp <= 0) return step();
         const targets = alive(mine);
         hit(f, targets[Math.floor(Math.random() * targets.length)], () => { // enemies pick who to hit at random
