@@ -638,12 +638,12 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     }
     // ten different candidate teams; the one closest in strength to the levels around it is used (picked in the
     // battle simulator by tools/gap-teams.cjs, a quick guess until then)
-    const kind = rnd(), weird = kind < 0.08 && p > 0.15 ? 'swarm' : kind < 0.15 && p > 0.2 ? 'elite' : kind < 0.21 && p > 0.3 ? 'odd' : 'normal';
+    const kind = rnd(), weird = kind < 0.08 && p > 0.15 ? 'swarm' : kind < 0.15 && p > 0.2 && p < 0.45 ? 'elite' : kind < 0.21 && p > 0.3 ? 'odd' : 'normal';
     const make = (): Foe[] => {
       if (weird === 'swarm') { const u = unitFor(l.area, p); return Array.from({ length: 4 + Math.floor(rnd() * 3) }, () => [u, 1, 1]); } // a swarm of one unit
-      if (weird === 'elite') { const strong = ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.25 && (GATE[u] ?? 0) >= 0.25); return [[pick(strong), 1, 1], [pick(strong), 1, 1]]; } // two strong units
+      if (weird === 'elite') { const strong = ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.25 && (GATE[u] ?? 0) >= 0.25); return Array.from({ length: 2 + Math.floor(rnd() * 2) }, () => [pick(strong), 1, 1] as Foe); } // two or three strong units
       if (weird === 'odd') return Array.from({ length: 3 + Math.floor(rnd() * 4) }, () => [pick(ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.1)), 1, 1]); // units from all over
-      const size = p < 0.05 ? 1 + Math.floor(rnd() * 3) : pick(SIZES); // an ordinary level: 1-6 units that (mostly) fit the area
+      const size = Math.min(p < 0.05 ? 1 + Math.floor(rnd() * 3) : pick(SIZES), p < 0.1 ? 2 : p < 0.18 ? 3 : p < 0.25 ? 4 : 6); // small teams near the portal // an ordinary level: 1-6 units that (mostly) fit the area
       return Array.from({ length: size }, () => [unitFor(l.area, p), 1, 1]);
     };
     const teams: Foe[][] = [];
