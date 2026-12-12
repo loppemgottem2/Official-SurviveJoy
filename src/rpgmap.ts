@@ -635,7 +635,7 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
       if (weird === 'swarm') { const u = unitFor(l.area, p); return Array.from({ length: 4 + Math.floor(rnd() * 3) }, () => [u, 1, 1]); } // a swarm of one unit
       if (weird === 'elite') { const strong = ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.25 && (GATE[u] ?? 0) >= 0.25); return Array.from({ length: 2 + Math.floor(rnd() * 2) }, () => [pick(strong), 1, 1] as Foe); } // two or three strong units
       if (weird === 'odd') return Array.from({ length: 3 + Math.floor(rnd() * 4) }, () => [pick(ALL_UNITS.filter((u) => (GATE[u] ?? 0) <= p + 0.1)), 1, 1]); // units from all over
-      if (p < 0.12) { // near the portal: one to three units, mostly weak ones (a lone Goblin or Skeleton is still easy)
+      if (p < 0.2) { // near the portal: one to three units, mostly weak ones (a lone Goblin or Skeleton is still easy)
         const near = ['peasant', 'farmer', 'archer', 'peasant', 'farmer', 'archer', 'goblin', 'skeleton', 'apprentice', 'zombie'];
         return Array.from({ length: pick([1, 1, 2, 2, 2, 3]) }, () => [pick(near), 1, 1] as Foe);
       }
@@ -657,7 +657,7 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     GAP_CANDS.set(key, { kind: weird, teams });
   }
   // the levels right by the portal stay easy: small teams of the weakest units (each still different)
-  const EASY = [['farmer', 'farmer', 'farmer'], ['archer', 'farmer'], ['peasant', 'peasant', 'farmer', 'farmer'], ['peasant', 'peasant', 'peasant', 'farmer'], ['archer', 'peasant', 'peasant'], ['peasant', 'farmer', 'farmer', 'farmer'], ['archer', 'peasant', 'farmer'], ['farmer', 'farmer', 'farmer', 'farmer']]; // no Foragers: one heals to full every turn
+  const EASY = [['zombie'], ['apprentice'], ['peasant', 'skeleton'], ['archer', 'skeleton'], ['goblin', 'farmer'], ['apprentice', 'peasant'], ['zombie', 'peasant'], ['goblin', 'archer'], ['apprentice', 'farmer']]; // one or two weak units (no Foragers: one heals to full every turn)
   for (const l of levels.slice(n0).filter((x) => !x.bosses && progOf(x) < 0.08).sort((a, b) => progOf(a) - progOf(b))) {
     const t = EASY.map((e) => e.map((u) => [u, 1, 1] as Foe)).find((e) => !taken.has(keyOf(e)));
     if (!t) break;
