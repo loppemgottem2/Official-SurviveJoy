@@ -47,7 +47,7 @@ export const BONES_PER_HIT = 7;
 /** Revival: a knocked-out Skeleton comes back on this many-th new full round (your turn + the enemy's) after it falls. */
 export const REVIVE_ROUNDS = 3;
 /** Revival: the most times one Skeleton can come back in a battle. */
-export const MAX_REVIVES = 7;
+export const MAX_REVIVES = 3;
 /** A boss's buff for the rest of its team: 9% of the boss's own boost (a x90 boss, +8900%, gives +801% health and damage). */
 export const buffOf = (boss: number) => (boss - 1) * 0.09;
 /** How big a unit stands: a boss grows with its boost, 1.2x at x1.5 up to 1.6x at x6 and above; a unit

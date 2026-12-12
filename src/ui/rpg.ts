@@ -604,7 +604,7 @@ export function openRpg(ctx: RpgCtx) {
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
       t.weak = 0;
-      if (has(t, 'revival') && t.revivals < MAX_REVIVES) t.reviveAt = roundNo + REVIVE_ROUNDS; // on the 3rd new round, up to 7 times a battle
+      if (has(t, 'revival') && t.revivals < MAX_REVIVES) t.reviveAt = roundNo + REVIVE_ROUNDS; // on the 3rd new round, up to 3 times a battle
     }
 
     /** A full round (your turn, then the enemy's) ended. Revival: knocked-out Skeletons whose time has come get back
