@@ -2,14 +2,14 @@
 // stats, boss boosts, boss buffs, rally and the Poisonous Mystic Shell, played like Auto. Used by
 // tools/level-est.cjs for every level, and in the game to score any team (yours or the enemy's) as if it were a level.
 import { UNITS } from './units';
-import { buffOf, bossStats, bossAbilities, shellChance, RALLY, REVIVE_TURNS } from './rpgmap';
+import { buffOf, bossStats, bossAbilities, shellChance, RALLY, REVIVE_TURNS, MAX_REVIVES } from './rpgmap';
 import { EST_CURVES, EST_TEAMS } from './levelTeams';
 
 /** A team to test: [unit, health scale, boss boost (1 = not a boss)] */
 export type SimTeam = [string, number, number][];
 const U = new Map(UNITS.map((u) => [u.id, u]));
 
-interface F { id: string; st: { miss: number; crit: number; leth: number; armor: number; block: number }; ab: string[]; boss: number; reviveAt?: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
+interface F { id: string; st: { miss: number; crit: number; leth: number; armor: number; block: number }; ab: string[]; boss: number; reviveAt?: number; revivals?: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
 
 /** A simulator using the random number source R (0..1) */
 export function makeSim(R: () => number) {
@@ -52,13 +52,13 @@ export function makeSim(R: () => number) {
   let turnNo = 0;
   function damage(x: F, dmg: number, side: F[]) {
     x.hp = Math.max(0, x.hp - dmg);
-    if (x.hp <= 0) { if (x.boss > 1) rebuff(side); x.weak = 0; if (x.ab.includes('revival')) x.reviveAt = turnNo + REVIVE_TURNS; }
+    if (x.hp <= 0) { if (x.boss > 1) rebuff(side); x.weak = 0; if (x.ab.includes('revival') && (x.revivals ?? 0) < MAX_REVIVES) x.reviveAt = turnNo + REVIVE_TURNS; }
   }
   /** a team's turn ended: Skeletons whose time has come get back up (full health, 10% more misses each time) */
   function turnPassed(all: F[][]) {
     turnNo++;
     for (const side of all) for (const f of side) if (f.hp <= 0 && f.reviveAt !== undefined && turnNo >= f.reviveAt) {
-      f.reviveAt = undefined; f.hp = f.max; f.st.miss = Math.min(100, f.st.miss + 10); if (f.boss > 1) rebuff(side);
+      f.reviveAt = undefined; f.revivals = (f.revivals ?? 0) + 1; f.hp = f.max; f.st.miss = Math.min(100, f.st.miss + 10); if (f.boss > 1) rebuff(side);
     }
   }
   function strike(a: F, t: F, side: F[], other: F[]) {

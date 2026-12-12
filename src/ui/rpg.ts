@@ -14,7 +14,7 @@ import { unitAttrs } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, REVIVE_TURNS } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, buffOf, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, REVIVE_TURNS, MAX_REVIVES } from '../rpgmap';
 import { el, $ } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -604,7 +604,7 @@ export function openRpg(ctx: RpgCtx) {
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
       t.weak = 0;
-      if (has(t, 'revival')) t.reviveAt = turnNo + REVIVE_TURNS;
+      if (has(t, 'revival') && t.revivals < MAX_REVIVES) t.reviveAt = turnNo + REVIVE_TURNS; // up to 7 times a battle
     }
 
     /** One team's turn ended. Revival: knocked-out Skeletons whose time has come get back up with full health, a

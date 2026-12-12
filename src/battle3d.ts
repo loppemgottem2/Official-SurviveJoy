@@ -347,8 +347,8 @@ export class BattleStage {
       case 'bone':
         this.swipe('arc', at, 1.6 * s, flip * 0.4, flip * -1.8, op * 0.8);
         if (!miss) for (let i = 0; i < 7; i++) { // bones burst out far, bounce and tumble on the ground, and lie there a while before fading
-          const ang = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 4;
-          this.spark(at, '#f1ecdc', 1, 2.2, 'bone', 14, new THREE.Vector3(Math.cos(ang) * sp, 3 + Math.random() * 4, Math.sin(ang) * sp * 0.7), t.home.y + 0.15);
+          const ang = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 6;
+          this.spark(at, '#f1ecdc', 1, 2.6, 'bone', 14, new THREE.Vector3(Math.cos(ang) * sp, 4 + Math.random() * 5, Math.sin(ang) * sp * 0.7), t.home.y + 0.15);
         }
         break;
       case 'arrow':
@@ -606,7 +606,7 @@ export class BattleStage {
       sp.position.addScaledVector(v, dt);
       if (floor !== undefined && sp.position.y < floor) {
         sp.position.y = floor;
-        if (kind === 'bone' && v.y < -2) { v.y = -v.y * 0.4; v.x *= 0.55; v.z *= 0.55; } // bones bounce, losing speed each time
+        if (kind === 'bone' && v.y < -2) { v.y = -v.y * 0.4; v.x *= 0.7; v.z *= 0.7; } // bones bounce, losing speed each time
         else v.set(0, 0, 0); // landed: lie on the ground
       }
       if (v.lengthSq() > 0) m.rotation += spin * dt;

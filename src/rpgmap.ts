@@ -43,7 +43,9 @@ export const RALLY = 0.25;
 /** Broken Bone: % chance a Skeleton's hit throws out a black bone (1000 damage to whoever it touches, either team). */
 export const BONE_CHANCE = 0.01;
 /** Revival: a knocked-out Skeleton comes back after this many turns (each team's turn counts as one). */
-export const REVIVE_TURNS = 2;
+export const REVIVE_TURNS = 4;
+/** Revival: the most times one Skeleton can come back in a battle. */
+export const MAX_REVIVES = 7;
 /** A boss's buff for the rest of its team: 9% of the boss's own boost (a x90 boss, +8900%, gives +801% health and damage). */
 export const buffOf = (boss: number) => (boss - 1) * 0.09;
 /** How big a unit stands: a boss grows with its boost, 1.2x at x1.5 up to 1.6x at x6 and above; a unit
