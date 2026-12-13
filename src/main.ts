@@ -1,3 +1,4 @@
+import './wipe';
 import { getAtkFps, setAtkFps } from './battle3d';
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness, DEF_BRIGHT, DEF_BLUE } from './brightness';
 import { openRpg, rpgOpen } from './ui/rpg';
