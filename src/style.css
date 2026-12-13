@@ -961,3 +961,4 @@ button, input, textarea, select { font-family: inherit; }
 .bp-tag { position: absolute; top: -9px; right: -6px; background: #e83a4a; color: #fff; font-style: normal; font-size: 10px; padding: 2px 6px; border: 2px solid #fff; transform: rotate(4deg); }
 .bp-buy { margin-top: 4px; width: 100%; font-size: 15px; padding: 6px 0; }
 .rpg-tag .rpg-q .q-ic { width: 10px; height: 14px; display: block; }
+.rpg-bshop-box { position: relative; } .rpg-bshop-box .bs-x { top: 10px; right: 10px; z-index: 1; }

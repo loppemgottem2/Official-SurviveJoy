@@ -46,6 +46,8 @@ const GUARDS: { id: Guard; name: string; price: number; color: string; desc: str
   { id: 'boss', name: 'Boss Guard+', price: 5000, color: '#1c3fc4', desc: 'One unit dodges every attack, from bosses and everyone else, for one turn.' },
 ];
 const GUARD_USES = 2;
+/** The map's background jobs (see warmThumbs): what's left to do, when the finger was last on the screen, and whether it's running. */
+const warm = { jobs: [] as (() => void)[], quietAt: 0, running: false };
 /** Crazy Goblin: chance per battle that one enemy goblin goes crazy, and the health it gains */
 const CRAZY_CHANCE = 0.1, CRAZY_HP = 300;
 
@@ -93,16 +95,36 @@ export function openRpg(ctx: RpgCtx) {
 
   // ---- map ----
   /** A unit's picture for the level popup (cached: the same kind is only ever drawn once). */
-  function unitThumb(u: UnitDef) { return thumbs.skin(encodeSkin(u.make()), u.acc, 320); }
-  /** Draws every kind of unit's picture in the background, a few frames apart, while the map is open, so tapping a
-   *  level shows its popup straight away. */
+  // 160px: the popup shows them at most 72px wide, and it's the size the Bag already draws (same cached pictures),
+  // drawn without resizing the picture renderer (resizing it is slow)
+  function unitThumb(u: UnitDef) { return thumbs.skin(encodeSkin(u.make()), u.acc); }
+  /** Gets the level popup's slow parts ready in the background while the map is open, so tapping a level shows it
+   *  straight away: every kind of unit's picture, each kind's Unit Level, and your team's Team Level (both are
+   *  battle simulations, saved once worked out). Only while the finger is off the screen (never while scrolling the
+   *  map) and no popup or battle is open, one job at a time with a pause in between. */
   function warmThumbs() {
-    if (warmThumbs.done) return; warmThumbs.done = true;
-    const kinds = [...UNIT_BY_ID.values()].filter((u) => !u.shiny);
-    const next = (i: number) => { if (i >= kinds.length) return; unitThumb(kinds[i]); setTimeout(() => next(i + 1), 40); };
-    setTimeout(() => next(0), 600);
+    const kinds = [...UNIT_BY_ID.values()].filter((u) => !u.shiny), team = myTeam();
+    warm.jobs = [
+      ...(team.length ? [() => { teamPower(team.map((u) => [u.id, 1, 1])); }] : []),
+      ...kinds.map((u) => () => { unitThumb(u); }),
+      ...team.map((u) => () => { unitThumb(u); teamPower([[u.id, 1, 1]]); }),
+      ...kinds.map((u) => () => { teamPower([[u.id, 1, 1]]); }),
+    ];
+    warm.quietAt = performance.now() + 1500;
+    if (warm.running) return; warm.running = true;
+    const touched = () => { warm.quietAt = Math.max(warm.quietAt, performance.now() + 1200); };
+    window.addEventListener('pointerdown', touched, { passive: true, capture: true });
+    window.addEventListener('pointermove', touched, { passive: true, capture: true });
+    const step = () => {
+      if (!warm.jobs.length || !document.querySelector('.rpg-map')) {
+        warm.running = false; window.removeEventListener('pointerdown', touched, true); window.removeEventListener('pointermove', touched, true); return;
+      }
+      const free = !document.querySelector('.rpg-sheet-back') && performance.now() > warm.quietAt;
+      if (free) warm.jobs.shift()!();
+      setTimeout(step, free ? 200 : 400);
+    };
+    setTimeout(step, 400);
   }
-  warmThumbs.done = false;
   function showMap(focus = 0) {
     warmThumbs();
     ctx.audio.setTrack('map');
@@ -243,11 +265,11 @@ export function openRpg(ctx: RpgCtx) {
       if (i >= cards.length || !back.isConnected) return;
       const f = cards[i]; ulv[i].textContent = String(teamPower([[f.u.id, f.k, f.boss]]));
       fitCard(ulv[i].closest('.rpg-mini') as HTMLElement);
-      setTimeout(() => nextUnit(i + 1), 16);
+      setTimeout(() => nextUnit(i + 1), 60);
     };
     setTimeout(() => nextUnit(0), 60);
     // long names / many abilities (an Apprentice) never get cut off: a card's text shrinks until it all fits
-    const fitAll = () => body.querySelectorAll<HTMLElement>('.rpg-sheet.lvl .rpg-mini, .rpg-mini').forEach(fitCard);
+    const fitAll = () => fitCards([...body.querySelectorAll<HTMLElement>('.rpg-mini')]);
     requestAnimationFrame(fitAll); document.fonts?.ready.then(() => { if (back.isConnected) fitAll(); });
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
     const foot = el('div', 'rpg-foot');
@@ -283,14 +305,19 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   /** Shrinks a level-popup unit card's text (name, stats, abilities) just enough that none of it is cut off. */
-  function fitCard(c: HTMLElement | null) {
-    const mi = c?.querySelector<HTMLElement>('.rpg-mi'); if (!c || !mi) return;
-    mi.style.zoom = '';
-    const cs = getComputedStyle(c), availH = c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const availW = mi.clientWidth, needH = mi.scrollHeight;
-    const needW = Math.max(availW, ...[...mi.querySelectorAll<HTMLElement>(':scope > *, .unit-attrs')].map((e) => e.scrollWidth));
-    const z = Math.min(1, availH / Math.max(1, needH), availW / Math.max(1, needW));
-    if (z < 0.995) mi.style.zoom = String(Math.max(0.5, z * 0.98));
+  function fitCard(c: HTMLElement | null) { if (c) fitCards([c]); }
+  /** fitCard for many cards at once: all the resets first, then all the measuring, then all the shrinking, so the
+   *  page is laid out once instead of once per card (that made the popup stutter as it opened). */
+  function fitCards(cards: HTMLElement[]) {
+    const list = cards.map((c) => ({ c, mi: c.querySelector<HTMLElement>('.rpg-mi') })).filter((x): x is { c: HTMLElement; mi: HTMLElement } => !!x.mi);
+    for (const { mi } of list) mi.style.zoom = '';
+    const zs = list.map(({ c, mi }) => {
+      const cs = getComputedStyle(c), availH = c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const availW = mi.clientWidth, needH = mi.scrollHeight;
+      const needW = Math.max(availW, ...[...mi.querySelectorAll<HTMLElement>(':scope > *, .unit-attrs')].map((e) => e.scrollWidth));
+      return Math.min(1, availH / Math.max(1, needH), availW / Math.max(1, needW));
+    });
+    list.forEach(({ mi }, i) => { if (zs[i] < 0.995) mi.style.zoom = String(Math.max(0.5, zs[i] * 0.98)); });
   }
 
   function myTeam(): UnitDef[] {
@@ -410,8 +437,9 @@ export function openRpg(ctx: RpgCtx) {
         row.append(buy); sh.append(row);
       }
       if (turn !== 'me' || busy) sh.insertAdjacentHTML('beforeend', '<p class="bs-note">You can buy on your turn.</p>');
-      const x = el('button', 'hb pill-btn bs-close', 'Close'); x.onclick = () => { ctx.audio.play('close'); guardPick = null; shut(); paint(); };
-      sh.append(x); back.append(sh); page.append(back);
+      // the red X (top right, stays put while the list scrolls), like every other window
+      const x = el('button', 'hb close rpg-sheet-x bs-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); guardPick = null; shut(); paint(); };
+      const box = el('div', 'rpg-bshop-box'); box.append(sh, x); back.append(box); page.append(back);
     };
     ctl.append(shopBtn, autoBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
