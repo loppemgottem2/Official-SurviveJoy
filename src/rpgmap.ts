@@ -461,7 +461,8 @@ function build() {
     const EARLY: Partial<Record<AreaId, string[]>> = { meadow: ['peasant', 'farmer'], farm: ['farmer', 'peasant'], forest: ['archer', 'peasant', 'forager'], hills: ['goblin', 'archer'] };
     for (const l of levels) {
       const pool = EARLY[l.area as AreaId]; if (l.id >= 200 || !pool) continue;
-      l.enemies = l.enemies.map((e, i) => (e[0] === 'skeleton' ? [pool[(l.id + i) % pool.length], ...e.slice(1)] : e) as typeof e);
+      // (and no Scarecrow in the meadow: with its 350 health it's far too tough for the first levels)
+      l.enemies = l.enemies.map((e, i) => (e[0] === 'skeleton' || (e[0] === 'scarecrow' && l.area === 'meadow') ? [pool[(l.id + i) % pool.length], ...e.slice(1)] : e) as typeof e);
     }
   }
   // Estimated Level Difficulty: the level number a team this strong would normally have. The ordinary levels

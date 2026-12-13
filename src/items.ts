@@ -281,10 +281,15 @@ const WEAPONS: Accessory[] = [
     }
     return g; } },
   { id: 'w_sickle', name: 'Rusty Sickle', slot: 'handR', price: 0, unitOnly: true, build() {
-    // a short wooden handle with a hooked, rusty blade
+    // a short wooden handle with a hooked, rusty blade: a smooth C-shaped arc that starts at the top of the handle,
+    // curves up and over, and ends in a point. Each piece lies along the curve (rotation.x turns its length onto it).
     const g = held(-0.8);
-    bx(g, 0.09, 0.09, 0.5, 0, 0, 0.05, '#a8743a');
-    for (let i = 0; i < 6; i++) { const a = (i / 5) * Math.PI * 0.9; bx(g, 0.05, 0.08, 0.14, 0, -Math.sin(a) * 0.28, 0.32 + (1 - Math.cos(a)) * 0.2 + Math.sin(a) * 0.05, i % 2 ? '#9a6a4a' : '#b8a8a0').rotation.x = a; }
+    bx(g, 0.09, 0.09, 0.5, 0, 0, 0.05, '#a8743a'); bx(g, 0.11, 0.11, 0.06, 0, 0, 0.31, '#5a4a40'); // handle and its collar
+    const r = 0.22, cy = -0.22, cz = 0.42, n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = (i / (n - 1)) * Math.PI * 1.1, w = 0.09 - i * 0.006;
+      bx(g, 0.035, w, 0.12, 0, cy + Math.cos(a) * r, cz + Math.sin(a) * r, i % 3 === 1 ? '#9a6a4a' : '#b8a8a0').rotation.x = a;
+    }
     return g; } },
   { id: 'w_staff', name: 'Wizard Staff', slot: 'handR', price: 0, unitOnly: true, build() {
     const g = held(-1.15);
