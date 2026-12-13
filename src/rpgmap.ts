@@ -150,7 +150,7 @@ type RGB = [number, number, number];
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 /** Which area a map pixel belongs to (nearest area centre, with wobbly borders). */
-function areaAt(x: number, y: number): AreaId {
+export function areaAt(x: number, y: number): AreaId {
   let best: AreaId = 'meadow', bd = Infinity;
   const wx = x + (noise(x, y, 18) - 0.5) * 34, wy = y + (noise(x + 99, y, 18) - 0.5) * 34;
   for (const a of Object.values(AREAS)) { const d = Math.hypot(a.cx - wx, (a.cy - wy) * 1.15); if (d < bd) { bd = d; best = a.id; } }
@@ -158,13 +158,13 @@ function areaAt(x: number, y: number): AreaId {
 }
 /** The river's middle at height y (it runs from the top down into the sea). */
 export const riverX = (y: number) => 92 + y * 0.55 + Math.sin(y / 14) * 9;
-const seaY = (x: number) => (x > 210 ? 214 - Math.max(0, x - 220) * 0.12 + Math.sin(x / 7) * 1.5 : Infinity);
+export const seaY = (x: number) => (x > 210 ? 214 - Math.max(0, x - 220) * 0.12 + Math.sin(x / 7) * 1.5 : Infinity);
 /** Buildings and fields on the map: no level dot on top of them. */
 const SOLID: [number, number, number, number][] = [[164, 0, 36, 42], [344, 84, 56, 46], [182, 146, 22, 22], [116, 148, 22, 22], [148, 190, 30, 16], [202, 168, 24, 16], [118, 170, 20, 14]];
 /** The buildings themselves (church, castle, barns): trails over them are drawn see-through. */
 const SOLID2: [number, number, number, number][] = [[168, 4, 26, 34], [346, 92, 52, 34], [185, 148, 16, 17], [119, 150, 16, 17]];
 const nearRiver = (x: number, y: number) => Math.abs(x - riverX(y)) < 9;
-const TENTS: [number, number][] = [[150, 118], [148, 134], [138, 110], [196, 122]];
+export const TENTS: [number, number][] = [[150, 118], [148, 134], [138, 110], [196, 122]];
 /** Everything a link line must not cross: buildings, fields and tents. */
 const STRUCT: [number, number, number, number][] = [...SOLID, ...TENTS.map(([x, y]) => [x - 7, y - 2, 14, 10] as [number, number, number, number])];
 /** Same, but tents only block their real drawn size (used for the extra trails, step 5). */
@@ -710,17 +710,29 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
 export const GAP_CANDS = new Map<string, { kind: string; teams: Foe[][] }>();
 
 /** The pirate ship out at sea (hull left edge, waterline) and the rocks sticking out of the sea. */
-const SHIP = { x: 320, y: 214 };
-const ROCKS: [number, number][] = [[238, 219], [272, 221], [368, 220], [390, 217]];
+export const SHIP = { x: 320, y: 214 };
+export const ROCKS: [number, number][] = [[238, 219], [272, 221], [368, 220], [390, 217]];
+/** Fresh names that fit each area (no water or sea words), for levels whose old name didn't fit their spot. */
+const FIT_NAMES: Record<AreaId, string[]> = {
+  meadow: ['Buttercup Lane', 'Hedgehog Hedge', 'Kite Hill', 'Lavender Lane', 'Sunflower Bend', 'Haystack Hill', 'Butterfly Glade', 'Thistle Patch', 'Robin Hedge', 'Skylark Rise', 'Ladybird Lawn', 'Clover Patch'],
+  forest: ['Acorn Glade', 'Squirrel Run', 'Birch Grove', 'Mushroom Ring', 'Woodpecker Trail', 'Deer Path', 'Shady Grove', 'Bracken Bend', 'Pinecone Path', 'Antler Glade'],
+  farm: ['Goose Green', 'Pig Sty', 'Tractor Track', 'Apple Cart', 'Sheaf Yard', 'Plough Lane', 'Henhouse Yard', 'Milk Churn Lane', 'Hay Wagon', 'Muddy Boots Lane'],
+  hills: ['Grumble Gulch', 'Slingshot Ridge', 'Snarl Rock', 'Grubby Gap', 'Rusty Spear Pass', 'Goblin Steps', 'Gnasher Rock', 'Muck Hollow', 'Stinky Ledge', 'Warpaint Rock'],
+  church: ['Lantern Walk', 'Quiet Garden', 'Choir Steps', "Hermit's Path", 'Bell Garden', 'Novice Walk', 'Candle Hill', 'Psalter Path', 'Incense Lane', 'Blessed Steps'],
+  beach: ['Hot Sand Path', 'Coconut Grove', 'Palm Shade', 'Sun-Baked Dunes', 'Bleached Bones', 'Beach Hut Row', 'Sandcastle Hill', 'Cactus Dune', 'Old Rum Cache', 'Sandy Hollow', 'Treasure Map Dune', 'Sun Path', 'Pirate Lookout', 'Palm Grove', 'Warm Sands', 'Dusty Dune', 'Sea Breeze Hill', 'Sandy Crossroads', 'Buried Chest', 'Coconut Hill', 'Parrot Perch', 'Sunburn Ridge', 'Cutlass Dune', 'Peg Leg Path', 'Sandy Steps', 'Desert Palm', 'Sun Dial Dune', 'Rum Barrel Hill', 'Bandana Dune', 'Golden Sands'],
+  cemetery: ['Haunted Hollow', 'Cracked Tomb', 'Raven Roost', 'Lost Souls Lane', 'Candle Graves', 'Creaky Gate', 'Skull Pile', 'Wraith Walk', 'Shadow Grave', 'Howling Crypt', 'Withered Grove', 'Gloom Path'],
+  castle: ['Royal Orchard', "Herald's Path", 'Jousting Field', "Squire's Yard", 'Banner Gate', 'Watchtower Road', 'Crown Path', 'Shield Wall', "Archer's Walk", 'Noble Lane'],
+};
+
 /** The newest levels: their spots, where they are, their names. */
 const MORE_SPOTS: [number, number, Place, string][] = [
   [175, 31, 'church', 'Church Pews'], [186, 31, 'church', 'Altar'], [180, 21, 'church', 'Bell Loft'],
   [352, 108, 'castle', 'West Tower'], [391, 108, 'castle', 'East Tower'], [362, 113, 'castle', 'Great Hall'], [381, 113, 'castle', 'Royal Vault'], [372, 104, 'castle', 'Battlements'],
-  [189, 160, 'barn', 'Big Barn'], [196, 160, 'barn', 'Big Barn Stalls'], [123, 162, 'barn', 'Little Barn'], [130, 162, 'barn', 'Little Barn Loft'],
-  ...TENTS.map(([x, y], i) => [x, y + 3, 'tent', ["Goblin Chief's Tent", 'Loot Tent', 'Goblin Bunks', "Shaman's Tent"][i]] as [number, number, Place, string]),
-  [155, 198, 'field', 'Potato Rows'], [163, 198, 'field', 'Bean Rows'], [171, 198, 'field', 'Muddy Furrow'],
-  [209, 176, 'field', 'Cabbage Patch'], [219, 176, 'field', 'Onion Rows'], [124, 177, 'field', 'Wheat Rows'], [132, 177, 'field', 'Beet Field'],
-  [SHIP.x + 8, SHIP.y - 3, 'ship', 'Ship Deck'], [SHIP.x + 18, SHIP.y - 3, 'ship', "Captain's Cabin"], [SHIP.x + 28, SHIP.y - 3, 'ship', 'Crow\'s Nest'],
+  [189, 160, 'barn', 'Red Barn Floor'], [196, 160, 'barn', 'Horse Stalls'], [123, 162, 'barn', 'Milking Shed'], [130, 162, 'barn', 'Dusty Hayloft'],
+  ...TENTS.map(([x, y], i) => [x, y + 3, 'tent', ["Warlord's Tent", 'Stolen Loot Tent', 'Smelly Goblin Bunks', "Witch Doctor's Tent"][i]] as [number, number, Place, string]),
+  [155, 198, 'field', 'Potato Patch'], [163, 198, 'field', 'Beanstalk Rows'], [171, 198, 'field', 'Muddy Furrows'],
+  [209, 176, 'field', 'Cabbage Field'], [219, 176, 'field', 'Onion Patch'], [124, 177, 'field', 'Golden Wheat'], [132, 177, 'field', 'Beetroot Rows'],
+  [SHIP.x + 8, SHIP.y - 3, 'ship', 'Gangplank'], [SHIP.x + 18, SHIP.y - 3, 'ship', 'Main Deck'], [SHIP.x + 28, SHIP.y - 3, 'ship', 'Cannon Deck'],
   ...ROCKS.map(([x, y], i) => [x, y - 2, 'rock', ['Seal Rock', 'Skull Rock', 'Gull Rock', 'Lonely Rock'][i]] as [number, number, Place, string]),
 ];
 const PLACE_POOL: Record<Place, string[]> = {
@@ -753,7 +765,7 @@ function addMoreLevels(levels: Level[], roads: [number, number][]) {
   // 1) the special spots, the river and the sea
   const special: number[] = [];
   for (const [x, y, place, name] of MORE_SPOTS) special.push(add(x, y, name, place));
-  const RIVER_NAMES = ['Lily Pads', 'Reed Bed', 'Frog Pond', 'Rapids', 'Stepping Stones', 'Otter Pool', 'Willow Bend', 'Fishing Spot', 'Muddy Bank', 'Still Water', 'Kingfisher Run', 'Waterfall Foot'];
+  const RIVER_NAMES = ['Reed Islet', 'Frog Isle', 'Willow Islet', 'Otter Island', 'Lily Isle', 'Kingfisher Islet', 'Mossy Islet', 'Duckling Isle', 'Cattail Islet', 'Pebble Isle', 'Heron Islet', 'Minnow Isle', 'Beaver Islet', 'Turtle Isle', 'Dragonfly Islet', 'Snail Isle'];
   const river: number[] = [];
   for (let y = 12; y < 206; y++) {
     const x = Math.round(riverX(y));
@@ -761,7 +773,7 @@ function addMoreLevels(levels: Level[], roads: [number, number][]) {
     if (river.length && dist(P(river[river.length - 1]), { x, y }) < 11) continue;
     river.push(add(x, y, RIVER_NAMES[river.length % RIVER_NAMES.length] + (river.length >= RIVER_NAMES.length ? ' II' : ''), 'river'));
   }
-  const SEA_NAMES = ['Open Sea', 'Choppy Waves', 'Shark Waters', 'Kelp Forest', 'Whale Path', 'Foggy Sea', 'Deep Blue', 'Treasure Wreck', 'Sea Serpent Bay', 'Storm Waters', 'Sunset Sea', 'Mermaid Bay'];
+  const SEA_NAMES = ['Coconut Isle', 'Tiny Atoll', 'Shark Fin Isle', 'Castaway Cay', 'Lonely Palm', 'Treasure Isle', 'Pearl Atoll', 'Crab Islet', 'Sunset Isle', 'Mermaid Isle', 'Gull Islet', 'Driftwood Isle'];
   const sea: number[] = [];
   for (let x = 222; x < 396; x += 10) {
     const y = 220 + Math.round(Math.sin(x / 13) * 1.5);
@@ -862,7 +874,22 @@ function addMoreLevels(levels: Level[], roads: [number, number][]) {
     l.enemies = [...rest.slice(0, slot), boss, ...rest.slice(slot)]; l.bosses = 1;
     bossIds.add(l.id); made++;
   }
-  // 5) a Scarecrow always stands in the middle of the front row (or in front, with 1-2 units); a boss keeps its spot
+  // 5) every level's name must fit where its dot really is: no pond, brook or spring where the map has no water,
+  //    no bay, surf or shoal far from the sea, and no name from another part of the map. Those get a new name that fits.
+  const WATER = /Pond|Lake|Lily|Brook|Spring|Stream|Creek|Pool|Marsh|Reed|Waterfall|Rapids|Otter|Kingfisher|Duck|Frog|Bank\b|Fishing/;
+  const SEA = /Shore|Bay|Cove|Lagoon|Shoal|Wreck|Surf|Kelp|Starfish|Pearl|Barnacle|Anchor|Lighthouse|Tide|Pier|Seagull|Gull\b|Gull |Crab|Rowboat|Driftwood|Salty|Harbou?r|Dock/;
+  const seaGap = (x: number, y: number) => (x < 205 ? 99 : Math.max(0, seaY(x) - y));
+  const wet = (x: number, y: number) => (y < 216 && Math.abs(x - riverX(y)) < 14) || seaGap(x, y) < 12;
+  const taken2 = new Set(levels.map((l) => l.name.replace(/ (II|III|IV|V|VI|VII|VIII|IX|X|\d+)$/, '')));
+  const fresh2 = (a: AreaId) => { const n = FIT_NAMES[a].find((x) => !taken2.has(x)) ?? FIT_NAMES[a][0] + ' ' + (taken2.size % 7 + 2); taken2.add(n); return n; };
+  for (const l of levels) {
+    if (l.place || l.id === levels.length || l.theme === 'bridge') continue;
+    const real = areaAt(l.x, l.y);
+    const wrong = real !== l.area || (WATER.test(l.name) && !wet(l.x, l.y)) || (SEA.test(l.name) && seaGap(l.x, l.y) > 25);
+    if (!wrong) continue;
+    l.name = fresh2(real); l.area = real; l.theme = AREAS[real].theme;
+  }
+  // 6) a Scarecrow always stands in the middle of the front row (or in front, with 1-2 units); a boss keeps its spot
   for (const l of levels) {
     const i = l.enemies.findIndex((e) => e[0] === 'scarecrow' && e[2] <= 1); if (i < 0) continue;
     let to = l.enemies.length >= 3 ? 1 : 0; if (l.enemies[to][2] > 1) to = to ? 0 : 1;
