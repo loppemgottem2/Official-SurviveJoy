@@ -37,7 +37,7 @@ export const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? ''
 export function bossPrizes(l: Level): Prize[] {
   if (!l.bosses) return [];
   const type = bossUnit(l);
-  const k = LEVELS.filter((x) => x.bosses && (x.v4 ?? x.id) < (l.v4 ?? l.id) && bossUnit(x) === type).length;
+  const k = LEVELS.filter((x) => x.bosses && (x.v4 ?? 1e5 + x.id) < (l.v4 ?? 1e5 + l.id) && bossUnit(x) === type).length;
   return BY_BOSS[type]?.[k] ?? [];
 }
 /** One extra accessory from the Shop you don't have yet, for a very hard boss level (always the same pick per level

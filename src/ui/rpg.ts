@@ -14,7 +14,7 @@ import { unitAttrs, ABILITY_NAME } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, v4Won, v5Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -26,17 +26,18 @@ export function loadWon(): number[] {
     try {
       const d = JSON.parse(localStorage.getItem(k) || 'null');
       if (d && Array.isArray(d.won)) {
-        if (d.v === 5) return d.won;
-        if (d.v === 4) { const won = v5Won(d.won); saveWon(won); return won; } // saved before the newest levels: same spots, new numbers
-        if (d.v === 3) { const won = v5Won(v4Won(d.won)); saveWon(won); return won; } // saved before the levels in the gaps: same spots, new numbers
-        if (d.v === 2) { const won = v5Won(v4Won(renumberWon(d.won))); saveWon(won); return won; } // numbered before the portal trail: same spots, new numbers
-        const won = v5Won(v4Won(renumberWon(upgradeWon(d.won)))); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
+        if (d.v === 6) return d.won;
+        if (d.v === 5) { const won = v6Won(d.won); saveWon(won); return won; } // saved before the tents, barns and new boss levels: same spots, new numbers
+        if (d.v === 4) { const won = v6Won(v5Won(d.won)); saveWon(won); return won; } // saved before the newest levels: same spots, new numbers
+        if (d.v === 3) { const won = v6Won(v5Won(v4Won(d.won))); saveWon(won); return won; } // saved before the levels in the gaps: same spots, new numbers
+        if (d.v === 2) { const won = v6Won(v5Won(v4Won(renumberWon(d.won)))); saveWon(won); return won; } // numbered before the portal trail: same spots, new numbers
+        const won = v6Won(v5Won(v4Won(renumberWon(upgradeWon(d.won))))); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
       }
     } catch { /* try the backup */ }
   }
   return [];
 }
-function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 5, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
+function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 6, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
 
 // ---------------- battle shop ----------------
 type Guard = 'dodge' | 'crit' | 'boss';

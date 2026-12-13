@@ -259,7 +259,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 2, 2, 'W'); rows(s, p, SIDES, 5, 5, 'b'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 1, 'b'); rows(s, p, SIDES, 2, 5, 'B'); rows(s, p, SIDES, 3, 3, 'b'); }
     return s; } },
-  { id: 'scarecrow', name: 'Scarecrow', rarity: 'common', crate: 'yellow', hp: 70, atk: 11, acc: ['straw_hat'], make() {
+  { id: 'scarecrow', name: 'Scarecrow', rarity: 'rare', crate: 'yellow', hp: 350, atk: 11, acc: ['straw_hat'], make() {
     // a friendly scarecrow: straw hair poking out under the hat, a patched brown shirt, straw at the cuffs
     const s = base({ hair: 15, shirt: 7, pants: 23, shoes: 6, accent: 15 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yyyyyyyy', 'y.y..y.y', '........', '.w....w.', '.k....k.', '........', '........']);

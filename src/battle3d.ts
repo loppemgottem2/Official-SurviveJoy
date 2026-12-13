@@ -70,7 +70,7 @@ function fxTex(kind: FxTex) {
   return t;
 }
 
-export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle';
+export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship';
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
 const mat = (c: string, emissive?: string) => {
@@ -873,7 +873,7 @@ export class BattleStage {
   }
 
   private build(theme: Theme) {
-    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99 }[theme];
+    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161 }[theme];
     const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.3 : 2.1);
     const sun = new THREE.DirectionalLight(theme === 'woods' ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.9 : 1.5); sun.position.set(-6, 12, 8);
     this.scene.add(hemi, sun);
@@ -987,6 +987,135 @@ export class BattleStage {
       for (const x of [-8, -3, 3, 8]) { this.box(x, 3.4, -11.2, 1.6, 3.4, 0.1, '#a82a3a'); this.box(x, 3.6, -11.15, 0.6, 0.6, 0.05, '#ffd84a'); }
       this.box(0, 0.6, -10, 3, 1.2, 2, '#7a5a3a'); this.box(0, 1.8, -10.7, 2.4, 2.6, 0.5, '#ffd84a', '#806000'); this.box(0, 1.3, -10, 2, 0.3, 1.4, '#a82a3a'); // throne
       for (const x of [-6, 6]) { this.box(x, 1.2, -6, 0.8, 2.4, 0.8, '#7a7a8a'); this.box(x, 2.6, -6, 0.5, 0.5, 0.5, '#ff8a2a', '#ff5a00'); }
+    } else if (theme === 'barn' || theme === 'chapel' || theme === 'tent') {
+      // indoors: a floor, a back wall and two side walls (the camera looks in through the open front)
+      const indoor = { barn: ['#4a3420', '#a0703a', '#8a5a2a', '#9a2a30', 40, 90], chapel: ['#3a3a4a', '#b8b0a0', '#a8a090', '#e8e0d0', 40, 90], tent: ['#4a3818', '#8a6a3a', '#7a5a2a', '#b08a50', 40, 90] }[theme] as [string, string, string, string, number, number];
+      this.sky(indoor[0], indoor[0], indoor[0], indoor[4], indoor[5]);
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat(indoor[1])); floor.rotation.x = -Math.PI / 2; this.scene.add(floor);
+      if (theme === 'barn') {
+        for (let x = -22; x <= 22; x += 1.4) this.box(x, 0.01, -2, 1.3, 0.02, 30, rnd() > 0.5 ? '#a0703a' : '#8f6232'); // floor boards
+        for (let x = -22; x <= 22; x += 1.2) this.box(x, 5, -12, 1.15, 10, 0.4, rnd() > 0.5 ? '#9a2a30' : '#8a2228'); // red plank wall
+        for (const s of [-1, 1]) for (let z = -12; z <= 8; z += 1.2) this.box(s * 21, 5, z, 0.4, 10, 1.15, rnd() > 0.5 ? '#9a2a30' : '#8a2228');
+        for (const y of [3.4, 7]) this.box(0, y, -11.7, 44, 0.4, 0.3, '#5a3418'); // cross beams
+        for (const x of [-12, 12]) this.box(x, 5, -11, 0.6, 10, 0.6, '#5a3418');
+        this.box(0, 8.6, -6, 44, 0.5, 0.5, '#5a3418'); // roof beam
+        // hay bales, hay piles, stalls, a lantern, a pitchfork
+        for (const [x, z] of [[-13, -8], [-11.4, -8], [-12.2, -8.6], [13, -9], [14.6, -8], [-16, 2], [16, 3]]) { this.box(x, 0.55, z, 1.6, 1.1, 1.1, '#f2c84a'); this.box(x, 0.55, z, 1.65, 0.2, 1.15, '#c99a2a'); }
+        this.box(-12.2, 1.65, -8.3, 1.6, 1.1, 1.1, '#f2c84a');
+        for (let i = 0; i < 30; i++) this.box((rnd() - 0.5) * 34, 0.04, -4 - rnd() * 7, 0.6, 0.06, 0.2, '#e8c050'); // loose straw
+        for (const x of [-6, -2, 2, 6]) { this.box(x, 0.8, -10, 0.25, 1.6, 3.6, '#7a4a26'); this.box(x + 2, 1.2, -8.3, 4, 0.2, 0.2, '#7a4a26'); }
+        this.box(0, 6.6, -6, 0.05, 1.6, 0.05, '#3a2a20'); const lamp = this.box(0, 5.6, -6, 0.5, 0.6, 0.5, '#ffcc66', '#ff9a20');
+        const glow = new THREE.PointLight('#ffb050', 2.5, 18); glow.position.set(0, 5, -5); this.scene.add(glow);
+        this.updaters.push((t) => { glow.intensity = 2.3 + Math.sin(t * 7) * 0.2; lamp.rotation.z = Math.sin(t * 1.5) * 0.08; });
+        const fork = this.box(17, 1.4, -10.5, 0.12, 2.8, 0.12, '#8a5a2a'); fork.rotation.z = 0.25;
+      } else if (theme === 'chapel') {
+        for (let x = -22; x < 22; x += 1.5) for (let z = -12; z < 10; z += 1.5) this.box(x, 0.01, z, 1.42, 0.02, 1.42, (Math.round(x / 1.5) + Math.round(z / 1.5)) % 2 ? '#bcb4a4' : '#a8a090');
+        this.box(0, 0.025, -1, 3, 0.05, 22, '#a82a3a'); // aisle carpet
+        this.box(0, 6, -12, 44, 12, 0.6, '#e8e0d0'); for (const s of [-1, 1]) this.box(s * 21, 6, -2, 0.6, 12, 22, '#ddd4c2');
+        // stained glass windows, each a little grid of colours
+        const glass = ['#ff5a6a', '#5ab0ff', '#ffd84a', '#6ad070', '#c87aff'];
+        for (const wx of [-12, -6, 6, 12]) { this.box(wx, 5.5, -11.65, 2.4, 4.4, 0.1, '#5a4a3a'); for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) { const c = glass[(i + j + wx) & 3 ? (i * 2 + j) % 5 : 2]; this.box(wx - 0.75 + i * 0.75, 3.8 + j * 0.85, -11.6, 0.65, 0.75, 0.05, c, c); } this.box(wx, 8, -11.62, 1.6, 0.6, 0.05, '#ffd84a', '#a07a00'); }
+        for (const s of [-1, 1]) for (const z of [-7, -1, 5]) { this.box(s * 20.6, 5.5, z, 0.1, 3.4, 1.6, '#5a4a3a'); this.box(s * 20.55, 5.5, z, 0.05, 3, 1.3, glass[(z + 7 + (s > 0 ? 2 : 0)) % 5], glass[(z + 7 + (s > 0 ? 2 : 0)) % 5]); }
+        // altar, golden cross, candles
+        this.box(0, 0.25, -9.5, 8, 0.5, 4, '#bcb4a4'); this.box(0, 1.1, -10, 4, 1.2, 1.4, '#efe6d6'); this.box(0, 1.75, -10, 4.2, 0.1, 1.5, '#a82a3a');
+        this.box(0, 4.2, -11.4, 0.4, 3.6, 0.3, '#ffd84a', '#a07a00'); this.box(0, 5, -11.4, 2, 0.4, 0.3, '#ffd84a', '#a07a00');
+        const flames: THREE.Mesh[] = [];
+        for (const x of [-1.6, -0.8, 0.8, 1.6]) { this.box(x, 2.1, -10, 0.15, 0.6, 0.15, '#fff6e0'); flames.push(this.box(x, 2.5, -10, 0.12, 0.22, 0.12, '#ffcc44', '#ff9a00')); }
+        for (const s of [-1, 1]) for (const z of [-8, -6]) { this.box(s * 16, 0.6, z, 0.3, 1.2, 0.3, '#c8a050'); flames.push(this.box(s * 16, 1.4, z, 0.2, 0.35, 0.2, '#ffcc44', '#ff9a00')); }
+        this.updaters.push((t) => flames.forEach((f, i) => { f.scale.y = 0.8 + Math.sin(t * 11 + i) * 0.25; }));
+        // pews along the sides, out of the fight
+        for (const s of [-1, 1]) for (const z of [-6.5, -4, -1.5, 1, 3.5]) { this.box(s * 16.5, 0.45, z, 5, 0.15, 1.1, '#7a4a26'); this.box(s * 16.5, 0.9, z - 0.5, 5, 0.9, 0.15, '#6a4020'); for (const e of [-2.4, 2.4]) this.box(s * 16.5 + e, 0.4, z, 0.15, 0.8, 1.1, '#6a4020'); }
+        for (const s of [-1, 1]) this.box(s * 13, 6, -11, 1.2, 12, 1.2, '#cfc6b4'); // pillars
+      } else {
+        for (let i = 0; i < 60; i++) this.box((rnd() - 0.5) * 40, 0.01, (rnd() - 0.5) * 22, 0.6 + rnd(), 0.02, 0.6 + rnd(), '#7a5a2a'); // dirt
+        // canvas walls that slope inward, with poles and stripes
+        const wall = (x: number, z: number, w: number, ry: number) => { const p = this.box(x, 5, z, w, 12, 0.3, '#b08a50'); p.rotation.set(0, ry, 0); p.rotateX(0.22); for (let k = -2; k <= 2; k++) { const st = this.box(0, 0, 0, w * 0.06, 11.8, 0.05, '#8a3a2a'); st.position.set(k * w * 0.2, 0, 0.18); p.add(st); } };
+        wall(0, -12, 46, 0); wall(-20, -2, 24, Math.PI / 2); wall(20, -2, 24, -Math.PI / 2);
+        for (const x of [-14, 0, 14]) this.box(x, 5, -10.5, 0.4, 10, 0.4, '#5a3418');
+        // rugs, loot, a cooking fire, goblin junk
+        for (const [x, z, c] of [[-8, -3, '#a82a3a'], [8, -2, '#3a6a9a'], [0, 1, '#7a3a7a']] as const) { this.box(x, 0.03, z, 5, 0.04, 3, c); this.box(x, 0.04, z, 4.2, 0.04, 2.2, '#d8a840'); this.box(x, 0.05, z, 3.4, 0.04, 1.4, c); }
+        for (const [x, z] of [[-14, -8], [14, -8.5], [-16, -5]]) { this.box(x, 0.5, z, 1.4, 1, 1, '#7a4a26'); this.box(x, 1.02, z, 1.45, 0.08, 1.05, '#c8a050'); this.box(x, 1.2, z, 1, 0.3, 0.7, '#ffd84a', '#806000'); }
+        for (let i = 0; i < 16; i++) this.box(-14 + (rnd() - 0.5) * 4, 0.1, -6 + rnd() * 2, 0.3, 0.12, 0.3, '#ffd84a', '#806000'); // spilled coins
+        this.box(0, 0.15, -8, 1.6, 0.3, 0.4, '#6a4020'); this.box(0, 0.15, -8, 0.4, 0.3, 1.6, '#6a4020');
+        for (const x of [-0.8, 0.8]) this.box(x, 1, -8, 0.15, 2, 0.15, '#3a2a20'); this.box(0, 2, -8, 1.8, 0.12, 0.12, '#3a2a20'); this.box(0, 1.3, -8, 0.8, 0.7, 0.8, '#3a3a40');
+        const fire = this.box(0, 0.6, -8, 0.6, 0.7, 0.6, '#ff8a2a', '#ff5a00');
+        const glow = new THREE.PointLight('#ff8a30', 3, 16); glow.position.set(0, 2, -6); this.scene.add(glow);
+        this.updaters.push((t) => { fire.scale.y = 0.8 + Math.sin(t * 12) * 0.2; glow.intensity = 2.8 + Math.sin(t * 9) * 0.3; });
+        for (const [x, z] of [[10, -9], [-6, -9.5]]) { this.box(x, 0.6, z, 0.25, 1.2, 0.25, '#efe8d8'); this.box(x, 1.4, z, 0.6, 0.5, 0.5, '#efe8d8'); this.box(x - 0.13, 1.45, z + 0.26, 0.12, 0.12, 0.02, '#1a1a1a'); this.box(x + 0.13, 1.45, z + 0.26, 0.12, 0.12, 0.02, '#1a1a1a'); } // skulls on poles
+        for (const [x, z] of [[-17, 3], [17, 2], [12, -6]]) { this.box(x, 0.3, z, 2, 0.6, 1.4, '#6a7a3a'); this.box(x, 0.65, z - 0.4, 0.8, 0.3, 0.5, '#e8dcc0'); } // goblin beds
+      }
+    } else if (theme === 'island' || theme === 'riverisle' || theme === 'rocks' || theme === 'ship') {
+      const river = theme === 'riverisle';
+      this.sky('#4ab0ff', river ? '#e0f4ff' : '#d8f4ff', river ? '#d8eef8' : '#cfeeff', 34, 100);
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: river ? '#3a8de0' : '#1f86d8', emissive: river ? '#103a70' : '#06306a', emissiveIntensity: 0.35 }));
+      sea.rotation.x = -Math.PI / 2; sea.position.y = -0.35; this.scene.add(sea);
+      const sparkles: THREE.Mesh[] = [];
+      for (let i = 0; i < 40; i++) { const x = (rnd() - 0.5) * 80, z = -12 - rnd() * 40; sparkles.push(this.box(x, -0.3, z, 1.2 + rnd(), 0.03, 0.15, '#cfeaff')); }
+      this.updaters.push((t) => { sea.position.y = -0.35 + Math.sin(t) * 0.04; sparkles.forEach((s, i) => { s.position.x += Math.sin(t * 0.7 + i) * 0.004; }); });
+      const palm = (x: number, z: number, s = 1) => {
+        for (let k = 0; k < 6; k++) this.box(x + k * 0.12 * s, (0.4 + k * 0.8) * s, z, 0.45 * s, 0.8 * s, 0.45 * s, k % 2 ? '#9a6a3a' : '#b07a44');
+        const top = new THREE.Vector3(x + 0.7 * s, 5 * s, z);
+        for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; const leaf = this.box(top.x + Math.cos(a) * 1.1 * s, top.y - 0.2, top.z + Math.sin(a) * 1.1 * s, 2.4 * s, 0.15, 0.6 * s, '#2fa040'); leaf.rotation.y = -a; leaf.rotation.z = 0.3; }
+        this.box(top.x, top.y - 0.4 * s, top.z, 0.4 * s, 0.4 * s, 0.4 * s, '#6a4a2a');
+      };
+      // a little flat blob of land made of rounded slabs
+      const islet = (rx: number, rz: number, top: string, side: string, rim: string) => {
+        const g = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.08, 0.5, 40), mat(side)); g.scale.set(rx + 0.8, 1, rz + 0.8); g.position.y = -0.3; this.scene.add(g);
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 40), mat(rim)); r.scale.set(rx + 0.5, 1, rz + 0.5); r.position.y = -0.04; this.scene.add(r);
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 40), mat(top)); t.scale.set(rx, 1, rz); t.position.y = -0.03; this.scene.add(t);
+        const foam = new THREE.Mesh(new THREE.RingGeometry(1, 1.06, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 })); foam.rotation.x = -Math.PI / 2; foam.scale.set(rx + 1.1, rz + 1.1, 1); foam.position.y = -0.28; this.scene.add(foam);
+        this.updaters.push((tt) => { const k = 1 + Math.sin(tt * 1.3) * 0.02; foam.scale.set((rx + 1.1) * k, (rz + 1.1) * k, 1); });
+      };
+      if (theme === 'island') {
+        islet(15, 6.5, '#ecd79a', '#c9b070', '#f4e4b0');
+        for (let i = 0; i < 40; i++) { const a = rnd() * Math.PI * 2, r = rnd(); this.box(Math.cos(a) * r * 13, 0.03, Math.sin(a) * r * 5.5, 0.6 + rnd(), 0.02, 0.5 + rnd(), '#e2cb8a'); }
+        palm(-12.5, -3.2); palm(13, -2.6, 0.85); palm(-1, -5.2, 0.7);
+        for (const [x, z] of [[-9, 4], [9, -4.5]]) { this.box(x, 0.35, z, 0.9, 0.7, 0.9, '#a0703a'); this.box(x, 0.35, z, 0.95, 0.15, 0.95, '#6a4020'); }
+        for (let i = 0; i < 10; i++) this.box((rnd() - 0.5) * 22, 0.05, (rnd() - 0.5) * 8, 0.35, 0.1, 0.35, ['#ff8a6a', '#ffe0f0', '#ffffff'][i % 3]);
+        this.box(4, 0.05, -1, 0.15, 0.04, 1.4, '#a8322a'); this.box(4, 0.05, -1, 1.4, 0.04, 0.15, '#a8322a'); // X marks the spot
+        for (const [x, z, s] of [[-40, -45, 6], [30, -55, 9]]) { this.box(x, 0, z, s * 2, 0.6, s, '#ecd79a'); palm(x, z, 0.8); } // far-away islands
+      } else if (theme === 'riverisle') {
+        islet(14.5, 6, '#6cc152', '#7a5a3a', '#d8c890');
+        for (let i = 0; i < 50; i++) { const a = rnd() * Math.PI * 2, r = rnd(); this.box(Math.cos(a) * r * 13, 0.03, Math.sin(a) * r * 5, 0.5 + rnd(), 0.02, 0.5 + rnd(), '#5fb048'); }
+        this.tree(-13, -2.5, '#3f9a3a', '#2f7d2b', 0.9); this.tree(13.2, -2, '#3f9a3a', '#2f7d2b', 0.75);
+        for (let i = 0; i < 12; i++) { const x = (rnd() - 0.5) * 24, z = (rnd() - 0.5) * 8; if (Math.abs(z) < 3.5) continue; this.box(x, 0.4, z, 0.1, 0.8, 0.1, '#5a8a2a'); this.box(x, 0.85, z, 0.16, 0.35, 0.16, '#6a4020'); } // cattails
+        for (const [x, z] of [[-6, 5.6], [7, 5.8], [15, 3]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.05, 12), mat('#3a9a3a')); p.position.set(x, -0.28, z + 2.5); this.scene.add(p); } // lily pads
+        // river banks far behind and in front, with trees
+        for (const s of [-1, 1]) { const bank = new THREE.Mesh(new THREE.PlaneGeometry(400, 60), mat('#5fb048')); bank.rotation.x = -Math.PI / 2; bank.position.set(0, -0.1, s * 50 + (s < 0 ? -2 : 6)); this.scene.add(bank); this.box(0, -0.25, s * 20 + (s < 0 ? -2 : 6), 400, 0.3, 0.8, '#c9b07a'); }
+        this.around(30, 24, 40, (x, z) => { if (z < -22) this.tree(x, z); });
+        const boat = this.box(-20, -0.15, 3, 3, 0.4, 1.2, '#8a5a2a'); this.updaters.push((t) => { boat.rotation.z = Math.sin(t * 1.4) * 0.05; });
+      } else if (theme === 'rocks') {
+        // a rough grey rock in the sea: flat-ish top made of stone slabs, jagged rocks around the edge
+        islet(14, 6, '#8c8c98', '#6a6a78', '#7a7a86');
+        for (let i = 0; i < 50; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()); this.box(Math.cos(a) * r * 12.5, 0.03 + rnd() * 0.05, Math.sin(a) * r * 5, 0.8 + rnd() * 1.4, 0.08, 0.7 + rnd(), rnd() > 0.5 ? '#9a9aa6' : '#80808c'); }
+        for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + rnd() * 0.1, x = Math.cos(a) * 15.2, z = Math.sin(a) * 6.6; if (z > 3.5 && Math.abs(x) < 10) continue; const h = 0.6 + rnd() * (z < 0 ? 2.4 : 0.8); const r = this.box(x, h / 2 - 0.2, z, 1 + rnd(), h, 1 + rnd(), rnd() > 0.5 ? '#7a7a86' : '#6a6a78'); r.rotation.y = rnd() * 3; }
+        for (const [x, z, h] of [[-26, -14, 6], [22, -18, 8], [5, -30, 4]]) { const r = new THREE.Mesh(new THREE.ConeGeometry(h * 0.6, h, 6), mat('#7a7a86')); r.position.set(x, h / 2 - 0.4, z); this.scene.add(r); } // sea stacks
+        for (let i = 0; i < 14; i++) this.box((rnd() - 0.5) * 24, 0.08, (rnd() - 0.5) * 9, 0.6, 0.06, 0.6, '#3a6a3a'); // seaweed
+        for (let i = 0; i < 8; i++) { const x = (rnd() - 0.5) * 22, z = (rnd() - 0.5) * 8; this.box(x, 0.12, z, 0.4, 0.15, 0.4, i % 2 ? '#2a2a3a' : '#e86a4a'); } // mussels and crabs
+        const gull = this.box(0, 9, -10, 1.4, 0.12, 0.3, '#ffffff'); this.updaters.push((t) => { gull.position.set(Math.sin(t * 0.4) * 14, 9 + Math.sin(t * 2) * 0.3, -10 + Math.cos(t * 0.4) * 4); gull.rotation.y = -t * 0.4; });
+      } else {
+        // pirate ship deck: planks, rails, two masts with sails, cannons, the wheel, barrels
+        this.groundY = 0;
+        this.box(0, -1.4, -1, 36, 2.8, 15, '#5a3418'); // hull
+        this.box(0, -2.6, -1, 33, 0.6, 13, '#3a2210');
+        for (let z = -8; z <= 6; z += 1) this.box(0, 0.01, z, 35, 0.04, 0.92, z % 2 ? '#a0703a' : '#8f6232');
+        for (const z of [-8.3, 6.2]) { this.box(0, 0.6, z, 35, 0.2, 0.3, '#6a4020'); for (let x = -17; x <= 17; x += 2) this.box(x, 0.3, z, 0.25, 0.6, 0.25, '#6a4020'); }
+        this.box(-17.8, 0.6, -1, 0.3, 1.2, 14.6, '#6a4020'); this.box(17.8, 1.4, -1, 0.3, 2.8, 14.6, '#6a4020');
+        this.box(16.5, 0.7, -1, 3, 1.4, 14.6, '#7a4a26'); // raised back deck
+        const sails: THREE.Mesh[] = [];
+        for (const [x, h] of [[-9, 13], [4, 15]] as const) {
+          this.box(x, h / 2, -6.5, 0.6, h, 0.6, '#5a3418');
+          for (const [y, w] of [[h * 0.45, 8], [h * 0.78, 6]]) { this.box(x, y + 1.6, -6.5, w + 0.6, 0.25, 0.25, '#5a3418'); const s = this.box(x, y, -6.2, w, 3, 0.1, '#efe6d0'); sails.push(s); }
+          this.box(x, h + 0.6, -6.5, 1.4, 0.9, 0.05, '#1a1a1a'); this.box(x, h + 0.6, -6.47, 0.4, 0.4, 0.05, '#ffffff'); // jolly roger
+        }
+        this.updaters.push((t) => sails.forEach((s, i) => { s.scale.z = 1 + Math.sin(t * 2 + i) * 0.6; s.position.z = -6.2 + 0.3 + Math.sin(t * 2 + i) * 0.1; }));
+        for (const x of [-13, -4, 9]) { this.box(x, 0.45, -7.6, 1, 0.5, 1, '#3a2210'); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.8, 10), mat('#2a2a30')); c.rotation.x = Math.PI / 2; c.position.set(x, 0.85, -8.3); this.scene.add(c); }
+        this.box(16.5, 2.4, -1, 0.3, 2, 0.3, '#5a3418'); const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.1, 6, 12), mat('#8a5a2a')); wheel.position.set(16.2, 3, -1); wheel.rotation.y = Math.PI / 2; this.scene.add(wheel);
+        this.updaters.push((t) => { wheel.rotation.x = Math.sin(t * 0.8) * 0.4; });
+        for (const [x, z] of [[-16, -6.6], [-16, -5.3], [-14.8, -6.6], [12.5, 4.8], [-15, 4.6]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 1.2, 10), mat('#8a5a2a')); b.position.set(x, 0.6, z); this.scene.add(b); this.box(x, 0.6, z, 1.15, 0.12, 1.15, '#3a3a40'); }
+        for (let i = 0; i < 4; i++) this.box(-6 + i * 4, 0.05, 4.4 + (i % 2) * 0.6, 1.4, 0.06, 0.4, '#c8b080'); // coiled rope
+        for (const [x, z] of [[-40, -40], [45, -60]]) { this.box(x, 0, z, 10, 0.6, 5, '#ecd79a'); palm(x, z, 0.9); } // islands far away
+      }
     } else {
       this.sky('#2a2050', '#7a6a9a', '#5a4e78', 14, 46);
       this.ground('#3f5a34', '#34502c');

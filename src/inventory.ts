@@ -1,6 +1,6 @@
 import { ACC_BY_ID, Slot, PRESET_SKINS } from './items';
 import { UNIT_BY_ID } from './units';
-import { levelV4, levelV5 } from './rpgmap';
+import { levelV4, levelV5, levelV6 } from './rpgmap';
 import { decodeSkin, encodeSkin, Skin } from './skin';
 
 export interface OwnedUnit { uid: string; type: string; /** a Shiny unit (reflective, +5% armor, can't be crafted) */ shiny?: boolean; }
@@ -104,6 +104,13 @@ export class Inventory {
         for (const t of this.ency.top) { t.lv = levelV5(t.lv); const [, slot] = String(t.key).split(':'); t.key = `${t.lv}:${slot}`; }
         this.ency.top = this.ency.top.filter((t) => t.lv > 0);
       }
+      // level numbers saved before the tents, barns and new boss levels: the level on the same spot now
+      if ((data.lvIds ?? 0) < 6) {
+        this.bossPrizes = this.bossPrizes.map(levelV6).filter((n) => n > 0);
+        for (const f of Object.values(this.accFrom)) if (f && f.lv) f.lv = levelV6(f.lv) || undefined;
+        for (const t of this.ency.top) { t.lv = levelV6(t.lv); const [, slot] = String(t.key).split(':'); t.key = `${t.lv}:${slot}`; }
+        this.ency.top = this.ency.top.filter((t) => t.lv > 0);
+      }
       this.seen = Array.isArray(data.seen) ? data.seen.filter((t) => UNIT_BY_ID.has(t)) : [];
       this.units = (data.units || []).filter((u) => UNIT_BY_ID.has(u.type));
       if (!Array.isArray(data.units)) this.units = [{ uid: newId(), type: 'peasant' }];
@@ -139,7 +146,7 @@ export class Inventory {
   }
 
   save() {
-    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, lvIds: 5, bossPrizes: this.bossPrizes, accFrom: this.accFrom, ency: this.ency, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
+    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, lvIds: 6, bossPrizes: this.bossPrizes, accFrom: this.accFrom, ency: this.ency, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
     set(KEY, json); set(BACKUP, json);
     this.onChange?.();
   }

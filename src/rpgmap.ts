@@ -3,6 +3,7 @@
 import type { Theme } from './battle3d';
 import { LEVEL_TEAMS, GAP_PICK, LEVEL_EST, LEVEL_DIFF, LEVEL_RAND6 } from './levelTeams';
 import { UNIT_BY_ID } from './units';
+import { SPOTS_V5 } from './levelSpotsV5';
 
 export const MW = 400, MH = 225; // map size in map pixels
 
@@ -24,7 +25,7 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
 /** enemies: [unit, health scale, boss multiplier (1 = not a boss)]. est: the Estimated Level Difficulty (what level number
  *  it really plays like). bosses: how many bosses it has. */
 /** Where a level from the newest batch sits when it isn't on plain ground (inside a building, on the water...). */
-export type Place = 'church' | 'castle' | 'barn' | 'field' | 'river' | 'sea' | 'rock' | 'ship';
+export type Place = 'church' | 'castle' | 'barn' | 'field' | 'river' | 'sea' | 'rock' | 'ship' | 'tent';
 export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: Foe[]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number;
   /** its number before the newest batch of levels (keeps each boss's prizes the same) */ v4?: number; place?: Place; /** inside a building: drawn see-through and blinking */ inside?: boolean; }
 
@@ -715,7 +716,8 @@ const ROCKS: [number, number][] = [[238, 219], [272, 221], [368, 220], [390, 217
 const MORE_SPOTS: [number, number, Place, string][] = [
   [175, 31, 'church', 'Church Pews'], [186, 31, 'church', 'Altar'], [180, 21, 'church', 'Bell Loft'],
   [352, 108, 'castle', 'West Tower'], [391, 108, 'castle', 'East Tower'], [362, 113, 'castle', 'Great Hall'], [381, 113, 'castle', 'Royal Vault'], [372, 104, 'castle', 'Battlements'],
-  [192, 159, 'barn', 'Big Barn'], [126, 161, 'barn', 'Little Barn'],
+  [189, 160, 'barn', 'Big Barn'], [196, 160, 'barn', 'Big Barn Stalls'], [123, 162, 'barn', 'Little Barn'], [130, 162, 'barn', 'Little Barn Loft'],
+  ...TENTS.map(([x, y], i) => [x, y + 3, 'tent', ["Goblin Chief's Tent", 'Loot Tent', 'Goblin Bunks', "Shaman's Tent"][i]] as [number, number, Place, string]),
   [155, 198, 'field', 'Potato Rows'], [163, 198, 'field', 'Bean Rows'], [171, 198, 'field', 'Muddy Furrow'],
   [209, 176, 'field', 'Cabbage Patch'], [219, 176, 'field', 'Onion Rows'], [124, 177, 'field', 'Wheat Rows'], [132, 177, 'field', 'Beet Field'],
   [SHIP.x + 8, SHIP.y - 3, 'ship', 'Ship Deck'], [SHIP.x + 18, SHIP.y - 3, 'ship', "Captain's Cabin"], [SHIP.x + 28, SHIP.y - 3, 'ship', 'Crow\'s Nest'],
@@ -725,9 +727,9 @@ const PLACE_POOL: Record<Place, string[]> = {
   church: ['apprentice', 'apprentice', 'wizard', 'wizard', 'angel'], castle: ['guard', 'guard', 'knight', 'crossbowman', 'king'],
   barn: ['farmer', 'scarecrow', 'peasant', 'forager', 'farmer'], field: ['scarecrow', 'scarecrow', 'scarecrow', 'farmer'],
   river: ['frogman', 'frogman', 'frogman', 'shellwarrior', 'goblin'], sea: ['pirate', 'frogman', 'shellwarrior', 'pirate'],
-  rock: ['pirate', 'shellwarrior', 'frogman'], ship: ['pirate', 'pirate', 'pirate', 'skeleton', 'zombie'],
+  rock: ['pirate', 'shellwarrior', 'frogman'], ship: ['pirate', 'pirate', 'pirate', 'skeleton', 'zombie'], tent: ['goblin', 'goblin', 'goblin', 'archer', 'goblin'],
 };
-const PLACE_THEME: Record<Place, Theme> = { church: 'church', castle: 'castle', barn: 'farm', field: 'farm', river: 'bridge', sea: 'beach', rock: 'beach', ship: 'beach' };
+const PLACE_THEME: Record<Place, Theme> = { church: 'chapel', castle: 'castle', barn: 'barn', field: 'farm', river: 'riverisle', sea: 'island', rock: 'rocks', ship: 'ship', tent: 'tent' };
 /** The new units join the areas they live in (only for the newest levels, so older teams stay the same). */
 const MORE_POOL: Partial<Record<AreaId, string[]>> = { farm: ['scarecrow', 'scarecrow'], meadow: ['scarecrow'], beach: ['pirate', 'pirate'], forest: ['frogman'], hills: ['frogman'] };
 
@@ -745,7 +747,7 @@ function addMoreLevels(levels: Level[], roads: [number, number][]) {
   };
   const add = (x: number, y: number, name: string, place?: Place) => {
     const area = areaAt(x, y);
-    levels.push({ id: levels.length + 1, x, y, name, area, theme: place ? PLACE_THEME[place] : AREAS[area].theme, enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0, place, inside: place === 'church' || place === 'castle' || place === 'barn' });
+    levels.push({ id: levels.length + 1, x, y, name, area, theme: place ? PLACE_THEME[place] : AREAS[area].theme, enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0, place, inside: place === 'church' || place === 'castle' || place === 'barn' || place === 'tent' });
     return levels.length;
   };
   // 1) the special spots, the river and the sea
@@ -832,11 +834,32 @@ function addMoreLevels(levels: Level[], roads: [number, number][]) {
     let best: Foe[] | null = null, bd = Infinity;
     for (let c = 0; c < 60; c++) {
       const t: Foe[] = Array.from({ length: 1 + Math.floor(rnd() * 6) }, () => [use[Math.floor(rnd() * use.length)], 1, 1]);
-      if (taken.has(keyOf(t))) continue;
+      if (taken.has(keyOf(t)) || t.filter((e) => e[0] === 'scarecrow').length > 1) continue; // Scarecrows are rare: one at most
       const d = Math.abs(Math.log(teamPower(t)) - target); if (d < bd) { bd = d; best = t; }
     }
-    if (!best) { for (let n = 2; !best; n++) { const t: Foe[] = Array.from({ length: n }, (_, i) => [use[i % use.length], 1, 1]); if (!taken.has(keyOf(t))) best = t; } }
+    if (!best) { const u2 = use.filter((u) => u !== 'scarecrow'); const v = u2.length ? u2 : ['farmer']; for (let n = 2; !best; n++) { const t: Foe[] = Array.from({ length: n }, (_, i) => [i ? v[i % v.length] : use[0], 1, 1]); if (!taken.has(keyOf(t))) best = t; } }
     l.enemies = best; taken.add(keyOf(best));
+  }
+  // 4) 30 of the newest levels get a boss: one of their own units, picked at random (but always the same), boosted
+  //    like any boss (x1.5-x10, big ones rare). Never one that would block the way to other levels.
+  const bossIds = new Set(levels.filter((l) => l.bosses).map((l) => l.id));
+  const open = (ids: Set<number>) => {
+    const seen = new Set([0]), q = [0];
+    while (q.length) { const a = q.shift()!; for (const [x, y] of roads) { const b = x === a ? y : y === a ? x : -1; if (b >= 0 && !seen.has(b)) { seen.add(b); if (!ids.has(b)) q.push(b); } } }
+    return seen.size;
+  };
+  const reach0 = open(new Set(bossIds)); // levels you can walk to without beating any boss first
+  const pickable = fresh.filter((l) => progOf(l) > 0.1).sort((a, b) => hash(a.x * 7 + 3, a.y * 11 + 5) - hash(b.x * 7 + 3, b.y * 11 + 5));
+  let made = 0;
+  for (const l of pickable) {
+    if (made >= 30) break;
+    if ([...bossIds].some((b) => dist(levels[b - 1], l) < 12) || open(new Set([...bossIds, l.id])) < reach0) continue;
+    const u = hash(l.x * 13 + 7, l.y * 5 + 2), i = Math.floor(hash(l.x + 99, l.y + 7) * l.enemies.length), type = l.enemies[i][0];
+    const boss: Foe = [type, 1, bossRoll(u, type, l.enemies.length === 1, l.enemies.length === 1 ? 3 : 1.5)];
+    if (made % 2) boss[3] = 1; // only half the bosses buff their team
+    const rest = l.enemies.filter((_, j) => j !== i), m = l.enemies.length, slot = m >= 6 ? 4 : m >= 4 ? 3 : m === 3 ? 1 : 0;
+    l.enemies = [...rest.slice(0, slot), boss, ...rest.slice(slot)]; l.bosses = 1;
+    bossIds.add(l.id); made++;
   }
 }
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
@@ -902,6 +925,16 @@ export const levelV4 = (old: number) => BUILT.fin[old] ?? 0;
 /** A level number from before the newest batch of levels -> its number now (same spot). */
 export const levelV5 = (old: number) => BUILT.fin5[old] ?? 0;
 export const v5Won = (old: number[]) => old.map(levelV5).filter((id) => id > 0);
+/** A level number on the 594-level map (save version 5) -> the level on the same spot now (0 if that spot is gone). */
+const SPOT_NOW = new Map(BUILT.levels.map((l) => [l.x * 1000 + l.y, l.id]));
+export const levelV6 = (old: number) => {
+  const k = SPOTS_V5[old - 1]; if (k === undefined) return 0;
+  const at = SPOT_NOW.get(k); if (at) return at;
+  const x = Math.floor(k / 1000), y = k % 1000; // a dot that moved (the barns got new dots): the nearest one now
+  const near = BUILT.levels.filter((l) => Math.hypot(l.x - x, l.y - y) < 8).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  return near?.id ?? 0;
+};
+export const v6Won = (old: number[]) => old.map(levelV6).filter((id) => id > 0);
 /** How many levels there were before the newest batch. */
 export const LEVELS_V4 = BUILT.fin5.length - 1 - BUILT.levels.filter((l) => !l.v4).length;
 /** Trails that go into a building, or pass over one: drawn see-through and blinking. */
