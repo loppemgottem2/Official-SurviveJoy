@@ -1,9 +1,22 @@
-import type { UnitDef } from '../units';
+import { UNIT_BY_ID, type UnitDef } from '../units';
 import { RARITY_COLOR } from '../items';
 import { ICONS } from './icons';
 
 export const ABILITY_NAME = { lifesteal: 'Lifesteal', rally: 'Rally', weaken: 'Weaken', blessed: 'Blessed', piercing: 'Piercing', splash: 'Splash', mysticshell: 'Mystic Shell', spiritual: 'Spiritual', ultrapiercing: 'Ultra Piercing', brokenbone: 'Broken Bone', revival: 'Revival', forage: 'Forage' } as const;
 const STYLE_NAME = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw', bite: 'Bite', bone: 'Punch', arrow: 'Arrow (ranged)', bolt: 'Bolt (ranged)', magic: 'Magic (ranged)', holy: 'Holy (ranged)' } as const;
+
+/** Attributes and abilities you know: those of a unit kind you've had yourself (with a value above 0 for an attribute).
+ *  The rest show as ??? with no explanation. Health and damage are always known. */
+export const ATTR_FIELD = { miss: 'miss', critical: 'crit', lethality: 'leth', armor: 'armor', blocking: 'block', dodging: 'dodge' } as const;
+export function knownTraits(seen: string[]): Set<string> {
+  const k = new Set<string>(['heart', 'sword']);
+  for (const id of seen) {
+    const u = UNIT_BY_ID.get(id); if (!u) continue;
+    for (const [ic, f] of Object.entries(ATTR_FIELD)) if (u[f] > 0) k.add(ic);
+    for (const a of u.abilities) k.add(a);
+  }
+  return k;
+}
 
 /** Every attribute and ability of a unit as small icon chips (same icons as Bag → Team → Info). */
 export function unitAttrs(u: UnitDef) {

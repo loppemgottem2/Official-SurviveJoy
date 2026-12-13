@@ -8,7 +8,7 @@ import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
 import type { Listing } from '../net';
 import type { Audio } from '../audio';
-import { unitAttrs, statsTable } from './unitStats';
+import { unitAttrs, statsTable, knownTraits } from './unitStats';
 import { ICONS } from './icons';
 import { el, modal, $ } from './hud';
 import type { Prize } from '../prizes';
@@ -210,9 +210,12 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   };
 
   // what the symbols on units mean
-  const infoRows = (rows: [string, string, string][]) => rows.map(([icon, label, text]) =>
-    `<div class="info-row"><span class="info-ic ic-${icon}">${ICONS[icon as keyof typeof ICONS]}</span><div><b>${label}</b><p>${text}</p></div></div>`).join('');
-  const info = () => s.page(`<h3 class="info-h">Unit Attributes</h3>` + infoRows([
+  // an attribute or ability none of your units have ever had stays a mystery: a black ? square, ??? and no text
+  let knownT = new Set<string>();
+  const infoRows = (rows: [string, string, string][]) => rows.map(([icon, label, text]) => knownT.has(icon)
+    ? `<div class="info-row"><span class="info-ic ic-${icon}">${ICONS[icon as keyof typeof ICONS]}</span><div><b>${label}</b><p>${text}</p></div></div>`
+    : `<div class="info-row unknown"><span class="info-ic info-q">?</span><div><b>???</b><p></p></div></div>`).join('');
+  const info = () => (knownT = knownTraits(inv.seen), s.page(`<h3 class="info-h">Unit Attributes</h3>` + infoRows([
     ['heart', 'Health', 'Health value of unit.'],
     ['sword', 'Damage', 'Damage value of unit.'],
     ['miss', 'Miss', 'Percentage chance of attacks missing which causes 0 damage.'],
@@ -234,7 +237,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['forage', 'Forage', 'Before it attacks, if it has lost any health, it always runs off to find a mushroom or some wood first and heals back to full health. With full health it just attacks.'],
     ['revival', 'Revival', 'Comes back from the dead with full health on the 3rd new round after being knocked out (a round is your turn plus the enemy turn; up to 3 times a battle), a little more light blue and glowing each time. Each revival gives it +20% Dodging (it stacks).'],
     ['mysticshell', 'Poisonous Mystic Shell', '0.001% chance to throw its poisonous mystic shell instead of attacking: it always hits and does 1-100 damage at random, through armor and blocking. A boss Shell Warrior throws it far more often (4% per x of its boost, up to 35%). The shell stays on the ground.'],
-  ]));
+  ])));
 
   const skins = () => s.fill(inv.skins.map((k) => ({
     key: k.uid, img: () => thumbs.skin(k.data), name: k.name,

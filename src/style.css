@@ -1006,3 +1006,5 @@ button, input, textarea, select { font-family: inherit; }
 @keyframes rpg-ghost { 0%, 100% { opacity: .55; } 50% { opacity: .2; } }
 
 .rpg-lname { color: #ffd84a; }
+.info-q { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); background: #000; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: calc(var(--u) * 1.8); line-height: 1; }
+.info-row.unknown b { color: #555; }

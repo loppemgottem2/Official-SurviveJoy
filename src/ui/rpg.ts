@@ -10,7 +10,7 @@ import { prizeReveal, prizeCard } from './store';
 import { thumbs } from '../thumbs';
 import type { Audio, SfxName } from '../audio';
 import { ICONS } from './icons';
-import { unitAttrs, ABILITY_NAME } from './unitStats';
+import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
@@ -509,12 +509,14 @@ export function openRpg(ctx: RpgCtx) {
     /** Everything about one unit right now (the "i" button): health, damage, stats, abilities, boss, buffs, weaken, guard… */
     function unitInfo(f: Fighter) {
       const side = f.side === 'me' ? 'Your unit' : 'Enemy';
+      const kt = knownTraits(ctx.inv.seen);
       const rally = rallyBonus(f.side), dodge = f.u.dodge + 20 * f.revivals;
       const line = (cls: string, title: string, text: string) => `<br><b class="${cls}">${title}</b>${text}`;
       let h = `<b class="t-unit">${nameOf(f)}${known(f) && f.nick ? ` <i class="nick">${f.nick}</i>` : ''}</b>${side}${f.u.shiny ? ' · <b>Shiny</b>' : ''}${known(f) ? ` · ${f.u.rarity[0].toUpperCase() + f.u.rarity.slice(1)}` : ''}`
         + `<br>❤ <b>${Math.max(0, f.hp)}</b> / ${f.max} health · ⚔ <b>${Math.round(f.atk * (1 + rally) * (1 - f.weak / 100))}</b> damage`
-        + `<br>Miss ${f.u.miss}% · Crit ${f.u.crit}% · Lethality ${f.u.leth}% · Armor ${f.u.armor}% · Block ${f.u.block}% · Dodge ${dodge}%`
-        + (f.u.abilities.length ? `<br>Abilities: <b>${f.u.abilities.map((a) => ABILITY_NAME[a]).join(', ')}</b>` : '');
+        // attributes and abilities none of your units have ever had show as ???
+        + `<br>${[['miss', 'Miss', f.u.miss], ['critical', 'Crit', f.u.crit], ['lethality', 'Lethality', f.u.leth], ['armor', 'Armor', f.u.armor], ['blocking', 'Block', f.u.block], ['dodging', 'Dodge', dodge]].map(([k, n, v]) => kt.has(k as string) ? `${n} ${v}%` : '???').join(' · ')}`
+        + (f.u.abilities.length ? `<br>Abilities: <b>${f.u.abilities.map((a) => kt.has(a) ? ABILITY_NAME[a] : '???').join(', ')}</b>` : '');
       if (f.boss > 1) h += line('t-boss', `${SKULL} Boss x${f.boss}`, ` health and damage${f.nb ? ' · fights alone (no buff)' : ` · buffs its team +${Math.round(buffOf(f.boss) * 100)}%`}`);
       if (f.buff > 0) h += line('t-buff', `${ICONS.strong} Buffed +${Math.round(f.buff * 100)}%`, ' health and damage from its boss');
       if (rally) h += line('t-rally', `${ICONS.strong} Rallied +${Math.round(rally * 100)}%`, ' damage while its King lives');
