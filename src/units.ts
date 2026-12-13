@@ -143,9 +143,43 @@ const DETAIL: Record<string, (s: Skin) => void> = {
   archer: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
   crossbowman: (s) => stern(s, clearMouth(s, 4, 16, 17, 21)),
   shellwarrior: (s) => stern(s, clearMouth(s, 6, 16, 15, 21)), // the Crossbowman's straight mouth
-  scarecrow: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
-  pirate: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
-  frogman: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
+  // a sack-cloth head: woven burlap all round, little stitched X's on the cheeks, a stitched seam up the side
+  scarecrow: (s) => {
+    const f = at(s, 10, 13), bur = col([222, 186, 120]), weave = col([196, 158, 96]), st = col([110, 70, 36]);
+    for (let fc = 0; fc < 6; fc++) for (let y = 0; y < 22; y++) for (let x = 0; x < 22; x++) if (s[hidx(0, fc, x, y)] === f) s[hidx(0, fc, x, y)] = (x % 3 === 0 && y % 2 === 0) || (y % 3 === 1 && x % 2 === 1) ? weave : bur;
+    // stitched X's for eyes (the usual eyes painted over with burlap first)
+    for (const x0 of [4, 13]) {
+      rect(s, 0, 4, x0 - 1, 8, x0 + 5, 15, bur);
+      const ex = col([55, 32, 18]); for (let k = 0; k < 5; k++) { put(s, x0 + k, 9 + k, ex); put(s, x0 + 4 - k, 9 + k, ex); }
+    }
+    for (const cx of [3, 17]) { put(s, cx, 14, st); put(s, cx + 2, 14, st); put(s, cx + 1, 15, st); put(s, cx, 16, st); put(s, cx + 2, 16, st); }
+    for (const fc of [0, 1]) for (let y = 4; y < 22; y += 2) s[hidx(0, fc, 11, y)] = st;
+    smile(s, clearMouth(s, 6, 17, 15, 21));
+    for (let x = 7; x <= 14; x += 2) put(s, x, 20, st); // stitches under the smile
+  },
+  // a weathered sea dog: tanned stubble round the jaw, a big brown moustache over the smile, a gold hoop earring
+  pirate: (s) => {
+    const f = clearMouth(s, 4, 16, 17, 21), stub = mixC(f, [60, 30, 15], 0.35), mus = col([90, 50, 25]), gold = col([255, 210, 60]);
+    for (let y = 18; y < 22; y++) for (let x = 2; x < 20; x++) if ((x + y) % 2 === 0 || y === 21) put(s, x, y, stub);
+    smile(s, f);
+    for (let x = 6; x <= 15; x++) put(s, x, 16, mus); put(s, 5, 17, mus); put(s, 16, 17, mus); put(s, 7, 15, mus); put(s, 14, 15, mus);
+    for (const fc of [0, 1]) { const p = (x: number, y: number) => { s[hidx(0, fc, x, y)] = gold; }; p(10, 15); p(10, 17); p(9, 16); p(11, 16); }
+  },
+  // a frog face: a wide happy smile, rosy cheeks, darker spots over the head
+  frogman: (s) => {
+    const f = clearMouth(s, 2, 16, 19, 21), dark = mixC(f, [20, 60, 20], 0.45), pink = col([255, 140, 160]);
+    rect(s, 0, 4, 6, 18, 15, 18, 13); put(s, 5, 17, 13); put(s, 16, 17, 13); put(s, 4, 16, 13); put(s, 17, 16, 13);
+    put(s, 2, 15, pink); put(s, 3, 15, pink); put(s, 18, 15, pink); put(s, 19, 15, pink);
+    // big round white eyes with black pupils, up on top of the head (the usual eyes painted over first)
+    rect(s, 0, 4, 2, 7, 19, 15, f);
+    const W = col([255, 255, 255]), k = col([20, 20, 20]), rim = col([40, 100, 35]);
+    for (const x0 of [1, 12]) {
+      rect(s, 0, 4, x0 + 1, 0, x0 + 7, 7, rim); rect(s, 0, 4, x0, 1, x0 + 8, 6, rim);
+      rect(s, 0, 4, x0 + 2, 1, x0 + 6, 6, W); rect(s, 0, 4, x0 + 1, 2, x0 + 7, 5, W);
+      rect(s, 0, 4, x0 + 3, 2, x0 + 5, 5, k); put(s, x0 + 3, 2, W);
+    }
+    for (let fc = 0; fc < 6; fc++) if (fc !== 4) for (const [x, y] of [[4, 4], [5, 4], [4, 5], [14, 7], [15, 7], [15, 8], [9, 14], [10, 14], [17, 16], [6, 18], [7, 18]]) s[hidx(0, fc, x, y)] = dark;
+  },
   goblin: (s) => goblinGrin(s, clearMouth(s, 2, 16, 19, 21)),
   zombie: (s) => zombieMouth(s, clearMouth(s, 3, 16, 18, 21)),
   werewolf: (s) => wolfSnout(s),
@@ -236,14 +270,14 @@ export const UNITS: UnitDef[] = ([
     px(s, 1, FRONT, ['bbbbbbbb', 'bbRRbbbb', 'bbRRbbbb', 'bbbbbGGb', 'bbbbbGGb', 'kkkkkkkk', 'bbbbbbbb', 'bbbbbbbb']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'b'); rows(s, p, SIDES, 4, 4, 'y'); }
     return s; } },
-  { id: 'pirate', name: 'Pirate', rarity: 'uncommon', crate: 'yellow', hp: 82, atk: 19, acc: ['pirate_hat'], make() {
+  { id: 'pirate', name: 'Pirate', rarity: 'uncommon', crate: 'yellow', hp: 82, atk: 19, acc: ['pirate_hat', 'parrot'], make() {
     // a cheerful sailor: dark hair, a red-and-white striped shirt, a wide belt with a gold buckle, navy trousers
     const s = base({ hair: 6, shirt: 12, pants: 23, shoes: 0, accent: 15 });
     px(s, 0, FRONT, ['BBBBBBBB', 'BBBBBBBB', 'B......B', '........', '.w....w.', '.k....k.', '........', '........']);
     px(s, 1, FRONT, ['rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'kkkyykkk', 'NNNNNNNN', 'NNNNNNNN']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 0, 'r'); rows(s, p, SIDES, 1, 1, 'w'); rows(s, p, SIDES, 2, 2, 'r'); }
     return s; } },
-  { id: 'frogman', name: 'Frogman', rarity: 'uncommon', crate: 'blue', hp: 90, atk: 16, acc: [], make() {
+  { id: 'frogman', name: 'Frogman', rarity: 'uncommon', crate: 'blue', hp: 90, atk: 16, acc: ['lily_pad'], make() {
     // a river frog-person: smooth green skin, two big friendly eyes, a pale green belly
     const s = base({ skin: 18, hair: 18, shirt: 18, pants: 17, shoes: 17, accent: 19 });
     px(s, 0, FRONT, ['eeeeeeee', 'eeeeeeee', 'eeeeeeee', '........', '.w....w.', '.k....k.', '........', '........']);

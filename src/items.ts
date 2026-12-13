@@ -126,6 +126,23 @@ export const ACCESSORIES: Accessory[] = [
     bx(g, 0.86, 0.36, 0.84, 0, 1.12, 0, '#1a1a22'); bx(g, 1.2, 0.18, 0.08, 0, 1.0, 0.5, '#1a1a22');
     bx(g, 0.2, 0.16, 0.04, 0, 1.12, 0.55, '#ffffff'); bx(g, 0.05, 0.05, 0.02, -0.05, 1.13, 0.575, '#000000'); bx(g, 0.05, 0.05, 0.02, 0.05, 1.13, 0.575, '#000000');
     return g; } },
+  { id: 'lily_pad', name: 'Lily Pad', slot: 'head', price: 0, unitOnly: true, build() {
+    // a round lily pad worn like a cap, with its notch and a pink water lily on top
+    const g = new THREE.Group();
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; if (i === 2) continue; const w = bx(g, 0.34, 0.05, 0.34, Math.cos(a) * 0.32, 0.9, Math.sin(a) * 0.32, i % 2 ? '#3f9a3a' : '#4aac44'); w.rotation.y = -a; }
+    bx(g, 0.5, 0.06, 0.5, 0, 0.9, 0, '#4aac44');
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const p = bx(g, 0.12, 0.08, 0.2, Math.cos(a) * 0.1 + 0.1, 0.98, Math.sin(a) * 0.1 - 0.05, '#ff9ec4'); p.rotation.y = -a; p.rotation.z = 0.4; }
+    bx(g, 0.08, 0.08, 0.08, 0.1, 1.02, -0.05, '#ffe066');
+    return g; } },
+  { id: 'parrot', name: 'Parrot', slot: 'back', price: 0, unitOnly: true, build() {
+    // a little red parrot perched on the right shoulder: yellow beak, blue and green wing tips, long tail
+    const g = new THREE.Group(), b = new THREE.Group(); b.position.set(0.46, 0.84, 0.02); g.add(b);
+    bx(b, 0.2, 0.26, 0.2, 0, 0.13, 0, '#e8343a'); bx(b, 0.2, 0.18, 0.2, 0, 0.34, 0.02, '#e8343a');
+    bx(b, 0.08, 0.08, 0.1, 0, 0.32, 0.15, '#ffd23c'); bx(b, 0.05, 0.05, 0.06, 0, 0.28, 0.17, '#2a1e1e');
+    for (const sx of [-1, 1]) { bx(b, 0.03, 0.05, 0.05, sx * 0.1, 0.37, 0.06, '#ffffff'); bx(b, 0.03, 0.03, 0.03, sx * 0.11, 0.37, 0.07, '#000000'); bx(b, 0.04, 0.2, 0.16, sx * 0.11, 0.13, -0.02, '#2f7de0'); bx(b, 0.04, 0.06, 0.1, sx * 0.11, 0.02, -0.05, '#3ac84a'); }
+    bx(b, 0.12, 0.05, 0.3, 0, 0.02, -0.2, '#2f7de0').rotation.x = -0.5; bx(b, 0.08, 0.04, 0.16, 0, -0.06, -0.36, '#ffd23c').rotation.x = -0.6;
+    return g; },
+    animate(g, t) { const b = g.children[0]; b.rotation.y = Math.sin(t * 1.3) * 0.3; b.children[1].rotation.x = Math.max(0, Math.sin(t * 5)) * 0.2; } },
   { id: 'shell_band', name: 'Shell Crown', slot: 'head', price: 0, unitOnly: true, build() {
     // a mud headband covered in sea shells, with a big fan shell standing up at the front
     const g = new THREE.Group(); bx(g, 1.02, 0.16, 1.02, 0, 0.66, 0, '#6a4a2a');
