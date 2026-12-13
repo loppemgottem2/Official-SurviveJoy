@@ -9,7 +9,7 @@ import { encodeSkin } from '../skin';
 import { thumbs } from '../thumbs';
 import { Avatar, bodyFrame, fitBody } from '../avatar';
 import * as THREE from 'three';
-import { LEVELS, areaName, unitSize } from '../rpgmap';
+import { LEVELS, unitSize } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { nameUnits } from '../unitNames';
 import { ICONS } from './icons';
@@ -113,7 +113,7 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
     const show = () => {
       v.show3d(u, unitSize(t.boss));
       v.detail(`#${i + 1} ${name}`, undefined, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
-        `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>Level ${t.lv}${l ? ` · ${areaName(l)}` : ''}</p>`);
+        `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>Level ${t.lv}${l ? ` · ${l.name}` : ''}</p>`);
     };
     return { key: 't:' + i, cls: (open ? 'flipped' : 'face-down') + (i < 3 ? ' medal-' + MEDAL[i] : ''),
       html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div></div>`,

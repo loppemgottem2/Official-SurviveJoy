@@ -13,7 +13,7 @@ import { ICONS } from './icons';
 import { el, modal, $ } from './hud';
 import type { Prize } from '../prizes';
 import { UNIT_EMOTES, bossPrizes, bossUnit, prizeBoss } from '../prizes';
-import { LEVELS, Level, areaName } from '../rpgmap';
+import { LEVELS, Level } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView } from './encyclopedia';
 
@@ -286,7 +286,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       const extra = !bossPrizes(l).some((p) => p.id === id); // the extra accessory very hard boss levels give
       return `<div class="acc-from"><b>Won from a boss${when}</b>
         <span>Boss: <b>${u ? esc(u.name) : '?'}</b>${b.length > 1 ? ` ×${b.length}` : ''} (x${b[0]?.[2] ?? 1} health and damage)</span>
-        <span>Level <b>${l.id}</b> · ${esc(l.name)} · ${esc(areaName(l))}</span>
+        <span>Level <b>${l.id}</b> · ${esc(l.name)}</span>
         <span>Difficulty: <b>${l.difficulty}</b> · Estimated Level <b>${l.est}</b> · ${l.enemies.length} enemies</span>
         <span>Boss's estimated level: <b>${u ? teamPower([[u.id, b[0][1], b[0][2]]]) : '?'}</b></span>
         ${extra ? '<span>The bonus accessory for beating a very hard boss level</span>' : ''}</div>`;

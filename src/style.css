@@ -1004,3 +1004,5 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-world canvas.rpg-dots { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .rpg-world canvas.rpg-dots.ghost, .rpg-links line.ghost { animation: rpg-ghost 1.4s ease-in-out infinite; }
 @keyframes rpg-ghost { 0%, 100% { opacity: .55; } 50% { opacity: .2; } }
+
+.rpg-lname { color: #ffd84a; }
