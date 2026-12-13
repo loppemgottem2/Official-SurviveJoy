@@ -58,14 +58,19 @@ let open: HTMLElement | null = null;
 let stopBattle: (() => void) | null = null;
 /** true while a battle is being fought (not won or lost yet): leaving then costs LEAVE_COST coins */
 let fighting: (() => boolean) | null = null;
-const LEAVE_COST = 200;
+const LEAVE_COST = 50;
 
 export function openRpg(ctx: RpgCtx) {
   if (open) return;
   const ov = el('div', 'rpg');
   open = ov;
   document.getElementById('ui')!.append(ov);
-  const close = () => { stopBattle?.(); ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
+  // your coins and gems, next to the X on the map and in battles
+  const money = el('div', 'store-coins rpg-money');
+  const showMoney = () => { money.innerHTML = `<span class="mini-coin"></span>${ctx.inv.coins.toLocaleString()} &nbsp;<span class="mini-gem"></span>${ctx.inv.gems.toLocaleString()}`; };
+  const prevChange = ctx.inv.onChange;
+  ctx.inv.onChange = () => { prevChange?.(); showMoney(); };
+  const close = () => { stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
   let lastLevel = 0;
   showMap();
@@ -91,7 +96,7 @@ export function openRpg(ctx: RpgCtx) {
       row.append(stay, go); body.append(row);
     };
     const page = el('div', 'rpg-page ' + cls);
-    ov.append(page, x);
+    showMoney(); ov.append(page, money, x);
     return page;
   }
 
@@ -273,7 +278,10 @@ export function openRpg(ctx: RpgCtx) {
     // picture on the left. A boss shows its boosted health and damage and a BOSS tag; the units it buffs show their
     // buffed numbers in white.
     // an enemy unit you've never had yourself stays a mystery: a black silhouette with a white "?", no name, no abilities
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${known(f) ? unitAttrs(f.u) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
+    // an enemy kind you've already met in a level (won or not) shows its picture, but its name stays ??? until you've had one,
+    // and attributes and abilities none of your units have ever had show as ???
+    const kt = knownTraits(ctx.inv.seen);
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${looks(f) ? '' : ' unknown'}">${looks(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${looks(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
@@ -369,6 +377,8 @@ export function openRpg(ctx: RpgCtx) {
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
+  /** you've had this kind, or met it in a level: its picture shows (not a black ? silhouette) */
+  const looks = (f: Fighter) => known(f) || !!ctx.inv.ency.types[f.u.id];
   /** Gives everyone in a fight a first name: your units by their team spot (the same in every fight), the enemies by
    *  the level and their spot in it. */
   const nameAll = (mine: Fighter[], foes: Fighter[], l: Level) => {
@@ -471,7 +481,10 @@ export function openRpg(ctx: RpgCtx) {
       const x = el('button', 'hb close rpg-sheet-x bs-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); guardPick = null; shut(); paint(); };
       const box = el('div', 'rpg-bshop-box'); box.append(sh, x); back.append(box); page.append(back);
     };
-    ctl.append(shopBtn, autoBtn, speeds); page.append(ctl); showCtl();
+    // the battle shop only shows once you've beaten at least one boss level
+    const wonIds = new Set(loadWon());
+    const beatBoss = LEVELS.some((x) => wonIds.has(x.id) && x.enemies.some(([, , b]) => b > 1));
+    if (beatBoss) ctl.append(shopBtn); ctl.append(autoBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
     const nm = (f: Fighter) => `<b class="${f.side}">${nameOf(f)}${known(f) ? ` <i class="nick">${f.nick}</i>` : ''}</b>`;
@@ -507,16 +520,18 @@ export function openRpg(ctx: RpgCtx) {
       box.style.top = `${Math.max(pad, Math.min(r.top - T.top - bh - 30, H - bh - pad))}px`;
     }
     /** Everything about one unit right now (the "i" button): health, damage, stats, abilities, boss, buffs, weaken, guard… */
+    /** one attribute or ability in the info boxes, with its icon and the same colour as in Info and Stats (??? if
+     *  none of your units have ever had it) */
+    const trait = (kt: Set<string>, k: keyof typeof ICONS, text: string) => kt.has(k) ? `<span class="tc ic-${k}">${ICONS[k]}${text}</span>` : '<span class="tc unk">???</span>';
     function unitInfo(f: Fighter) {
       const side = f.side === 'me' ? 'Your unit' : 'Enemy';
       const kt = knownTraits(ctx.inv.seen);
       const rally = rallyBonus(f.side), dodge = f.u.dodge + 20 * f.revivals;
       const line = (cls: string, title: string, text: string) => `<br><b class="${cls}">${title}</b>${text}`;
       let h = `<b class="t-unit">${nameOf(f)}${known(f) && f.nick ? ` <i class="nick">${f.nick}</i>` : ''}</b>${side}${f.u.shiny ? ' · <b>Shiny</b>' : ''}${known(f) ? ` · ${f.u.rarity[0].toUpperCase() + f.u.rarity.slice(1)}` : ''}`
-        + `<br>❤ <b>${Math.max(0, f.hp)}</b> / ${f.max} health · ⚔ <b>${Math.round(f.atk * (1 + rally) * (1 - f.weak / 100))}</b> damage`
-        // attributes and abilities none of your units have ever had show as ???
-        + `<br>${[['miss', 'Miss', f.u.miss], ['critical', 'Crit', f.u.crit], ['lethality', 'Lethality', f.u.leth], ['armor', 'Armor', f.u.armor], ['blocking', 'Block', f.u.block], ['dodging', 'Dodge', dodge]].map(([k, n, v]) => kt.has(k as string) ? `${n} ${v}%` : '???').join(' · ')}`
-        + (f.u.abilities.length ? `<br>Abilities: <b>${f.u.abilities.map((a) => kt.has(a) ? ABILITY_NAME[a] : '???').join(', ')}</b>` : '');
+        + `<br>${trait(kt, 'heart', ` <b>${Math.max(0, f.hp)}</b> / ${f.max} health`)} · ${trait(kt, 'sword', ` <b>${Math.round(f.atk * (1 + rally) * (1 - f.weak / 100))}</b> damage`)}`
+        + `<br>${([['miss', 'Miss', f.u.miss], ['critical', 'Crit', f.u.crit], ['lethality', 'Lethality', f.u.leth], ['armor', 'Armor', f.u.armor], ['blocking', 'Block', f.u.block], ['dodging', 'Dodge', dodge]] as const).map(([k, n, v]) => trait(kt, k, ` ${n} ${v}%`)).join(' · ')}`
+        + (f.u.abilities.length ? `<br>Abilities: ${f.u.abilities.map((a) => trait(kt, a, ' ' + ABILITY_NAME[a])).join(', ')}` : '');
       if (f.boss > 1) h += line('t-boss', `${SKULL} Boss x${f.boss}`, ` health and damage${f.nb ? ' · fights alone (no buff)' : ` · buffs its team +${Math.round(buffOf(f.boss) * 100)}%`}`);
       if (f.buff > 0) h += line('t-buff', `${ICONS.strong} Buffed +${Math.round(f.buff * 100)}%`, ' health and damage from its boss');
       if (rally) h += line('t-rally', `${ICONS.strong} Rallied +${Math.round(rally * 100)}%`, ' damage while its King lives');
@@ -529,8 +544,9 @@ export function openRpg(ctx: RpgCtx) {
     }
         function bossText(f: Fighter) {
       const pct = Math.round(buffOf(f.boss) * 100);
-      return `<b class="t-boss">${SKULL} ${known(f) ? `BOSS · ${f.u.name}` : '??? BOSS'}</b>A bigger ${nameOf(f)} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: crit ${f.u.crit}%, lethality ${f.u.leth}%, armor ${f.u.armor}%, block ${f.u.block}%.`
-        + (f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-100 damage.` : '')
+      const kt = knownTraits(ctx.inv.seen);
+      return `<b class="t-boss">${SKULL} ${known(f) ? `BOSS · ${f.u.name}` : '??? BOSS'}</b>A bigger ${nameOf(f)} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: ${trait(kt, 'critical', ` crit ${f.u.crit}%`)}, ${trait(kt, 'lethality', ` lethality ${f.u.leth}%`)}, ${trait(kt, 'armor', ` armor ${f.u.armor}%`)}, ${trait(kt, 'blocking', ` block ${f.u.block}%`)}.`
+        + (f.u.abilities.includes('mysticshell') && !kt.has('mysticshell') ? '<br><b class="t-shell">???</b>' : f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-100 damage.` : '')
         + (f.nb ? `<br><b class="t-buff">No buff</b>This boss fights alone: it doesn't buff the rest of its team.` : `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`);
     }
     place(mine, -1); place(foes, 1);
