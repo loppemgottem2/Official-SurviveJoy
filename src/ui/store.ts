@@ -76,7 +76,7 @@ export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.col
   <i class="crate f-front">${bands}${LOCK}</i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
   <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
-interface Card { /** a Shiny unit: shimmering edges */ shiny?: boolean; key: string; wide?: boolean; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; dbl?(): void; }
+interface Card { /** extra classes for the card */ cls?: string; /** a Shiny unit: shimmering edges */ shiny?: boolean; key: string; wide?: boolean; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; dbl?(): void; }
 
 /** Shared layout: tab rows on top, a grid of cards on the left and a details panel on the right. */
 function shell(title: string, ctx: StoreCtx) {
@@ -121,7 +121,7 @@ function shell(title: string, ctx: StoreCtx) {
     detail.classList.remove('blank');
     if (!cards.some((c) => c.key === selected)) selected = cards[0].key;
     for (const c of cards) {
-      const d = el('button', 'scard' + (c.wide ? ' wide' : '') + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : '') + (c.shiny ? ' shiny' : ''));
+      const d = el('button', 'scard' + (c.wide ? ' wide' : '') + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : '') + (c.shiny ? ' shiny' : '') + (c.cls ? ' ' + c.cls : ''));
       if (c.rarity) d.style.setProperty('--rar', RARITY_COLOR[c.rarity]);
       d.innerHTML = (c.html ?? (typeof c.img === 'function' ? '<img alt="">' : `<img alt="" src="${c.img}">`)) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>` + (c.count !== undefined ? `<span class="sc-count">${c.count}</span>` : '');
       if (!c.html && typeof c.img === 'function') {
@@ -202,7 +202,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   let tab = startTab, teamTab = 'Team';
   const render = () => {
     s.tabs(s.top, ['Skins', 'Accessories', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
-    s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null);
+    s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs();
     else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Stats' ? (UNITS.every((u) => inv.seen.includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
   };
@@ -227,7 +227,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['ultrapiercing', 'Ultra Piercing', 'Reduces armor effectiveness by 70% and increases own damage by 70% if the attacked unit has 16-50% armor. Hits twice if it has 1-15% armor and three times if it has 16-50% armor. Doesn\'t stack with Piercing.'],
     ['piercing', 'Piercing', 'Reduces armor effectiveness by 50% and increases own damage by 50% if the attacked unit has 0-15% armor.'],
     ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Ultra Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
-    ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it.'],
+    ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it. Bosses do 20% less damage to it.'],
     ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.10% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
     ['forage', 'Forage', 'Before it attacks, if it has lost any health, it always runs off to find a mushroom or some wood first and heals back to full health. With full health it just attacks.'],
     ['revival', 'Revival', 'Comes back from the dead with full health on the 3rd new round after being knocked out (a round is your turn plus the enemy turn; up to 3 times a battle), a little more light blue and glowing each time. Each revival gives it +20% Dodging (it stacks).'],
@@ -355,17 +355,17 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   // ---- encyclopedia: enemies met (heads, kills, wins) and the 15 strongest single enemies met ----
   let encyTab = 'Enemies';
   const encyView: EncyView = {
-    show3d: (u, size) => { s.showCrate(null); s.preview.showSkin(encodeSkin(u.make()), u.acc, size); },
+    show3d: (u, size) => { s.showCrate(null); s.preview.showSkin(encodeSkin(u.make()), u.acc, size); s.preview.viewControls(true); },
     mystery: () => s.showMystery(),
     detail: (name, rarity, status, extra = '') => { s.detailHtml(name, rarity, status, extra); },
   };
   const ency = () => {
     const row = el('div', 'store-sub ency-tabs'); s.extra.append(row);
-    s.tabs(row, ['Enemies', 'Top 30'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    s.tabs(row, ['Enemies', 'Top 50'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
     if (encyTab === 'Enemies') { s.fill(enemyCards(inv, encyView), ''); return; }
     if ((inv.ency.seeded ?? 0) >= SEED_V) { s.fill(topCards(inv, encyView), ''); liveTop($('.store-grid', s.body), inv); return; }
     s.page('<div class="stats-locked">Looking through the levels you beat…</div>');
-    seedTop(inv).then(() => { if (tab === 'Team' && teamTab === 'Encyclopedia' && encyTab === 'Top 30' && s.body.isConnected) render(); });
+    seedTop(inv).then(() => { if (tab === 'Team' && teamTab === 'Encyclopedia' && encyTab === 'Top 50' && s.body.isConnected) render(); });
   };
 
   // ---- saved teams: up to 10 team layouts to switch between ----

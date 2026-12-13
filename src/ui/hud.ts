@@ -1,4 +1,5 @@
 import { ICONS, IconName } from './icons';
+import { starSvg } from './star';
 /** Game version shown in the bottom-right corner. */
 export const VERSION = '1.5.1';
 
@@ -32,6 +33,8 @@ export class Hud {
     // top-left profile
     const prof = el('div', 'profile', `<div class="pf-ava">★</div><div class="pf-info"><div class="pf-name"></div><div class="pf-lvl"><b class="pf-lv">Lv 1</b><i><s class="pf-xp" style="width:0%"></s></i></div></div>`);
     prof.addEventListener('click', () => { this.h.click(); this.h.menu('settings'); });
+    // tap your level (or your star) to see your XP
+    for (const sel of ['.pf-lvl', '.pf-ava']) $(sel, prof).addEventListener('click', (e) => { e.stopPropagation(); this.h.click(); this.h.menu('xp'); });
     this.nameEl = $('.pf-name', prof); this.setName(name);
     r.append(prof);
 
@@ -67,6 +70,8 @@ export class Hud {
   setStats(level: number, progress: number, gems: number) {
     const lv = $('.pf-lv'), xp = $('.pf-xp'), g = $('.gems');
     if (lv) lv.textContent = 'Lv ' + level;
+    const ava = $('.pf-ava');
+    if (ava && ava.dataset.lv !== String(level)) { ava.dataset.lv = String(level); ava.innerHTML = starSvg(level); }
     if (xp) xp.style.width = `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`;
     if (g) g.textContent = gems.toLocaleString();
   }

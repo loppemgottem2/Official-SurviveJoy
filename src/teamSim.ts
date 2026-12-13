@@ -34,6 +34,7 @@ export function makeSim(R: () => number) {
     if (pierce && arm <= 15) d *= 1.5;
     if (ultra && arm >= 16 && arm <= 50) d *= 1.7;
     if (t.ab.includes('spiritual') && (a.id === 'knight' || a.id === 'crossbowman')) d *= 0.5;
+    if (t.ab.includes('spiritual') && a.boss > 1) d *= 0.8;
     if (blessed && a.boss > 1) d *= 0.85;
     if (ch(a.st.crit)) d *= 1.35 + R() * 0.65;
     d -= d * arm * (ultra ? 0.3 : pierce ? 0.5 : 1) / 100;

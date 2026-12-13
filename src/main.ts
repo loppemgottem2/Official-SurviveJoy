@@ -20,6 +20,7 @@ import { exportSave, readSave, applySave } from './backup';
 import { ChatBox } from './ui/chat';
 import { openBag, openShop, Seller, StoreCtx } from './ui/store';
 import { openBuy } from './ui/buy';
+import { starSvg, starTier, STAR_TIERS } from './ui/star';
 import { Inventory } from './inventory';
 import { decodeSkin, encodeSkin, randomSkin } from './skin';
 import { thumbs } from './thumbs';
@@ -117,6 +118,17 @@ function openMenu(id: string) {
     case 'bag': openBag(storeCtx); break;
     case 'shop': openShop(storeCtx); break;
     case 'buy': openBuy(audio, (m) => hud.toast(m)); break;
+    case 'xp': {
+      const lv = inv.level, { have, need } = inv.levelXp, nextBig = Math.min(91, Math.floor((lv - 1) / 10) * 10 + 11);
+      const T = STAR_TIERS[starTier(lv)];
+      const { body: b } = modal('LEVEL ' + lv, undefined, 'small xp-modal');
+      b.innerHTML = `<div class="xp-star">${starSvg(lv)}</div><p class="xp-tier">${T.name} Star</p>
+        <div class="xp-bar"><i style="width:${Math.round((have / need) * 100)}%"></i><span>${have.toLocaleString()} / ${need.toLocaleString()} XP</span></div>
+        <p class="xp-need"><b>${(need - have).toLocaleString()} XP</b> to level ${lv + 1} · every level up gives 5 gems</p>
+        <p class="xp-total">Total XP: ${inv.xp.toLocaleString()}</p>
+        ${lv < 91 ? `<div class="xp-next"><div class="xp-mini">${starSvg(lv + 1)}<small>Lv ${lv + 1}</small></div><div class="xp-mini">${starSvg(nextBig)}<small>Lv ${nextBig} · ${STAR_TIERS[starTier(nextBig)].name}</small></div></div>` : ''}`;
+      break;
+    }
     case 'emotes': {
       const { body: b, close } = modal('EMOTES', undefined, 'small');
       const grid = el('div', 'emote-grid');

@@ -1,6 +1,6 @@
 // Bag → Team → Encyclopedia: the enemies you've met. "Enemies" lists every enemy kind (a head picture, how many of
 // your units it knocked out and how many fights its team won); kinds you haven't fought yet are a "?".
-// "Top 30" lists the strongest single enemies you've met by their unit level, bosses included. Picking one shows
+// "Top 50" lists the strongest single enemies you've met by their unit level, bosses included. Picking one shows
 // it in 3D (drag to spin it).
 import type { Inventory, EncyTop } from '../inventory';
 import { TOP_N } from '../inventory';
@@ -49,10 +49,10 @@ const head = (u: UnitDef) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true)
 export const skinOf = (u: UnitDef) => encodeSkin(u.make());
 export const kw = (kills: number, wins: number) => `<span class="ency-kw"><span title="Your units knocked out">${ICONS.skull}${kills}</span><span title="Fights won against you">${ICONS.star}${wins}</span></span>`;
 
-/** Fills the Top 30 from levels you beat before the Encyclopedia existed (once; a bit at a time). */
+/** Fills the Top 50 from levels you beat before the Encyclopedia existed (once; a bit at a time). */
 let seeding: Promise<void> | null = null;
-/** bumped when the list grew from 15 to 30, so it fills in again (kills and wins already counted are kept) */
-export const SEED_V = 2;
+/** bumped when the list grew (15 → 30 → 50), so it fills in again (kills and wins already counted are kept) */
+export const SEED_V = 3;
 export function seedTop(inv: Inventory): Promise<void> {
   if ((inv.ency.seeded ?? 0) >= SEED_V) return Promise.resolve();
   if (seeding) return seeding;
@@ -81,7 +81,11 @@ export function seedTop(inv: Inventory): Promise<void> {
   return seeding;
 }
 
-export interface EncyCard { key: string; img?: () => string; html?: string; name: string; badge: string; rarity?: UnitDef['rarity']; select(): void; }
+export interface EncyCard { key: string; img?: () => string; html?: string; name: string; badge: string; rarity?: UnitDef['rarity']; cls?: string; select(): void; tap?(): void; }
+/** Top 50 cards you've turned over (this session): only those show their unit, so the list opens without drawing
+ *  50 models at once. */
+export const revealed = new Set<string>();
+const MEDAL = ['gold', 'silver', 'bronze'];
 export interface EncyView {
   show3d(u: UnitDef, size?: number): void; mystery(): void;
   detail(name: string, rarity: UnitDef['rarity'] | undefined, status: string, extra?: string): void;
@@ -105,12 +109,27 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
   return Array.from({ length: TOP_N }, (_, i) => {
     const t: EncyTop | undefined = list[i], u = t && UNIT_BY_ID.get(t.type);
     if (!t || !u) return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span></div><div class="ency-3d"><div class="ency-q">?</div></div>`, name: '???', badge: '', select: () => { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Not met yet', '<p class="ency-note">Meet stronger enemies in levels to fill this spot.</p>'); } };
-    const l = LEVELS.find((x) => x.id === t.lv);
-    return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">Unit Lv ${t.lvl}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas></div>`, name: `${u.name} ${t.nick}`, badge: kw(t.kills, t.wins), select: () => {
+    const l = LEVELS.find((x) => x.id === t.lv), open = revealed.has(t.key), name = `${u.name} ${t.nick}`;
+    const show = () => {
       v.show3d(u, unitSize(t.boss));
-      v.detail(`#${i + 1} ${u.name} ${t.nick}`, undefined, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
+      v.detail(`#${i + 1} ${name}`, undefined, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
         `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>Level ${t.lv}${l ? ` · ${areaName(l)}` : ''}</p>`);
-    } };
+    };
+    return { key: 't:' + i, cls: (open ? 'flipped' : 'face-down') + (i < 3 ? ' medal-' + MEDAL[i] : ''),
+      html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div></div>`,
+      name: open ? name : 'Tap to flip', badge: open ? kw(t.kills, t.wins) : '',
+      select: () => { if (revealed.has(t.key)) show(); else { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the card to flip it over and see this enemy.</p>'); } },
+      tap: () => {
+        if (revealed.has(t.key)) return;
+        revealed.add(t.key);
+        const box = document.querySelector<HTMLElement>(`.ency-3d[data-top="${CSS.escape(t.key)}"]`), card = box?.closest('.scard');
+        if (card) {
+          card.classList.remove('face-down'); card.classList.add('flipped', 'flipping'); setTimeout(() => card.classList.remove('flipping'), 500);
+          card.querySelector('.sc-name')!.textContent = name; card.querySelector('.sc-badge')!.innerHTML = kw(t.kills, t.wins);
+          card.querySelector('.ency-lv')!.textContent = `Unit Lv ${t.lvl}`;
+        }
+        show();
+      } };
   });
 }
 
@@ -128,13 +147,12 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80), TAN = Math.tan(THREE.MathUtils.degToRad(15));
   // one camera for every box: exactly fits a typical one of these units at normal size (feet to the top of its head
   // or hat; the middle value over the cards, so one unusually tall hat doesn't leave empty room above everyone)
-  const fr: { top: number; r: number }[] = [];
   const PR = Math.min(1.5, devicePixelRatio || 1);
   type Group = { av: Avatar; size: number; W: number; H: number; x: number; y: number; on: boolean };
   const groups = new Map<string, Group>();
-  const slots = [...grid.querySelectorAll<HTMLElement>('.ency-3d[data-top]')].map((el) => {
-    const t = inv.ency.top.find((x) => x.key === el.dataset.top)!, u = UNIT_BY_ID.get(t.type)!;
-    const size = unitSize(t.boss), gk = `${t.type}|${size.toFixed(3)}`;
+  // a model is only made the first time its card is turned over and on screen (cards that look the same share one)
+  const groupOf = (t: EncyTop) => {
+    const u = UNIT_BY_ID.get(t.type)!, size = unitSize(t.boss), gk = `${t.type}|${size.toFixed(3)}`;
     let g = groups.get(gk);
     if (!g) {
       const av = new Avatar(u.make()); av.shadow.visible = false; av.setAccessories(u.acc);
@@ -142,12 +160,15 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
       av.update(0.016, 0, true, 0); // a calm standing pose; only the turning moves
       g = { av, size, W: 0, H: 0, x: 0, y: 0, on: false }; groups.set(gk, g);
     }
-    fr.push(bodyFrame(g.av));
+    return g;
+  };
+  const slots = [...grid.querySelectorAll<HTMLElement>('.ency-3d[data-top]')].map((el) => {
+    const t = inv.ency.top.find((x) => x.key === el.dataset.top)!;
     const cv = el.querySelector('canvas')!;
-    return { el, cv, ctx: cv.getContext('2d', { willReadFrequently: true })!, g, vis: false };
+    return { el, t, cv, ctx: cv.getContext('2d', { willReadFrequently: true })!, g: null as Group | null, vis: false };
   });
-  const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1] ?? 0;
-  const FIT = fitBody({ top: mid(fr.map((f) => f.top)), r: mid(fr.map((f) => f.r)) }, TAN);
+  // one camera for every box, framed on a normal-size Knight (helmet and all), so a boss is really bigger
+  const FIT = (() => { const ref = new Avatar(UNIT_BY_ID.get('knight')!.make()); ref.setAccessories(UNIT_BY_ID.get('knight')!.acc); ref.update(0.016, 0, true, 0); const f = fitBody(bodyFrame(ref), TAN); ref.dispose(); return f; })();
   // one CPU-side copy of the shared picture: a single read back from the 3D view per frame, then cheap copies
   const atlas = document.createElement('canvas'), actx = atlas.getContext('2d', { willReadFrequently: true })!;
   // every box is the same height
@@ -162,9 +183,9 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     bw = slots[0]?.el.clientWidth ?? 0;
     for (const s of slots) {
       const W = Math.max(1, Math.round(bw * PR)), H = Math.max(1, Math.round(base * PR));
-      s.g.W = W; s.g.H = H;
       if (s.cv.width !== W || s.cv.height !== H) { s.cv.width = W; s.cv.height = H; }
     }
+    for (const g of groups.values()) { g.W = Math.max(1, Math.round(bw * PR)); g.H = Math.max(1, Math.round(base * PR)); }
   };
   layout();
   const ro = new ResizeObserver(() => layout()); ro.observe(grid);
@@ -180,7 +201,10 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     acc = 0;
     // pack the models that are on screen into rows of the shared picture
     for (const g of groups.values()) g.on = false;
-    for (const s of slots) if (s.vis) s.g.on = true;
+    for (const s of slots) if (s.vis && revealed.has(s.t.key)) {
+      if (!s.g) { s.g = groupOf(s.t); s.g.W = s.cv.width; s.g.H = s.cv.height; }
+      s.g.on = true;
+    }
     const MAXW = 2048; let x = 0, y = 0, rowH = 0, aw = 0;
     for (const g of groups.values()) {
       if (!g.on) continue;
@@ -209,7 +233,7 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     actx.clearRect(0, 0, aw, ah);
     actx.drawImage(r.domElement, 0, 0, aw, ah, 0, 0, aw, ah);
     for (const s of slots) {
-      if (!s.vis) continue;
+      if (!s.vis || !s.g) continue;
       const g = s.g;
       s.ctx.clearRect(0, 0, g.W, g.H);
       s.ctx.drawImage(atlas, g.x, g.y, g.W, g.H, 0, 0, g.W, g.H);

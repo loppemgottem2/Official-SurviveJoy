@@ -24,7 +24,7 @@ const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catc
 
 export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; }
 export interface Ency { types: Record<string, { kills: number; wins: number }>; top: EncyTop[]; seeded?: number; }
-export const TOP_N = 30;
+export const TOP_N = 50;
 
 export class Inventory {
   playerId: string;
@@ -153,6 +153,8 @@ export class Inventory {
   get level() { let n = 1, x = this.xp; while (x >= Inventory.need(n)) { x -= Inventory.need(n); n++; } return n; }
   /** 0..1 of the way to the next level */
   get levelProgress() { let n = 1, x = this.xp; while (x >= Inventory.need(n)) { x -= Inventory.need(n); n++; } return x / Inventory.need(n); }
+  /** XP into the current level and XP that level needs in all. */
+  get levelXp() { let n = 1, x = this.xp; while (x >= Inventory.need(n)) { x -= Inventory.need(n); n++; } return { have: x, need: Inventory.need(n) }; }
   /** Add XP; returns how many levels you went up (each level up also gives 5 gems). */
   addXp(n: number) { const before = this.level; this.xp += Math.max(0, Math.round(n)); const up = this.level - before; if (up > 0) this.gems += 5 * up; this.save(); return up; }
 

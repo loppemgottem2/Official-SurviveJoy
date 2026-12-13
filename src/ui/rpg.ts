@@ -607,7 +607,7 @@ export function openRpg(ctx: RpgCtx) {
       const blessed = has(t, 'blessed'), pOn = has(a, 'piercing'), uOn = has(a, 'ultrapiercing');
       const pierce = pOn && !blessed, ultra = uOn && !blessed;
       const resist = (pOn || uOn) && blessed;
-      const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false, guard: '', dodged: false };
+      const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false, spiritBoss: false, guard: '', dodged: false };
       const crit = chance(a.u.crit); // rolled first: the Boss Guard lets boss critical hits through
       const guarded = t.guard === 'dodge' && a.boss <= 1 ? 'NON-BOSS GUARD' : t.guard === 'crit' && a.boss > 1 && !crit ? 'BOSS GUARD' : t.guard === 'boss' ? 'BOSS GUARD+' : '';
       if (guarded) return { kind: 'miss' as HitKind, ...no, guard: guarded };
@@ -622,13 +622,15 @@ export function openRpg(ctx: RpgCtx) {
       if (soft) d *= ultra ? 1.7 : 1.5;                                 // piercing vs light armor: +50%; ultra piercing vs 16-50% armor: +70%
       const spirit = has(t, 'spiritual') && (a.u.id === 'knight' || a.u.id === 'crossbowman');
       if (spirit) d *= 0.5;                                             // Spiritual: knights and crossbowmen only do half damage
+      const spiritBoss = has(t, 'spiritual') && a.boss > 1;
+      if (spiritBoss) d *= 0.8;                                         // Spiritual: bosses do 20% less damage to it
       if (blessed && a.boss > 1) d *= 0.85;                             // Blessed: bosses do 15% less damage to it
       if (crit) d *= 1.35 + Math.random() * 0.65;                       // critical: 35-100% more
       const armor = d * arm * (ultra ? 0.3 : pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing, 30% vs ultra piercing)
       const block = chance(t.u.block); let blocked = 0;
       if (block) { blocked = d / 2; d -= blocked; }                     // block: half doesn't hurt
       const kind: HitKind = crit ? 'crit' : block ? 'block' : 'hit';
-      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked), pierced: pierce || ultra, ultra, soft, resist, spirit, guard: '' };
+      return { kind, dmg: Math.max(1, Math.round(d)), armor: Math.round(armor), blocked: Math.round(blocked), pierced: pierce || ultra, ultra, soft, resist, spirit, spiritBoss, guard: '' };
     }
 
     // floating text over a unit; `row` stacks several lines (damage, then labels below it)
@@ -797,7 +799,7 @@ export function openRpg(ctx: RpgCtx) {
       if (r.blocked) { sfx('block', 60); pop(t, `${ICONS.blocking}BLOCK ${r.blocked}`, 'block', row++, 80); }
       if (r.armor) { if (!r.blocked) sfx('armor', 60); pop(t, `${ICONS.armor}ARMOR ${r.armor}`, 'armor', row++, 140); }
       const blessed = has(t, 'blessed'), spiritual = has(t, 'spiritual');
-      let shielded = false, spirit = r.spirit;
+      let shielded = false, spirit = r.spirit || r.spiritBoss;
       if (has(a, 'lifesteal') && dealt > 0 && a.hp > 0 && blessed) shielded = true;
       else if (has(a, 'lifesteal') && dealt > 0 && a.hp > 0) {
         const heal = Math.min(a.max - a.hp, Math.max(1, Math.round(dealt)));
@@ -821,7 +823,7 @@ export function openRpg(ctx: RpgCtx) {
       if (r.resist) shielded = true;
       if (r.pierced) { sfx('pierce', 40); pop(t, r.ultra ? `${ICONS.ultrapiercing}ULTRA PIERCE${r.soft ? ' +70%' : ''}` : `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
       if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
-      if (spirit) { stage.blessFx(t.u3!); pop(t, `${ICONS.spiritual}SPIRITUAL${r.spirit ? ' ½' : ''}`, 'spirit', row++, 240); }
+      if (spirit) { stage.blessFx(t.u3!); pop(t, `${ICONS.spiritual}SPIRITUAL${r.spirit ? ' ½' : r.spiritBoss ? ' -20%' : ''}`, 'spirit', row++, 240); }
       if (t.hp <= 0) kill(a, t, row++);
     }
 

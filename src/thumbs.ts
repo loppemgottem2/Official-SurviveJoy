@@ -97,10 +97,14 @@ export class Preview {
   constructor() {
     this.r.setPixelRatio(Math.min(2, devicePixelRatio));
     // drag sideways to spin it yourself; it keeps turning slowly on its own when you let go
-    let dragX: number | null = null, held = 0;
+    // with the zoom buttons on (Encyclopedia), dragging up and down also moves the view up and down
+    let dragX: number | null = null, dragY = 0, held = 0;
     this.canvas.style.touchAction = 'pan-y';
-    this.canvas.addEventListener('pointerdown', (e) => { dragX = e.clientX; held = 1; this.canvas.setPointerCapture?.(e.pointerId); });
-    this.canvas.addEventListener('pointermove', (e) => { if (dragX === null) return; this.spin += (e.clientX - dragX) * 0.015; dragX = e.clientX; });
+    this.canvas.addEventListener('pointerdown', (e) => { dragX = e.clientX; dragY = e.clientY; held = 1; this.canvas.setPointerCapture?.(e.pointerId); });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (dragX === null) return; this.spin += (e.clientX - dragX) * 0.015; dragX = e.clientX;
+      if (this.ctl) { this.pan = Math.max(-2, Math.min(8, this.pan + ((e.clientY - dragY) * 0.012 * this.zoom))); dragY = e.clientY; this.frame(); }
+    });
     const up = () => { dragX = null; held = 0; };
     this.canvas.addEventListener('pointerup', up); this.canvas.addEventListener('pointercancel', up);
     const loop = () => {
@@ -129,6 +133,21 @@ export class Preview {
     this.size = size; this.av.root.scale.setScalar(size ?? 1);
     this.frame();
   }
+  /** Zoom (camera distance: more = further out) and how far the view is moved up, from the zoom buttons. */
+  private zoom = 1; private pan = 0; private ctl = false; private ctlBox: HTMLElement | null = null;
+  /** Zoom buttons (+ / − / reset) over the view, and drag up/down to move the view: for big units whose heads go
+   *  off the top. Off again with false (the view goes back to normal). */
+  viewControls(on: boolean) {
+    this.ctl = on; this.canvas.style.touchAction = on ? 'none' : 'pan-y';
+    if (!on) { this.ctlBox?.remove(); this.ctlBox = null; this.zoom = 1; this.pan = 0; this.frame(); return; }
+    if (this.ctlBox?.isConnected) return;
+    const box = document.createElement('div'); box.className = 'pv-zoom';
+    const b = (t: string, fn: () => void) => { const x = document.createElement('button'); x.className = 'hb'; x.textContent = t; x.onclick = (e) => { e.stopPropagation(); fn(); this.frame(); }; box.append(x); };
+    b('+', () => { this.zoom = Math.max(0.5, this.zoom / 1.2); });
+    b('−', () => { this.zoom = Math.min(3.5, this.zoom * 1.2); });
+    b('⟲', () => { this.zoom = 1; this.pan = 0; });
+    this.canvas.parentElement?.append(box); this.ctlBox = box;
+  }
   /** set: the camera stays put for every unit, framed on a normal-size unit, so a boss really looks bigger (its head can go past the top) */
   private size: number | undefined;
 
@@ -137,11 +156,11 @@ export class Preview {
   private frame() {
     if (!this.av || !this.av.root.visible) return;
     if (this.size !== undefined) { // fixed camera, feet at the bottom, top of the view exactly at a normal unit's head: a boss sticks out the top
-      const f = fitBody(bodyFrame(this.av), Math.tan(THREE.MathUtils.degToRad(15))), d = f.d * Math.max(1, 0.8 / this.cam.aspect);
-      this.cam.position.set(0, f.y, d); this.cam.lookAt(0, f.y, 0); return;
+      const f = fitBody(bodyFrame(this.av), Math.tan(THREE.MathUtils.degToRad(15))), d = f.d * Math.max(1, 0.8 / this.cam.aspect) * this.zoom;
+      this.cam.position.set(0, f.y + this.pan, d); this.cam.lookAt(0, f.y + this.pan, 0); return;
     }
-    const d = (this.tall ? 6.1 : 5.5) * Math.max(1, 0.8 / this.cam.aspect);
-    this.cam.position.set(0, 1.4, d); this.cam.lookAt(0, this.tall ? 1.38 : 1.25, 0);
+    const d = (this.tall ? 6.1 : 5.5) * Math.max(1, 0.8 / this.cam.aspect) * this.zoom;
+    this.cam.position.set(0, 1.4 + this.pan, d); this.cam.lookAt(0, (this.tall ? 1.38 : 1.25) + this.pan, 0);
   }
 
   showAccessory(id: string) {
