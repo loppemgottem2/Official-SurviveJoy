@@ -183,8 +183,8 @@ function openMenu(id: string) {
         const ready = dailyLeft() <= 0;
         b.innerHTML = `<div class="soon"><div class="big">🎁</div><p>${ready ? 'Your daily gift is ready!' : `Next gift in ${fmtLeft(dailyLeft())}`}</p></div>`;
         if (ready) {
-          const c = el('button', 'hb pill-btn', 'Claim 100 coins');
-          c.onclick = () => { if (dailyLeft() > 0) return; store.set('sj.dailyAt', String(Date.now())); addCoins(100); c.remove(); $('p', b).textContent = 'Claimed! Your next gift is in 24 hours.'; refreshDaily(); };
+          const c = el('button', 'hb pill-btn', 'Claim 200 coins + 3 gems');
+          c.onclick = () => { if (dailyLeft() > 0) return; store.set('sj.dailyAt', String(Date.now())); addCoins(200); inv.earnGems(3); c.remove(); $('p', b).textContent = 'Claimed! Your next gift is in 24 hours.'; refreshDaily(); };
           b.append(c);
         }
       }

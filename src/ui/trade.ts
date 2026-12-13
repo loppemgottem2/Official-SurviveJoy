@@ -266,6 +266,7 @@ function tradeWindow() {
     if (pick === 'Units') {
       for (const o of inv.units) {
         if (gave((x) => x.kind === 'unit' && x.ref === o.uid)) continue;
+        if (o.starter) continue; // your starting Peasant and Archer are yours to keep
         const u = unitDef(o.type, o.shiny);
         tile(thumbs.skin(encodeSkin(u.make()), u.acc, 128, true), u.name, () => add({ kind: 'unit', type: o.type, ...(o.shiny ? { shiny: true } : {}), ref: o.uid }), inv.inTeam(o.uid) ? '<i>in team</i>' : '', o.shiny ? 'shiny' : '');
       }

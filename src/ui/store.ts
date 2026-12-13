@@ -422,8 +422,9 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       inv.removeUnits(picks); const got = inv.addUnit(u.id); picks = [];
       reveal(ctx, u, null, got ? 'Crafted! Find it in Bag → Team.' : full(u), () => combiner());
     };
-    // one card per kind of unit: the number is how many of it you can still pick (units in your team can't be used)
-    s.fill(groupedUnits((uid) => picks.includes(uid) || inv.inTeam(uid)).map(({ u, uids }) => {
+    // one card per kind of unit: the number is how many of it you can still pick (units in your team and your
+    // starting Peasant and Archer can't be used)
+    s.fill(groupedUnits((uid) => picks.includes(uid) || inv.inTeam(uid) || inv.isStarter(uid)).map(({ u, uids }) => {
       const card = unitCard(groupKey(u), u, { count: uids.length });
       card.tap = () => {
         if (u.shiny) { ctx.toast('Shiny units can’t be used to craft'); return; }
@@ -432,7 +433,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
         picks.push(uids[0]); s.setSel(groupKey(u)); combiner();
       };
       return card;
-    }), inv.units.length ? 'Every unit you have is in your team or picked.' : 'No team units yet.');
+    }), inv.units.length ? 'Every unit you have is in your team, picked, or one of your starting units.' : 'No team units yet.');
   };
   render();
 }

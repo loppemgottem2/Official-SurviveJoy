@@ -3,7 +3,7 @@ import { UNIT_BY_ID } from './units';
 import { levelV4, levelV5, levelV6 } from './rpgmap';
 import { decodeSkin, encodeSkin, Skin } from './skin';
 
-export interface OwnedUnit { uid: string; type: string; /** a Shiny unit (reflective, +5% armor, can't be crafted) */ shiny?: boolean; }
+export interface OwnedUnit { uid: string; type: string; /** your starting Peasant or Archer: can't be traded or crafted away */ starter?: boolean; /** a Shiny unit (reflective, +5% armor, can't be crafted) */ shiny?: boolean; }
 export const TEAM_SIZE = 6;
 export const MAX_SAME = 6; // at most this many of the same unit in the bag
 export const SAVED_TEAMS = 10; // how many team layouts you can save
@@ -137,10 +137,12 @@ export class Inventory {
       this.equipped = this.skins[this.skins.length - 1].uid;
       this.coins = 400 + (Number(get('sj.coins')) || 0); // a new player starts with 400 coins and 20 gems
       this.gems = 20;
-      this.units = [{ uid: newId(), type: 'peasant' }, { uid: newId(), type: 'archer' }]; // and a Peasant and an Archer, both in the team
+      this.units = [{ uid: newId(), type: 'peasant', starter: true }, { uid: newId(), type: 'archer', starter: true }]; // and a Peasant and an Archer, both in the team (yours to keep)
       this.team = this.units.map((u) => u.uid);
     }
     for (const u of this.units) if (!this.seen.includes(u.type)) this.seen.push(u.type);
+    // saves made before starters were marked: your first Peasant and first Archer are your starting ones
+    if (!this.units.some((u) => u.starter)) for (const t of ['peasant', 'archer']) { const u = this.units.find((x) => x.type === t && !x.shiny); if (u) u.starter = true; }
     if (!this.skins.some((s) => s.uid === this.equipped)) this.equipped = this.skins[0].uid;
     this.save();
   }
@@ -257,6 +259,8 @@ export class Inventory {
     if (this.countUnit(type) >= MAX_SAME) { this.save(); return null; }
     const u: OwnedUnit = shiny ? { uid: newId(), type, shiny: true } : { uid: newId(), type }; this.units.push(u); this.save(); return u;
   }
+  /** your starting Peasant or Archer: can't be traded or crafted away */
+  isStarter(uid: string) { return !!this.units.find((u) => u.uid === uid)?.starter; }
   removeUnits(uids: string[]) { this.units = this.units.filter((u) => !uids.includes(u.uid)); this.team = this.team.filter((id) => !uids.includes(id)); this.save(); }
   /** Save the current team into slot i (0-9). */
   saveTeam(i: number, name?: string) { if (i < 0 || i >= SAVED_TEAMS) return; while (this.savedTeams.length <= i) this.savedTeams.push(null); this.savedTeams[i] = { name: (name || this.savedTeams[i]?.name || `Team ${i + 1}`).slice(0, 20), team: [...this.team] }; this.save(); }
