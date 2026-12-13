@@ -9,7 +9,7 @@ import { myPlace } from './place';
 import { SKIN_STR_RE } from './skin';
 
 export interface Listing { lid: string; name: string; skin: string; price: number; likes: number; }
-export interface PlayerInfo { id: string; pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; }
+export interface PlayerInfo { id: string; pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; /** what they own (for Estimated Rarity) */ own?: Own; }
 export type Snap = [id: string, x: number, y: number, z: number, ry: number, spd: number, g: number];
 export interface ServerInfo { code: string; players: number; place: string; }
 export type NetState = 'offline' | 'connecting' | 'online';
@@ -28,7 +28,9 @@ export interface NetEvents {
   dm(from: string, d: Record<string, unknown>): void;
   status(s: NetState): void;
 }
-export interface Hello { pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; }
+export interface Hello { pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; own?: Own; }
+/** A player's collection: accessory ids, emote ids and Shop skin ids. */
+export interface Own { acc: string[]; emotes: string[]; skins: string[]; }
 
 const PREFIX = 'survivejoy-v1-';
 const DIR_ID = PREFIX + 'directory';
@@ -99,6 +101,8 @@ const clean = (s: unknown, n: number) => String(s ?? '').replace(/[\u0000-\u001f
 const num = (v: unknown, lim: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
 const SKIN_RE = SKIN_STR_RE;
 const accList = (a: unknown) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[a-z_]{1,20}$/.test(x)).slice(0, 3) : []);
+const ids = (a: unknown) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[a-z0-9_]{1,24}$/.test(x)).slice(0, 200) : []);
+const ownList = (o: unknown): Own | undefined => (o && typeof o === 'object' ? { acc: ids((o as Own).acc), emotes: ids((o as Own).emotes), skins: ids((o as Own).skins) } : undefined);
 const market = (a: unknown): Listing[] => (Array.isArray(a) ? a.slice(0, 6).filter((l) => l && SKIN_RE.test(l.skin) && typeof l.lid === 'string').map((l) => ({
   lid: clean(l.lid, 16), name: clean(l.name, 24) || 'Skin', skin: l.skin, price: Math.round(Math.max(10, Math.min(99999, Number(l.price) || 10))), likes: Math.max(0, Math.min(9999, Number(l.likes) || 0)),
 })) : []);
@@ -139,7 +143,7 @@ class HostRoom {
     if (!m || typeof m.t !== 'string' || ++c.msgs > 80) return;
     if (m.t === 'hello' && !c.info) {
       c.info = { id: c.id, pid: clean(m.pid, 24), name: clean(m.name, 16) || 'Guest' + c.id, skin: SKIN_RE.test(String(m.skin)) ? String(m.skin) : '',
-        x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: num(m.ry, 10), acc: accList(m.acc), market: market(m.market) };
+        x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: num(m.ry, 10), acc: accList(m.acc), market: market(m.market), own: ownList(m.own) };
       this.sendTo(c, { t: 'welcome', id: c.id, code: this.code });
       for (const o of this.clients.values()) if (o !== c && o.info) this.sendTo(c, { t: 'join', p: o.info });
       this.broadcast({ t: 'join', p: c.info }, c);

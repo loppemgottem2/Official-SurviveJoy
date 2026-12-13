@@ -990,3 +990,13 @@ button, input, textarea, select { font-family: inherit; }
 .pv-zoom { position: absolute; left: 6px; top: 6px; display: flex; flex-direction: column; gap: 5px; z-index: 2; }
 .pv-zoom button { width: 30px; height: 30px; padding: 0; background: #2b1d55; border: 2px solid #fff; color: #fff; font-size: 18px; line-height: 1; box-shadow: 0 3px 0 #120a28; display: grid; place-items: center; }
 .sd-view.crate-mode .pv-zoom { display: none; }
+/* map: the "i" by beaten boss levels that gave prizes, and its popup */
+.rpg-world .rpg-prize-i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; padding: 0 0 0 1px; box-sizing: border-box; border-radius: 50%; background: #2b8cff; border: 2px solid #fff; color: #fff;
+  font-size: 11px; line-height: 1; display: grid; place-items: center; z-index: 2; box-shadow: 0 1px 0 rgba(0,0,0,.5); min-width: 0; min-height: 0;
+  transform: scale(var(--inv, 1)); } /* always the same size on screen, whatever the zoom */
+.rpg-prizes { position: relative; max-width: min(92vw, 460px); }
+.rp-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+.rp-item { width: 110px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: #3d2c72; padding: 8px 4px; }
+.rp-item img { width: 64px; height: 64px; object-fit: contain; } .rp-item b { font-size: 13px; } .rp-item small { font-size: 10px; opacity: .75; }
+
+.est-rar { font-size: 13px; font-weight: 900; color: #8a3ffc; margin: 2px 0 0; } .est-rar b { color: #6a1fd6; } .est-rar small { display: block; font-size: 11px; font-weight: 700; color: #7a6a99; }

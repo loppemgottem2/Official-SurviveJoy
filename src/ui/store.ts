@@ -1,6 +1,6 @@
 import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
-import { valueLine, unitValue, accValue, skinValue } from '../value';
+import { valueLine, unitValue, accValue, skinValue, rarityLine, accRarity, skinRarity } from '../value';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
 /** 0.1% Shiny chance per crate (sj.shiny in storage overrides it, for testing) */
 const shinyChance = () => { try { const v = Number(localStorage.getItem('sj.shiny')); return v > 0 ? v : SHINY_CHANCE; } catch { return SHINY_CHANCE; } };
@@ -179,13 +179,15 @@ function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, af
 }
 
 /** Secret boss rewards: a shiny reveal (bright yellow-white rays) with every prize won, over the victory screen. */
-export function prizeReveal(audio: Audio, prizes: Prize[], after: () => void = () => { /* */ }) {
+/** A boss prize's picture, name and kind (accessory and its slot, or emote). */
+export function prizeCard(p: Prize) {
   const SLOT: Record<string, string> = { head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' };
-  const card = (p: Prize) => {
-    if (p.kind === 'acc') { const a = ACC_BY_ID.get(p.id)!; return { img: thumbs.accessory(p.id), name: a.name, kind: `Accessory · ${SLOT[a.slot] ?? a.slot}` }; }
-    const e = UNIT_EMOTES[p.id], u = UNIT_BY_ID.get(e.unit)!;
-    return { img: thumbs.skin(encodeSkin(u.make()), u.acc, 320), name: e.name, kind: 'Emote' };
-  };
+  if (p.kind === 'acc') { const a = ACC_BY_ID.get(p.id)!; return { img: thumbs.accessory(p.id), name: a.name, kind: `Accessory · ${SLOT[a.slot] ?? a.slot}` }; }
+  const e = UNIT_EMOTES[p.id], u = UNIT_BY_ID.get(e.unit)!;
+  return { img: thumbs.skin(encodeSkin(u.make()), u.acc, 320), name: e.name, kind: 'Emote' };
+}
+export function prizeReveal(audio: Audio, prizes: Prize[], after: () => void = () => { /* */ }) {
+  const card = prizeCard;
   const ov = el('div', 'prize-open');
   ov.innerHTML = `<div class="pz-flash"></div><h2>Secret Boss Reward!</h2>
     <div class="pz-list">${prizes.map(card).map((c, i) => `<div class="pz-item" style="--d:${0.35 + i * 0.25}s"><div class="pz-pic"><div class="pz-rays"></div><img alt="" src="${c.img}"></div><b>${esc(c.name)}</b><small>${c.kind}</small></div>`).join('')}</div>
@@ -244,7 +246,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     const k = inv.find(uid); if (!k) return render();
     s.preview.showSkin(k.data, inv.equipped === uid ? inv.accIds() : []);
     const status = k.price ? `On sale for ${coin(k.price)} · ${ICONS.heart}<b>${k.likes?.length ?? 0}</b>` : inv.equipped === uid ? 'Equipped' : 'Owned';
-    const row = s.detailHtml(k.name, undefined, status, valueLine(skinValue(k)));
+    const row = s.detailHtml(k.name, undefined, status, valueLine(skinValue(k)) + rarityLine(skinRarity(k)));
     if (selling) {
       const box = el('div', 'sell-box', `<label>Price <input id="sell-price" type="number" inputmode="numeric" min="${MIN_PRICE}" max="${MAX_PRICE}" value="100"></label><div class="sell-net"></div>`);
       row.before(box);
@@ -298,7 +300,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     return { key: id, img: () => thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
       const on = inv.accOn[a.slot] === id;
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
-      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`, valueLine(accValue(id)) + accOrigin(id));
+      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`, valueLine(accValue(id)) + rarityLine(accRarity(id)) + accOrigin(id));
       s.action(row, on ? 'Take off' : 'Equip', on ? 'ghost' : 'go', () => { inv.toggleAcc(id); ctx.applyLook(); ctx.audio.play('pop'); accs(); });
     } };
   }), 'No accessories yet.<br>Buy some in the Shop!');
@@ -449,7 +451,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     return { key: p.id, img: () => thumbs.skin(data), name: p.name, badge: inv.ownsCatalog(p.id) ? 'Owned' : coin(price), select: () => {
       s.preview.showSkin(data);
       const owned = inv.ownsCatalog(p.id);
-      const row = s.detailHtml(p.name, undefined, owned ? 'Owned' : coin(price), valueLine(price));
+      const row = s.detailHtml(p.name, undefined, owned ? 'Owned' : coin(price), valueLine(price) + rarityLine(skinRarity({ from: p.id })));
       s.action(row, owned ? 'Owned' : `Buy ${coin(price)}`, 'go', () => {
         if (inv.spend(price)) { inv.addSkin(p.name, data, p.id); ctx.audio.play('coin'); ctx.toast(`${p.name} added to your Bag`); presets(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
       }, owned || inv.coins < price, inv.coins < price ? 'Not enough coins' : '');
@@ -482,7 +484,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     select: () => {
       s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), a.id]);
       const owned = inv.acc.includes(a.id);
-      const row = s.detailHtml(a.name, undefined, owned ? 'Owned' : `${coin(a.price)} · ${a.slot} slot`, valueLine(accValue(a.id)));
+      const row = s.detailHtml(a.name, undefined, owned ? 'Owned' : `${coin(a.price)} · ${a.slot} slot`, valueLine(accValue(a.id)) + rarityLine(accRarity(a.id)));
       s.action(row, owned ? 'Owned' : `Buy ${coin(a.price)}`, 'go', () => {
         if (inv.buyAcc(a.id, a.price)) { ctx.audio.play('coin'); ctx.toast(`${a.name} added to your Bag`); accs(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
       }, owned || inv.coins < a.price);

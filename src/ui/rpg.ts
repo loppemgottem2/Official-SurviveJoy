@@ -6,7 +6,7 @@ import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
 import { nameUnits } from '../unitNames';
 import { bossPrizes, extraPrize, Prize } from '../prizes';
-import { prizeReveal } from './store';
+import { prizeReveal, prizeCard } from './store';
 import { thumbs } from '../thumbs';
 import type { Audio, SfxName } from '../audio';
 import { ICONS } from './icons';
@@ -142,6 +142,15 @@ export function openRpg(ctx: RpgCtx) {
     }).join('');
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines}</svg>`);
     const svg = world.lastElementChild as SVGElement;
+    // a small "i" next to each beaten boss level that gave you prizes: tap it to see what you got there
+    for (const l of LEVELS) {
+      if (!l.bosses || !won.includes(l.id) || !ctx.inv.bossPrizes.includes(l.id)) continue;
+      const got = prizesGot(l); if (!got.length) continue;
+      const b = el('button', 'rpg-prize-i', 'i'); b.style.left = `${l.x + 2.6}px`; b.style.top = `${l.y - 2.6}px`;
+      b.onpointerdown = (e) => e.stopPropagation();
+      b.onclick = (e) => { e.stopPropagation(); ctx.audio.play('click'); showPrizes(l, got); };
+      world.append(b);
+    }
     // the portal: a pixel-art purple spiral, redrawn a few times a second so it spins in chunky pixels.
     // A bright core, two swirling arms shaded through a purple ramp, a lit rim and twinkling sparkles.
     const PW = 19, PH = 23;
@@ -167,7 +176,7 @@ export function openRpg(ctx: RpgCtx) {
       px = Math.min(0, Math.max(W - MW * s, px)); py = Math.min(0, Math.max(H - MH * s, py));
       if (MW * s < W) px = (W - MW * s) / 2; if (MH * s < H) py = (H - MH * s) / 2;
       world.style.transform = `translate(${px}px, ${py}px) scale(${s})`; // one cheap GPU move, no re-layout
-      if (s !== lastS) { lastS = s; svg.style.setProperty('--sw', `${1.5 / s}`); } // lines stay thin at any zoom
+      if (s !== lastS) { lastS = s; svg.style.setProperty('--sw', `${1.5 / s}`); world.style.setProperty('--inv', `${1 / s}`); } // lines stay thin at any zoom
     };
     const zoomAt = (k: number, cx: number, cy: number) => {
       const r = page.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
@@ -227,6 +236,22 @@ export function openRpg(ctx: RpgCtx) {
       const tap = drag.moved < 60 && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 30 && performance.now() - drag.t < 1500; drag = null;
       if (tap) openAt(e.clientX, e.clientY);
     };
+  }
+
+  /** What a beaten boss level gave you: its boss gear and emotes you own, and the extra accessory it gave (saved with the level). */
+  function prizesGot(l: Level): Prize[] {
+    const out: Prize[] = [];
+    for (const p of bossPrizes(l)) if (p.kind === 'acc' ? ctx.inv.acc.includes(p.id) && (!ctx.inv.accFrom[p.id]?.lv || ctx.inv.accFrom[p.id].lv === l.id) : ctx.inv.emotes.includes(p.id)) out.push(p);
+    for (const [id, f] of Object.entries(ctx.inv.accFrom)) if (f?.lv === l.id && ctx.inv.acc.includes(id) && !out.some((p) => p.id === id)) out.push({ kind: 'acc', id });
+    return out;
+  }
+  function showPrizes(l: Level, got: Prize[]) {
+    if (ov.querySelector('.rpg-sheet-back')) return;
+    const back = el('div', 'rpg-sheet-back'), sheet = el('div', 'rpg-sheet rpg-prizes');
+    sheet.innerHTML = `<h2>Level ${l.id} rewards</h2><p class="rpg-area">${areaName(l)} · boss items you got here</p>
+      <div class="rp-list">${got.map(prizeCard).map((c) => `<div class="rp-item"><img alt="" src="${c.img}"><b>${c.name}</b><small>${c.kind}</small></div>`).join('')}</div>`;
+    const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); }; sheet.append(x);
+    back.append(sheet); ov.append(back);
   }
 
   // ---- level info ----

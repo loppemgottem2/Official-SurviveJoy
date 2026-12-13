@@ -25,8 +25,8 @@ import { Inventory } from './inventory';
 import { decodeSkin, encodeSkin, randomSkin } from './skin';
 import { thumbs } from './thumbs';
 import { UNIT_BY_ID } from './units';
-import { UNIT_EMOTES, emoteRarity } from './prizes';
-import { emoteValue, toGems } from './value';
+import { UNIT_EMOTES } from './prizes';
+import { emoteValue, toGems, notePlayer, emoteRarityInfo } from './value';
 import { myPlace } from './place';
 import { watchForUpdates } from './update';
 
@@ -133,14 +133,14 @@ function openMenu(id: string) {
       const { body: b, close } = modal('EMOTES', undefined, 'small');
       const grid = el('div', 'emote-grid');
       ([['wave', '👋', 'Wave'], ['dance', '🕺', 'Dance'], ['cheer', '🙌', 'Cheer'], ['clap', '👏', 'Clap']] as const).forEach(([e, ic, l]) => {
-        const btn = el('button', 'hb emote', `<i>${ic}</i><span>${l}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarity(e)}</b></em><em class="emote-val">Estimated Value: <b>0</b></em>`);
+        const btn = el('button', 'hb emote', `<i>${ic}</i><span>${l}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarityInfo(e).n.toLocaleString()}</b></em><em class="emote-val">Estimated Value: <b>0</b></em>`);
         btn.onclick = () => { audio.play('pop'); doEmote(e); close(); };
         grid.append(btn);
       });
       // unit emotes won from bosses: the unit's own idle animation
       for (const id of inv.emotes) {
         const info = UNIT_EMOTES[id], u = info && UNIT_BY_ID.get(info.unit); if (!u) continue;
-        const btn = el('button', 'hb emote unit-emote', `<img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 160, true)}"><span>${info.name}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarity(id)}</b></em><em class="emote-val">Estimated Value: <b>${emoteValue(id).toLocaleString()}</b> coins · <b>${toGems(emoteValue(id))}</b> gems</em>`);
+        const btn = el('button', 'hb emote unit-emote', `<img alt="" src="${thumbs.skin(encodeSkin(u.make()), u.acc, 160, true)}"><span>${info.name}</span><em class="emote-rar">Estimated Rarity: <b>${emoteRarityInfo(id).n.toLocaleString()}</b></em><em class="emote-val">Estimated Value: <b>${emoteValue(id).toLocaleString()}</b> coins · <b>${toGems(emoteValue(id))}</b> gems</em>`);
         btn.onclick = () => { audio.play('pop'); doEmote(id as Emote); close(); };
         grid.append(btn);
       }
@@ -414,7 +414,7 @@ async function refreshServerPlace() {
 const nameOf = (id: string) => remotes.get(id)?.info.name ?? 'Player';
 const net = new Net({
   welcome() { clearRemotes(); audio.play('join'); hud.toast(`Joined server ${net.code}`); refreshServerPlace(); },
-  join(p) { addRemote(p); social.met({ id: p.id, pid: p.pid, name: p.name }); addChat('★', `${p.name} joined`); audio.play('pop'); },
+  join(p) { notePlayer(p.pid, p.own); addRemote(p); social.met({ id: p.id, pid: p.pid, name: p.name }); addChat('★', `${p.name} joined`); audio.play('pop'); },
   leave(id) { if (remotes.has(id)) addChat('★', `${nameOf(id)} left`); removeRemote(id); },
   snap(s: Snap[]) {
     for (const [id, x, y, z, ry, spd, g] of s) {
@@ -434,7 +434,7 @@ const net = new Net({
   market(id, items) { const r = remotes.get(id); if (r) r.info.market = items; },
   dm: handleDm,
   status(st) { if (st !== 'online') clearRemotes(); },
-}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), market: inv.listings() }));
+}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), market: inv.listings(), own: { acc: inv.acc, emotes: inv.emotes, skins: inv.skins.map((k) => k.from ?? '').filter(Boolean) } }));
 
 // test hooks, only with a local signaling server (?peer=host:port)
 if (new URLSearchParams(location.search).has('peer')) Object.assign(window, { __net: net, __remotes: remotes });

@@ -74,3 +74,48 @@ export const valueLine = (coins: number) =>
 
 /** Every unit kind's value (for tests and tables). */
 export const unitValues = () => UNITS.map((u) => [u.id, unitValue(u)] as const);
+
+// ---------------- Estimated Rarity (skins, accessories, emotes) ----------------
+// How rare something is: a base from how hard it is to get (Shop price, or the boss level that gives it), then
+// moved up or down by how many of the players you've met own it too (nobody else: rarer; everybody: less rare).
+// Players' collections are remembered on this device (the last 300 met) as they join your server.
+type Own = { acc: string[]; emotes: string[]; skins: string[]; at: number };
+const CENSUS_KEY = 'sj.census';
+let census: Record<string, Own> | null = null;
+const loadCensus = () => { if (census) return census; try { census = JSON.parse(localStorage.getItem(CENSUS_KEY) || '{}') || {}; } catch { census = {}; } return census!; };
+/** Remember what another player owns (from their hello when they join). */
+export function notePlayer(pid: string, own: Partial<Own> | undefined) {
+  if (!pid || !own) return;
+  const c = loadCensus();
+  const list = (a: unknown) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 300) : []);
+  c[pid] = { acc: list(own.acc), emotes: list(own.emotes), skins: list(own.skins), at: Date.now() };
+  const ids = Object.keys(c); if (ids.length > 300) ids.sort((a, b) => c[a].at - c[b].at).slice(0, ids.length - 300).forEach((k) => delete c[k]);
+  try { localStorage.setItem(CENSUS_KEY, JSON.stringify(c)); } catch { /* storage full */ }
+}
+/** How many of the players you've met own it, out of how many. */
+const owners = (kind: 'acc' | 'emotes' | 'skins', id: string) => { const c = Object.values(loadCensus()); return { n: c.filter((o) => o[kind].includes(id)).length, of: c.length }; };
+/** Base x a factor from 0.5 (everyone you've met has it) to 1.5 (nobody else does); it counts for more the more players you've met. */
+const adjust = (base: number, o: { n: number; of: number }) => {
+  if (!o.of) return Math.max(1, Math.round(base));
+  const w = o.of / (o.of + 5);
+  return Math.max(1, Math.round(base * (1 + w * (0.5 - o.n / o.of))));
+};
+export interface RarityInfo { n: number; owners: number; of: number }
+export function accRarity(id: string): RarityInfo {
+  const a = ACC_BY_ID.get(id), l = prizeLevel('acc', id);
+  const base = !a ? 1 : l ? levelRarity(l) + (a.price ? a.price / 60 : 0) : Math.max(1, a.price / 40);
+  const o = owners('acc', id); return { n: adjust(base, o), owners: o.n, of: o.of };
+}
+export function emoteRarityInfo(id: string): RarityInfo {
+  const base = emoteRarity(id), o = owners('emotes', id);
+  return { n: base <= 1 ? 1 : adjust(base, o), owners: o.n, of: o.of };
+}
+/** A Shop skin: from its price; one you made: only you have it (a bit rarer the more likes it got). */
+export function skinRarity(k: { from?: string; likes?: string[] }): RarityInfo {
+  const p = [...PRESET_SKINS, ...SPECIAL_SKINS].find((x) => x.id === k.from);
+  if (!p) return { n: 60 + 3 * (k.likes?.length ?? 0), owners: 0, of: 0 };
+  const o = owners('skins', p.id); return { n: adjust(Math.max(1, (p.price ?? 0) / 40), o), owners: o.n, of: o.of };
+}
+/** The "Estimated Rarity" line (under the value line). */
+export const rarityLine = (r: RarityInfo) =>
+  `<div class="est-rar">Estimated Rarity: <b>${r.n.toLocaleString()}</b>${r.of ? ` <small>${r.owners} of ${r.of} player${r.of === 1 ? '' : 's'} you've met own${r.of === 1 && r.owners === 1 ? 's' : ''} it</small>` : ''}</div>`;
