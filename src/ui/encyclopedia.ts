@@ -120,9 +120,17 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
       name: open ? name : 'Tap to flip', badge: open ? kw(t.kills, t.wins) : '',
       select: () => { if (revealed.has(t.key)) show(); else { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the card to flip it over and see this enemy.</p>'); } },
       tap: () => {
-        if (revealed.has(t.key)) return;
-        revealed.add(t.key);
         const box = document.querySelector<HTMLElement>(`.ency-3d[data-top="${CSS.escape(t.key)}"]`), card = box?.closest('.scard');
+        if (revealed.has(t.key)) { // tap a turned card again to turn it back face down (and stop drawing its 3D model)
+          revealed.delete(t.key);
+          if (card) {
+            card.classList.remove('flipped'); card.classList.add('face-down', 'flipping'); setTimeout(() => card.classList.remove('flipping'), 500);
+            card.querySelector('.sc-name')!.textContent = 'Tap to flip'; card.querySelector('.sc-badge')!.innerHTML = ''; card.querySelector('.ency-lv')!.textContent = '';
+          }
+          v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the card to flip it over and see this enemy.</p>');
+          return;
+        }
+        revealed.add(t.key);
         if (card) {
           card.classList.remove('face-down'); card.classList.add('flipped', 'flipping'); setTimeout(() => card.classList.remove('flipping'), 500);
           card.querySelector('.sc-name')!.textContent = name; card.querySelector('.sc-badge')!.innerHTML = kw(t.kills, t.wins);
@@ -194,7 +202,7 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
   let alive = true, last = performance.now(), spin = -0.5, acc = 0;
   const loop = (now: number) => {
     if (!alive) return;
-    if (!grid.isConnected || !slots.length || !slots[0].el.isConnected) { stop(); return; }
+    if (!grid.isConnected || !slots.length || !slots[0].el.isConnected) { revealed.clear(); stop(); return; } // left the Top 50: every card is face down again
     requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - last) / 1000); last = now; spin += dt * 0.6; acc += dt;
     if (acc < 1 / 31) return; // 30 frames a second is plenty for a slow turn

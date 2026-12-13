@@ -837,7 +837,8 @@ function addMoreLevels(levels: Level[], roads: [number, number][]) {
       if (taken.has(keyOf(t)) || t.filter((e) => e[0] === 'scarecrow').length > 1) continue; // Scarecrows are rare: one at most
       const d = Math.abs(Math.log(teamPower(t)) - target); if (d < bd) { bd = d; best = t; }
     }
-    if (!best) { const u2 = use.filter((u) => u !== 'scarecrow'); const v = u2.length ? u2 : ['farmer']; for (let n = 2; !best; n++) { const t: Foe[] = Array.from({ length: n }, (_, i) => [i ? v[i % v.length] : use[0], 1, 1]); if (!taken.has(keyOf(t))) best = t; } }
+    if (!best) { const u2 = use.filter((u) => u !== 'scarecrow'); const v = u2.length ? u2 : ['farmer']; for (let n = 2; n <= 6 && !best; n++) for (let o = 0; o < v.length && !best; o++) { const t: Foe[] = Array.from({ length: n }, (_, i) => [i ? v[(i + o) % v.length] : use[0], 1, 1]); if (!taken.has(keyOf(t))) best = t; }
+      if (!best) best = Array.from({ length: 6 }, (_, i) => [i ? v[i % v.length] : use[0], 1, 1] as Foe); } // never more than 6 units
     l.enemies = best; taken.add(keyOf(best));
   }
   // 4) 30 of the newest levels get a boss: one of their own units, picked at random (but always the same), boosted
@@ -860,6 +861,12 @@ function addMoreLevels(levels: Level[], roads: [number, number][]) {
     const rest = l.enemies.filter((_, j) => j !== i), m = l.enemies.length, slot = m >= 6 ? 4 : m >= 4 ? 3 : m === 3 ? 1 : 0;
     l.enemies = [...rest.slice(0, slot), boss, ...rest.slice(slot)]; l.bosses = 1;
     bossIds.add(l.id); made++;
+  }
+  // 5) a Scarecrow always stands in the middle of the front row (or in front, with 1-2 units); a boss keeps its spot
+  for (const l of levels) {
+    const i = l.enemies.findIndex((e) => e[0] === 'scarecrow' && e[2] <= 1); if (i < 0) continue;
+    let to = l.enemies.length >= 3 ? 1 : 0; if (l.enemies[to][2] > 1) to = to ? 0 : 1;
+    if (to !== i && to < l.enemies.length && l.enemies[to][2] <= 1) [l.enemies[i], l.enemies[to]] = [l.enemies[to], l.enemies[i]];
   }
 }
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
