@@ -169,7 +169,7 @@ const DETAIL: Record<string, (s: Skin) => void> = {
   // a frog face: a wide happy smile, rosy cheeks, darker spots over the head
   frogman: (s) => {
     const f = clearMouth(s, 2, 16, 19, 21), dark = mixC(f, [20, 60, 20], 0.45), pink = col([255, 140, 160]);
-    rect(s, 0, 4, 6, 18, 15, 18, 13); put(s, 5, 17, 13); put(s, 16, 17, 13); put(s, 4, 16, 13); put(s, 17, 16, 13);
+    smile(s, f); // the same pink smile as everyone else
     put(s, 2, 15, pink); put(s, 3, 15, pink); put(s, 18, 15, pink); put(s, 19, 15, pink);
     // big round white eyes with black pupils, up on top of the head (the usual eyes painted over first)
     rect(s, 0, 4, 2, 7, 19, 15, f);
