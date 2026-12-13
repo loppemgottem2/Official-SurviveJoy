@@ -50,6 +50,16 @@ export const REVIVE_ROUNDS = 3;
 export const MAX_REVIVES = 3;
 /** A boss's buff for the rest of its team: 9% of the boss's own boost (a x90 boss, +8900%, gives +801% health and damage). */
 export const buffOf = (boss: number) => (boss - 1) * 0.09;
+/** A boss's boost from a dice roll u (0-1): x1.5 up to x10, each step up exponentially rarer (x3 or more about 1 in 3,
+ *  x6 or more about 1 in 30, x10 about 1 in 400). A strong unit (Rare or Legendary, e.g. a Knight) only gets a big boost
+ *  when it fights alone: with teammates it stops at x4. A lone boss's roll starts at `from` = x3 instead. */
+export const BOSS_MAX = 10;
+export function bossRoll(u: number, unit: string, alone: boolean, from = 1.5) {
+  const strong = ['rare', 'legendary'].includes(UNIT_BY_ID.get(unit)?.rarity ?? '');
+  const cap = strong && !alone ? 4 : BOSS_MAX;
+  const m = Math.min(cap, from - Math.log(1 - Math.min(u, 0.999999)) / 0.75);
+  return m >= BOSS_MAX - 0.05 ? BOSS_MAX : Math.round(m * 10) / 10;
+}
 /** An enemy: [unit, health scale, boss boost (1 = not a boss), 1 if this boss doesn't buff its team]. Only half the bosses buff. */
 export type Foe = [string, number, number, number?];
 /** the buff an enemy gives the rest of its team (0 for a boss that doesn't buff, or a normal unit) */
@@ -624,12 +634,13 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     if (btype) { // every unit keeps its own health; only the boss gets its boss boost
       const lone = bossNo++ % 2 === 0;
       const t = fresh(() => {
-        const mult = Math.round((1.5 + rnd() * 3.5) * 10) / 10; // x1.5-x5
-        if (lone) return [[btype, 1, 5]]; // a lone boss, no other units: always the biggest boost (x5)
+        rnd(); // (the old boost roll: kept so every team stays the same)
+        const u = hash(l.x * 13 + 1, l.y * 29 + 5); // the boost's own dice, fixed for this level
+        if (lone) return [[btype, 1, bossRoll(u, btype, true, 3)]]; // a lone boss, no other units: x3 and up (x6+ about 1 in 10), the only kind a strong unit gets big boosts as
         const size = 3 + Math.floor(rnd() * 4), own = rnd() < 0.5; // a boss with a team: its own kind or the area's units
         const rest: Foe[] = Array.from({ length: size - 1 }, () => [own ? btype : unitFor(l.area, Math.max(p, 0.3)), 1, 1]);
         const slot = size >= 6 ? 4 : size >= 4 ? 3 : 1; // the boss stands in the back row's middle
-        return [...rest.slice(0, slot), [btype, 1, mult], ...rest.slice(slot)];
+        return [...rest.slice(0, slot), [btype, 1, bossRoll(u, btype, false)], ...rest.slice(slot)];
       })!;
       l.enemies = t; l.bosses = 1; taken.add(keyOf(t)); continue;
     }
@@ -706,19 +717,18 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
     const l = where === 'random' ? ok[Math.floor(Math.abs((Math.sin(4242.17) * 43758.5453) % 1) * ok.length)]
       : ok.sort((a, b) => (where === 'bridge' ? Math.abs(a.id - n * 0.55) - Math.abs(b.id - n * 0.55) : Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)))[0];
     used.add(l.id);
-    // health and damage boost: purely random but fixed for that level, anywhere from x1.5 to x6 (every value
-    // equally likely), wherever the level is
-    const r = (Math.sin(l.id * 57.131 + 3.3) * 31987.211) % 1, rr = Math.abs(r);
-    const m0 = 1.5 + rr * (5 - 1.5);
-    // the Shell Warrior boss always gets the biggest boost allowed (x6)
-    const mult = forced === 'shellwarrior' ? 5 : m0 < 10 ? Math.round(m0 * 10) / 10 : Math.round(m0);
     // which units become bosses: picked by the level number, so it's always the same ones
     const idx = l.enemies.map((_, i) => i).sort((a, b) => ((a * 7 + l.id * 13) % 11) - ((b * 7 + l.id * 13) % 11)).slice(0, count);
+    // health and damage boost: random but fixed for that level, x1.5-x10 (big ones rare; with teammates, strong units
+    // stop at x4); the Shell Warrior boss always gets x5
+    const r = (Math.sin(l.id * 57.131 + 3.3) * 31987.211) % 1, rr = Math.abs(r);
+    const roll = (type: string) => (forced === 'shellwarrior' ? 5 : bossRoll(rr, type, false));
+    const mult = roll(forced ?? l.enemies[idx[0]][0]);
     if (minions) {
       // a boss with its minions: the boss and a bigger team of normal units of the same kind (e.g. a boss Knight and 5 Knights)
       const t = l.id / n, [type0, k] = l.enemies[idx[0]], type = forced ?? type0, size = t > 0.45 ? 6 : Math.min(6, l.enemies.length + 2);
       l.enemies = [[type, k, mult], ...Array.from({ length: size - 1 }, () => [type, k, 1] as Foe)];
-    } else for (const i of idx) l.enemies[i][2] = mult;
+    } else for (const i of idx) l.enemies[i][2] = roll(l.enemies[i][0]);
     l.bosses = count;
     // bosses stand in the back row, in its middle whenever it has one (4 units: slot 3 alone; 6 units: slot 4)
     const m = l.enemies.length, slots = m >= 6 ? [4, 3, 5] : m === 5 ? [3, 4] : m === 4 ? [3, 1] : m === 3 ? [1, 0] : [0, 1];
