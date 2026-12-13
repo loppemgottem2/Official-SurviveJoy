@@ -455,6 +455,15 @@ function build() {
     levels = order.map((old, r) => ({ ...levels[old - 1], id: r + 1 }));
     N = M;
   }
+  // no skeletons in the early levels far from the cemetery (meadow, forest, hills before level 200): each becomes an
+  // early unit of its own area instead (same stat scale)
+  {
+    const EARLY: Partial<Record<AreaId, string[]>> = { meadow: ['peasant', 'farmer'], farm: ['farmer', 'peasant'], forest: ['archer', 'peasant', 'forager'], hills: ['goblin', 'archer'] };
+    for (const l of levels) {
+      const pool = EARLY[l.area as AreaId]; if (l.id >= 200 || !pool) continue;
+      l.enemies = l.enemies.map((e, i) => (e[0] === 'skeleton' ? [pool[(l.id + i) % pool.length], ...e.slice(1)] : e) as typeof e);
+    }
+  }
   // Estimated Level Difficulty: the level number a team this strong would normally have. The ordinary levels
   // (no bosses) set the curve: their strength, smoothed so it only goes up along the trail. A level stronger
   // than its number gets a higher estimate (a weaker one a lower one); bosses push it far past the Castle Door.
