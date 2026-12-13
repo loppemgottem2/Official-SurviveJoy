@@ -889,6 +889,19 @@ function addMoreLevels(levels: Level[], roads: [number, number][]) {
     if (!wrong) continue;
     l.name = fresh2(real); l.area = real; l.theme = AREAS[real].theme;
   }
+  // levels in the castle's area but outside its walls fight on the castle fields (the castle far behind), not in its yard
+  for (const l of levels) if (!l.place && l.theme === 'castle' && l.id !== levels.length) l.theme = 'castlefield';
+  // castle field levels with names from inside the castle (halls, towers, walls) get outdoor names
+  const FIELD_NAMES = ['Castle Meadow', "Knight's Field", "Squire's Lawn", 'Crown Field', "Herald's Lawn", 'Pennant Field', 'Lance Field', 'Royal Pasture', 'Grey Field', 'Watch Hill', 'Tourney Green', 'Shield Hill', 'Misty Field', 'Hoofprint Lane', 'Banner Hill', 'Stone Cross Field'];
+  let fi = 0;
+  for (const l of levels) {
+    if (l.theme !== 'castlefield' || l.id === levels.length) continue;
+    const m = /^(Wall Walk|Tower Path) (\d+)$/.exec(l.name);
+    if (m) l.name = (m[1] === 'Wall Walk' ? 'Castle Lane ' : 'Field Track ') + m[2];
+    else if (/Wall|Tower|Throne|Hall|Armory|Treasure|Kitchen|Rampart|Arrow Slit|Battlement|Vault|Moat/.test(l.name)) l.name = FIELD_NAMES[fi++ % FIELD_NAMES.length];
+  }
+  // the King only ever stands inside the castle (its courtyard levels); anywhere else a Knight takes his place
+  for (const l of levels) if (l.theme !== 'castle') for (const e of l.enemies) if (e[0] === 'king') e[0] = 'knight';
   // 6) a Scarecrow always stands in the middle of the front row (or in front, with 1-2 units); a boss keeps its spot
   for (const l of levels) {
     const i = l.enemies.findIndex((e) => e[0] === 'scarecrow' && e[2] <= 1); if (i < 0) continue;
@@ -980,7 +993,10 @@ export const ghostRoad = (a: number, b: number) => {
 export const v4Won = (old: number[]) => old.map(levelV4).filter((id) => id > 0);
 
 export const node = (id: number): MapNode => (id === 0 ? HOME : LEVELS[id - 1]);
-export const areaName = (l: Level) => AREAS[l.area].name;
+/** What the level popup says the level is in: the building or spot for special levels, else the map area
+ *  (the castle's area outside its walls is the Castle Fields). */
+const PLACE_AREA: Record<Place, string> = { church: 'Old Church', castle: 'Royal Castle', barn: 'Farm Barn', field: 'Farm Fields', river: 'River Island', sea: 'Ocean Island', rock: 'Sea Rocks', ship: 'Pirate Ship', tent: 'Goblin Camp' };
+export const areaName = (l: Level) => (l.place ? PLACE_AREA[l.place] : l.theme === 'castlefield' ? 'Castle Fields' : AREAS[l.area].name);
 const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
 /** Level dots you can see: Home, beaten levels, and the levels right next to them. */
 export function visible(won: number[]) {

@@ -414,7 +414,7 @@ export function openRpg(ctx: RpgCtx) {
     };
     window.addEventListener('resize', () => requestAnimationFrame(fitBanner));
     page.append(view, tags, banner);
-    const stage = new BattleStage(view, l.theme);
+    const stage = new BattleStage(view, l.theme, l.id);
     let autoTimer = 0;
     stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; };
     fighting = () => turn !== 'over';

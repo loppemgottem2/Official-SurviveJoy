@@ -70,7 +70,7 @@ function fxTex(kind: FxTex) {
   return t;
 }
 
-export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship';
+export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship' | 'castlefield';
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
 const mat = (c: string, emissive?: string) => {
@@ -107,7 +107,9 @@ export class BattleStage {
   private raf = 0;
   onFrame?: () => void;
 
-  constructor(private host: HTMLElement, theme: Theme) {
+  private variant = 0;
+  constructor(private host: HTMLElement, theme: Theme, levelId = 0) {
+    this.variant = levelId % 3; // some themes look a little different from level to level
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.append(this.renderer.domElement);
@@ -873,7 +875,7 @@ export class BattleStage {
   }
 
   private build(theme: Theme) {
-    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161 }[theme];
+    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171 }[theme];
     const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.3 : 2.1);
     const sun = new THREE.DirectionalLight(theme === 'woods' ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.9 : 1.5); sun.position.set(-6, 12, 8);
     this.scene.add(hemi, sun);
@@ -987,6 +989,44 @@ export class BattleStage {
       for (const x of [-8, -3, 3, 8]) { this.box(x, 3.4, -11.2, 1.6, 3.4, 0.1, '#a82a3a'); this.box(x, 3.6, -11.15, 0.6, 0.6, 0.05, '#ffd84a'); }
       this.box(0, 0.6, -10, 3, 1.2, 2, '#7a5a3a'); this.box(0, 1.8, -10.7, 2.4, 2.6, 0.5, '#ffd84a', '#806000'); this.box(0, 1.3, -10, 2, 0.3, 1.4, '#a82a3a'); // throne
       for (const x of [-6, 6]) { this.box(x, 1.2, -6, 0.8, 2.4, 0.8, '#7a7a8a'); this.box(x, 2.6, -6, 0.5, 0.5, 0.5, '#ff8a2a', '#ff5a00'); }
+    } else if (theme === 'castlefield') {
+      // the fields around the castle: dark grey-green grass like on the map, trees, the castle far away behind.
+      // Each level is one of three: a grassy field, a damp one (puddles, darker grass) or a muddy one.
+      const v = this.variant, damp = v === 1, muddy = v === 2;
+      this.sky(damp ? '#8a9aa8' : '#9ab0c8', damp ? '#c8d0d4' : '#dde4e8', damp ? '#b4bcc0' : '#c4ccd0', 26, damp ? 62 : 72);
+      this.ground(damp ? '#7e8c70' : '#8a9878', damp ? '#748266' : '#96a484');
+      for (let i = 0; i < 70; i++) this.box((rnd() - 0.5) * 50, 0.02, (rnd() - 0.5) * 26, 0.8 + rnd() * 1.4, 0.02, 0.6 + rnd(), rnd() > 0.5 ? '#9eac8e' : '#7c8a6c'); // patchy grass
+      for (let i = 0; i < 50; i++) { const x = (rnd() - 0.5) * 36, z = (rnd() - 0.5) * 18; this.box(x, 0.15, z, 0.08, 0.3, 0.08, '#6a7a4e'); } // tufts
+      if (muddy) {
+        for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.04, 12), mat(i % 2 ? '#5a4632' : '#4e3c2a')); m.scale.set(1 + rnd() * 2.2, 1, 0.6 + rnd() * 1.2); m.position.set((rnd() - 0.5) * 30, 0.03, (rnd() - 0.5) * 14); this.scene.add(m); }
+        this.box(0, 0.035, 0.5, 34, 0.02, 2.6, '#5a4632'); // a muddy cart track
+        for (const z of [-0.2, 1.2]) this.box(0, 0.05, z, 34, 0.02, 0.3, '#463626'); // wheel ruts
+      }
+      if (damp) {
+        const pud = new THREE.MeshLambertMaterial({ color: '#7a92a8', emissive: '#2a3a4a', emissiveIntensity: 0.3 });
+        for (let i = 0; i < 12; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.03, 14), pud); p.scale.set(0.8 + rnd() * 1.6, 1, 0.5 + rnd()); p.position.set((rnd() - 0.5) * 30, 0.03, (rnd() - 0.5) * 14); this.scene.add(p); }
+        for (let i = 0; i < 4; i++) this.box(-24 + i * 16, 15 + rnd() * 2, -40, 9, 2, 4, '#a8b0b8'); // grey clouds
+      } else for (let i = 0; i < 4; i++) this.box(-24 + i * 16, 15 + rnd() * 2, -40, 7, 1.6, 3, '#ffffff');
+      // the castle far away: walls with battlements, two towers with blue roofs and flags
+      const cz = -17, cs = 0.85;
+      this.box(0, 3 * cs, cz, 22 * cs, 6 * cs, 2, '#9a9aaa');
+      for (let x = -10; x <= 10; x += 2) this.box(x * cs, 6.4 * cs, cz, 1 * cs, 0.8 * cs, 2, '#9a9aaa');
+      this.box(0, 1.6 * cs, cz + 1.05, 3 * cs, 3.2 * cs, 0.1, '#4a3020');
+      for (const x of [-12, 12]) {
+        const tw = new THREE.Mesh(new THREE.CylinderGeometry(1.8 * cs, 2 * cs, 10 * cs, 10), mat('#b0b0c0')); tw.position.set(x * cs, 5 * cs, cz); this.scene.add(tw);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.4 * cs, 3 * cs, 10), mat('#3a5ad8')); cone.position.set(x * cs, 11.5 * cs, cz); this.scene.add(cone);
+        this.box(x * cs, 13.8 * cs, cz, 0.15, 1.6 * cs, 0.15, '#3a2a20'); const flag = this.box(x * cs + 1, 14.2 * cs, cz, 1.6, 1, 0.05, '#ff4a5a');
+        this.updaters.push((t) => { flag.rotation.y = Math.sin(t * 3 + x) * 0.3; });
+      }
+      const keep = this.box(0, 9 * cs, cz - 3, 8 * cs, 8 * cs, 6, '#a4a4b4'); keep.castShadow = false;
+      for (let x = -3; x <= 3; x += 2) this.box(x * cs, 13.4 * cs, cz - 3, 1 * cs, 0.8 * cs, 6, '#a4a4b4');
+      // trees around the field, a fence, a cart, hay
+      this.around(22, 14, 28, (x, z) => { if (z > -11 || Math.abs(x) > 15) this.tree(x, z, damp ? '#3a7a3a' : '#4a8a3a', damp ? '#2a5e2c' : '#3a6e2e', 1); });
+      for (let x = -20; x <= 20; x += 2.2) this.box(x, 0.55, -8.5, 0.22, 1.1, 0.22, '#6a5038');
+      this.box(0, 0.8, -8.5, 41, 0.14, 0.1, '#6a5038'); this.box(0, 0.4, -8.5, 41, 0.14, 0.1, '#6a5038');
+      this.box(14, 0.7, -6, 3, 0.6, 1.6, '#7a4a26'); for (const dx of [-1.1, 1.1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.15, 10), mat('#4a3020')); w.rotation.x = Math.PI / 2; w.position.set(14 + dx, 0.5, -5.1); this.scene.add(w); }
+      if (!damp) for (const [x, z] of [[-14, -6], [-12.6, -6.4]]) { this.box(x, 0.5, z, 1.4, 1, 1, '#c9a84a'); this.box(x, 0.5, z, 1.45, 0.18, 1.05, '#a08030'); }
+      for (let i = 0; i < 6; i++) this.box((rnd() - 0.5) * 28, 0.2, -4 - rnd() * 4, 0.6, 0.4, 0.5, '#8a8a96'); // stones
     } else if (theme === 'barn' || theme === 'chapel' || theme === 'tent') {
       // indoors: a floor, a back wall and two side walls (the camera looks in through the open front)
       const indoor = { barn: ['#4a3420', '#a0703a', '#8a5a2a', '#9a2a30', 40, 90], chapel: ['#3a3a4a', '#b8b0a0', '#a8a090', '#e8e0d0', 40, 90], tent: ['#4a3818', '#8a6a3a', '#7a5a2a', '#b08a50', 40, 90] }[theme] as [string, string, string, string, number, number];
