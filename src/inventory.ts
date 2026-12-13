@@ -1,6 +1,6 @@
 import { ACC_BY_ID, Slot, PRESET_SKINS } from './items';
 import { UNIT_BY_ID } from './units';
-import { levelV4 } from './rpgmap';
+import { levelV4, levelV5 } from './rpgmap';
 import { decodeSkin, encodeSkin, Skin } from './skin';
 
 export interface OwnedUnit { uid: string; type: string; /** a Shiny unit (reflective, +5% armor, can't be crafted) */ shiny?: boolean; }
@@ -91,10 +91,17 @@ export class Inventory {
       this.accFrom = data.accFrom && typeof data.accFrom === 'object' ? data.accFrom : {};
       this.ency = data.ency && typeof data.ency === 'object' && data.ency.types && Array.isArray(data.ency.top) ? data.ency : { types: {}, top: [] };
       // level numbers saved before the levels in the gaps were added (131 levels): the same spots, new numbers
-      if (data.lvIds !== 4) {
+      if ((data.lvIds ?? 0) < 4) {
         this.bossPrizes = this.bossPrizes.map(levelV4).filter((n) => n > 0);
         for (const f of Object.values(this.accFrom)) if (f && f.lv) f.lv = levelV4(f.lv) || undefined;
         for (const t of this.ency.top) { t.lv = levelV4(t.lv); const [, slot] = String(t.key).split(':'); t.key = `${t.lv}:${slot}`; }
+        this.ency.top = this.ency.top.filter((t) => t.lv > 0);
+      }
+      // level numbers saved before the newest batch of levels: the same spots, new numbers
+      if ((data.lvIds ?? 0) < 5) {
+        this.bossPrizes = this.bossPrizes.map(levelV5).filter((n) => n > 0);
+        for (const f of Object.values(this.accFrom)) if (f && f.lv) f.lv = levelV5(f.lv) || undefined;
+        for (const t of this.ency.top) { t.lv = levelV5(t.lv); const [, slot] = String(t.key).split(':'); t.key = `${t.lv}:${slot}`; }
         this.ency.top = this.ency.top.filter((t) => t.lv > 0);
       }
       this.seen = Array.isArray(data.seen) ? data.seen.filter((t) => UNIT_BY_ID.has(t)) : [];
@@ -132,7 +139,7 @@ export class Inventory {
   }
 
   save() {
-    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, lvIds: 4, bossPrizes: this.bossPrizes, accFrom: this.accFrom, ency: this.ency, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
+    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, lvIds: 5, bossPrizes: this.bossPrizes, accFrom: this.accFrom, ency: this.ency, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
     set(KEY, json); set(BACKUP, json);
     this.onChange?.();
   }

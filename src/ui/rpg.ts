@@ -14,7 +14,7 @@ import { unitAttrs, ABILITY_NAME } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, v4Won, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, areaName, upgradeWon, renumberWon, v4Won, v5Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -26,16 +26,17 @@ export function loadWon(): number[] {
     try {
       const d = JSON.parse(localStorage.getItem(k) || 'null');
       if (d && Array.isArray(d.won)) {
-        if (d.v === 4) return d.won;
-        if (d.v === 3) { const won = v4Won(d.won); saveWon(won); return won; } // saved before the levels in the gaps: same spots, new numbers
-        if (d.v === 2) { const won = v4Won(renumberWon(d.won)); saveWon(won); return won; } // numbered before the portal trail: same spots, new numbers
-        const won = v4Won(renumberWon(upgradeWon(d.won))); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
+        if (d.v === 5) return d.won;
+        if (d.v === 4) { const won = v5Won(d.won); saveWon(won); return won; } // saved before the newest levels: same spots, new numbers
+        if (d.v === 3) { const won = v5Won(v4Won(d.won)); saveWon(won); return won; } // saved before the levels in the gaps: same spots, new numbers
+        if (d.v === 2) { const won = v5Won(v4Won(renumberWon(d.won))); saveWon(won); return won; } // numbered before the portal trail: same spots, new numbers
+        const won = v5Won(v4Won(renumberWon(upgradeWon(d.won)))); saveWon(won); return won; // saved with the old 30-level map: same spots, new numbers
       }
     } catch { /* try the backup */ }
   }
   return [];
 }
-function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 4, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
+function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 5, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
 
 // ---------------- battle shop ----------------
 type Guard = 'dodge' | 'crit' | 'boss';
@@ -134,14 +135,17 @@ export function openRpg(ctx: RpgCtx) {
     const cv = el('canvas'); drawMap(cv, won); world.append(cv);
     const vis = visible(won);
     // thin white lines show which levels lead to which (only between dots you can see); they stop at each dot's edge
+    // (trails into a building or over one are see-through and blink)
     const lines = ROADS.filter(([a, b]) => vis.has(a) && vis.has(b)).map(([a, b]) => {
       const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y);
-      const ra = (a === 0 ? 7.5 : 4) / d, rb = (b === 0 ? 7.5 : 4) / d; // each end stops at its own dot's edge (the portal is a bit bigger)
+      const ra = (a === 0 ? 7.5 : 2.2) / d, rb = (b === 0 ? 7.5 : 2.2) / d; // each end stops at its own dot's edge (the portal is a bit bigger)
       if (ra + rb >= 1) return '';
-      return `<line x1="${A.x + (B.x - A.x) * ra}" y1="${A.y + (B.y - A.y) * ra}" x2="${B.x - (B.x - A.x) * rb}" y2="${B.y - (B.y - A.y) * rb}"/>`;
+      return `<line${ghostRoad(a, b) ? ' class="ghost"' : ''} x1="${A.x + (B.x - A.x) * ra}" y1="${A.y + (B.y - A.y) * ra}" x2="${B.x - (B.x - A.x) * rb}" y2="${B.y - (B.y - A.y) * rb}"/>`;
     }).join('');
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines}</svg>`);
     const svg = world.lastElementChild as SVGElement;
+    const dots = el('canvas', 'rpg-dots') as HTMLCanvasElement; drawDots(dots, won, false); world.append(dots);
+    const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true); world.append(ghosts);
     // a small "i" next to each beaten boss level that gave you prizes: tap it to see what you got there
     for (const l of LEVELS) {
       if (!l.bosses || !won.includes(l.id) || !ctx.inv.bossPrizes.includes(l.id)) continue;

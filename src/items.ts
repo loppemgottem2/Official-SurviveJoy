@@ -120,6 +120,12 @@ export const ACCESSORIES: Accessory[] = [
   // gear worn only by team units
   { id: 'straw_hat', name: 'Straw Hat', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); bx(g, 1.3, 0.06, 1.3, 0, 0.88, 0, '#e8c35a'); bx(g, 0.8, 0.3, 0.8, 0, 1.05, 0, '#e8c35a'); bx(g, 0.82, 0.08, 0.82, 0, 0.94, 0, '#c47a4a'); return g; } },
+  { id: 'pirate_hat', name: 'Pirate Hat', slot: 'head', price: 0, unitOnly: true, build() {
+    // a black tricorn with gold trim and a little white skull at the front
+    const g = new THREE.Group(); bx(g, 1.24, 0.08, 1.04, 0, 0.9, 0, '#1a1a22'); bx(g, 1.26, 0.04, 1.06, 0, 0.95, 0, '#d9b23a');
+    bx(g, 0.86, 0.36, 0.84, 0, 1.12, 0, '#1a1a22'); bx(g, 1.2, 0.18, 0.08, 0, 1.0, 0.5, '#1a1a22');
+    bx(g, 0.2, 0.16, 0.04, 0, 1.12, 0.55, '#ffffff'); bx(g, 0.05, 0.05, 0.02, -0.05, 1.13, 0.575, '#000000'); bx(g, 0.05, 0.05, 0.02, 0.05, 1.13, 0.575, '#000000');
+    return g; } },
   { id: 'shell_band', name: 'Shell Crown', slot: 'head', price: 0, unitOnly: true, build() {
     // a mud headband covered in sea shells, with a big fan shell standing up at the front
     const g = new THREE.Group(); bx(g, 1.02, 0.16, 1.02, 0, 0.66, 0, '#6a4a2a');
@@ -233,6 +239,25 @@ const WEAPONS: Accessory[] = [
     bx(g, 0.07, 0.07, 2.0, 0, 0, 0.25, '#a8743a');
     bx(g, 0.42, 0.06, 0.06, 0, 0, 1.25, '#8e949e');
     for (const x of [-0.18, 0, 0.18]) bx(g, 0.05, 0.05, 0.36, x, 0, 1.45, '#c2c7d0');
+    return g; } },
+  { id: 'w_trident', name: 'Frog Trident', slot: 'handR', price: 0, unitOnly: true, build() {
+    // a river-reed shaft with a green-bronze three-pronged head
+    const g = held(-1.2);
+    bx(g, 0.07, 0.07, 2.0, 0, 0, 0.25, '#6a8a4a');
+    bx(g, 0.46, 0.07, 0.07, 0, 0, 1.25, '#4a8a6a');
+    for (const x of [-0.2, 0, 0.2]) { bx(g, 0.06, 0.06, x ? 0.34 : 0.42, x, 0, x ? 1.43 : 1.47, '#5ab08a'); bx(g, 0.1, 0.04, 0.08, x, 0, x ? 1.6 : 1.68, '#8ad8b0'); }
+    return g; } },
+  { id: 'w_cutlass', name: 'Cutlass', slot: 'handR', price: 0, unitOnly: true, build() {
+    // a curved pirate sword with a brass hand guard
+    const g = held(-0.8);
+    bx(g, 0.09, 0.09, 0.32, 0, 0, 0, '#3a2412'); bx(g, 0.16, 0.2, 0.08, 0, 0.03, 0.2, '#d9b23a'); bx(g, 0.04, 0.16, 0.3, 0, 0.12, 0.02, '#d9b23a');
+    for (let i = 0; i < 5; i++) { const k = i / 4; bx(g, 0.05, 0.16 + k * 0.04, 0.2, 0, -k * k * 0.18, 0.34 + i * 0.17, STEEL).rotation.x = -k * 0.35; }
+    return g; } },
+  { id: 'w_sickle', name: 'Rusty Sickle', slot: 'handR', price: 0, unitOnly: true, build() {
+    // a short wooden handle with a hooked, rusty blade
+    const g = held(-0.8);
+    bx(g, 0.09, 0.09, 0.5, 0, 0, 0.05, '#a8743a');
+    for (let i = 0; i < 6; i++) { const a = (i / 5) * Math.PI * 0.9; bx(g, 0.05, 0.08, 0.14, 0, -Math.sin(a) * 0.28, 0.32 + (1 - Math.cos(a)) * 0.2 + Math.sin(a) * 0.05, i % 2 ? '#9a6a4a' : '#b8a8a0').rotation.x = a; }
     return g; } },
   { id: 'w_staff', name: 'Wizard Staff', slot: 'handR', price: 0, unitOnly: true, build() {
     const g = held(-1.15);

@@ -23,7 +23,10 @@ export interface MapNode { id: number; x: number; y: number; }
 export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
 /** enemies: [unit, health scale, boss multiplier (1 = not a boss)]. est: the Estimated Level Difficulty (what level number
  *  it really plays like). bosses: how many bosses it has. */
-export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: Foe[]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number; }
+/** Where a level from the newest batch sits when it isn't on plain ground (inside a building, on the water...). */
+export type Place = 'church' | 'castle' | 'barn' | 'field' | 'river' | 'sea' | 'rock' | 'ship';
+export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: Foe[]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number;
+  /** its number before the newest batch of levels (keeps each boss's prizes the same) */ v4?: number; place?: Place; /** inside a building: drawn see-through and blinking */ inside?: boolean; }
 
 /** A boss's good stats go up only a little (never its miss chance): critical, lethality, armor and blocking get
  *  at most +10 (percentage points), more for a bigger boss (x6, the biggest boost, gets the full +10; x3 about +6). */
@@ -157,6 +160,8 @@ export const riverX = (y: number) => 92 + y * 0.55 + Math.sin(y / 14) * 9;
 const seaY = (x: number) => (x > 210 ? 214 - Math.max(0, x - 220) * 0.12 + Math.sin(x / 7) * 1.5 : Infinity);
 /** Buildings and fields on the map: no level dot on top of them. */
 const SOLID: [number, number, number, number][] = [[164, 0, 36, 42], [344, 84, 56, 46], [182, 146, 22, 22], [116, 148, 22, 22], [148, 190, 30, 16], [202, 168, 24, 16], [118, 170, 20, 14]];
+/** The buildings themselves (church, castle, barns): trails over them are drawn see-through. */
+const SOLID2: [number, number, number, number][] = [[168, 4, 26, 34], [346, 92, 52, 34], [185, 148, 16, 17], [119, 150, 16, 17]];
 const nearRiver = (x: number, y: number) => Math.abs(x - riverX(y)) < 9;
 const TENTS: [number, number][] = [[150, 118], [148, 134], [138, 110], [196, 122]];
 /** Everything a link line must not cross: buildings, fields and tents. */
@@ -424,7 +429,7 @@ function build() {
   // ---- 6) more levels in the gaps between the first 131 (with new kinds: lone bosses, odd teams, a boss of every unit) ----
   addGapLevels(levels, roads);
   // ---- final numbers: every level numbered again along the trails from the portal, the Castle Door last ----
-  const N = levels.length;
+  let N = levels.length;
   const hop2 = new Array<number>(N + 1).fill(Infinity); hop2[0] = 0;
   for (const q = [0]; q.length;) { const a = q.shift()!; for (const [x, y] of roads) { const b = x === a ? y : y === a ? x : -1; if (b >= 0 && hop2[b] === Infinity) { hop2[b] = hop2[a] + 1; q.push(b); } } }
   const prog2 = (l: Level) => { const dh = Math.hypot(l.x - HOME.x, l.y - HOME.y), dc = Math.hypot(l.x - CASTLE.x, l.y - CASTLE.y); return dh / (dh + dc); };
@@ -434,6 +439,21 @@ function build() {
   levels = sorted.map((old, r) => ({ ...levels[old - 1], id: r + 1 }));
   // only half the bosses buff their team (every other boss level along the trail)
   let bi = 0; for (const l of levels) if (l.bosses) { if (bi++ % 2 === 1) for (const e of l.enemies) if (e[2] > 1) e[3] = 1; }
+  // ---- 7) the newest levels: more dots along the trails, and levels inside the buildings, on the fields, in the river,
+  //    out at sea, on sea rocks and on the pirate ship; then every level is numbered along the trails once more ----
+  for (const l of levels) l.v4 = l.id;
+  addMoreLevels(levels, roads);
+  const fin5 = new Array<number>(levels.length + 1); fin5[0] = 0;
+  {
+    const M = levels.length, door = N;
+    const hop = new Array<number>(M + 1).fill(Infinity); hop[0] = 0;
+    for (const q = [0]; q.length;) { const a = q.shift()!; for (const [x, y] of roads) { const b = x === a ? y : y === a ? x : -1; if (b >= 0 && hop[b] === Infinity) { hop[b] = hop[a] + 1; q.push(b); } } }
+    const order = Array.from({ length: M }, (_, i) => i + 1).sort((a, b) => (a === 1 ? 0 : 1) - (b === 1 ? 0 : 1) || (a === door ? 1 : 0) - (b === door ? 1 : 0) || hop[a] - hop[b] || prog2(levels[a - 1]) - prog2(levels[b - 1]));
+    order.forEach((old, r) => { fin5[old] = r + 1; });
+    for (const r of roads) { r[0] = fin5[r[0]]; r[1] = fin5[r[1]]; }
+    levels = order.map((old, r) => ({ ...levels[old - 1], id: r + 1 }));
+    N = M;
+  }
   // Estimated Level Difficulty: the level number a team this strong would normally have. The ordinary levels
   // (no bosses) set the curve: their strength, smoothed so it only goes up along the trail. A level stronger
   // than its number gets a higher estimate (a weaker one a lower one); bosses push it far past the Castle Door.
@@ -467,7 +487,7 @@ function build() {
   }
   for (const l of levels) { l.reward = coinsFor(l.est * EST_TO_OLD(N), l.difficulty); l.gems = gemsFor(l.est * EST_TO_OLD(N), l.difficulty, LEVEL_RAND6.length === N && LEVEL_RAND6[l.id - 1] < 50); }
   levels[N - 1].gems = Math.max(40, levels[N - 1].gems); // the Castle Door always gives at least 40 gems
-  return { levels, roads, handId, newOf, fin };
+  return { levels, roads, handId, newOf, fin, fin5 };
 }
 /** Rewards were set for a 131-level trail: an estimate on the longer trail counts as the same share of the way. */
 const EST_TO_OLD = (n: number) => 131 / n;
@@ -486,7 +506,7 @@ const POOL: Record<AreaId, string[]> = {
 };
 const ALL_UNITS = ['peasant', 'farmer', 'forager', 'goblin', 'archer', 'skeleton', 'apprentice', 'zombie', 'werewolf', 'guard', 'wizard', 'shellwarrior', 'crossbowman', 'knight', 'angel', 'king'];
 /** How far along the trail (0 = portal, 1 = Castle Door) a unit starts showing up in an ordinary team. */
-const GATE: Record<string, number> = { farmer: 0.03, forager: 0.15, goblin: 0.06, archer: 0.1, skeleton: 0.16, apprentice: 0.22, zombie: 0.26,
+const GATE: Record<string, number> = { scarecrow: 0.04, frogman: 0.2, pirate: 0.27, farmer: 0.03, forager: 0.15, goblin: 0.06, archer: 0.1, skeleton: 0.16, apprentice: 0.22, zombie: 0.26,
   shellwarrior: 0.28, werewolf: 0.3, guard: 0.33, wizard: 0.38, crossbowman: 0.43, knight: 0.52, angel: 0.65, king: 0.72 };
 /** Where each unit's boss lives. */
 const HOME_OF: Record<string, AreaId> = { peasant: 'meadow', farmer: 'farm', forager: 'forest', goblin: 'hills', archer: 'forest', skeleton: 'cemetery',
@@ -688,6 +708,137 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
 /** The candidate teams of each level in the gaps (by its spot "x,y"), for tools/gap-teams.cjs. */
 export const GAP_CANDS = new Map<string, { kind: string; teams: Foe[][] }>();
 
+/** The pirate ship out at sea (hull left edge, waterline) and the rocks sticking out of the sea. */
+const SHIP = { x: 320, y: 214 };
+const ROCKS: [number, number][] = [[238, 219], [272, 221], [368, 220], [390, 217]];
+/** The newest levels: their spots, where they are, their names. */
+const MORE_SPOTS: [number, number, Place, string][] = [
+  [175, 31, 'church', 'Church Pews'], [186, 31, 'church', 'Altar'], [180, 21, 'church', 'Bell Loft'],
+  [352, 108, 'castle', 'West Tower'], [391, 108, 'castle', 'East Tower'], [362, 113, 'castle', 'Great Hall'], [381, 113, 'castle', 'Royal Vault'], [372, 104, 'castle', 'Battlements'],
+  [192, 159, 'barn', 'Big Barn'], [126, 161, 'barn', 'Little Barn'],
+  [155, 198, 'field', 'Potato Rows'], [163, 198, 'field', 'Bean Rows'], [171, 198, 'field', 'Muddy Furrow'],
+  [209, 176, 'field', 'Cabbage Patch'], [219, 176, 'field', 'Onion Rows'], [124, 177, 'field', 'Wheat Rows'], [132, 177, 'field', 'Beet Field'],
+  [SHIP.x + 8, SHIP.y - 3, 'ship', 'Ship Deck'], [SHIP.x + 18, SHIP.y - 3, 'ship', "Captain's Cabin"], [SHIP.x + 28, SHIP.y - 3, 'ship', 'Crow\'s Nest'],
+  ...ROCKS.map(([x, y], i) => [x, y - 2, 'rock', ['Seal Rock', 'Skull Rock', 'Gull Rock', 'Lonely Rock'][i]] as [number, number, Place, string]),
+];
+const PLACE_POOL: Record<Place, string[]> = {
+  church: ['apprentice', 'apprentice', 'wizard', 'wizard', 'angel'], castle: ['guard', 'guard', 'knight', 'crossbowman', 'king'],
+  barn: ['farmer', 'scarecrow', 'peasant', 'forager', 'farmer'], field: ['scarecrow', 'scarecrow', 'scarecrow', 'farmer'],
+  river: ['frogman', 'frogman', 'frogman', 'shellwarrior', 'goblin'], sea: ['pirate', 'frogman', 'shellwarrior', 'pirate'],
+  rock: ['pirate', 'shellwarrior', 'frogman'], ship: ['pirate', 'pirate', 'pirate', 'skeleton', 'zombie'],
+};
+const PLACE_THEME: Record<Place, Theme> = { church: 'church', castle: 'castle', barn: 'farm', field: 'farm', river: 'bridge', sea: 'beach', rock: 'beach', ship: 'beach' };
+/** The new units join the areas they live in (only for the newest levels, so older teams stay the same). */
+const MORE_POOL: Partial<Record<AreaId, string[]>> = { farm: ['scarecrow', 'scarecrow'], meadow: ['scarecrow'], beach: ['pirate', 'pirate'], forest: ['frogman'], hills: ['frogman'] };
+
+/** The newest batch of levels: dots in the buildings (castle, church, barns), on the farm fields, along the river,
+ *  out at sea, on sea rocks and on the pirate ship, plus more dots squeezed into the longer stretches of trail.
+ *  Each joins the nearest trails; each gets its own team about as strong as the levels around it. */
+function addMoreLevels(levels: Level[], roads: [number, number][]) {
+  const n0 = levels.length;
+  const P = (id: number): { x: number; y: number } => (id === 0 ? HOME : levels[id - 1]);
+  const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  const X = (a: number, b: number, c: number, d: number) => {
+    if (a === c || a === d || b === c || b === d) return false;
+    const o = (A: { x: number; y: number }, B: { x: number; y: number }, C: { x: number; y: number }) => Math.sign((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x));
+    return o(P(a), P(b), P(c)) !== o(P(a), P(b), P(d)) && o(P(c), P(d), P(a)) !== o(P(c), P(d), P(b));
+  };
+  const add = (x: number, y: number, name: string, place?: Place) => {
+    const area = areaAt(x, y);
+    levels.push({ id: levels.length + 1, x, y, name, area, theme: place ? PLACE_THEME[place] : AREAS[area].theme, enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0, place, inside: place === 'church' || place === 'castle' || place === 'barn' });
+    return levels.length;
+  };
+  // 1) the special spots, the river and the sea
+  const special: number[] = [];
+  for (const [x, y, place, name] of MORE_SPOTS) special.push(add(x, y, name, place));
+  const RIVER_NAMES = ['Lily Pads', 'Reed Bed', 'Frog Pond', 'Rapids', 'Stepping Stones', 'Otter Pool', 'Willow Bend', 'Fishing Spot', 'Muddy Bank', 'Still Water', 'Kingfisher Run', 'Waterfall Foot'];
+  const river: number[] = [];
+  for (let y = 12; y < 206; y++) {
+    const x = Math.round(riverX(y));
+    if (levels.some((l) => dist(l, { x, y }) < 8)) continue;
+    if (river.length && dist(P(river[river.length - 1]), { x, y }) < 11) continue;
+    river.push(add(x, y, RIVER_NAMES[river.length % RIVER_NAMES.length] + (river.length >= RIVER_NAMES.length ? ' II' : ''), 'river'));
+  }
+  const SEA_NAMES = ['Open Sea', 'Choppy Waves', 'Shark Waters', 'Kelp Forest', 'Whale Path', 'Foggy Sea', 'Deep Blue', 'Treasure Wreck', 'Sea Serpent Bay', 'Storm Waters', 'Sunset Sea', 'Mermaid Bay'];
+  const sea: number[] = [];
+  for (let x = 222; x < 396; x += 10) {
+    const y = 220 + Math.round(Math.sin(x / 13) * 1.5);
+    if (y < seaY(x) + 4 || levels.some((l) => dist(l, { x, y }) < 7) || (x > SHIP.x - 4 && x < SHIP.x + 40)) continue;
+    sea.push(add(x, y, SEA_NAMES[sea.length % SEA_NAMES.length], 'sea'));
+  }
+  // joining them up: chains along the river and the sea, the rooms of a building one to the next, and each one to
+  // the closest dots around it (a clear line if there is one)
+  const has = (a: number, b: number) => roads.some(([c, d]) => (c === a && d === b) || (c === b && d === a));
+  const link = (a: number, b: number) => { if (a !== b && !has(a, b)) roads.push([a, b]); };
+  const nearest = (id: number, ok: (o: Level) => boolean, k: number, max: number) => {
+    const c = levels.filter((o) => o.id !== id && ok(o) && dist(o, P(id)) < max).sort((p, q) => dist(p, P(id)) - dist(q, P(id)));
+    const clear = c.filter((o) => !roads.some(([e, f]) => X(id, o.id, e, f)));
+    return [...clear, ...c.filter((o) => !clear.includes(o))].slice(0, k).map((o) => o.id);
+  };
+  for (let i = 1; i < river.length; i++) if (dist(P(river[i]), P(river[i - 1])) < 26) link(river[i - 1], river[i]);
+  const water = [...sea, ...special.filter((id) => levels[id - 1].place === 'rock' || levels[id - 1].place === 'ship')].sort((a, b) => P(a).x - P(b).x);
+  for (let i = 1; i < water.length; i++) if (dist(P(water[i]), P(water[i - 1])) < 30) link(water[i - 1], water[i]);
+  const ground = (o: Level) => o.id <= n0;
+  for (const id of river) { // a dot on each bank
+    const rx = riverX(P(id).y);
+    for (const side of [-1, 1]) for (const o of nearest(id, (o) => ground(o) && Math.sign(o.x - rx) === side, 1, 26)) link(id, o);
+  }
+  for (const id of water) for (const o of nearest(id, (o) => ground(o) && o.y < seaY(o.x), 1, 30)) link(id, o); // to the beach
+  const byPlace = new Map<string, number[]>();
+  for (const id of special) { const l = levels[id - 1]; if (l.place === 'rock' || l.place === 'ship') continue; const k = l.place + ':' + Math.round(l.x / 40); byPlace.set(k, [...(byPlace.get(k) ?? []), id]); }
+  for (const ids of byPlace.values()) {
+    for (let i = 1; i < ids.length; i++) link(ids[i - 1], ids[i]);
+    for (const o of nearest(ids[0], ground, 2, 40)) link(ids[0], o); // the first room joins the trails outside
+    if (ids.length > 2) for (const o of nearest(ids[ids.length - 1], ground, 1, 40)) link(ids[ids.length - 1], o);
+  }
+  // 2) more dots along the longer stretches of trail (between two plain dots), evenly spread
+  const GAP = 4.6;
+  const free = (q: { x: number; y: number }) => q.x > 6 && q.x < MW - 6 && q.y > 6 && q.y < MH - 8 && q.y < seaY(q.x) - 4 &&
+    !(q.y < 214 && Math.abs(q.x - riverX(q.y)) < 5.5) && dist(q, HOME) > 9 && !SOLID.some(([bx, by, w, h]) => q.x > bx - 2 && q.x < bx + w + 2 && q.y > by - 2 && q.y < by + h + 2) &&
+    levels.every((l) => dist(l, q) >= GAP);
+  const TRAIL_NAMES: Record<AreaId, string[]> = {
+    meadow: ['Grass Path', 'Daisy Step', 'Clover Bend', 'Sunny Path', 'Bee Path'], farm: ['Cart Track', 'Fence Path', 'Hay Path', 'Furrow Walk', 'Gate Path'],
+    forest: ['Leafy Path', 'Root Path', 'Pine Path', 'Fern Step', 'Moss Path'], hills: ['Rocky Step', 'Goat Track', 'Crag Path', 'Pebble Step', 'Ridge Path'],
+    church: ['Pilgrim Step', 'Candle Path', 'Psalm Path', 'Prayer Path', 'Hymn Walk'], beach: ['Sandy Step', 'Shell Path', 'Dune Path', 'Driftwood Step', 'Surf Path'],
+    cemetery: ['Grave Path', 'Bone Step', 'Fog Path', 'Crow Path', 'Ghost Walk'], castle: ['Royal Step', 'Banner Path', 'Guard Path', 'Wall Walk', 'Tower Path'],
+  };
+  const tn: Record<string, number> = {};
+  const old = roads.filter(([a, b]) => a <= n0 && b <= n0);
+  for (const r of old) {
+    const [a, b] = r, A = P(a), B = P(b), L = dist(A, B), k = Math.floor(L / 8) - 1;
+    if (k < 1 || blocked(A, B, SOLID2)) continue;
+    const pts = Array.from({ length: k }, (_, i) => ({ x: Math.round(A.x + ((B.x - A.x) * (i + 1)) / (k + 1)), y: Math.round(A.y + ((B.y - A.y) * (i + 1)) / (k + 1)) }));
+    if (!pts.every(free)) continue;
+    const ids = pts.map((q) => { const area = areaAt(q.x, q.y), nm = TRAIL_NAMES[area], c = tn[area] = (tn[area] ?? 0) + 1; return add(q.x, q.y, nm[(c - 1) % nm.length] + ' ' + Math.ceil(c / nm.length)); });
+    const i = roads.indexOf(r); roads.splice(i, 1);
+    [a, ...ids, b].forEach((id, j, all) => { if (j) roads.push([all[j - 1], id]); });
+  }
+  // 3) teams: about as strong as the plain levels joined to it, from units that live there (each team different)
+  const keyOf = (t: Foe[]) => t.map(([u, , b]) => u + (b > 1 ? '*' + b : '')).sort().join(',');
+  const taken = new Set(levels.slice(0, n0).map((l) => keyOf(l.enemies)));
+  const lp = (l: Level) => Math.log(teamPower(l.enemies));
+  const progOf = (p: { x: number; y: number }) => { const dh = dist(p, HOME), dc = dist(p, CASTLE); return dh / (dh + dc); };
+  const fresh = levels.slice(n0);
+  for (let pass = 0; pass < 4; pass++) for (const l of fresh) { // newest levels next to each other: done once their neighbours have teams
+    if (l.enemies.length) continue;
+    const nb = roads.filter((r) => r.includes(l.id)).map((r) => (r[0] === l.id ? r[1] : r[0])).filter((o) => o > 0 && !levels[o - 1].bosses && levels[o - 1].enemies.length);
+    if (!nb.length && pass < 3) continue;
+    const target = nb.length ? nb.reduce((s, o) => s + lp(levels[o - 1]), 0) / nb.length : Math.log(teamPower([['peasant', 1, 1], ['peasant', 1, 1]]));
+    let seed = (Math.floor(hash(l.x * 41 + 9, l.y * 23 + 1) * 4294967296) ^ 0x2545f491) >>> 0;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const p = progOf(l), pool0 = l.place ? PLACE_POOL[l.place] : [...POOL[l.area], ...(MORE_POOL[l.area] ?? [])];
+    const pool = pool0.filter((u) => (GATE[u] ?? 0) <= p + 0.12);
+    const use = pool.length ? pool : [pool0.slice().sort((a, b) => (GATE[a] ?? 0) - (GATE[b] ?? 0))[0]];
+    let best: Foe[] | null = null, bd = Infinity;
+    for (let c = 0; c < 60; c++) {
+      const t: Foe[] = Array.from({ length: 1 + Math.floor(rnd() * 6) }, () => [use[Math.floor(rnd() * use.length)], 1, 1]);
+      if (taken.has(keyOf(t))) continue;
+      const d = Math.abs(Math.log(teamPower(t)) - target); if (d < bd) { bd = d; best = t; }
+    }
+    if (!best) { for (let n = 2; !best; n++) { const t: Foe[] = Array.from({ length: n }, (_, i) => [use[i % use.length], 1, 1]); if (!taken.has(keyOf(t))) best = t; } }
+    l.enemies = best; taken.add(keyOf(best));
+  }
+}
 /** Boss levels: one at a landmark in every area of the map and one on a bridge, plus two rare levels with two
  *  bosses. A boss is one of the level's own units, 1.2x-1.6x as big, with its health and damage boosted by a random
  *  x1.5 to x6 (purely random). Only levels with 3+ enemies. */
@@ -748,6 +899,16 @@ export const upgradeWon = (old: number[]) => old.map((id) => BUILT.handId.get(id
 export const renumberWon = (old: number[]) => old.map((id) => BUILT.newOf[id]).filter((id): id is number => !!id);
 /** A level number from before the levels in the gaps were added (131 levels) -> its number now (same spot). */
 export const levelV4 = (old: number) => BUILT.fin[old] ?? 0;
+/** A level number from before the newest batch of levels -> its number now (same spot). */
+export const levelV5 = (old: number) => BUILT.fin5[old] ?? 0;
+export const v5Won = (old: number[]) => old.map(levelV5).filter((id) => id > 0);
+/** How many levels there were before the newest batch. */
+export const LEVELS_V4 = BUILT.fin5.length - 1 - BUILT.levels.filter((l) => !l.v4).length;
+/** Trails that go into a building, or pass over one: drawn see-through and blinking. */
+export const ghostRoad = (a: number, b: number) => {
+  const A = node(a), B = node(b);
+  return (a > 0 && !!LEVELS[a - 1].inside) || (b > 0 && !!LEVELS[b - 1].inside) || blocked(A, B, SOLID2);
+};
 /** Map progress saved with 131 levels: the same spots, new numbers. */
 export const v4Won = (old: number[]) => old.map(levelV4).filter((id) => id > 0);
 
@@ -809,7 +970,7 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   for (const [fx, fy, w, h] of [[150, 192, 26, 12], [204, 170, 20, 12], [120, 172, 16, 10]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { put(fx + i, fy + j, j % 3 === 0 ? hex('#8a5a30') : hex('#c8a44a')); mark(fx + i, fy + j, 0); }
 
   // a little wooden bridge across the river at every bridge level
-  for (const l of LEVELS) if (l.theme === 'bridge') {
+  for (const l of LEVELS) if (l.theme === 'bridge' && !l.place) {
     for (let dx = -7; dx <= 7; dx++) for (let dy = -2; dy <= 2; dy++) put(l.x + dx, l.y + dy, Math.abs(dy) === 2 ? hex('#6a4020') : dx % 2 ? hex('#b07a44') : hex('#9a6636'));
     mark(l.x, l.y, 8);
   }
@@ -835,7 +996,17 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   const grave = (x: number, y: number) => { rect(x, y, 3, 4, hex('#a0a0b4')); rect(x + 1, y - 1, 1, 1, hex('#a0a0b4')); rect(x, y + 4, 3, 1, hex('#2a2a3a')); mark(x + 1, y + 2, 2); };
   const boat = (x: number, y: number) => { rect(x, y, 16, 3, hex('#7a4a26')); rect(x + 2, y + 3, 12, 2, hex('#5a3418')); rect(x + 7, y - 10, 1, 10, hex('#5a3418')); rect(x + 8, y - 9, 6, 6, hex('#efe6d6')); };
   church(170, 14); castle(352, 98); barn(186, 150); barn(120, 152);
-  boat(300, 210); boat(360, 206);
+  boat(300, 210);
+  // the pirate ship: a dark hull with a gold stripe, two masts with black sails and a skull flag
+  { const { x, y } = SHIP;
+    for (let i = 0; i < 38; i++) { const d = i < 3 ? 3 - i : i > 34 ? i - 34 : 0; rect(x + i, y - 4 + d, 1, 8 - d, i % 5 === 0 ? hex('#3a2010') : hex('#4a2a16')); }
+    rect(x + 1, y - 2, 36, 1, hex('#d9b23a')); rect(x + 2, y - 5, 34, 1, hex('#6a4020'));
+    for (const mx of [x + 13, x + 25]) { rect(mx, y - 19, 1, 14, hex('#3a2010')); rect(mx - 4, y - 17, 9, 7, hex('#22222a')); rect(mx - 3, y - 16, 7, 5, hex('#2e2e38')); }
+    rect(x + 12, y - 15, 3, 2, hex('#ffffff')); put(x + 12, y - 13, hex('#ffffff')); put(x + 14, y - 13, hex('#ffffff')); // skull on the sail
+    rect(x + 25, y - 22, 4, 2, hex('#111111')); put(x + 26, y - 22, hex('#ffffff'));
+    for (let j = -22; j < 5; j++) for (let i = -1; i < 40; i++) mark(x + i, y + j, 0); }
+  // rocks sticking out of the sea, a level on each
+  for (const [x, y] of ROCKS) { for (let j = -3; j <= 2; j++) for (let i = -4; i <= 4; i++) if (Math.hypot(i, j * 1.4) < 4.4) put(x + i, y + j, j < -1 ? hex('#a8a8b4') : j < 1 ? hex('#8a8a9a') : hex('#6e6e7a')); rect(x - 5, y + 2, 11, 1, hex('#ffffff')); }
   for (const [x, y] of TENTS) tent(x, y, hash(x, y) > 0.5 ? hex('#5e7a30') : hex('#8a5a2a'));
   for (let i = 0; i < 46; i++) { const x = 250 + hash(i, 1) * 140, y = 14 + hash(i, 2) * 74; if (area[Math.round(y) * MW + Math.round(x)] === 'cemetery' && !busy[Math.round(y) * MW + Math.round(x)]) grave(x, y); }
 
@@ -868,19 +1039,26 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     g.fillStyle = e > 0.8 ? (dx < 0 ? '#c88cff' : '#7a3ad8') : '#2a0a5a'; // the spiral spins on top of this
     g.fillRect(HOME.x + dx, HOME.y + dy, 1, 1);
   }
-  const vis = visible(won);
-  for (const id of vis) { // only the dots you can reach show: green = beaten, blue = playable;
-    // boss levels: bright red, and bright yellow once beaten
-    if (id === 0) continue;
+}
+
+/** The level dots, drawn at twice the map's resolution so they can be smaller: green = beaten, blue = playable; boss
+ *  levels bright red, bright yellow once beaten. `inside`: only the dots inside buildings (shown see-through and
+ *  blinking), otherwise all the others. Dots further away stay hidden. */
+export function drawDots(cv: HTMLCanvasElement, won: number[], inside: boolean) {
+  const S = 2; cv.width = MW * S; cv.height = MH * S;
+  const g = cv.getContext('2d')!;
+  for (const id of visible(won)) {
+    if (id === 0 || !!LEVELS[id - 1].inside !== inside) continue;
     const p = node(id), done = isWon(won, id), boss = LEVELS[id - 1].bosses > 0;
     const fill = boss ? (done ? '#ffe83a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
     const dark = boss ? (done ? '#d6a800' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { // small dots, so all the levels fit
-      const d = Math.hypot(dx, dy);
-      if (d > 2.3) continue;
-      g.fillStyle = d > 1.5 ? '#1a1030' : dy > 0 ? dark : fill;
-      g.fillRect(p.x + dx, p.y + dy, 1, 1);
+    const cx = p.x * S, cy = p.y * S;
+    for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
+      const d = Math.hypot(dx + 0.5, dy + 0.5);
+      if (d > 3.9) continue;
+      g.fillStyle = d > 2.6 ? '#1a1030' : dy >= 0 ? dark : fill;
+      g.fillRect(cx + dx, cy + dy, 1, 1);
     }
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(p.x - 1, p.y - 1, 1, 1);
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(cx - 2, cy - 2, 1, 1);
   }
 }

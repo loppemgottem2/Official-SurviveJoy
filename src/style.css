@@ -1000,3 +1000,7 @@ button, input, textarea, select { font-family: inherit; }
 .rp-item img { width: 64px; height: 64px; object-fit: contain; } .rp-item b { font-size: 13px; } .rp-item small { font-size: 10px; opacity: .75; }
 
 .est-rar { font-size: 13px; font-weight: 900; color: #8a3ffc; margin: 2px 0 0; } .est-rar b { color: #6a1fd6; } .est-rar small { display: block; font-size: 11px; font-weight: 700; color: #7a6a99; }
+
+.rpg-world canvas.rpg-dots { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.rpg-world canvas.rpg-dots.ghost, .rpg-links line.ghost { animation: rpg-ghost 1.4s ease-in-out infinite; }
+@keyframes rpg-ghost { 0%, 100% { opacity: .55; } 50% { opacity: .2; } }

@@ -27,6 +27,9 @@ const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   apprentice: { miss: 25, crit: 5, leth: 50, armor: 0,  block: 10, abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   forager:    { miss: 5, crit: 4, leth: 45, armor: 0,  block: 5,  dodge: 20, abilities: ['forage'], style: 'punch' }, // a little weaker than a Peasant
   shellwarrior: { miss: 3, crit: 15, leth: 70, armor: 5, block: 38, dodge: 40, abilities: ['mysticshell', 'weaken', 'spiritual'], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
+  scarecrow:  { miss: 8, crit: 8, leth: 55, armor: 5, block: 0, dodge: 15, abilities: ['weaken'], style: 'slash' }, // scary: weakens whoever it hits
+  pirate:     { miss: 6, crit: 22, leth: 75, armor: 5, block: 10, abilities: ['piercing'], style: 'slash' },          // cutlass: quick, lucky hits
+  frogman:    { miss: 6, crit: 12, leth: 65, armor: 5, block: 5, dodge: 25, abilities: ['lifesteal'], style: 'stab' },  // slippery, drains with its trident
   // ---- rare ----
   knight:     { miss: 5,  crit: 20, leth: 80, armor: 40, block: 40, abilities: ['piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 17, leth: 90, armor: 10, block: 10, abilities: [], style: 'claw' },
@@ -58,6 +61,9 @@ const RIGS: Record<string, Rig> = {
   angel:      { weapons: ['w_holy_orb'], idle: 'angel', move: 'pray' },
   forager:    { weapons: ['w_basket'], idle: 'forager', move: 'jab' },
   shellwarrior: { weapons: ['w_claw_hammer'], idle: 'dance', move: 'chop' },
+  scarecrow:  { weapons: ['w_sickle'], idle: 'calm', move: 'chop' },
+  pirate:     { weapons: ['w_cutlass'], idle: 'sentry', move: 'chop' },
+  frogman:    { weapons: ['w_trident'], idle: 'goblin', move: 'thrust' },
 };
 
 const DEFAULT_ATTRS: UnitAttrs = { dodge: 0, miss: 10, crit: 5, leth: 25, armor: 0, block: 0, abilities: [], style: 'punch' };
@@ -137,6 +143,9 @@ const DETAIL: Record<string, (s: Skin) => void> = {
   archer: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
   crossbowman: (s) => stern(s, clearMouth(s, 4, 16, 17, 21)),
   shellwarrior: (s) => stern(s, clearMouth(s, 6, 16, 15, 21)), // the Crossbowman's straight mouth
+  scarecrow: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
+  pirate: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
+  frogman: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
   goblin: (s) => goblinGrin(s, clearMouth(s, 2, 16, 19, 21)),
   zombie: (s) => zombieMouth(s, clearMouth(s, 3, 16, 18, 21)),
   werewolf: (s) => wolfSnout(s),
@@ -218,6 +227,28 @@ export const UNITS: UnitDef[] = ([
     px(s, 1, FRONT, ['WnWtWnWt', '.W.n.W..', 'BBgBBBlB', 'BlgBBgBB', 'BBBBlBBB', 'bbbbbbbb', 'BgBBBBgB', 'b.b.b.b.']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 2, 2, 'W'); rows(s, p, SIDES, 5, 5, 'b'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 1, 'b'); rows(s, p, SIDES, 2, 5, 'B'); rows(s, p, SIDES, 3, 3, 'b'); }
+    return s; } },
+  { id: 'scarecrow', name: 'Scarecrow', rarity: 'common', crate: 'yellow', hp: 70, atk: 11, acc: ['straw_hat'], make() {
+    // a friendly scarecrow: straw hair poking out under the hat, a patched brown shirt, straw at the cuffs
+    const s = base({ hair: 15, shirt: 7, pants: 23, shoes: 6, accent: 15 });
+    px(s, 0, FRONT, ['yyyyyyyy', 'yyyyyyyy', 'y.y..y.y', '........', '.w....w.', '.k....k.', '........', '........']);
+    rows(s, 0, [LEFT, RIGHT, BACK], 4, 5, 'y');
+    px(s, 1, FRONT, ['bbbbbbbb', 'bbRRbbbb', 'bbRRbbbb', 'bbbbbGGb', 'bbbbbGGb', 'kkkkkkkk', 'bbbbbbbb', 'bbbbbbbb']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'b'); rows(s, p, SIDES, 4, 4, 'y'); }
+    return s; } },
+  { id: 'pirate', name: 'Pirate', rarity: 'uncommon', crate: 'yellow', hp: 82, atk: 19, acc: ['pirate_hat'], make() {
+    // a cheerful sailor: dark hair, a red-and-white striped shirt, a wide belt with a gold buckle, navy trousers
+    const s = base({ hair: 6, shirt: 12, pants: 23, shoes: 0, accent: 15 });
+    px(s, 0, FRONT, ['BBBBBBBB', 'BBBBBBBB', 'B......B', '........', '.w....w.', '.k....k.', '........', '........']);
+    px(s, 1, FRONT, ['rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'kkkyykkk', 'NNNNNNNN', 'NNNNNNNN']);
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 0, 'r'); rows(s, p, SIDES, 1, 1, 'w'); rows(s, p, SIDES, 2, 2, 'r'); }
+    return s; } },
+  { id: 'frogman', name: 'Frogman', rarity: 'uncommon', crate: 'blue', hp: 90, atk: 16, acc: [], make() {
+    // a river frog-person: smooth green skin, two big friendly eyes, a pale green belly
+    const s = base({ skin: 18, hair: 18, shirt: 18, pants: 17, shoes: 17, accent: 19 });
+    px(s, 0, FRONT, ['eeeeeeee', 'eeeeeeee', 'eeeeeeee', '........', '.w....w.', '.k....k.', '........', '........']);
+    rows(s, 0, [LEFT, RIGHT, BACK], 0, 7, 'e');
+    px(s, 1, FRONT, ['eeeeeeee', 'eeEEEEee', 'eEEEEEEe', 'eEEEEEEe', 'eEEEEEEe', 'GGGGGGGG', 'eeeeeeee', 'eeeeeeee']);
     return s; } },
   // ---------- blue crate: mystic creatures ----------
   { id: 'goblin', name: 'Goblin', rarity: 'common', crate: 'blue', hp: 80, atk: 14, acc: ['goblin_ears'], make() {

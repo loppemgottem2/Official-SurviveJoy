@@ -1,6 +1,6 @@
 // Secret boss rewards: beating a boss level the first time can give the boss's own gear (hats, ears, the
 // weapon it holds) and its idle animation as an emote. Very hard boss levels also give one extra accessory.
-import { LEVELS, Level } from './rpgmap';
+import { LEVELS, Level, LEVELS_V4 } from './rpgmap';
 import { ACCESSORIES } from './items';
 
 /** Unit emotes you can win: the emote id ('idle_<stance>'), its name and the unit whose animation it is. */
@@ -30,14 +30,14 @@ const BY_BOSS: Record<string, Prize[][]> = {
 };
 /** Boss levels estimated at least this hard are "very hard": they also give one extra accessory (140 on the old
  *  131-level trail; the same share of the way on the longer one). */
-export const VERY_HARD = Math.round((140 * LEVELS.length) / 131);
+export const VERY_HARD = Math.round((140 * LEVELS_V4) / 131);
 
 export const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? '';
 /** The boss's own gear and emotes for this level (empty for bosses with nothing to give, like the Peasant). */
 export function bossPrizes(l: Level): Prize[] {
   if (!l.bosses) return [];
   const type = bossUnit(l);
-  const k = LEVELS.filter((x) => x.bosses && x.id < l.id && bossUnit(x) === type).length;
+  const k = LEVELS.filter((x) => x.bosses && (x.v4 ?? x.id) < (l.v4 ?? l.id) && bossUnit(x) === type).length;
   return BY_BOSS[type]?.[k] ?? [];
 }
 /** One extra accessory from the Shop you don't have yet, for a very hard boss level (always the same pick per level
@@ -47,7 +47,7 @@ export const prizeBoss = (kind: Prize['kind'], id: string) => Object.keys(BY_BOS
 export function extraPrize(l: Level, owned: string[]): Prize | null {
   if (!l.bosses || l.est < VERY_HARD) return null;
   const pool = ACCESSORIES.filter((a) => !a.unitOnly && !owned.includes(a.id));
-  return pool.length ? acc(pool[(l.id * 7) % pool.length].id) : null;
+  return pool.length ? acc(pool[((l.v4 ?? l.id) * 7) % pool.length].id) : null;
 }
 
 /** Estimated Rarity of an emote: the free ones are 1; a boss emote goes up with the level number that gives it and
