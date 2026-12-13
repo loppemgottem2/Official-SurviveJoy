@@ -1072,7 +1072,6 @@ export class BattleStage {
         palm(-12.5, -3.2); palm(13, -2.6, 0.85); palm(-1, -5.2, 0.7);
         for (const [x, z] of [[-9, 4], [9, -4.5]]) { this.box(x, 0.35, z, 0.9, 0.7, 0.9, '#a0703a'); this.box(x, 0.35, z, 0.95, 0.15, 0.95, '#6a4020'); }
         for (let i = 0; i < 10; i++) this.box((rnd() - 0.5) * 22, 0.05, (rnd() - 0.5) * 8, 0.35, 0.1, 0.35, ['#ff8a6a', '#ffe0f0', '#ffffff'][i % 3]);
-        this.box(4, 0.05, -1, 0.15, 0.04, 1.4, '#a8322a'); this.box(4, 0.05, -1, 1.4, 0.04, 0.15, '#a8322a'); // X marks the spot
         for (const [x, z, s] of [[-40, -45, 6], [30, -55, 9]]) { this.box(x, 0, z, s * 2, 0.6, s, '#ecd79a'); palm(x, z, 0.8); } // far-away islands
       } else if (theme === 'riverisle') {
         islet(14.5, 6, '#6cc152', '#7a5a3a', '#d8c890');
