@@ -488,6 +488,14 @@ function build() {
   }
   for (const l of levels) { l.reward = coinsFor(l.est * EST_TO_OLD(N), l.difficulty); l.gems = gemsFor(l.est * EST_TO_OLD(N), l.difficulty, LEVEL_RAND6.length === N && LEVEL_RAND6[l.id - 1] < 50); }
   levels[N - 1].gems = Math.max(40, levels[N - 1].gems); // the Castle Door always gives at least 40 gems
+  // the last level sits up on the Battlements, through the Castle Door: levels 543 and 600 swap spots (each keeps its team)
+  {
+    const A = levels[542], B = levels[levels.length - 1];
+    if (A?.name === 'Battlements' && B?.name === 'Castle Door') {
+      for (const k of ['x', 'y', 'name', 'area', 'theme', 'place', 'inside'] as const) [(A as any)[k], (B as any)[k]] = [(B as any)[k], (A as any)[k]];
+      for (const r of roads) for (const j of [0, 1]) r[j] = r[j] === A.id ? B.id : r[j] === B.id ? A.id : r[j];
+    }
+  }
   return { levels, roads, handId, newOf, fin, fin5 };
 }
 /** Rewards were set for a 131-level trail: an estimate on the longer trail counts as the same share of the way. */
