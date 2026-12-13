@@ -15,7 +15,7 @@ export function idlePose(kind: Idle, t: number, rR: number, rL: number): Pose {
     case 'sentry': // stands to attention behind the shield
       p.aRx = -0.25; p.aLx = -0.35; p.headX = -0.04; p.lift = Math.max(0, b) * 0.01; break;
     case 'archer': // bow held low and ready, sways
-      p.aRx = -0.45; p.wR = rR + 0.35; p.aLx = -0.15; p.tilt = b2 * 0.05; break;
+      p.aRx = -0.9 + b2 * 0.02; p.aRz = 0.22; p.wR = -Math.PI / 2 + 0.75 - b2 * 0.02; p.aLx = -0.15; p.aLz = -0.06; p.tilt = b2 * 0.05; break; // bow held upright at the side, a bit forward
     case 'crossbow': // holds the crossbow in front of his chest like a gun, both hands on it, aiming
       p.aRx = -1.4 + b2 * 0.03; p.aRz = -0.42; p.wR = 0; p.aLx = -1.25 + b2 * 0.03; p.aLz = 0.32; p.headX = 0.05; p.tilt = b2 * 0.02; break;
     case 'knight': // sword up, shield forward, light bounce
