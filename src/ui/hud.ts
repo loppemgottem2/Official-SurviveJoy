@@ -32,9 +32,9 @@ export class Hud {
 
     // top-left profile
     const prof = el('div', 'profile', `<div class="pf-ava">★</div><div class="pf-info"><div class="pf-name"></div><div class="pf-lvl"><b class="pf-lv">Lv 1</b><i><s class="pf-xp" style="width:0%"></s></i></div></div>`);
-    prof.addEventListener('click', () => { this.h.click(); this.h.menu('settings'); });
-    // tap your level (or your star) to see your XP
-    for (const sel of ['.pf-lvl', '.pf-ava']) $(sel, prof).addEventListener('click', (e) => { e.stopPropagation(); this.h.click(); this.h.menu('xp'); });
+    // tap anywhere on your profile (name, level or star) to see your level and XP
+    prof.addEventListener('pointerdown', (e) => e.stopPropagation());
+    prof.addEventListener('click', () => { this.h.click(); this.h.menu('xp'); });
     this.nameEl = $('.pf-name', prof); this.setName(name);
     r.append(prof);
 
