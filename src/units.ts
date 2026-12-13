@@ -147,12 +147,13 @@ const DETAIL: Record<string, (s: Skin) => void> = {
   scarecrow: (s) => {
     const f = at(s, 10, 13), bur = col([222, 186, 120]), weave = col([196, 158, 96]), st = col([110, 70, 36]);
     for (let fc = 0; fc < 6; fc++) for (let y = 0; y < 22; y++) for (let x = 0; x < 22; x++) if (s[hidx(0, fc, x, y)] === f) s[hidx(0, fc, x, y)] = (x % 3 === 0 && y % 2 === 0) || (y % 3 === 1 && x % 2 === 1) ? weave : bur;
-    // stitched X's for eyes (the usual eyes painted over with burlap first)
-    for (const x0 of [4, 13]) {
-      rect(s, 0, 4, x0 - 1, 8, x0 + 5, 15, bur);
-      const ex = col([55, 32, 18]); for (let k = 0; k < 5; k++) { put(s, x0 + k, 9 + k, ex); put(s, x0 + 4 - k, 9 + k, ex); }
+    // round black button eyes with a little shine (the usual eyes painted over with burlap first)
+    const btn = col([18, 16, 20]), shine = col([120, 120, 130]);
+    for (const x0 of [4, 14]) {
+      rect(s, 0, 4, x0 - 1, 8, x0 + 4, 15, bur);
+      rect(s, 0, 4, x0, 10, x0 + 3, 13, btn); rect(s, 0, 4, x0 + 1, 9, x0 + 2, 14, btn); rect(s, 0, 4, x0 - 1, 11, x0 + 4, 12, btn);
+      put(s, x0 + 1, 10, shine);
     }
-    for (const cx of [3, 17]) { put(s, cx, 14, st); put(s, cx + 2, 14, st); put(s, cx + 1, 15, st); put(s, cx, 16, st); put(s, cx + 2, 16, st); }
     for (const fc of [0, 1]) for (let y = 4; y < 22; y += 2) s[hidx(0, fc, 11, y)] = st;
     smile(s, clearMouth(s, 6, 17, 15, 21));
     for (let x = 7; x <= 14; x += 2) put(s, x, 20, st); // stitches under the smile
@@ -172,12 +173,8 @@ const DETAIL: Record<string, (s: Skin) => void> = {
     put(s, 2, 15, pink); put(s, 3, 15, pink); put(s, 18, 15, pink); put(s, 19, 15, pink);
     // big round white eyes with black pupils, up on top of the head (the usual eyes painted over first)
     rect(s, 0, 4, 2, 7, 19, 15, f);
-    const W = col([255, 255, 255]), k = col([20, 20, 20]), rim = col([40, 100, 35]);
-    for (const x0 of [1, 12]) {
-      rect(s, 0, 4, x0 + 1, 0, x0 + 7, 7, rim); rect(s, 0, 4, x0, 1, x0 + 8, 6, rim);
-      rect(s, 0, 4, x0 + 2, 1, x0 + 6, 6, W); rect(s, 0, 4, x0 + 1, 2, x0 + 7, 5, W);
-      rect(s, 0, 4, x0 + 3, 2, x0 + 5, 5, k); put(s, x0 + 3, 2, W);
-    }
+    const W = col([255, 255, 255]), k = col([20, 20, 20]);
+    for (const x0 of [3, 13]) { rect(s, 0, 4, x0, 1, x0 + 5, 6, k); rect(s, 0, 4, x0 + 3, 2, x0 + 4, 3, W); }
     for (let fc = 0; fc < 6; fc++) if (fc !== 4) for (const [x, y] of [[4, 4], [5, 4], [4, 5], [14, 7], [15, 7], [15, 8], [9, 14], [10, 14], [17, 16], [6, 18], [7, 18]]) s[hidx(0, fc, x, y)] = dark;
   },
   goblin: (s) => goblinGrin(s, clearMouth(s, 2, 16, 19, 21)),
