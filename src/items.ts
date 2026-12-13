@@ -270,13 +270,13 @@ const WEAPONS: Accessory[] = [
     const g = held(-0.8), DARKGOLD = '#c8901e';
     bx(g, 0.09, 0.09, 0.3, 0, 0, 0, '#2a1a10'); for (const z of [-0.09, 0, 0.09]) bx(g, 0.1, 0.1, 0.025, 0, 0, z, GOLD); // grip
     bx(g, 0.14, 0.14, 0.09, 0, 0, -0.19, GOLD); bx(g, 0.08, 0.08, 0.04, 0, 0, -0.25, DARKGOLD); // pommel
-    bx(g, 0.11, 0.34, 0.07, 0, 0.03, 0.18, GOLD); bx(g, 0.12, 0.07, 0.09, 0, -0.15, 0.2, DARKGOLD); // cross-guard, curled tip at the back
-    bx(g, 0.06, 0.06, 0.36, 0, 0.17, 0, GOLD); bx(g, 0.06, 0.05, 0.06, 0, 0.13, -0.18, GOLD); // knuckle bow down to the pommel
+    bx(g, 0.11, 0.34, 0.07, 0, -0.03, 0.18, GOLD); bx(g, 0.12, 0.07, 0.09, 0, 0.15, 0.2, DARKGOLD); // cross-guard, curled tip at the back
+    bx(g, 0.06, 0.06, 0.36, 0, -0.17, 0, GOLD); bx(g, 0.06, 0.05, 0.06, 0, -0.13, -0.18, GOLD); // knuckle bow down to the pommel
     const N = 28;
     for (let i = 0; i < N; i++) {
       const t = (i + 0.5) / N, w = t > 0.6 ? 0.16 - ((t - 0.6) / 0.4) * 0.13 : 0.17 - 0.02 * t, sg = new THREE.Group();
-      sg.position.set(0, -0.22 * t * t, 0.24 + t * 0.86); sg.rotation.x = Math.atan((0.44 * t) / 0.86); g.add(sg);
-      bx(sg, 0.04, w, 0.045, 0, (0.17 - w) / 2, 0, STEEL); bx(sg, 0.045, 0.03, 0.045, 0, 0.17 / 2 - 0.01, 0, '#f6f8fc'); if (w > 0.06) bx(sg, 0.045, 0.025, 0.045, 0, 0.17 / 2 - w + 0.015, 0, STEELD); // the back tapers in to meet the edge at the point
+      sg.position.set(0, 0.22 * t * t, 0.24 + t * 0.86); sg.rotation.x = -Math.atan((0.44 * t) / 0.86); g.add(sg);
+      bx(sg, 0.04, w, 0.045, 0, -(0.17 - w) / 2, 0, STEEL); bx(sg, 0.045, 0.03, 0.045, 0, -0.17 / 2 + 0.01, 0, '#f6f8fc'); if (w > 0.06) bx(sg, 0.045, 0.025, 0.045, 0, -0.17 / 2 + w - 0.015, 0, STEELD); // the back tapers in to meet the edge at the point
     }
     return g; } },
   { id: 'w_sickle', name: 'Rusty Sickle', slot: 'handR', price: 0, unitOnly: true, build() {
