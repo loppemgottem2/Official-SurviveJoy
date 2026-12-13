@@ -424,7 +424,7 @@ export function openRpg(ctx: RpgCtx) {
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff));
       if (f.u.shiny) stage.shiny(f.u3);
-      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q">?</span></div><div class="rpg-hp"><i></i></div>`);
+      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>`);
       f.card = tag; tags.append(tag);
       // tap the skull above a boss to learn what it does
       const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); explain(tag, text()); }; };
