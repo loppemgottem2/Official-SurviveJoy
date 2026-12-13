@@ -252,7 +252,7 @@ export function openSkinEditor(initial: Skin, audio: Audio, onSave: (s: Skin) =>
     sizeBox.hidden = true;
   });
   // eye: hide the selected body part so the sides behind it are easy to paint (tap again to show it)
-  const partMesh = (p: number) => av.meshes.find((m) => m.parent === [av.head, av.body, av.armL, av.armR, av.legL, av.legR][p]);
+  const partMesh = (p: number) => av.meshes.find((m) => m.parent === av.parts[p]);
   // tap: hide the selected part. Tap again: every part shows again.
   mk('eye', ICONS.eye, 'Hide the selected body part (tap again to show all)', () => {
     if (hidden.size) hidden.clear(); else hidden.add(part);

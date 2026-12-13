@@ -538,8 +538,8 @@ export class BattleStage {
     if (act) {
       p = attackPose(p, act.move, act.at);
     }
-    av.armR.rotation.x = p.aRx; av.armR.rotation.z = p.aRz;
-    av.armL.rotation.x = p.aLx; av.armL.rotation.z = p.aLz;
+    av.armR.rotation.x = p.aRx; av.armR.rotation.z = -p.aRz; // arms are mirrored (right-handed), see Avatar
+    av.armL.rotation.x = p.aLx; av.armL.rotation.z = -p.aLz;
     av.body.rotation.x = p.lean; av.body.rotation.z = p.tilt;
     av.head.rotation.x = p.headX;
     av.inner.position.y = p.lift;

@@ -136,6 +136,8 @@ export class Avatar {
   armL = new THREE.Group(); armR = new THREE.Group();
   legL = new THREE.Group(); legR = new THREE.Group();
   meshes: THREE.Mesh[] = [];
+  /** The body parts in skin order (head, body, arm 1, arm 2, leg 1, leg 2), for the skin editor. */
+  parts: THREE.Group[] = [];
   label?: THREE.Sprite;
   bubble?: THREE.Sprite; bubbleT = 0;
   phase = 0; t = Math.random() * 10;
@@ -172,6 +174,10 @@ export class Avatar {
     this.body.add(this.head);
     this.armL.position.y -= 0.72; this.armR.position.y -= 0.72;
     this.body.add(this.armL, this.armR);
+    this.parts = [this.head, this.body, this.armL, this.armR, this.legL, this.legR];
+    // units are right-handed: the arm on the model's own right side (the one at -x, as the model faces +z) is armR, the
+    // weapon arm every animation swings. Arm side-swings (rotation.z) are mirrored for it, see mz().
+    [this.armL, this.armR] = [this.armR, this.armL];
     this.inner.add(this.legL, this.legR, this.body);
     this.root.add(this.inner);
 
@@ -196,6 +202,7 @@ export class Avatar {
     for (const id of ids) {
       const a = ACC_BY_ID.get(id); if (!a) continue;
       const g = a.build();
+      if (a.slot === 'handR' || a.slot === 'handL') { g.position.x *= -1; g.scale.x *= -1; } // the arms swapped sides (right-handed units): mirror the held item so its outer side stays outside
       (a.slot === 'back' ? this.body : a.slot === 'handR' ? this.armR : a.slot === 'handL' ? this.armL : this.head).add(g);
       this.accs.push({ a, g }); this.accIds.push(id);
     }
@@ -247,7 +254,7 @@ export class Avatar {
     if (!grounded) {
       const up = THREE.MathUtils.clamp(vy / 8, -1, 1);
       // arms freeze in whatever position they were in when you left the ground
-      aLx = this.armL.rotation.x; aRx = this.armR.rotation.x; aLz = this.armL.rotation.z; aRz = this.armR.rotation.z;
+      aLx = this.armL.rotation.x; aRx = this.armR.rotation.x; aLz = -this.armL.rotation.z; aRz = -this.armR.rotation.z;
       lLx = -0.6; lRx = 0.25; headRx = -up * 0.15;
     } else if (speed > 0.05) {
       lLx = s * 0.85 * speed; lRx = -lLx;
@@ -287,8 +294,8 @@ export class Avatar {
     const k = 16;
     this.armL.rotation.x = damp(this.armL.rotation.x, aLx, k, dt);
     this.armR.rotation.x = damp(this.armR.rotation.x, aRx, k, dt);
-    this.armL.rotation.z = damp(this.armL.rotation.z, aLz, k, dt);
-    this.armR.rotation.z = damp(this.armR.rotation.z, aRz, k, dt);
+    this.armL.rotation.z = damp(this.armL.rotation.z, -aLz, k, dt);
+    this.armR.rotation.z = damp(this.armR.rotation.z, -aRz, k, dt);
     this.legL.rotation.x = damp(this.legL.rotation.x, lLx, k, dt);
     this.legR.rotation.x = damp(this.legR.rotation.x, lRx, k, dt);
     this.body.position.y = damp(this.body.position.y, 0.72 + bodyY, k, dt);
@@ -303,7 +310,7 @@ export class Avatar {
     // the whole unit lifts, legs and all, like in battles
     if (unit) {
       const w = Math.min(1, this.emoteAge / 0.2), mixTo = (o: THREE.Object3D, ax: 'x' | 'z', v: number) => { o.rotation[ax] += (v - o.rotation[ax]) * w; };
-      mixTo(this.armR, 'x', unit.aRx); mixTo(this.armR, 'z', unit.aRz); mixTo(this.armL, 'x', unit.aLx); mixTo(this.armL, 'z', unit.aLz);
+      mixTo(this.armR, 'x', unit.aRx); mixTo(this.armR, 'z', -unit.aRz); mixTo(this.armL, 'x', unit.aLx); mixTo(this.armL, 'z', -unit.aLz);
       mixTo(this.body, 'x', unit.lean); mixTo(this.body, 'z', unit.tilt); mixTo(this.head, 'x', unit.headX);
       this.inner.position.y += (unit.lift - this.inner.position.y) * w;
       const hR = this.held('handR'), hL = this.held('handL');
