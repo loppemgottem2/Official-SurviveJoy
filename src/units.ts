@@ -148,11 +148,11 @@ const DETAIL: Record<string, (s: Skin) => void> = {
     const f = at(s, 10, 13), bur = col([222, 186, 120]), weave = col([196, 158, 96]), st = col([110, 70, 36]);
     for (let fc = 0; fc < 6; fc++) for (let y = 0; y < 22; y++) for (let x = 0; x < 22; x++) if (s[hidx(0, fc, x, y)] === f) s[hidx(0, fc, x, y)] = (x % 3 === 0 && y % 2 === 0) || (y % 3 === 1 && x % 2 === 1) ? weave : bur;
     // round black button eyes with a little shine (the usual eyes painted over with burlap first)
-    const btn = col([18, 16, 20]), shine = col([120, 120, 130]);
+    const btn = col([18, 16, 20]), shine = col([200, 170, 120]);
     for (const x0 of [4, 14]) {
       rect(s, 0, 4, x0 - 1, 8, x0 + 4, 15, bur);
-      rect(s, 0, 4, x0, 10, x0 + 3, 13, btn); rect(s, 0, 4, x0 + 1, 9, x0 + 2, 14, btn); rect(s, 0, 4, x0 - 1, 11, x0 + 4, 12, btn);
-      put(s, x0 + 1, 10, shine);
+      rect(s, 0, 4, x0, 11, x0 + 3, 12, btn); rect(s, 0, 4, x0 + 1, 10, x0 + 2, 13, btn); // a small round button
+      put(s, x0 + 1, 11, shine); put(s, x0 + 2, 12, shine); // two thread holes
     }
     for (const fc of [0, 1]) for (let y = 4; y < 22; y += 2) s[hidx(0, fc, 11, y)] = st;
     smile(s, clearMouth(s, 6, 17, 15, 21));
@@ -174,7 +174,7 @@ const DETAIL: Record<string, (s: Skin) => void> = {
     // big round white eyes with black pupils, up on top of the head (the usual eyes painted over first)
     rect(s, 0, 4, 2, 7, 19, 15, f);
     const W = col([255, 255, 255]), k = col([20, 20, 20]);
-    for (const x0 of [3, 13]) { rect(s, 0, 4, x0, 1, x0 + 5, 6, k); rect(s, 0, 4, x0 + 3, 2, x0 + 4, 3, W); }
+    for (const x0 of [3, 13]) { rect(s, 0, 4, x0, 2, x0 + 2, 4, W); rect(s, 0, 4, x0 + 3, 2, x0 + 5, 4, k); } // a big white pixel, a big black one to its right
     for (let fc = 0; fc < 6; fc++) if (fc !== 4) for (const [x, y] of [[4, 4], [5, 4], [4, 5], [14, 7], [15, 7], [15, 8], [9, 14], [10, 14], [17, 16], [6, 18], [7, 18]]) s[hidx(0, fc, x, y)] = dark;
   },
   goblin: (s) => goblinGrin(s, clearMouth(s, 2, 16, 19, 21)),
