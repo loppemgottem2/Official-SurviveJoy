@@ -39,7 +39,7 @@ export class Hud {
     // top-right currency
     const cur = el('div', 'currency');
     cur.innerHTML = `<div class="pill"><span class="coin"></span><b class="coins">1,200</b></div><div class="pill"><span class="gem"></span><b class="gems">15</b></div>`;
-    const plus = btn('shop', 'plus', 'plus'); cur.append(plus);
+    const plus = btn('buy', 'plus', 'plus'); cur.append(plus);
     this.coinsEl = $('.coins', cur);
     r.append(cur);
 

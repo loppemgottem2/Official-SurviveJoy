@@ -12,8 +12,8 @@ import { unitAttrs, statsTable } from './unitStats';
 import { ICONS } from './icons';
 import { el, modal, $ } from './hud';
 import type { Prize } from '../prizes';
-import { UNIT_EMOTES, bossPrizes } from '../prizes';
-import { LEVELS, areaName } from '../rpgmap';
+import { UNIT_EMOTES, bossPrizes, bossUnit, prizeBoss } from '../prizes';
+import { LEVELS, Level, areaName } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView } from './encyclopedia';
 
@@ -228,9 +228,9 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['piercing', 'Piercing', 'Reduces armor effectiveness by 50% and increases own damage by 50% if the attacked unit has 0-15% armor.'],
     ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Ultra Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
     ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it.'],
-    ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.03% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
+    ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.10% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
     ['forage', 'Forage', 'Before it attacks, if it has lost any health, it always runs off to find a mushroom or some wood first and heals back to full health. With full health it just attacks.'],
-    ['revival', 'Revival', 'Comes back from the dead with full health on the 3rd new round after being knocked out (a round is your turn plus the enemy turn; up to 3 times a battle), a little more light blue and glowing each time. Each revival makes attacks on it 10% more likely to miss (it stacks).'],
+    ['revival', 'Revival', 'Comes back from the dead with full health on the 3rd new round after being knocked out (a round is your turn plus the enemy turn; up to 3 times a battle), a little more light blue and glowing each time. Each revival gives it +20% Dodging (it stacks).'],
     ['mysticshell', 'Poisonous Mystic Shell', '0.001% chance to throw its poisonous mystic shell instead of attacking: it always hits and does 1-100 damage at random, through armor and blocking. A boss Shell Warrior throws it far more often (4% per x of its boost, up to 35%). The shell stays on the ground.'],
   ]));
 
@@ -271,7 +271,13 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     const a = ACC_BY_ID.get(id)!, from = inv.accFrom[id];
     const when = from?.at ? ` on ${new Date(from.at).toLocaleDateString()}` : '';
     let lvId = from?.lv;
-    if (!lvId && from?.price === undefined) lvId = LEVELS.find((l) => inv.bossPrizes.includes(l.id) && bossPrizes(l).some((p) => p.kind === 'acc' && p.id === id))?.id;
+    if (!lvId && from?.price === undefined) {
+      // a boss level you beat that gives it; else one you beat with that boss (the map's levels were renumbered); else the level that gives it now
+      const gives = (l: Level) => bossPrizes(l).some((p) => p.kind === 'acc' && p.id === id), type = prizeBoss('acc', id);
+      lvId = (LEVELS.find((l) => inv.bossPrizes.includes(l.id) && gives(l))
+        ?? (type ? LEVELS.find((l) => inv.bossPrizes.includes(l.id) && l.bosses && bossUnit(l) === type) : undefined)
+        ?? LEVELS.find(gives))?.id;
+    }
     const l = lvId ? LEVELS.find((x) => x.id === lvId) : undefined;
     if (l) {
       const b = l.enemies.filter((e) => e[2] > 1), u = UNIT_BY_ID.get(b[0]?.[0] ?? '');

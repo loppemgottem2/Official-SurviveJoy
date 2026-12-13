@@ -18,7 +18,7 @@ const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   peasant:    { miss: 9, crit: 5,  leth: 50, armor: 0,  block: 5,  abilities: [], style: 'punch' },
   farmer:     { miss: 5, crit: 10, leth: 60, armor: 0,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
   goblin:     { miss: 5, crit: 14, leth: 75, armor: 15,  block: 0,  abilities: ['ultrapiercing'], style: 'slash' }, // sneaky dagger: wild but lucky
-  skeleton:   { miss: 10, crit: 8,  leth: 69, armor: 25, block: 0,  abilities: ['brokenbone', 'revival'], style: 'bone' },        // bony, hard to hurt
+  skeleton:   { miss: 0, crit: 8,  leth: 69, armor: 25, block: 0,  dodge: 10, abilities: ['brokenbone', 'revival'], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
   guard:      { miss: 2,  crit: 20,  leth: 75, armor: 15, block: 15, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
   archer:     { miss: 12, crit: 18, leth: 60, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
@@ -280,9 +280,9 @@ export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
 /** odds are the chances shown to players; rarities left out can't drop from that crate. */
 export interface Crate { id: 'yellow' | 'blue' | 'purple'; name: string; price: number; gems?: boolean; color: string; dark: string; odds: Partial<Record<Rarity, number>>; } // gems: the price is in gems, not coins
 export const CRATES: Crate[] = [
-  { id: 'blue', name: 'Common Crate', price: 250, color: '#3a8dff', dark: '#1b3a8f', odds: { common: 80, uncommon: 20 } },
-  { id: 'yellow', name: 'Rare Crate', price: 500, color: '#ffc21c', dark: '#b57a00', odds: { common: 30, uncommon: 52, rare: 15, legendary: 3 } },
-  { id: 'purple', name: 'Legendary Crate', price: 60, gems: true, color: '#a64dff', dark: '#5a1a9e', odds: { uncommon: 30, rare: 50, legendary: 20 } },
+  { id: 'blue', name: 'Common Crate', price: 350, color: '#3a8dff', dark: '#1b3a8f', odds: { common: 80, uncommon: 20 } },
+  { id: 'yellow', name: 'Rare Crate', price: 750, color: '#ffc21c', dark: '#b57a00', odds: { common: 30, uncommon: 52, rare: 15, legendary: 3 } },
+  { id: 'purple', name: 'Legendary Crate', price: 80, gems: true, color: '#a64dff', dark: '#5a1a9e', odds: { uncommon: 30, rare: 50, legendary: 20 } },
 ];
 
 /** Every unit that can come out of a crate, rarest last. */

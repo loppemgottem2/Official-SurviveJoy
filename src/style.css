@@ -939,3 +939,24 @@ button, input, textarea, select { font-family: inherit; }
 .trade-invite { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 200; background: #fff; color: var(--ink); border: 3px solid #1f7a3a; padding: 8px 12px; box-shadow: 0 4px 0 rgba(0,0,0,.25); font-weight: 800; text-align: center; animation: fadein .2s; }
 .trade-invite .ti-btns { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
 .trade-invite .pill-btn { margin: 0; }
+/* the battle "i" button: a question mark over each unit, tap it for everything about that unit */
+.rpg-tag .rpg-q { display: none; width: 22px; height: 22px; border-radius: 50%; background: #2b1d55; border: 2px solid #fff; color: #fff; font-size: 15px; line-height: 18px; text-align: center; font-weight: bold; pointer-events: auto; cursor: pointer; box-shadow: 0 2px 0 #120a28; margin-bottom: 2px; }
+.rpg-tags.info .rpg-q { display: block; }
+.rpg-tag.dead .rpg-q { pointer-events: none; }
+.rpg-ctl .rpg-info-btn b { font-family: Georgia, serif; font-style: italic; font-size: 22px; }
+/* the battle shop: a small button tucked in next to Auto, out of the way of the units' rings */
+.rpg-ctl .rpg-bshop-btn { height: 32px; min-width: 32px; padding: 0 7px; font-size: 12px; gap: 3px; margin-right: -20px; border-width: 2px; box-shadow: 0 3px 0 #120a28; }
+.rpg-ctl .rpg-bshop-btn svg { width: 14px; height: 14px; }
+.rpg-info .t-weak { color: #c79bff; } .rpg-info .t-guard { color: #8fd8ff; } .rpg-info .t-unit { color: #ffd84a; }
+/* the "+" screen: real-money packs */
+.buy-modal .modal-body { overflow-y: auto; }
+.bp-note { margin: 0 0 6px; text-align: center; font-size: 13px; opacity: .75; }
+.bp-title { margin: 10px 0 6px; font-size: 18px; }
+.bp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.bp-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px 8px; background: #fff; border: 3px solid #2b1d55; box-shadow: 0 4px 0 #2b1d55; text-align: center; }
+.bp-card b { font-size: 14px; line-height: 1.1; } .bp-card small { font-size: 11px; opacity: .7; line-height: 1.2; flex: 1; }
+.bp-img { height: 56px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.bp-img img { height: 56px; image-rendering: pixelated; }
+.bp-stack { display: flex; align-items: center; } .bp-stack > span { width: 26px; height: 26px; margin-left: -10px; } .bp-stack > span:first-child { margin-left: 0; }
+.bp-tag { position: absolute; top: -9px; right: -6px; background: #e83a4a; color: #fff; font-style: normal; font-size: 10px; padding: 2px 6px; border: 2px solid #fff; transform: rotate(4deg); }
+.bp-buy { margin-top: 4px; width: 100%; font-size: 15px; padding: 6px 0; }

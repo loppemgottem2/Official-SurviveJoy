@@ -27,7 +27,7 @@ export function makeSim(R: () => number) {
   function roll(a: F, t: F, rally: number, scale: number) {
     const blessed = t.ab.includes('blessed');
     const pierce = a.ab.includes('piercing') && !blessed, ultra = a.ab.includes('ultrapiercing') && !blessed;
-    if (ch(Math.min(100, a.st.miss + t.st.dodge + 10 * (t.revivals ?? 0)))) return 0;
+    if (ch(Math.min(100, a.st.miss + t.st.dodge + 20 * (t.revivals ?? 0)))) return 0;
     let d = a.atk * (1 + rally) * (1 - a.weak / 100) * scale;
     const arm = armOf(t);
     if (!ch(a.st.leth)) d *= 1 - (1 + R() * 69) / 100;

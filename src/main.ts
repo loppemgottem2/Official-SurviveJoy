@@ -19,6 +19,7 @@ import { openSkinEditor } from './ui/skinEditor';
 import { exportSave, readSave, applySave } from './backup';
 import { ChatBox } from './ui/chat';
 import { openBag, openShop, Seller, StoreCtx } from './ui/store';
+import { openBuy } from './ui/buy';
 import { Inventory } from './inventory';
 import { decodeSkin, encodeSkin, randomSkin } from './skin';
 import { thumbs } from './thumbs';
@@ -115,6 +116,7 @@ function openMenu(id: string) {
   switch (id) {
     case 'bag': openBag(storeCtx); break;
     case 'shop': openShop(storeCtx); break;
+    case 'buy': openBuy(audio, (m) => hud.toast(m)); break;
     case 'emotes': {
       const { body: b, close } = modal('EMOTES', undefined, 'small');
       const grid = el('div', 'emote-grid');

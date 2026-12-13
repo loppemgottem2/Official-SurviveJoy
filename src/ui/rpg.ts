@@ -10,7 +10,7 @@ import { prizeReveal } from './store';
 import { thumbs } from '../thumbs';
 import type { Audio, SfxName } from '../audio';
 import { ICONS } from './icons';
-import { unitAttrs } from './unitStats';
+import { unitAttrs, ABILITY_NAME } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
@@ -41,9 +41,9 @@ function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 4, won });
 type Guard = 'dodge' | 'crit' | 'boss';
 /** What the battle shop sells: protection for one of your units until your next turn. Each can be bought twice a battle. */
 const GUARDS: { id: Guard; name: string; price: number; color: string; desc: string }[] = [
-  { id: 'dodge', name: 'Dodge Guard', price: 2500, color: '#8fd8ff', desc: 'One unit dodges every hit from non-boss enemies for one turn.' },
-  { id: 'crit', name: 'Critical Block', price: 1500, color: '#4f8fff', desc: 'Every critical hit on one unit is blocked for one turn.' },
-  { id: 'boss', name: 'Boss Guard', price: 5000, color: '#1c3fc4', desc: 'Every boss hit and every critical hit on one unit misses for one turn.' },
+  { id: 'dodge', name: 'Non-boss Guard', price: 1500, color: '#8fd8ff', desc: 'One unit dodges every hit from non-boss enemies (critical hits too) for one turn.' },
+  { id: 'crit', name: 'Boss Guard', price: 2500, color: '#4f8fff', desc: 'One unit stops every boss hit for one turn, except boss critical hits. Non-boss enemies still hurt it.' },
+  { id: 'boss', name: 'Boss Guard+', price: 5000, color: '#1c3fc4', desc: 'One unit dodges every attack, from bosses and everyone else, for one turn.' },
 ];
 const GUARD_USES = 2;
 /** Crazy Goblin: chance per battle that one enemy goblin goes crazy, and the health it gains */
@@ -92,7 +92,19 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   // ---- map ----
+  /** A unit's picture for the level popup (cached: the same kind is only ever drawn once). */
+  function unitThumb(u: UnitDef) { return thumbs.skin(encodeSkin(u.make()), u.acc, 320); }
+  /** Draws every kind of unit's picture in the background, a few frames apart, while the map is open, so tapping a
+   *  level shows its popup straight away. */
+  function warmThumbs() {
+    if (warmThumbs.done) return; warmThumbs.done = true;
+    const kinds = [...UNIT_BY_ID.values()].filter((u) => !u.shiny);
+    const next = (i: number) => { if (i >= kinds.length) return; unitThumb(kinds[i]); setTimeout(() => next(i + 1), 40); };
+    setTimeout(() => next(0), 600);
+  }
+  warmThumbs.done = false;
   function showMap(focus = 0) {
+    warmThumbs();
     ctx.audio.setTrack('map');
     const page = shell('rpg-map');
     const won = loadWon();
@@ -209,7 +221,7 @@ export function openRpg(ctx: RpgCtx) {
     // picture on the left. A boss shows its boosted health and damage and a BOSS tag; the units it buffs show their
     // buffed numbers in white.
     // an enemy unit you've never had yourself stays a mystery: a black silhouette with a white "?", no name, no abilities
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" src="${f.img}">` : `<span class="rpg-shade"><img alt="" src="${f.img}"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${known(f) ? unitAttrs(f.u) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${known(f) ? '' : ' unknown'}">${known(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${known(f) ? unitAttrs(f.u) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
     body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area">${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
@@ -223,6 +235,10 @@ export function openRpg(ctx: RpgCtx) {
     // each unit's own Estimated Level (as if it were a level with just that unit, boss boost included), one at a
     // time with a break in between so the sheet stays smooth while they're worked out
     const cards = [...mine, ...foes], ulv = [...body.querySelectorAll('.rpg-ulv b')];
+    // pictures: the ones already drawn go in now, any new ones one per frame right after the popup shows
+    const pics = [...body.querySelectorAll<HTMLImageElement>('img.rpg-pic')];
+    const fillPic = (i: number) => { if (i >= cards.length || !back.isConnected) return; pics[i].src = cards[i].img; requestAnimationFrame(() => fillPic(i + 1)); };
+    requestAnimationFrame(() => fillPic(0));
     const nextUnit = (i: number) => {
       if (i >= cards.length || !back.isConnected) return;
       const f = cards[i]; ulv[i].textContent = String(teamPower([[f.u.id, f.k, f.boss]]));
@@ -285,7 +301,7 @@ export function openRpg(ctx: RpgCtx) {
   /** The enemy team of a level: bosses boosted, everyone else buffed by the strongest boss (buffs don't stack). */
   function foesOf(l: Level) {
     const buff = Math.max(0, ...l.enemies.map(foeBuff));
-    return l.enemies.map(([t, k, b, nb]) => ({ ...fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff), nb: !!nb }));
+    return l.enemies.map(([t, k, b, nb]) => { const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb; return f; });
   }
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
@@ -307,7 +323,9 @@ export function openRpg(ctx: RpgCtx) {
     // level scaling only adds health; a boss gets its health and damage boosted (every other stat stays the same)
     const bm = Math.max(1, Math.round(u.hp * k * boss)), ba = Math.round(u.atk * boss);
     const max = Math.max(1, Math.round(bm * (1 + buff))), atk = Math.round(ba * (1 + buff));
-    return { u, side, max, hp: max, atk, k, nick: '', boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, revivals: 0, img: thumbs.skin(encodeSkin(u.make()), u.acc, 320) };
+    // the picture (level popup only) is drawn the first time it's asked for, so making fighters costs nothing
+    let img = '';
+    return { u, side, max, hp: max, atk, k, nick: '', boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, revivals: 0, get img() { return img || (img = unitThumb(u)); } };
   }
 
   function battle(l: Level) {
@@ -353,6 +371,10 @@ export function openRpg(ctx: RpgCtx) {
     const ctl = el('div', 'rpg-ctl');
     const autoBtn = el('button', 'hb rpg-auto'), speedBtn = el('button', 'hb rpg-fast rpg-speed');
     const menu = el('div', 'rpg-speed-menu');
+    // the "i" button (top of the menu): question marks over every unit; tap one to see everything about that unit
+    const infoBtn = el('button', 'hb rpg-fast rpg-info-btn', '<b>i</b>');
+    infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); menu.classList.remove('open'); if (!on) infoBox?.remove(); };
+    menu.append(infoBtn);
     const opts = SPEEDS.slice().reverse().map((n) => { const b = el('button', 'hb rpg-fast', n + 'x'); b.onclick = () => setSpeed(n); menu.append(b); return [n, b] as const; });
     const showCtl = () => {
       autoBtn.innerHTML = (auto ? ICONS.pause : ICONS.auto) + `<span>${auto ? 'Pause' : 'Auto'}</span>`;
@@ -402,11 +424,12 @@ export function openRpg(ctx: RpgCtx) {
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff));
       if (f.u.shiny) stage.shiny(f.u3);
-      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}</div><div class="rpg-hp"><i></i></div>`);
+      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q">?</span></div><div class="rpg-hp"><i></i></div>`);
       f.card = tag; tags.append(tag);
       // tap the skull above a boss to learn what it does
       const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); explain(tag, text()); }; };
       info('.rpg-skull', () => bossText(f));
+      info('.rpg-q', () => unitInfo(f));
     });
     // a small box with what an ability does; tap it (or wait) to close it
     let infoBox: HTMLElement | null = null;
@@ -424,6 +447,25 @@ export function openRpg(ctx: RpgCtx) {
       const r = tag.getBoundingClientRect(), cx = r.left - T.left + r.width / 2, bw = box.offsetWidth, bh = box.offsetHeight;
       box.style.left = `${Math.max(pad, Math.min(cx - bw / 2, right - bw))}px`;
       box.style.top = `${Math.max(pad, Math.min(r.top - T.top - bh - 30, H - bh - pad))}px`;
+    }
+    /** Everything about one unit right now (the "i" button): health, damage, stats, abilities, boss, buffs, weaken, guard… */
+    function unitInfo(f: Fighter) {
+      const side = f.side === 'me' ? 'Your unit' : 'Enemy';
+      const rally = rallyBonus(f.side), dodge = f.u.dodge + 20 * f.revivals;
+      const line = (cls: string, title: string, text: string) => `<br><b class="${cls}">${title}</b>${text}`;
+      let h = `<b class="t-unit">${nameOf(f)}${known(f) && f.nick ? ` <i class="nick">${f.nick}</i>` : ''}</b>${side}${f.u.shiny ? ' · <b>Shiny</b>' : ''}${known(f) ? ` · ${f.u.rarity[0].toUpperCase() + f.u.rarity.slice(1)}` : ''}`
+        + `<br>❤ <b>${Math.max(0, f.hp)}</b> / ${f.max} health · ⚔ <b>${Math.round(f.atk * (1 + rally) * (1 - f.weak / 100))}</b> damage`
+        + `<br>Miss ${f.u.miss}% · Crit ${f.u.crit}% · Lethality ${f.u.leth}% · Armor ${f.u.armor}% · Block ${f.u.block}% · Dodge ${dodge}%`
+        + (f.u.abilities.length ? `<br>Abilities: <b>${f.u.abilities.map((a) => ABILITY_NAME[a]).join(', ')}</b>` : '');
+      if (f.boss > 1) h += line('t-boss', `${SKULL} Boss x${f.boss}`, ` health and damage${f.nb ? ' · fights alone (no buff)' : ` · buffs its team +${Math.round(buffOf(f.boss) * 100)}%`}`);
+      if (f.buff > 0) h += line('t-buff', `${ICONS.strong} Buffed +${Math.round(f.buff * 100)}%`, ' health and damage from its boss');
+      if (rally) h += line('t-rally', `${ICONS.strong} Rallied +${Math.round(rally * 100)}%`, ' damage while its King lives');
+      if (f.weak > 0) h += line('t-weak', `${ICONS.weaken} Weakened ${f.weak}%`, ` less damage until the end of its next turn`);
+      if (f.guard) { const g = GUARDS.find((x) => x.id === f.guard)!; h += line('t-guard', `${ICONS.blocking} ${g.name}`, ` until your next turn. ${g.desc.replace('One unit', 'This unit').replace(' for one turn', '')}`); }
+      if (f.revivals) h += line('t-buff', `Revived ${f.revivals}x`, ` (+${20 * f.revivals}% dodge)`);
+      if (f.crazy) h += line('t-weak', 'Crazy Goblin', ` +${CRAZY_HP} health`);
+      if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
+      return h;
     }
         function bossText(f: Fighter) {
       const pct = Math.round(buffOf(f.boss) * 100);
@@ -538,12 +580,13 @@ export function openRpg(ctx: RpgCtx) {
       const pierce = pOn && !blessed, ultra = uOn && !blessed;
       const resist = (pOn || uOn) && blessed;
       const no = { dmg: 0, armor: 0, blocked: 0, pierced: false, ultra: false, soft: false, resist: false, spirit: false, guard: '', dodged: false };
-      const guarded = t.guard === 'dodge' && a.boss <= 1 ? 'DODGE GUARD' : t.guard === 'boss' && a.boss > 1 ? 'BOSS GUARD' : '';
+      const crit = chance(a.u.crit); // rolled first: the Boss Guard lets boss critical hits through
+      const guarded = t.guard === 'dodge' && a.boss <= 1 ? 'NON-BOSS GUARD' : t.guard === 'crit' && a.boss > 1 && !crit ? 'BOSS GUARD' : t.guard === 'boss' ? 'BOSS GUARD+' : '';
       if (guarded) return { kind: 'miss' as HitKind, ...no, guard: guarded };
-      // a miss (the attacker's miss chance, plus 10% for each time a Skeleton revived) or a dodge (the target's dodging); they add up
-      const mr = Math.random() * 100, missP = a.u.miss + 10 * t.revivals;
+      // a miss (the attacker's miss chance) or a dodge (the target's dodging, +20% for each time a Skeleton revived); they add up
+      const mr = Math.random() * 100, missP = a.u.miss;
       if (mr < missP) return { kind: 'miss' as HitKind, ...no };
-      if (mr < missP + t.u.dodge) return { kind: 'miss' as HitKind, ...no, dodged: true };
+      if (mr < missP + t.u.dodge + 20 * t.revivals) return { kind: 'miss' as HitKind, ...no, dodged: true };
       let d = a.atk * (1 + rallyBonus(a.side)) * (1 - a.weak / 100) * scale; // rally boost (stacks on a boss buff, already in atk), weaken: 1-50% less (splash: half)
       const arm = armOf(t);
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
@@ -552,8 +595,6 @@ export function openRpg(ctx: RpgCtx) {
       const spirit = has(t, 'spiritual') && (a.u.id === 'knight' || a.u.id === 'crossbowman');
       if (spirit) d *= 0.5;                                             // Spiritual: knights and crossbowmen only do half damage
       if (blessed && a.boss > 1) d *= 0.85;                             // Blessed: bosses do 15% less damage to it
-      const crit = chance(a.u.crit);
-      if (crit && (t.guard === 'crit' || t.guard === 'boss')) return { kind: 'miss' as HitKind, ...no, guard: t.guard === 'crit' ? 'CRIT BLOCKED' : 'BOSS GUARD' }; // bought protection
       if (crit) d *= 1.35 + Math.random() * 0.65;                       // critical: 35-100% more
       const armor = d * arm * (ultra ? 0.3 : pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing, 30% vs ultra piercing)
       const block = chance(t.u.block); let blocked = 0;

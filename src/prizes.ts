@@ -32,7 +32,7 @@ const BY_BOSS: Record<string, Prize[][]> = {
  *  131-level trail; the same share of the way on the longer one). */
 export const VERY_HARD = Math.round((140 * LEVELS.length) / 131);
 
-const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? '';
+export const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? '';
 /** The boss's own gear and emotes for this level (empty for bosses with nothing to give, like the Peasant). */
 export function bossPrizes(l: Level): Prize[] {
   if (!l.bosses) return [];
@@ -42,6 +42,8 @@ export function bossPrizes(l: Level): Prize[] {
 }
 /** One extra accessory from the Shop you don't have yet, for a very hard boss level (always the same pick per level
  *  until you own it). */
+/** The boss unit kind whose boss levels give this prize. */
+export const prizeBoss = (kind: Prize['kind'], id: string) => Object.keys(BY_BOSS).find((t) => BY_BOSS[t].some((ps) => ps.some((p) => p.kind === kind && p.id === id)));
 export function extraPrize(l: Level, owned: string[]): Prize | null {
   if (!l.bosses || l.est < VERY_HARD) return null;
   const pool = ACCESSORIES.filter((a) => !a.unitOnly && !owned.includes(a.id));

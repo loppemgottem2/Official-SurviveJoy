@@ -42,7 +42,7 @@ export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round
 export const RALLY = 0.25;
 /** Broken Bone: % chance EACH bone a Skeleton's hit throws out is a black bone (1000 damage to whoever it touches,
  *  either team). A hit throws out BONES_PER_HIT bones. */
-export const BONE_CHANCE = 0.03;
+export const BONE_CHANCE = 0.1;
 export const BONES_PER_HIT = 7;
 /** Revival: a knocked-out Skeleton comes back on this many-th new full round (your turn + the enemy's) after it falls. */
 export const REVIVE_ROUNDS = 3;
@@ -530,6 +530,9 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
   }
   const used: Record<AreaId, number> = { meadow: 0, farm: 0, forest: 0, hills: 0, church: 0, beach: 0, cemetery: 0, castle: 0 };
   const chained: [number, number][] = [];
+  /** a new dot whose spot falls in an area neither end of its trail is in (e.g. a "castle" dot out in the hills):
+   *  it's shown and fought in the area of the nearer end instead (applied after the teams are picked) */
+  const reArea = new Map<Level, AreaId>();
   for (const s of segs) {
     if (!s.k) { chained.push([s.a, s.b]); continue; }
     let prev = s.a;
@@ -537,6 +540,8 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
       const area = areaAt(q.x, q.y), nm = GAP_NAMES[area], r = Math.floor(used[area] / nm.length);
       const name = nm[used[area]++ % nm.length] + ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'][Math.min(9, r)];
       levels.push({ id: levels.length + 1, x: q.x, y: q.y, name, area, theme: AREAS[area].theme, enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0 });
+      const ends = [s.a, s.b].map((e) => (e ? levels[e - 1] : { ...HOME, area: 'meadow' as AreaId }));
+      if (!ends.some((e) => e.area === area)) reArea.set(levels[levels.length - 1], ends.sort((e1, e2) => Math.hypot(e1.x - q.x, e1.y - q.y) - Math.hypot(e2.x - q.x, e2.y - q.y))[0].area);
       chained.push([prev, levels.length]); prev = levels.length;
     }
     chained.push([prev, s.b]);
@@ -662,6 +667,11 @@ function addGapLevels(levels: Level[], roads: [number, number][]) {
     const t = EASY.map((e) => e.map((u) => [u, 1, 1] as Foe)).find((e) => !taken.has(keyOf(e)));
     if (!t) break;
     taken.delete(keyOf(l.enemies)); l.enemies = t; taken.add(keyOf(t)); GAP_CANDS.delete(`${l.x},${l.y}`);
+  }
+  for (const [l, area] of reArea) {
+    const nm = GAP_NAMES[area], r = Math.floor(used[area] / nm.length);
+    l.name = nm[used[area]++ % nm.length] + ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'][Math.min(9, r)];
+    l.area = area; l.theme = AREAS[area].theme;
   }
 }
 /** The candidate teams of each level in the gaps (by its spot "x,y"), for tools/gap-teams.cjs. */
