@@ -940,10 +940,10 @@ button, input, textarea, select { font-family: inherit; }
 .trade-invite .ti-btns { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
 .trade-invite .pill-btn { margin: 0; }
 /* the battle "i" button: a question mark over each unit, tap it for everything about that unit */
-.rpg-tag .rpg-q { display: none; width: 22px; height: 22px; border-radius: 50%; background: #2b1d55; border: 2px solid #fff; color: #fff; font-size: 15px; line-height: 18px; text-align: center; font-weight: bold; pointer-events: auto; cursor: pointer; box-shadow: 0 2px 0 #120a28; margin-bottom: 2px; }
-.rpg-tags.info .rpg-q { display: block; }
+.rpg-tag .rpg-q { display: none; width: 22px; height: 22px; border-radius: 50%; background: #2b1d55; border: 2px solid #fff; color: #fff; font-size: 15px; line-height: 1; padding: 0 0 1px 1px; box-sizing: border-box; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; box-shadow: 0 2px 0 #120a28; margin-bottom: 2px; }
+.rpg-tags.info .rpg-q { display: flex; }
 .rpg-tag.dead .rpg-q { pointer-events: none; }
-.rpg-ctl .rpg-info-btn b { font-family: Georgia, serif; font-style: italic; font-size: 22px; }
+.rpg-ctl .rpg-info-btn b { font-size: 22px; font-weight: inherit; }
 /* the battle shop: a small button tucked in next to Auto, out of the way of the units' rings */
 .rpg-ctl .rpg-bshop-btn { height: 32px; min-width: 32px; padding: 0 7px; font-size: 12px; gap: 3px; margin-right: -20px; border-width: 2px; box-shadow: 0 3px 0 #120a28; }
 .rpg-ctl .rpg-bshop-btn svg { width: 14px; height: 14px; }
