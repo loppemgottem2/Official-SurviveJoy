@@ -127,7 +127,7 @@ function openMenu(id: string) {
       const { body: b } = modal('LEVEL ' + lv, undefined, 'small xp-modal');
       b.innerHTML = `<div class="xp-star">${starSvg(lv)}</div><p class="xp-tier">${T.name} Star</p>
         <div class="xp-bar"><i style="width:${Math.round((have / need) * 100)}%"></i><span>${have.toLocaleString()} / ${need.toLocaleString()} XP</span></div>
-        <p class="xp-need"><b>${(need - have).toLocaleString()} XP</b> to level ${lv + 1} · every level up gives 20 coins and 5 gems</p>
+        <p class="xp-need"><b>${(need - have).toLocaleString()} XP</b> to level ${lv + 1} · every level up gives 20 coins and 2 gems</p>
         <p class="xp-total">Total XP: ${inv.xp.toLocaleString()}</p>
         ${lv < 91 ? `<div class="xp-next"><div class="xp-mini">${starSvg(lv + 1)}<small>Lv ${lv + 1}</small></div><div class="xp-mini">${starSvg(nextBig)}<small>Lv ${nextBig} · ${STAR_TIERS[starTier(nextBig)].name}</small></div></div>` : ''}`;
       break;
