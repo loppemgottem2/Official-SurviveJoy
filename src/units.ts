@@ -241,7 +241,7 @@ export const UNITS: UnitDef[] = ([
     px(s, 1, FRONT, ['wwwwwwww', 'wRRRRRRw', 'wRRyyRRw', 'wRyRRyRw', 'wRRyyRRw', 'yyyyyyyy', 'wRRRRRRw', 'wwwwwwww']);
     for (const p of [2, 3]) { fillPart(s, p, K.R); rows(s, p, SIDES, 5, 5, 'w'); rows(s, p, SIDES, 6, 7, 's'); fillFace(s, p, 3, K.s); }
     return s; } },
-  { id: 'forager', name: 'Forager', rarity: 'common', crate: 'yellow', hp: 65, atk: 8, acc: [], make() {
+  { id: 'forager', name: 'Forager', rarity: 'uncommon', crate: 'yellow', hp: 65, atk: 8, acc: [], make() {
     // a woman with long brown hair in a mossy dress, a strap over her shoulder for the apple basket
     const s = base({ hair: 6, shirt: 17, pants: 7, shoes: 6, accent: 7 });
     px(s, 0, FRONT, ['BBBBBBBB', 'BBBBBBBB', 'BB....BB', 'B......B', 'Bw....wB', 'Bk....kB', 'B......B', 'B..pp..B']);
