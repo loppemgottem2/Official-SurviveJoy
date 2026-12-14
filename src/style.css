@@ -1020,3 +1020,22 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-info .tc.ic-piercing { color: #8cf07a; } .rpg-info .tc.ic-blessed { color: #fff3a8; } .rpg-info .tc.ic-mysticshell { color: #8ff0a0; } .rpg-info .tc.ic-spiritual { color: #8ff0e6; }
 .rpg-info .tc.ic-ultrapiercing { color: #9af08a; } .rpg-info .tc.ic-brokenbone { color: #d8d8e8; } .rpg-info .tc.ic-revival { color: #9fdcff; } .rpg-info .tc.ic-forage { color: #ff8a6e; }
 .rpg-info .tc svg { color: inherit; }
+
+/* admin panel button: a white hammer on scrolling green ones and zeros (owner and admins only) */
+.sq.admin[hidden] { display: none; }
+.sq.admin { background: #020a04 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2248%22%20height%3D%2248%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20fill%3D%22%23020a04%22/%3E%3Cg%20font-family%3D%22monospace%22%20font-size%3D%225.6%22%20fill%3D%22%2322e05a%22%20opacity%3D%22.85%22%3E%3Ctext%20x%3D%221%22%20y%3D%225%22%3E1%200%201%200%200%200%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2211%22%3E0%200%200%201%201%200%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2217%22%3E1%200%200%200%200%201%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2223%22%3E0%200%201%201%200%200%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2229%22%3E0%200%201%200%200%200%200%201%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2235%22%3E1%201%201%201%201%201%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2241%22%3E0%200%201%201%201%201%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2247%22%3E0%201%200%201%200%201%201%200%3C/text%3E%3C/g%3E%3C/svg%3E") 0 0 / 48px 48px repeat; color: #fff; border-color: #22e05a; animation: adminCode 3s linear infinite; }
+.sq.admin svg { filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 2px #22e05a); position: relative; }
+@keyframes adminCode { from { background-position: 0 0; } to { background-position: 0 48px; } }
+.admin-modal .ad-me { margin: 0 0 8px; font-size: 14px; } .admin-modal .ad-me b { color: #22e05a; }
+.admin-modal .ad-row { display: flex; gap: 6px; margin: 6px 0; }
+.admin-modal input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px; text-transform: uppercase; letter-spacing: 1px; background: #071a0c; color: #b8ffc8; border: 2px solid #22e05a; border-radius: 0; }
+.admin-modal .ad-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.admin-modal .ad-btns button { font-size: 14px; padding: 8px 4px; }
+.admin-modal .ad-kick { background: #d98a1c; } .admin-modal .ad-ban { background: #c8202e; } .admin-modal .ad-unban { background: #2f8a4a; } .admin-modal .ad-give { background: #1f7a3a; } .admin-modal .ad-take { background: #555; }
+.admin-modal .ad-sec { margin: 12px 0 4px; font-size: 13px; color: #1f6a32; }
+.admin-modal .ad-msg { min-height: 1.3em; margin: 8px 0 0; font-size: 13px; color: #ffd84a; }
+.admin-modal .ad-note { font-size: 11px; opacity: .75; margin: 10px 0 0; }
+.pcard .pc-id { display: block; font-size: 11px; opacity: .85; margin-top: 2px; } .pcard .pc-id i { font-style: normal; color: #22e05a; }
+.xp-id { margin: 8px 0 0; font-size: 13px; user-select: text; } .xp-id b { letter-spacing: 1px; }
+.blocked-msg { text-align: center; font-size: 15px; }
+.hb.sq.admin, .hb.sq.admin svg, .hb.sq.admin svg g { color: #fff !important; fill: #fff !important; }

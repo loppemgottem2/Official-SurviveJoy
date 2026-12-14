@@ -7,9 +7,10 @@
 import Peer, { DataConnection, PeerOptions } from 'peerjs';
 import { myPlace } from './place';
 import { SKIN_STR_RE } from './skin';
+import { helloProof, checkHello, addRecords, allRecords, recordsHash, onRecords, isBanned, kickedAt, myId, identityReady, ModRec } from './admin';
 
 export interface Listing { lid: string; name: string; skin: string; price: number; likes: number; }
-export interface PlayerInfo { id: string; pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; /** what they own (for Estimated Rarity) */ own?: Own; }
+export interface PlayerInfo { id: string; pid: string; /** Player ID, proven by the player's key ('' if not proven) */ vid?: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; /** what they own (for Estimated Rarity) */ own?: Own; }
 export type Snap = [id: string, x: number, y: number, z: number, ry: number, spd: number, g: number];
 export interface ServerInfo { code: string; players: number; place: string; }
 export type NetState = 'offline' | 'connecting' | 'online';
@@ -27,6 +28,8 @@ export interface NetEvents {
   market(id: string, items: Listing[]): void;
   dm(from: string, d: Record<string, unknown>): void;
   status(s: NetState): void;
+  /** you were kicked or banned (you're offline now) */
+  blocked?(kind: 'kicked' | 'banned'): void;
 }
 export interface Hello { pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; own?: Own; }
 /** A player's collection: accessory ids, emote ids and Shop skin ids. */
@@ -80,9 +83,10 @@ class Directory {
         const m = raw as Record<string, unknown>;
         if (m.t === 'hb' && typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code)) {
           this.set(m.code, Math.max(0, Math.min(99, Number(m.players) || 0)), String(m.place || '').slice(0, 40));
-          c.send({ t: 'ok' });
+          c.send({ t: 'ok', mh: recordsHash() }); // the host sends its kick/ban records if it knows different ones
         } else if (m.t === 'bye' && typeof m.code === 'string') this.servers.delete(m.code);
         else if (m.t === 'list') c.send({ t: 'servers', list: this.list() });
+        else if (m.t === 'mods') void addRecords(m.list).then(() => { if (c.open) c.send({ t: 'mods', list: allRecords() }); });
       });
     });
     peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
@@ -96,7 +100,7 @@ class Directory {
 }
 
 // ---------------- host room (runs in the hosting player's game) ----------------
-interface Client { id: string; conn: DataConnection | null; info: PlayerInfo | null; spd: number; g: number; dirty: boolean; seen: number; msgs: number; chatAt: number; }
+interface Client { id: string; conn: DataConnection | null; info: PlayerInfo | null; /** its hello is being checked */ pending?: boolean; spd: number; g: number; dirty: boolean; seen: number; msgs: number; chatAt: number; }
 const clean = (s: unknown, n: number) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const num = (v: unknown, lim: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
 const SKIN_RE = SKIN_STR_RE;
@@ -138,19 +142,42 @@ class HostRoom {
     if (c.info) this.broadcast({ t: 'leave', id: c.id });
   }
   handleLocal(m: Record<string, unknown>) { this.handle(this.clients.get('1')!, m); }
+  /** new kick/ban records: pass them on, and send away anyone they kick or ban */
+  records(fresh: ModRec[]) {
+    this.broadcast({ t: 'mods', list: fresh });
+    for (const c of this.clients.values()) {
+      const vid = c.info?.vid; if (!c.conn || !vid) continue;
+      const block = isBanned(vid) ? 'banned' : kickedAt(vid) ? 'kicked' : '';
+      if (block) { this.sendTo(c, { t: block }); setTimeout(() => this.drop(c), 300); }
+    }
+  }
   private handle(c: Client, m: Record<string, unknown>) {
     c.seen = Date.now();
     if (!m || typeof m.t !== 'string' || ++c.msgs > 80) return;
     if (m.t === 'hello' && !c.info) {
-      c.info = { id: c.id, pid: clean(m.pid, 24), name: clean(m.name, 16) || 'Guest' + c.id, skin: SKIN_RE.test(String(m.skin)) ? String(m.skin) : '',
-        x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: num(m.ry, 10), acc: accList(m.acc), market: market(m.market), own: ownList(m.own) };
-      this.sendTo(c, { t: 'welcome', id: c.id, code: this.code });
-      for (const o of this.clients.values()) if (o !== c && o.info) this.sendTo(c, { t: 'join', p: o.info });
-      this.broadcast({ t: 'join', p: c.info }, c);
+      if (c.pending) return;
+      // check the player's key (their Player ID) and their kick/ban records first; banned or kicked players are turned away
+      c.pending = true;
+      void (async () => {
+        await addRecords(m.mods);
+        const vid = await checkHello(m, this.code);
+        if (!this.clients.has(c.id)) return;
+        c.pending = false;
+        if (c.conn && !vid) { this.sendTo(c, { t: 'noid' }); setTimeout(() => this.drop(c), 300); return; }
+        const block = isBanned(vid) ? 'banned' : kickedAt(vid) ? 'kicked' : '';
+        if (block && c.conn) { this.sendTo(c, { t: block }); setTimeout(() => this.drop(c), 300); return; }
+        c.info = { id: c.id, pid: clean(m.pid, 24), vid, name: clean(m.name, 16) || 'Guest' + c.id, skin: SKIN_RE.test(String(m.skin)) ? String(m.skin) : '',
+          x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: num(m.ry, 10), acc: accList(m.acc), market: market(m.market), own: ownList(m.own) };
+        this.sendTo(c, { t: 'welcome', id: c.id, code: this.code });
+        for (const o of this.clients.values()) if (o !== c && o.info) this.sendTo(c, { t: 'join', p: o.info });
+        this.broadcast({ t: 'join', p: c.info }, c);
+        this.sendTo(c, { t: 'mods', list: allRecords() });
+      })();
       return;
     }
     const i = c.info; if (!i) return;
     switch (m.t) {
+      case 'mods': void addRecords(m.list); break; // new ones go out to everyone (see Net)
       case 's': if (Array.isArray(m.p)) { const p = m.p as number[]; i.x = num(p[0], 60); i.y = num(p[1], 50); i.z = num(p[2], 60); i.ry = num(p[3], 10); c.spd = num(p[4], 1); c.g = p[5] ? 1 : 0; c.dirty = true; } break;
       case 'chat': { const now = Date.now(); const msg = clean(m.m, 120); if (msg && now - c.chatAt > 600) { c.chatAt = now; this.broadcast({ t: 'chat', id: c.id, m: msg }); } break; }
       case 'emote': if (['wave', 'dance', 'cheer', 'clap'].includes(String(m.e)) || /^idle_[a-z]{2,12}$/.test(String(m.e))) // + unit emotes won from bosses
@@ -192,6 +219,23 @@ export class Net {
 
   constructor(private ev: NetEvents, private hello: () => Hello) {
     window.addEventListener('pagehide', () => this.offline());
+    onRecords((fresh, mine) => {
+      if (this.room) this.room.records(fresh);
+      else if (mine && this.host?.open) this.host.send({ t: 'mods', list: fresh });
+      if (this.dirConn?.open && mine) this.dirConn.send({ t: 'mods', list: fresh });
+      this.checkSelf();
+    });
+  }
+  /** your own game also stops playing online if you're banned or kicked (even while you're the host) */
+  private checkSelf() {
+    const id = myId(); if (!id || !this.wanted) return false;
+    const kind = isBanned(id) ? 'banned' : kickedAt(id) ? 'kicked' : '';
+    if (kind) this.block(kind);
+    return !!kind;
+  }
+  private block(kind: 'kicked' | 'banned') {
+    if (!this.wanted && this.state === 'offline') return;
+    this.offline(); this.ev.blocked?.(kind);
   }
 
   get online() { return this.state === 'online'; }
@@ -201,6 +245,8 @@ export class Net {
   /** Finds the fullest server and joins it, or hosts a new one. */
   async start() {
     this.wanted = true;
+    await identityReady();
+    if (this.checkSelf()) return;
     const gen = ++this.gen;
     this.teardown(); this.setState('connecting');
     const me = this.me ?? await openPeer();
@@ -227,7 +273,13 @@ export class Net {
     const c = await dial(this.me, DIR_ID, timeout);
     if (!c) return null;
     this.dirConn = c; this.dirSeen = Date.now();
-    c.on('data', () => { this.dirSeen = Date.now(); });
+    c.on('data', (d) => {
+      this.dirSeen = Date.now();
+      const m = d as Record<string, unknown>;
+      // the server list keeps everyone's kick/ban records: swap them when it knows different ones
+      if (m.t === 'ok' && typeof m.mh === 'string' && m.mh !== recordsHash()) c.send({ t: 'mods', list: allRecords() });
+      else if (m.t === 'mods') void addRecords(m.list);
+    });
     c.on('close', () => { if (this.dirConn === c) this.dirConn = null; });
     return c;
   }
@@ -268,19 +320,23 @@ export class Net {
     if (gen === this.gen && (this.room || this.host)) this.teardown();
     this.setState('connecting');
     if (!this.me) { this.me = await openPeer(); if (!this.me) { this.setState('offline'); return false; } }
+    const proof = await helloProof(code);
     const c = await dial(this.me, srvId(code));
     if (!c || gen !== this.gen) { c?.close(); if (gen === this.gen && !this.host && !this.room) this.setState('offline'); return false; }
+    let blocked: 'kicked' | 'banned' | null = null;
     const ok = await new Promise<boolean>((res) => {
-      const t = setTimeout(() => res(false), 5000);
+      const t = setTimeout(() => res(false), 8000);
       c.on('data', (d) => {
         const m = d as Record<string, unknown>;
-        if (m.t === 'full') { clearTimeout(t); res(false); return; }
+        if (m.t === 'full' || m.t === 'noid') { clearTimeout(t); res(false); return; }
+        if (m.t === 'banned' || m.t === 'kicked') { clearTimeout(t); blocked = m.t; res(false); return; }
         if (m.t === 'welcome') { clearTimeout(t); res(true); }
         this.lastHostMsg = Date.now();
         this.dispatch(m);
       });
-      c.send({ t: 'hello', ...this.hello() });
+      c.send({ t: 'hello', ...this.hello(), ...proof, mods: allRecords() });
     });
+    if (blocked) { c.close(); this.block(blocked); return false; }
     if (!ok || gen !== this.gen) { c.close(); return false; }
     this.host = c; this.code = code; this.isHost = false;
     c.on('close', () => this.lost(c));
@@ -301,9 +357,11 @@ export class Net {
       const p = await openPeer(srvId(code), 8000);
       if (!p) continue; // code taken (or no signaling) — try another
       if (gen !== this.gen) { p.destroy(); return; }
-      this.room = new HostRoom(p, code, (m) => this.dispatch(m));
-      this.code = code; this.isHost = true; this.place = myPlace();
-      this.room.handleLocal({ t: 'hello', ...this.hello() });
+      const room = new HostRoom(p, code, (m) => { if (this.room === room) this.dispatch(m); });
+      this.room = room; this.code = code; this.isHost = true; this.place = myPlace();
+      const proof = await helloProof(code);
+      if (this.room !== room) return;
+      room.handleLocal({ t: 'hello', ...this.hello(), ...proof });
       this.heartbeat();
       this.timers.push(window.setInterval(() => this.heartbeat(), 4000));
       return;
@@ -344,6 +402,8 @@ export class Net {
       case 'acc': this.ev.acc(String(m.id), m.acc as string[]); break;
       case 'market': this.ev.market(String(m.id), m.items as Listing[]); break;
       case 'dm': this.ev.dm(String(m.from), m.d as Record<string, unknown>); break;
+      case 'mods': void addRecords(m.list); break;
+      case 'banned': case 'kicked': this.block(m.t); break;
     }
   }
 

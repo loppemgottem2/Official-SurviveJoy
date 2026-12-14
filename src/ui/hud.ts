@@ -19,6 +19,9 @@ export class Hud {
   root = $('#hud');
   private toastEl: HTMLElement;
   private coinsEl!: HTMLElement; private nameEl!: HTMLElement;
+  private adminBtn!: HTMLElement;
+  /** shows the admin panel button (owner and admins only) */
+  showAdmin(on: boolean) { this.adminBtn.hidden = !on; }
 
   constructor(private h: HudHandlers, name: string) {
     const r = this.root;
@@ -53,7 +56,9 @@ export class Hud {
     right.append(top, btn('mail', 'mail', 'sq teal'), btn('daily', 'gift', 'sq pink'), btn('trade', 'trade', 'sq dgreen'));
     r.append(right);
     const left = el('div', 'col left');
-    left.append(btn('chat', 'chat', 'sq violet'), btn('friends', 'friends', 'sq violet'), btn('emotes', 'smile', 'sq violet'), btn('play', 'play', 'sq play'));
+    // the admin panel (a hammer on green code) sits under Play: only the owner and admins see it
+    this.adminBtn = btn('admin', 'hammer', 'sq admin'); this.adminBtn.hidden = true;
+    left.append(btn('chat', 'chat', 'sq violet'), btn('friends', 'friends', 'sq violet'), btn('emotes', 'smile', 'sq violet'), btn('play', 'play', 'sq play'), this.adminBtn);
     r.append(left);
     const jump = el('button', 'hb jump', ICONS.up);
     jump.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.h.jump(); jump.classList.add('down'); });

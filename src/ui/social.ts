@@ -116,7 +116,7 @@ let card: HTMLElement | null = null;
 export function closePlayerCard() { card?.remove(); card = null; }
 export function showPlayerCard(ctx: SocialCtx, p: Online, x: number, y: number) {
   closePlayerCard();
-  const c = el('div', 'pcard', `<b>${esc(p.name)}</b><div class="pc-btns"></div>`); card = c;
+  const c = el('div', 'pcard', `<b>${esc(p.name)}</b>${p.vid ? `<span class="pc-id">Player ID: ${esc(p.vid)}${p.role && p.role !== 'player' ? ` · <i>${p.role === 'owner' ? 'Owner' : 'Admin'}</i>` : ''}</span>` : ''}<div class="pc-btns"></div>`); card = c;
   const btns = $('.pc-btns', c);
   const fill = () => {
     btns.innerHTML = '';

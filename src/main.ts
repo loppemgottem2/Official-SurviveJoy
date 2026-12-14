@@ -30,6 +30,7 @@ import { UNIT_EMOTES } from './prizes';
 import { emoteValue, toGems, notePlayer, emoteRarityInfo } from './value';
 import { myPlace } from './place';
 import { watchForUpdates } from './update';
+import { myId, myRole, roleOf, command, claimOwner, identityReady, onRecords, KICK_MS, ModKind } from './admin';
 
 // ---------- persistent profile ----------
 const store = {
@@ -116,6 +117,7 @@ function doEmote(e: Emote) { me.playEmote(e); net.send({ t: 'emote', e }); }
 function openMenu(id: string) {
   audio.play('open');
   switch (id) {
+    case 'admin': openAdmin(); break;
     case 'bag': openBag(storeCtx); break;
     case 'shop': openShop(storeCtx); break;
     case 'buy': openBuy(audio, (m) => hud.toast(m)); break;
@@ -128,6 +130,14 @@ function openMenu(id: string) {
         <p class="xp-need"><b>${(need - have).toLocaleString()} XP</b> to level ${lv + 1} · every level up gives 5 gems</p>
         <p class="xp-total">Total XP: ${inv.xp.toLocaleString()}</p>
         ${lv < 91 ? `<div class="xp-next"><div class="xp-mini">${starSvg(lv + 1)}<small>Lv ${lv + 1}</small></div><div class="xp-mini">${starSvg(nextBig)}<small>Lv ${nextBig} · ${STAR_TIERS[starTier(nextBig)].name}</small></div></div>` : ''}`;
+      // your Player ID (so admins can find you); tapping it 5 times lets the owner enter the owner key on this device
+      const idp = el('p', 'xp-id', `Player ID: <b>${myId() || '…'}</b>${myRole() !== 'player' ? ` · ${myRole() === 'owner' ? 'Owner' : 'Admin'}` : ''}`); b.append(idp);
+      let taps = 0;
+      idp.onclick = () => {
+        if (++taps < 5) return; taps = 0;
+        const k = prompt('Owner key');
+        if (k) void claimOwner(k).then((ok) => { hud.toast(ok ? 'Owner key accepted. Your Player ID is now 1.' : 'That isn’t the owner key.'); audio.play(ok ? 'coin' : 'error'); if (ok) { refreshAdmin(); idp.innerHTML = 'Player ID: <b>1</b> · Owner'; if (net.online) net.start(); } });
+      };
       break;
     }
     case 'emotes': {
@@ -435,6 +445,12 @@ const net = new Net({
   market(id, items) { const r = remotes.get(id); if (r) r.info.market = items; },
   dm: handleDm,
   status(st) { if (st !== 'online') clearRemotes(); },
+  blocked(kind) {
+    clearRemotes();
+    const { body: b } = modal(kind === 'banned' ? 'BANNED' : 'KICKED', undefined, 'small');
+    b.innerHTML = `<p class="blocked-msg">${kind === 'banned' ? 'You are banned from playing online.' : `You were kicked from the server by an admin. You can join again in ${Math.round(KICK_MS / 1000)} seconds.`}</p>`;
+    audio.play('error');
+  },
 }, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), market: inv.listings(), own: { acc: inv.acc, emotes: inv.emotes, skins: inv.skins.map((k) => k.from ?? '').filter(Boolean) } }));
 
 // test hooks, only with a local signaling server (?peer=host:port)
@@ -455,7 +471,7 @@ input.onTap = (x, y) => {
   for (const [id, r] of remotes) {
     let o: THREE.Object3D | null = hits[0].object;
     while (o && o !== r.av.root) o = o.parent;
-    if (o) { audio.play('click'); showPlayerCard(socialCtx, { id, pid: r.info.pid, name: r.info.name }, x, y); return; }
+    if (o) { audio.play('click'); showPlayerCard(socialCtx, { id, pid: r.info.pid, name: r.info.name, vid: r.info.vid, role: r.info.vid ? roleOf(r.info.vid) : undefined }, x, y); return; }
   }
 };
 
@@ -648,3 +664,27 @@ camTarget.set(body.pos.x, 1.7, body.pos.z);
 frame();
 watchForUpdates();
 
+
+// ---------- admin panel (owner and admins only) ----------
+function refreshAdmin() { hud.showAdmin(myRole() !== 'player'); }
+void identityReady().then(refreshAdmin);
+onRecords(() => refreshAdmin());
+function openAdmin() {
+  if (myRole() === 'player') { refreshAdmin(); return; }
+  const owner = myRole() === 'owner';
+  const { body: b } = modal('ADMIN PANEL', undefined, 'small admin-modal');
+  b.innerHTML = `<p class="ad-me">You: <b>${myId()}</b> · ${owner ? 'Owner' : 'Admin'}</p>
+    <div class="ad-row"><input class="ad-id" placeholder="Player ID" maxlength="8" autocomplete="off" spellcheck="false"></div>
+    <div class="ad-btns"><button class="hb pill-btn ad-kick">Kick</button><button class="hb pill-btn ad-ban">Ban</button><button class="hb pill-btn ad-unban">Unban</button></div>
+    ${owner ? '<p class="ad-sec">Admins</p><div class="ad-btns"><button class="hb pill-btn ad-give">Give admin</button><button class="hb pill-btn ad-take">Remove admin</button></div>' : ''}
+    <p class="ad-msg"></p>
+    <p class="ad-note">Tap a player to see their Player ID. Nobody can kick or ban the owner${owner ? '' : ', and banning another admin only kicks them'}.</p>`;
+  const input = b.querySelector('.ad-id') as HTMLInputElement, msg = b.querySelector('.ad-msg') as HTMLElement;
+  const run = (k: ModKind) => {
+    const id = input.value.trim().toUpperCase();
+    if (!id) { msg.textContent = 'Type a Player ID first.'; audio.play('error'); return; }
+    void command(k, id).then((r) => { msg.textContent = r.msg; audio.play(r.ok ? 'coin' : 'error'); });
+  };
+  const on = (sel: string, k: ModKind) => { const e = b.querySelector(sel) as HTMLElement | null; if (e) e.onclick = () => run(k); };
+  on('.ad-kick', 'kick'); on('.ad-ban', 'ban'); on('.ad-unban', 'unban'); on('.ad-give', 'admin'); on('.ad-take', 'unadmin');
+}

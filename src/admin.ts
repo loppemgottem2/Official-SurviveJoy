@@ -1,0 +1,199 @@
+// Player IDs, the owner, admins, kicks and bans — with no server.
+//
+// Every player's game makes its own secret key (ECDSA P-256) the first time it runs. Your Player ID is worked out
+// from your key's public half, so nobody can use your ID without your key: when you join a server you sign a
+// short message with it and the host checks the signature.
+//
+// The owner is whoever holds the owner key: only its public half is written here, so the game can recognise the
+// owner's signature but can't make one. The owner's Player ID is always 1.
+//
+// Kicks, bans, unbans and admin grants are small signed records. They spread from game to game (to your host,
+// from hosts to the server list and back out to every other server) and are kept on every device, and each game
+// checks every signature itself, so nobody can fake one. Hosts refuse banned players and drop kicked ones.
+//
+// The rules (checked by every game when it reads the records, not just by the panel):
+//  - the owner can kick, ban and unban anyone, and give or take away admin
+//  - an admin can kick and ban players; an admin who bans another admin only kicks them
+//  - nobody can kick or ban the owner
+//  - an admin can't undo a ban the owner made
+export const OWNER_PUB = 'BNrnONii98BCBksV_e0j0kM9VTZUb-L_hWzmG6Pb_PsnSYqh5m3F8mhJtcGULrwhHo9DsU69_1oxMeOKgPexYcY';
+export const OWNER_ID = '1';
+/** how long a kick keeps you out of the servers */
+export const KICK_MS = 60_000;
+
+export type ModKind = 'ban' | 'unban' | 'kick' | 'admin' | 'unadmin';
+export interface ModRec { k: ModKind; to: string; t: number; by: string; s: string; }
+export type Role = 'owner' | 'admin' | 'player';
+
+const KEY = 'sj.key', RECS = 'sj.mods', MAX_RECS = 600;
+const subtle = () => globalThis.crypto?.subtle;
+const ALG = { name: 'ECDSA', namedCurve: 'P-256' } as const, SIG = { name: 'ECDSA', hash: 'SHA-256' } as const;
+const enc = new TextEncoder();
+const b64 = (b: ArrayBuffer | Uint8Array) => { const u = b instanceof Uint8Array ? b : new Uint8Array(b); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = (s: string) => { const t = s.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (c) => c.charCodeAt(0)); };
+const ID_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
+
+/** A Player ID from a public key: 1 for the owner, otherwise 8 letters and digits. */
+const idCache = new Map<string, string>();
+export async function idOf(pub: string): Promise<string> {
+  if (pub === OWNER_PUB) return OWNER_ID;
+  const hit = idCache.get(pub); if (hit) return hit;
+  const h = new Uint8Array(await subtle()!.digest('SHA-256', unb64(pub)));
+  const id = Array.from(h.slice(0, 8), (x) => ID_CHARS[x % 32]).join('');
+  idCache.set(pub, id); return id;
+}
+const pubKeys = new Map<string, Promise<CryptoKey | null>>();
+function pubKey(pub: string) {
+  let p = pubKeys.get(pub);
+  if (!p) { p = subtle()!.importKey('raw', unb64(pub), ALG, false, ['verify']).catch(() => null); pubKeys.set(pub, p); }
+  return p;
+}
+async function verify(pub: string, text: string, sig: string) {
+  try { const k = await pubKey(pub); return !!k && await subtle()!.verify(SIG, k, unb64(sig), enc.encode(text)); } catch { return false; }
+}
+
+// ---------- your own key ----------
+let priv: CryptoKey | null = null;
+let myPub = '';
+let myIdV = '';
+const ready = (async () => {
+  if (!subtle()) return;
+  try {
+    let jwk: JsonWebKey | null = null;
+    try { jwk = JSON.parse(get(KEY) || 'null'); } catch { /* make a new one */ }
+    if (!jwk?.d) {
+      const kp = await subtle()!.generateKey(ALG, true, ['sign', 'verify']);
+      jwk = await subtle()!.exportKey('jwk', kp.privateKey); set(KEY, JSON.stringify(jwk));
+    }
+    await useKey(jwk);
+  } catch { /* no crypto: no Player ID, can't join servers that check */ }
+})();
+async function useKey(jwk: JsonWebKey) {
+  const k = await subtle()!.importKey('jwk', jwk, ALG, true, ['sign']);
+  const pub = await subtle()!.importKey('jwk', { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }, ALG, true, ['verify']);
+  priv = k; myPub = b64(await subtle()!.exportKey('raw', pub)); myIdV = await idOf(myPub);
+}
+export const identityReady = () => ready;
+export const myId = () => myIdV;
+export const myRole = (): Role => roleOf(myIdV);
+
+/** Use the owner key on this device (it's checked against the owner's public key). Returns false if it's wrong. */
+export async function claimOwner(code: string): Promise<boolean> {
+  try {
+    const t = code.trim().replace(/^SJOWNER:/, '');
+    const jwk = JSON.parse(new TextDecoder().decode(unb64(t))) as JsonWebKey;
+    const pub = await subtle()!.importKey('jwk', { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }, ALG, true, ['verify']);
+    if (b64(await subtle()!.exportKey('raw', pub)) !== OWNER_PUB) return false;
+    await useKey(jwk); set(KEY, JSON.stringify(jwk)); changed([]); return true;
+  } catch { return false; }
+}
+
+async function sign(text: string) { return b64(await subtle()!.sign(SIG, priv!, enc.encode(text))); }
+/** Proof that you hold your key, for the server with this code (only good for a minute). */
+export async function helloProof(code: string): Promise<{ key: string; ts: number; sig: string } | null> {
+  await ready; if (!priv) return null;
+  const ts = Date.now(); return { key: myPub, ts, sig: await sign(`sjhello|${code}|${ts}`) };
+}
+/** The Player ID a hello proves, or '' if it doesn't check out. */
+export async function checkHello(m: Record<string, unknown>, code: string): Promise<string> {
+  if (!subtle()) return '';
+  const key = String(m.key ?? ''), ts = Number(m.ts), sig = String(m.sig ?? '');
+  if (!key || !sig || !(Math.abs(Date.now() - ts) < 120_000)) return '';
+  return (await verify(key, `sjhello|${code}|${ts}`, sig)) ? idOf(key) : '';
+}
+
+// ---------- the records ----------
+const recs = new Map<string, ModRec & { byId: string }>();
+const recKey = (r: ModRec) => `${r.k}|${r.to}|${r.t}|${r.s.slice(0, 16)}`;
+const okRec = (r: unknown): r is ModRec => {
+  const x = r as ModRec;
+  return !!x && ['ban', 'unban', 'kick', 'admin', 'unadmin'].includes(x.k) && typeof x.to === 'string' && /^(1|[A-Z2-9]{8})$/.test(x.to)
+    && Number.isFinite(x.t) && typeof x.by === 'string' && x.by.length < 120 && typeof x.s === 'string' && x.s.length < 120;
+};
+const listeners: ((fresh: ModRec[], mine: boolean) => void)[] = [];
+export function onRecords(f: (fresh: ModRec[], mine: boolean) => void) { listeners.push(f); }
+function changed(fresh: ModRec[], mine = false) { listeners.forEach((f) => f(fresh, mine)); }
+function save() {
+  // old kicks don't matter any more; keep the newest records if there are too many
+  const now = Date.now();
+  for (const [k, r] of recs) if (r.k === 'kick' && now - r.t > 10 * KICK_MS) recs.delete(k);
+  const all = [...recs.values()].sort((a, b) => a.t - b.t);
+  while (all.length > MAX_RECS) recs.delete(recKey(all.shift()!));
+  set(RECS, JSON.stringify([...recs.values()].map(({ k, to, t, by, s }) => ({ k, to, t, by, s }))));
+}
+/** Adds records after checking each signature; tells the listeners about the new ones. */
+export async function addRecords(list: unknown, mine = false): Promise<ModRec[]> {
+  if (!Array.isArray(list) || !subtle()) return [];
+  const fresh: ModRec[] = [];
+  for (const r of list.slice(0, MAX_RECS)) {
+    if (!okRec(r) || recs.has(recKey(r)) || r.t > Date.now() + 120_000) continue;
+    if (!(await verify(r.by, `sjmod|${r.k}|${r.to}|${r.t}`, r.s))) continue;
+    const rec = { k: r.k, to: r.to, t: r.t, by: r.by, s: r.s };
+    recs.set(recKey(rec), { ...rec, byId: await idOf(r.by) }); fresh.push(rec);
+  }
+  if (fresh.length) { save(); changed(fresh, mine); }
+  return fresh;
+}
+/** Every record worth passing on (recent kicks, bans, unbans, admin changes). */
+export function allRecords(): ModRec[] { return [...recs.values()].map(({ k, to, t, by, s }) => ({ k, to, t, by, s })); }
+/** A short fingerprint of the records you have, to tell when two games know different ones. */
+export function recordsHash() { let h = recs.size; for (const k of recs.keys()) for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return String(h); }
+// records saved on this device
+void ready.then(async () => { try { await addRecords(JSON.parse(get(RECS) || '[]')); } catch { /* none */ } });
+
+const forId = (id: string, kinds: ModKind[]) => [...recs.values()].filter((r) => r.to === id && kinds.includes(r.k)).sort((a, b) => a.t - b.t);
+export function roleOf(id: string): Role {
+  if (!id) return 'player';
+  if (id === OWNER_ID) return 'owner';
+  let admin = false;
+  for (const r of forId(id, ['admin', 'unadmin'])) if (r.byId === OWNER_ID) admin = r.k === 'admin';
+  return admin ? 'admin' : 'player';
+}
+export function isBanned(id: string): boolean {
+  if (!id || id === OWNER_ID) return false;
+  let banned = false, byOwner = false;
+  for (const r of forId(id, ['ban', 'unban'])) {
+    const by = roleOf(r.byId);
+    if (r.k === 'ban') {
+      if (by === 'owner') { banned = true; byOwner = true; }
+      else if (by === 'admin' && roleOf(id) === 'player') banned = true; // an admin banning an admin only kicks them
+    } else if (by === 'owner') { banned = false; byOwner = false; }
+    else if (by === 'admin' && !byOwner) banned = false;
+  }
+  return banned;
+}
+/** When this player was last kicked (or banned by an admin while being an admin), if it's still in effect. */
+export function kickedAt(id: string): number {
+  if (!id || id === OWNER_ID) return 0;
+  let at = 0;
+  for (const r of forId(id, ['kick', 'ban'])) {
+    const by = roleOf(r.byId); if (by === 'player') continue;
+    if (r.k === 'kick' || (by === 'admin' && roleOf(id) === 'admin')) at = Math.max(at, r.t);
+  }
+  return Date.now() - at < KICK_MS ? at : 0;
+}
+
+/** The panel's buttons: what you're allowed to do, and the signed record for it. Returns a message to show. */
+export async function command(k: ModKind, to: string): Promise<{ ok: boolean; msg: string }> {
+  await ready;
+  to = to.trim().toUpperCase();
+  const me = myRole();
+  if (me === 'player' || !priv) return { ok: false, msg: 'Only the owner and admins can do that.' };
+  if (!/^(1|[A-Z2-9]{8})$/.test(to)) return { ok: false, msg: 'That isn’t a Player ID (8 letters and numbers).' };
+  if (to === myIdV) return { ok: false, msg: 'That’s your own Player ID.' };
+  if (to === OWNER_ID) return { ok: false, msg: 'Nobody can kick or ban the owner.' };
+  if ((k === 'admin' || k === 'unadmin') && me !== 'owner') return { ok: false, msg: 'Only the owner can give or take away admin.' };
+  const target = roleOf(to);
+  if (k === 'admin' && target === 'admin') return { ok: false, msg: `${to} is already an admin.` };
+  if (k === 'unadmin' && target !== 'admin') return { ok: false, msg: `${to} isn’t an admin.` };
+  if (k === 'unban' && !isBanned(to)) return { ok: false, msg: `${to} isn’t banned.` };
+  if (k === 'unban' && me === 'admin' && forId(to, ['ban', 'unban']).some((r) => r.k === 'ban' && r.byId === OWNER_ID)) return { ok: false, msg: 'Only the owner can undo the owner’s ban.' };
+  const t = Date.now();
+  const rec: ModRec = { k, to, t, by: myPub, s: await sign(`sjmod|${k}|${to}|${t}`) };
+  await addRecords([rec], true);
+  const asKick = k === 'ban' && me === 'admin' && target === 'admin';
+  return { ok: true, msg: asKick ? `${to} is an admin, so they were kicked instead of banned.`
+    : { ban: `${to} is banned.`, unban: `${to} is unbanned.`, kick: `${to} was kicked.`, admin: `${to} is now an admin.`, unadmin: `${to} is no longer an admin.` }[k] };
+}

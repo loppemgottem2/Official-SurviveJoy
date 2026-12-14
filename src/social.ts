@@ -9,7 +9,7 @@ const store = {
 export interface Friend { pid: string; name: string; }
 export interface Mail { id: string; pid: string; name: string; text: string; at: number; mine: boolean; read: boolean; }
 interface Data { friends: Friend[]; incoming: Friend[]; outgoing: string[]; mail: Mail[]; outbox: { id: string; pid: string; text: string }[]; }
-export interface Online { id: string; pid: string; name: string; }
+export interface Online { id: string; pid: string; name: string; /** their Player ID and role (shown on their card) */ vid?: string; role?: 'owner' | 'admin' | 'player'; }
 
 const KEY = 'sj.social';
 const MAX_MAIL = 300;
