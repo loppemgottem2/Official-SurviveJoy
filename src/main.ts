@@ -30,7 +30,7 @@ import { UNIT_EMOTES } from './prizes';
 import { emoteValue, toGems, notePlayer, emoteRarityInfo } from './value';
 import { myPlace } from './place';
 import { watchForUpdates } from './update';
-import { myId, myRole, roleOf, command, claimOwner, identityReady, onRecords, KICK_MS, ModKind } from './admin';
+import { myId, myRole, roleOf, command, claimOwner, identityReady, onRecords, fmtTime, ModKind } from './admin';
 
 // ---------- persistent profile ----------
 const store = {
@@ -447,10 +447,17 @@ const net = new Net({
   market(id, items) { const r = remotes.get(id); if (r) r.info.market = items; },
   dm: handleDm,
   status(st) { if (st !== 'online') clearRemotes(); },
-  blocked(kind) {
+  blocked({ kind, left }, retry) {
     clearRemotes();
-    const { body: b } = modal(kind === 'banned' ? 'BANNED' : 'KICKED', undefined, 'small');
-    b.innerHTML = `<p class="blocked-msg">${kind === 'banned' ? 'You are banned from playing online.' : `You were kicked from the server by an admin. You can join again in ${Math.round(KICK_MS / 1000)} seconds.`}</p>`;
+    const perm = left === Infinity, wait = fmtTime(left);
+    // tried to join while still kicked or banned: it just fails and says why
+    const text = retry
+      ? (kind === 'banned' ? `Failed: you were banned${perm ? ' permanently' : `. You can play online again in ${wait}`}.` : `Failed: you need to wait ${wait} before you can join again.`)
+      : kind === 'banned'
+        ? (perm ? 'You were banned from playing online permanently by an admin.' : `You were banned from playing online for ${wait} by an admin.`)
+        : (left > 0 ? `You were kicked from the server for ${wait} by an admin. You can join again in ${wait}.` : 'You were kicked from the server by an admin. You can join again right away.');
+    const { body: b } = modal(retry ? 'FAILED' : kind === 'banned' ? 'BANNED' : 'KICKED', undefined, 'small');
+    b.innerHTML = `<p class="blocked-msg">${text}</p>`;
     audio.play('error');
   },
 }, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: Math.atan2(Math.sin(body.yaw), Math.cos(body.yaw)), acc: inv.accIds(), market: inv.listings(), own: { acc: inv.acc, emotes: inv.emotes, skins: inv.skins.map((k) => k.from ?? '').filter(Boolean) } }));
@@ -511,6 +518,7 @@ const freeToMove = () => played && !rpgOpen() && !document.querySelector('.modal
 let interrupted = false;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function rejoin(code?: string, quiet = false) {
+  if (Date.now() < net.blockedUntil) return; // still kicked or banned: don't keep trying (joining by hand says why it fails)
   rejoining = true;
   const scr = quiet ? null : el('div', 'rejoin', '<b>Rejoining</b>'); if (scr) document.body.append(scr);
   const t0 = Date.now();
@@ -676,21 +684,30 @@ function openAdmin() {
   const owner = myRole() === 'owner';
   const { body: b } = modal('ADMIN PANEL', undefined, 'small admin-modal');
   b.innerHTML = `<p class="ad-me">You: <b>${myId()}</b> · ${owner ? 'Owner' : 'Admin'}</p>
-    <div class="ad-row"><input class="ad-id" placeholder="Player ID" maxlength="8" autocomplete="off" spellcheck="false"><button class="hb pill-btn ghost ad-paste">Paste</button></div>
+    <div class="ad-row"><input class="ad-id" placeholder="Player ID" maxlength="8" autocomplete="off" spellcheck="false"></div>
+    <div class="ad-row ad-time"><input class="ad-dur" type="number" inputmode="numeric" min="1" placeholder="Time (optional)"><select class="ad-unit">
+      <option value="1000">seconds</option><option value="60000" selected>minutes</option><option value="3600000">hours</option><option value="86400000">days</option><option value="perm">permanent</option></select></div>
     <div class="ad-btns"><button class="hb pill-btn ad-kick">Kick</button><button class="hb pill-btn ad-ban">Ban</button><button class="hb pill-btn ad-unban">Unban</button></div>
     ${owner ? '<p class="ad-sec">Admins</p><div class="ad-btns"><button class="hb pill-btn ad-give">Give admin</button><button class="hb pill-btn ad-take">Remove admin</button></div>' : ''}
     <p class="ad-msg"></p>
-    <p class="ad-note">Tap a player to see their Player ID. Nobody can kick or ban the owner${owner ? '' : ', and banning another admin only kicks them'}.</p>`;
+    <p class="ad-note">Tap a player to see their Player ID. No time: a kick just sends them out of the server (they can rejoin right away) and a ban is permanent. Permanent bans can still be unbanned. Nobody can kick or ban the owner${owner ? '' : ', and banning another admin only kicks them'}.</p>`;
   const input = b.querySelector('.ad-id') as HTMLInputElement, msg = b.querySelector('.ad-msg') as HTMLElement;
-  (b.querySelector('.ad-paste') as HTMLElement).onclick = async () => {
-    let t = ''; try { t = await navigator.clipboard.readText(); } catch { /* clipboard reading not allowed */ }
-    t = t.replace(/^.*player id:?\s*/i, '').trim().split(/\s/)[0].toUpperCase().slice(0, 8);
-    if (t) { input.value = t; audio.play('click'); } else { input.focus(); msg.textContent = 'Hold in the box and tap Paste.'; }
-  };
+  const dur = b.querySelector('.ad-dur') as HTMLInputElement, unit = b.querySelector('.ad-unit') as HTMLSelectElement;
+  unit.onchange = () => { dur.disabled = unit.value === 'perm'; };
   const run = (k: ModKind) => {
     const id = input.value.trim().toUpperCase();
     if (!id) { msg.textContent = 'Type a Player ID first.'; audio.play('error'); return; }
-    void command(k, id).then((r) => { msg.textContent = r.msg; audio.play(r.ok ? 'coin' : 'error'); });
+    // optional time: empty = a plain kick / a permanent ban
+    let d: number | undefined;
+    if (k === 'kick' || k === 'ban') {
+      if (unit.value === 'perm') { if (k === 'kick') { msg.textContent = 'A kick can’t be permanent. Use Ban for that.'; audio.play('error'); return; } }
+      else if (dur.value.trim()) {
+        const n = Number(dur.value);
+        if (!(n > 0)) { msg.textContent = 'The time has to be more than 0.'; audio.play('error'); return; }
+        d = n * Number(unit.value);
+      }
+    }
+    void command(k, id, d).then((r) => { msg.textContent = r.msg; audio.play(r.ok ? 'coin' : 'error'); });
   };
   const on = (sel: string, k: ModKind) => { const e = b.querySelector(sel) as HTMLElement | null; if (e) e.onclick = () => run(k); };
   on('.ad-kick', 'kick'); on('.ad-ban', 'ban'); on('.ad-unban', 'unban'); on('.ad-give', 'admin'); on('.ad-take', 'unadmin');

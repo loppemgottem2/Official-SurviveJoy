@@ -16,13 +16,20 @@
 //  - an admin can kick and ban players; an admin who bans another admin only kicks them
 //  - nobody can kick or ban the owner
 //  - an admin can't undo a ban the owner made
+//  - a kick can last a while (then you can't rejoin until it's over) or, with no time, just sends you out of the
+//    server and you can come back right away; a ban can last a while or forever (a permanent ban can still be undone)
 export const OWNER_PUB = 'BNrnONii98BCBksV_e0j0kM9VTZUb-L_hWzmG6Pb_PsnSYqh5m3F8mhJtcGULrwhHo9DsU69_1oxMeOKgPexYcY';
 export const OWNER_ID = '1';
-/** how long a kick keeps you out of the servers */
-export const KICK_MS = 60_000;
+/** a kick with no time only counts for this long after it's made (long enough to send the player out) */
+const FRESH_KICK_MS = 30_000;
+/** the longest time a kick or ban can be given for (100 years) */
+const MAX_D = 100 * 365 * 86_400_000;
 
 export type ModKind = 'ban' | 'unban' | 'kick' | 'admin' | 'unadmin';
-export interface ModRec { k: ModKind; to: string; t: number; by: string; s: string; }
+/** `d`: how long a kick or ban lasts in ms (none: a kick only sends you out, a ban is permanent) */
+export interface ModRec { k: ModKind; to: string; t: number; by: string; s: string; d?: number; }
+/** Why you can't play online: `left` is how many ms are left (Infinity: a permanent ban; 0: a kick you can come straight back from). */
+export interface Block { kind: 'banned' | 'kicked'; left: number; }
 export type Role = 'owner' | 'admin' | 'player';
 
 const KEY = 'sj.key', RECS = 'sj.mods', MAX_RECS = 600;
@@ -107,8 +114,11 @@ export async function checkHello(m: Record<string, unknown>, code: string): Prom
 // ---------- the records ----------
 const recs = new Map<string, ModRec & { byId: string }>();
 const recKey = (r: ModRec) => `${r.k}|${r.to}|${r.t}|${r.s.slice(0, 16)}`;
+const sigText = (r: ModRec) => `sjmod|${r.k}|${r.to}|${r.t}` + (r.d ? `|${r.d}` : '');
+const pick = ({ k, to, t, by, s, d }: ModRec): ModRec => (d ? { k, to, t, by, s, d } : { k, to, t, by, s });
 const okRec = (r: unknown): r is ModRec => {
   const x = r as ModRec;
+  if (x && x.d !== undefined && !(Number.isInteger(x.d) && x.d > 0 && x.d <= MAX_D)) return false;
   return !!x && ['ban', 'unban', 'kick', 'admin', 'unadmin'].includes(x.k) && typeof x.to === 'string' && /^(1|[A-Z2-9]{8})$/.test(x.to)
     && Number.isFinite(x.t) && typeof x.by === 'string' && x.by.length < 120 && typeof x.s === 'string' && x.s.length < 120;
 };
@@ -118,10 +128,10 @@ function changed(fresh: ModRec[], mine = false) { listeners.forEach((f) => f(fre
 function save() {
   // old kicks don't matter any more; keep the newest records if there are too many
   const now = Date.now();
-  for (const [k, r] of recs) if (r.k === 'kick' && now - r.t > 10 * KICK_MS) recs.delete(k);
+  for (const [k, r] of recs) if (r.k === 'kick' && now > r.t + (r.d ?? 0) + 600_000) recs.delete(k);
   const all = [...recs.values()].sort((a, b) => a.t - b.t);
   while (all.length > MAX_RECS) recs.delete(recKey(all.shift()!));
-  set(RECS, JSON.stringify([...recs.values()].map(({ k, to, t, by, s }) => ({ k, to, t, by, s }))));
+  set(RECS, JSON.stringify([...recs.values()].map(pick)));
 }
 /** Adds records after checking each signature; tells the listeners about the new ones. */
 export async function addRecords(list: unknown, mine = false): Promise<ModRec[]> {
@@ -129,15 +139,15 @@ export async function addRecords(list: unknown, mine = false): Promise<ModRec[]>
   const fresh: ModRec[] = [];
   for (const r of list.slice(0, MAX_RECS)) {
     if (!okRec(r) || recs.has(recKey(r)) || r.t > Date.now() + 120_000) continue;
-    if (!(await verify(r.by, `sjmod|${r.k}|${r.to}|${r.t}`, r.s))) continue;
-    const rec = { k: r.k, to: r.to, t: r.t, by: r.by, s: r.s };
+    const rec = pick(r);
+    if (!(await verify(rec.by, sigText(rec), rec.s))) continue;
     recs.set(recKey(rec), { ...rec, byId: await idOf(r.by) }); fresh.push(rec);
   }
   if (fresh.length) { save(); changed(fresh, mine); }
   return fresh;
 }
 /** Every record worth passing on (recent kicks, bans, unbans, admin changes). */
-export function allRecords(): ModRec[] { return [...recs.values()].map(({ k, to, t, by, s }) => ({ k, to, t, by, s })); }
+export function allRecords(): ModRec[] { return [...recs.values()].map(pick); }
 /** A short fingerprint of the records you have, to tell when two games know different ones. */
 export function recordsHash() { let h = recs.size; for (const k of recs.keys()) for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return String(h); }
 // records saved on this device
@@ -151,32 +161,53 @@ export function roleOf(id: string): Role {
   for (const r of forId(id, ['admin', 'unadmin'])) if (r.byId === OWNER_ID) admin = r.k === 'admin';
   return admin ? 'admin' : 'player';
 }
-export function isBanned(id: string): boolean {
-  if (!id || id === OWNER_ID) return false;
-  let banned = false, byOwner = false;
+/** When this player's ban ends (Infinity: permanent), or 0 if they aren't banned. */
+function banUntil(id: string): number {
+  if (!id || id === OWNER_ID) return 0;
+  let until = 0, byOwner = false;
   for (const r of forId(id, ['ban', 'unban'])) {
     const by = roleOf(r.byId);
     if (r.k === 'ban') {
-      if (by === 'owner') { banned = true; byOwner = true; }
-      else if (by === 'admin' && roleOf(id) === 'player') banned = true; // an admin banning an admin only kicks them
-    } else if (by === 'owner') { banned = false; byOwner = false; }
-    else if (by === 'admin' && !byOwner) banned = false;
+      const end = r.d ? r.t + r.d : Infinity;
+      if (by === 'owner') { until = end; byOwner = true; }
+      else if (by === 'admin' && roleOf(id) === 'player' && !(byOwner && until > Date.now())) until = end; // an admin banning an admin only kicks them
+    } else if (by === 'owner') { until = 0; byOwner = false; }
+    else if (by === 'admin' && !byOwner) until = 0;
   }
-  return banned;
+  return until > Date.now() ? until : 0;
 }
-/** When this player was last kicked (or banned by an admin while being an admin), if it's still in effect. */
-export function kickedAt(id: string): number {
+export const isBanned = (id: string) => banUntil(id) > 0;
+/** Kicks (and an admin banning an admin) that count against this player now: a kick with a time until it ends,
+ *  one without a time only while it's new (in `fresh`, the records just received, or made in the last few seconds). */
+function kickUntil(id: string, fresh: ModRec[] = []): number {
   if (!id || id === OWNER_ID) return 0;
-  let at = 0;
+  const now = Date.now(), isNew = new Set(fresh.map(recKey));
+  let until = 0;
   for (const r of forId(id, ['kick', 'ban'])) {
     const by = roleOf(r.byId); if (by === 'player') continue;
-    if (r.k === 'kick' || (by === 'admin' && roleOf(id) === 'admin')) at = Math.max(at, r.t);
+    if (!(r.k === 'kick' || (by === 'admin' && roleOf(id) === 'admin'))) continue;
+    if (r.d && r.t + r.d > now) until = Math.max(until, r.t + r.d);
+    else if (isNew.has(recKey(r)) && now - r.t < FRESH_KICK_MS) until = Math.max(until, now);
   }
-  return Date.now() - at < KICK_MS ? at : 0;
+  return until;
+}
+/** Whether this player may play online right now (banned / kicked, and for how much longer). */
+export function blockOf(id: string, fresh: ModRec[] = []): Block | null {
+  const now = Date.now(), b = banUntil(id);
+  if (b) return { kind: 'banned', left: b === Infinity ? Infinity : b - now };
+  const k = kickUntil(id, fresh);
+  return k ? { kind: 'kicked', left: Math.max(0, k - now) } : null;
+}
+/** "5 minutes", "2 hours", "1 day"... */
+export function fmtTime(ms: number): string {
+  if (ms === Infinity) return 'forever';
+  const sec = Math.max(1, Math.ceil(ms / 1000));
+  const [n, u] = sec >= 86_400 && sec % 86_400 === 0 ? [sec / 86_400, 'day'] : sec >= 3600 && sec % 3600 === 0 && sec < 172_800 ? [sec / 3600, 'hour'] : sec < 120 ? [sec, 'second'] : sec < 7200 ? [Math.ceil(sec / 60), 'minute'] : sec < 172_800 ? [Math.ceil(sec / 3600), 'hour'] : [Math.ceil(sec / 86_400), 'day'];
+  return `${n} ${u}${n === 1 ? '' : 's'}`;
 }
 
 /** The panel's buttons: what you're allowed to do, and the signed record for it. Returns a message to show. */
-export async function command(k: ModKind, to: string): Promise<{ ok: boolean; msg: string }> {
+export async function command(k: ModKind, to: string, d?: number): Promise<{ ok: boolean; msg: string }> {
   await ready;
   to = to.trim().toUpperCase();
   const me = myRole();
@@ -190,10 +221,13 @@ export async function command(k: ModKind, to: string): Promise<{ ok: boolean; ms
   if (k === 'unadmin' && target !== 'admin') return { ok: false, msg: `${to} isn’t an admin.` };
   if (k === 'unban' && !isBanned(to)) return { ok: false, msg: `${to} isn’t banned.` };
   if (k === 'unban' && me === 'admin' && forId(to, ['ban', 'unban']).some((r) => r.k === 'ban' && r.byId === OWNER_ID)) return { ok: false, msg: 'Only the owner can undo the owner’s ban.' };
+  d = (k === 'ban' || k === 'kick') && d && d > 0 ? Math.min(MAX_D, Math.round(d)) : undefined;
   const t = Date.now();
-  const rec: ModRec = { k, to, t, by: myPub, s: await sign(`sjmod|${k}|${to}|${t}`) };
+  const rec: ModRec = d ? { k, to, t, by: myPub, s: '', d } : { k, to, t, by: myPub, s: '' };
+  rec.s = await sign(sigText(rec));
   await addRecords([rec], true);
   const asKick = k === 'ban' && me === 'admin' && target === 'admin';
-  return { ok: true, msg: asKick ? `${to} is an admin, so they were kicked instead of banned.`
-    : { ban: `${to} is banned.`, unban: `${to} is unbanned.`, kick: `${to} was kicked.`, admin: `${to} is now an admin.`, unadmin: `${to} is no longer an admin.` }[k] };
+  const forT = d ? ` for ${fmtTime(d)}` : '';
+  return { ok: true, msg: asKick ? `${to} is an admin, so they were kicked${forT} instead of banned.`
+    : { ban: `${to} is banned${d ? forT : ' permanently'}.`, unban: `${to} is unbanned.`, kick: `${to} was kicked${forT}.`, admin: `${to} is now an admin.`, unadmin: `${to} is no longer an admin.` }[k] };
 }

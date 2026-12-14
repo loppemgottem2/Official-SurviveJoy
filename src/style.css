@@ -1050,5 +1050,7 @@ button, input, textarea, select { font-family: inherit; }
 .pcard .pc-vid { width: 9ch; font: inherit; font-size: 12px; letter-spacing: 1px; color: inherit; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.35); border-radius: 3px; padding: 1px 4px; user-select: text; -webkit-user-select: text; touch-action: auto; outline: none; }
 .pcard .pc-vid::selection { background: #4a8cff; color: #fff; }
 .pcard .id-copy { margin-left: 4px; padding: 1px 6px; font: inherit; font-size: 10px; border: 1px solid rgba(255,255,255,.5); border-radius: 4px; background: rgba(255,255,255,.15); color: inherit; cursor: pointer; }
-.admin-modal .ad-paste { padding: 4px 10px; font-size: 12px; flex: none; }
+.admin-modal .ad-time .ad-dur { flex: 1; min-width: 0; text-transform: none; }
+.admin-modal .ad-time .ad-unit { flex: none; font: inherit; font-size: 15px; padding: 6px; background: #071a0c; color: #b8ffc8; border: 2px solid #22e05a; border-radius: 0; }
+.admin-modal .ad-time .ad-dur:disabled { opacity: .45; }
 .admin-modal .ad-id { flex: 1; min-width: 0; }

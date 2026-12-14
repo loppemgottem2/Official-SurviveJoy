@@ -7,7 +7,7 @@
 import Peer, { DataConnection, PeerOptions } from 'peerjs';
 import { myPlace } from './place';
 import { SKIN_STR_RE } from './skin';
-import { helloProof, checkHello, addRecords, allRecords, recordsHash, onRecords, isBanned, kickedAt, myId, identityReady, ModRec } from './admin';
+import { helloProof, checkHello, addRecords, allRecords, recordsHash, onRecords, blockOf, myId, identityReady, ModRec, Block } from './admin';
 
 export interface Listing { lid: string; name: string; skin: string; price: number; likes: number; }
 export interface PlayerInfo { id: string; pid: string; /** Player ID, proven by the player's key ('' if not proven) */ vid?: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; /** what they own (for Estimated Rarity) */ own?: Own; }
@@ -29,7 +29,8 @@ export interface NetEvents {
   dm(from: string, d: Record<string, unknown>): void;
   status(s: NetState): void;
   /** you were kicked or banned (you're offline now) */
-  blocked?(kind: 'kicked' | 'banned'): void;
+  /** you were kicked or banned (`retry`: it happened when you tried to join, not while you were playing) */
+  blocked?(b: Block, retry: boolean): void;
 }
 export interface Hello { pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; own?: Own; }
 /** A player's collection: accessory ids, emote ids and Shop skin ids. */
@@ -104,6 +105,12 @@ interface Client { id: string; conn: DataConnection | null; info: PlayerInfo | n
 const clean = (s: unknown, n: number) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 /** an angle brought into -π..π (facing angles add up as you turn round and round; clamping them froze you facing one way for others) */
 const ang = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.atan2(Math.sin(v), Math.cos(v)) : 0);
+/** a kick/ban message: how long is left in ms, -1 for a permanent ban */
+const blockMsg = (b: Block) => ({ t: b.kind, left: b.left === Infinity ? -1 : Math.round(b.left) });
+const readBlock = (m: Record<string, unknown>): Block => {
+  const kind = m.t === 'banned' ? 'banned' : 'kicked', l = Number(m.left);
+  return { kind, left: l === -1 || (kind === 'banned' && !Number.isFinite(l)) ? Infinity : Number.isFinite(l) && l > 0 ? Math.min(l, 1e13) : 0 };
+};
 const num = (v: unknown, lim: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
 const SKIN_RE = SKIN_STR_RE;
 const accList = (a: unknown) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[a-z_]{1,20}$/.test(x)).slice(0, 3) : []);
@@ -149,8 +156,8 @@ class HostRoom {
     this.broadcast({ t: 'mods', list: fresh });
     for (const c of this.clients.values()) {
       const vid = c.info?.vid; if (!c.conn || !vid) continue;
-      const block = isBanned(vid) ? 'banned' : kickedAt(vid) ? 'kicked' : '';
-      if (block) { this.sendTo(c, { t: block }); setTimeout(() => this.drop(c), 300); }
+      const b = blockOf(vid, fresh);
+      if (b) { this.sendTo(c, blockMsg(b)); setTimeout(() => this.drop(c), 300); }
     }
   }
   private handle(c: Client, m: Record<string, unknown>) {
@@ -166,8 +173,8 @@ class HostRoom {
         if (!this.clients.has(c.id)) return;
         c.pending = false;
         if (c.conn && !vid) { this.sendTo(c, { t: 'noid' }); setTimeout(() => this.drop(c), 300); return; }
-        const block = isBanned(vid) ? 'banned' : kickedAt(vid) ? 'kicked' : '';
-        if (block && c.conn) { this.sendTo(c, { t: block }); setTimeout(() => this.drop(c), 300); return; }
+        const b = blockOf(vid);
+        if (b && c.conn) { this.sendTo(c, blockMsg(b)); setTimeout(() => this.drop(c), 300); return; }
         c.info = { id: c.id, pid: clean(m.pid, 24), vid, name: clean(m.name, 16) || 'Guest' + c.id, skin: SKIN_RE.test(String(m.skin)) ? String(m.skin) : '',
           x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: ang(m.ry), acc: accList(m.acc), market: market(m.market), own: ownList(m.own) };
         this.sendTo(c, { t: 'welcome', id: c.id, code: this.code });
@@ -225,19 +232,22 @@ export class Net {
       if (this.room) this.room.records(fresh);
       else if (mine && this.host?.open) this.host.send({ t: 'mods', list: fresh });
       if (this.dirConn?.open && mine) this.dirConn.send({ t: 'mods', list: fresh });
-      this.checkSelf();
+      this.checkSelf(fresh, false);
     });
   }
+  /** when you may play online again after a kick or ban (Infinity: banned for good; the auto-rejoin waits for it) */
+  blockedUntil = 0;
   /** your own game also stops playing online if you're banned or kicked (even while you're the host) */
-  private checkSelf() {
+  private checkSelf(fresh: ModRec[] = [], retry = true) {
     const id = myId(); if (!id || !this.wanted) return false;
-    const kind = isBanned(id) ? 'banned' : kickedAt(id) ? 'kicked' : '';
-    if (kind) this.block(kind);
-    return !!kind;
+    const b = blockOf(id, fresh);
+    if (b) this.block(b, retry);
+    return !!b;
   }
-  private block(kind: 'kicked' | 'banned') {
+  private block(b: Block, retry: boolean) {
     if (!this.wanted && this.state === 'offline') return;
-    this.offline(); this.ev.blocked?.(kind);
+    this.blockedUntil = Date.now() + b.left;
+    this.offline(); this.ev.blocked?.(b, retry);
   }
 
   get online() { return this.state === 'online'; }
@@ -325,20 +335,20 @@ export class Net {
     const proof = await helloProof(code);
     const c = await dial(this.me, srvId(code));
     if (!c || gen !== this.gen) { c?.close(); if (gen === this.gen && !this.host && !this.room) this.setState('offline'); return false; }
-    let blocked: 'kicked' | 'banned' | null = null;
+    let blocked: Block | null = null;
     const ok = await new Promise<boolean>((res) => {
       const t = setTimeout(() => res(false), 8000);
       c.on('data', (d) => {
         const m = d as Record<string, unknown>;
         if (m.t === 'full' || m.t === 'noid') { clearTimeout(t); res(false); return; }
-        if (m.t === 'banned' || m.t === 'kicked') { clearTimeout(t); blocked = m.t; res(false); return; }
+        if (m.t === 'banned' || m.t === 'kicked') { clearTimeout(t); blocked = readBlock(m); res(false); return; }
         if (m.t === 'welcome') { clearTimeout(t); res(true); }
         this.lastHostMsg = Date.now();
         this.dispatch(m);
       });
       c.send({ t: 'hello', ...this.hello(), ...proof, mods: allRecords() });
     });
-    if (blocked) { c.close(); this.block(blocked); return false; }
+    if (blocked) { c.close(); this.block(blocked, true); return false; }
     if (!ok || gen !== this.gen) { c.close(); return false; }
     this.host = c; this.code = code; this.isHost = false;
     c.on('close', () => this.lost(c));
@@ -405,7 +415,7 @@ export class Net {
       case 'market': this.ev.market(String(m.id), m.items as Listing[]); break;
       case 'dm': this.ev.dm(String(m.from), m.d as Record<string, unknown>); break;
       case 'mods': void addRecords(m.list); break;
-      case 'banned': case 'kicked': this.block(m.t); break;
+      case 'banned': case 'kicked': this.block(readBlock(m), false); break;
     }
   }
 
