@@ -201,9 +201,17 @@ export function blockOf(id: string, fresh: ModRec[] = []): Block | null {
 /** "5 minutes", "2 hours", "1 day"... */
 export function fmtTime(ms: number): string {
   if (ms === Infinity) return 'forever';
-  const sec = Math.max(1, Math.ceil(ms / 1000));
-  const [n, u] = sec >= 86_400 && sec % 86_400 === 0 ? [sec / 86_400, 'day'] : sec >= 3600 && sec % 3600 === 0 && sec < 172_800 ? [sec / 3600, 'hour'] : sec < 120 ? [sec, 'second'] : sec < 7200 ? [Math.ceil(sec / 60), 'minute'] : sec < 172_800 ? [Math.ceil(sec / 3600), 'hour'] : [Math.ceil(sec / 86_400), 'day'];
-  return `${n} ${u}${n === 1 ? '' : 's'}`;
+  // the two biggest parts: "1 year 2 months", "3 days 4 hours", "45 seconds"
+  const U: [string, number][] = [['year', 365 * 86_400], ['month', 30 * 86_400], ['week', 7 * 86_400], ['day', 86_400], ['hour', 3600], ['minute', 60], ['second', 1]];
+  let sec = Math.max(1, Math.ceil(ms / 1000));
+  const parts: string[] = [];
+  for (const [u, n] of U) {
+    if (sec < n) { if (parts.length) break; continue; }
+    const c = Math.floor(sec / n); sec -= c * n;
+    parts.push(`${c} ${u}${c === 1 ? '' : 's'}`);
+    if (parts.length === 2 || !sec) break;
+  }
+  return parts.join(' ');
 }
 
 /** The panel's buttons: what you're allowed to do, and the signed record for it. Returns a message to show. */

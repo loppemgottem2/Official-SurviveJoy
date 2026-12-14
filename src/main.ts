@@ -679,32 +679,40 @@ watchForUpdates();
 function refreshAdmin() { hud.showAdmin(myRole() !== 'player'); }
 void identityReady().then(refreshAdmin);
 onRecords(() => refreshAdmin());
+/** the time boxes in the admin panel (a month is 30 days, a year 365) */
+const AD_UNITS: [string, number][] = [['years', 365 * 86_400_000], ['months', 30 * 86_400_000], ['weeks', 7 * 86_400_000], ['days', 86_400_000], ['hours', 3_600_000], ['minutes', 60_000], ['seconds', 1000]];
 function openAdmin() {
   if (myRole() === 'player') { refreshAdmin(); return; }
   const owner = myRole() === 'owner';
   const { body: b } = modal('ADMIN PANEL', undefined, 'small admin-modal');
   b.innerHTML = `<p class="ad-me">You: <b>${myId()}</b> · ${owner ? 'Owner' : 'Admin'}</p>
     <div class="ad-row"><input class="ad-id" placeholder="Player ID" maxlength="8" autocomplete="off" spellcheck="false"></div>
-    <div class="ad-row ad-time"><input class="ad-dur" type="number" inputmode="numeric" min="1" placeholder="Time (optional)"><select class="ad-unit">
-      <option value="1000">seconds</option><option value="60000" selected>minutes</option><option value="3600000">hours</option><option value="86400000">days</option><option value="perm">permanent</option></select></div>
+    <p class="ad-sec">Time (optional)</p>
+    <div class="ad-time">${AD_UNITS.map(([n]) => `<label><input class="ad-t" data-u="${n}" type="number" inputmode="numeric" min="0" placeholder="0"><span>${n}</span></label>`).join('')}</div>
+    <label class="ad-perm"><input type="checkbox" class="ad-permbox"> Permanent ban</label>
     <div class="ad-btns"><button class="hb pill-btn ad-kick">Kick</button><button class="hb pill-btn ad-ban">Ban</button><button class="hb pill-btn ad-unban">Unban</button></div>
     ${owner ? '<p class="ad-sec">Admins</p><div class="ad-btns"><button class="hb pill-btn ad-give">Give admin</button><button class="hb pill-btn ad-take">Remove admin</button></div>' : ''}
     <p class="ad-msg"></p>
     <p class="ad-note">Tap a player to see their Player ID. No time: a kick just sends them out of the server (they can rejoin right away) and a ban is permanent. Permanent bans can still be unbanned. Nobody can kick or ban the owner${owner ? '' : ', and banning another admin only kicks them'}.</p>`;
   const input = b.querySelector('.ad-id') as HTMLInputElement, msg = b.querySelector('.ad-msg') as HTMLElement;
-  const dur = b.querySelector('.ad-dur') as HTMLInputElement, unit = b.querySelector('.ad-unit') as HTMLSelectElement;
-  unit.onchange = () => { dur.disabled = unit.value === 'perm'; };
+  const tIns = [...b.querySelectorAll<HTMLInputElement>('.ad-t')], perm = b.querySelector('.ad-permbox') as HTMLInputElement;
+  perm.onchange = () => tIns.forEach((i) => { i.disabled = perm.checked; });
   const run = (k: ModKind) => {
     const id = input.value.trim().toUpperCase();
     if (!id) { msg.textContent = 'Type a Player ID first.'; audio.play('error'); return; }
     // optional time: empty = a plain kick / a permanent ban
     let d: number | undefined;
     if (k === 'kick' || k === 'ban') {
-      if (unit.value === 'perm') { if (k === 'kick') { msg.textContent = 'A kick can’t be permanent. Use Ban for that.'; audio.play('error'); return; } }
-      else if (dur.value.trim()) {
-        const n = Number(dur.value);
-        if (!(n > 0)) { msg.textContent = 'The time has to be more than 0.'; audio.play('error'); return; }
-        d = n * Number(unit.value);
+      if (perm.checked) { if (k === 'kick') { msg.textContent = 'A kick can’t be permanent. Use Ban for that.'; audio.play('error'); return; } }
+      else {
+        let total = 0;
+        for (const i of tIns) {
+          if (!i.value.trim()) continue;
+          const n = Number(i.value);
+          if (!(n >= 0) || !Number.isFinite(n)) { msg.textContent = 'Times can’t be below 0.'; audio.play('error'); return; }
+          total += n * AD_UNITS.find(([u]) => u === i.dataset.u)![1];
+        }
+        if (total > 0) d = total;
       }
     }
     void command(k, id, d).then((r) => { msg.textContent = r.msg; audio.play(r.ok ? 'coin' : 'error'); });
