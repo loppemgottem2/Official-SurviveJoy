@@ -453,7 +453,7 @@ const net = new Net({
     b.innerHTML = `<p class="blocked-msg">${kind === 'banned' ? 'You are banned from playing online.' : `You were kicked from the server by an admin. You can join again in ${Math.round(KICK_MS / 1000)} seconds.`}</p>`;
     audio.play('error');
   },
-}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: body.yaw, acc: inv.accIds(), market: inv.listings(), own: { acc: inv.acc, emotes: inv.emotes, skins: inv.skins.map((k) => k.from ?? '').filter(Boolean) } }));
+}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: Math.atan2(Math.sin(body.yaw), Math.cos(body.yaw)), acc: inv.accIds(), market: inv.listings(), own: { acc: inv.acc, emotes: inv.emotes, skins: inv.skins.map((k) => k.from ?? '').filter(Boolean) } }));
 
 // test hooks, only with a local signaling server (?peer=host:port)
 if (new URLSearchParams(location.search).has('peer')) Object.assign(window, { __net: net, __remotes: remotes });
@@ -676,12 +676,17 @@ function openAdmin() {
   const owner = myRole() === 'owner';
   const { body: b } = modal('ADMIN PANEL', undefined, 'small admin-modal');
   b.innerHTML = `<p class="ad-me">You: <b>${myId()}</b> · ${owner ? 'Owner' : 'Admin'}</p>
-    <div class="ad-row"><input class="ad-id" placeholder="Player ID" maxlength="8" autocomplete="off" spellcheck="false"></div>
+    <div class="ad-row"><input class="ad-id" placeholder="Player ID" maxlength="8" autocomplete="off" spellcheck="false"><button class="hb pill-btn ghost ad-paste">Paste</button></div>
     <div class="ad-btns"><button class="hb pill-btn ad-kick">Kick</button><button class="hb pill-btn ad-ban">Ban</button><button class="hb pill-btn ad-unban">Unban</button></div>
     ${owner ? '<p class="ad-sec">Admins</p><div class="ad-btns"><button class="hb pill-btn ad-give">Give admin</button><button class="hb pill-btn ad-take">Remove admin</button></div>' : ''}
     <p class="ad-msg"></p>
     <p class="ad-note">Tap a player to see their Player ID. Nobody can kick or ban the owner${owner ? '' : ', and banning another admin only kicks them'}.</p>`;
   const input = b.querySelector('.ad-id') as HTMLInputElement, msg = b.querySelector('.ad-msg') as HTMLElement;
+  (b.querySelector('.ad-paste') as HTMLElement).onclick = async () => {
+    let t = ''; try { t = await navigator.clipboard.readText(); } catch { /* clipboard reading not allowed */ }
+    t = t.replace(/^.*player id:?\s*/i, '').trim().split(/\s/)[0].toUpperCase().slice(0, 8);
+    if (t) { input.value = t; audio.play('click'); } else { input.focus(); msg.textContent = 'Hold in the box and tap Paste.'; }
+  };
   const run = (k: ModKind) => {
     const id = input.value.trim().toUpperCase();
     if (!id) { msg.textContent = 'Type a Player ID first.'; audio.play('error'); return; }

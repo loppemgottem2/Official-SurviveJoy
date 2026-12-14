@@ -1,7 +1,7 @@
 import type { Social, Online } from '../social';
 import type { Audio } from '../audio';
 import { ICONS } from './icons';
-import { el, modal, $ } from './hud';
+import { el, modal, $, copyText } from './hud';
 
 export interface SocialCtx { social: Social; online(): Online[]; audio: Audio; toast(m: string): void; }
 
@@ -116,8 +116,13 @@ let card: HTMLElement | null = null;
 export function closePlayerCard() { card?.remove(); card = null; }
 export function showPlayerCard(ctx: SocialCtx, p: Online, x: number, y: number) {
   closePlayerCard();
-  const c = el('div', 'pcard', `<b>${esc(p.name)}</b>${p.vid ? `<span class="pc-id">Player ID: ${esc(p.vid)}${p.role && p.role !== 'player' ? ` · <i>${p.role === 'owner' ? 'Owner' : 'Admin'}</i>` : ''}</span>` : ''}<div class="pc-btns"></div>`); card = c;
+  const c = el('div', 'pcard', `<b>${esc(p.name)}</b>${p.vid ? `<span class="pc-id">Player ID: <input class="pc-vid" readonly value="${esc(p.vid)}" size="8" aria-label="Player ID">${p.role && p.role !== 'player' ? ` · <i>${p.role === 'owner' ? 'Owner' : 'Admin'}</i>` : ''} <button class="id-copy">Copy</button></span>` : ''}<div class="pc-btns"></div>`); card = c;
   const btns = $('.pc-btns', c);
+  // the ID is real text: hold or double-tap it to highlight it, then copy it with your keyboard / the copy menu
+  const vin = c.querySelector('.pc-vid') as HTMLInputElement | null;
+  if (vin) { vin.onfocus = () => vin.select(); vin.onpointerup = () => vin.select(); }
+  const cp = c.querySelector('.id-copy') as HTMLElement | null;
+  if (cp && p.vid) cp.onclick = (e) => { e.stopPropagation(); const id = p.vid!; void copyText(id).then((ok) => ctx.toast(ok ? `Copied Player ID ${id}` : `Player ID: ${id} (hold on it to copy)`)); };
   const fill = () => {
     btns.innerHTML = '';
     btns.append(addBtn(ctx, p.pid, fill), iconBtn('mail', ICONS.mail, 'Send a message', () => { closePlayerCard(); openMail(ctx, p.pid); }));

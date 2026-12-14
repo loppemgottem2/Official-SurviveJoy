@@ -509,7 +509,7 @@ function build() {
   // dots too close together are easy to mis-tap: nudge any two (both outside, or both inside a building) that are
   // closer than MIN_GAP apart until they aren't (each moves only a little, so the map looks the same)
   {
-    const MIN_GAP = 7;
+    const MIN_GAP = 7.5, nudged = new Set<Level>();
     for (let it = 0; it < 30; it++) {
       let moved = false;
       for (let i = 0; i < levels.length; i++) for (let j = i + 1; j < levels.length; j++) {
@@ -518,10 +518,12 @@ function build() {
         const dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) >= MIN_GAP || Math.abs(dy) >= MIN_GAP) continue;
         const d = Math.hypot(dx, dy) || 0.01; if (d >= MIN_GAP) continue;
         const push = (MIN_GAP - d) / 2 + 0.01, ux = dx / d, uy = dy / d;
-        a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; moved = true;
+        a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; moved = true; nudged.add(a); nudged.add(b);
       }
       if (!moved) break;
     }
+    // snap nudged dots back onto the dot canvas's pixel grid (half units) or they draw blurry and see-through
+    for (const l of nudged) { l.x = Math.round(l.x * 2) / 2; l.y = Math.round(l.y * 2) / 2; }
   }
   return { levels, roads, handId, newOf, fin, fin5 };
 }

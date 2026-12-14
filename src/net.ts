@@ -102,6 +102,8 @@ class Directory {
 // ---------------- host room (runs in the hosting player's game) ----------------
 interface Client { id: string; conn: DataConnection | null; info: PlayerInfo | null; /** its hello is being checked */ pending?: boolean; spd: number; g: number; dirty: boolean; seen: number; msgs: number; chatAt: number; }
 const clean = (s: unknown, n: number) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+/** an angle brought into -π..π (facing angles add up as you turn round and round; clamping them froze you facing one way for others) */
+const ang = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.atan2(Math.sin(v), Math.cos(v)) : 0);
 const num = (v: unknown, lim: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
 const SKIN_RE = SKIN_STR_RE;
 const accList = (a: unknown) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[a-z_]{1,20}$/.test(x)).slice(0, 3) : []);
@@ -167,7 +169,7 @@ class HostRoom {
         const block = isBanned(vid) ? 'banned' : kickedAt(vid) ? 'kicked' : '';
         if (block && c.conn) { this.sendTo(c, { t: block }); setTimeout(() => this.drop(c), 300); return; }
         c.info = { id: c.id, pid: clean(m.pid, 24), vid, name: clean(m.name, 16) || 'Guest' + c.id, skin: SKIN_RE.test(String(m.skin)) ? String(m.skin) : '',
-          x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: num(m.ry, 10), acc: accList(m.acc), market: market(m.market), own: ownList(m.own) };
+          x: num(m.x, 60), y: num(m.y, 50), z: num(m.z, 60), ry: ang(m.ry), acc: accList(m.acc), market: market(m.market), own: ownList(m.own) };
         this.sendTo(c, { t: 'welcome', id: c.id, code: this.code });
         for (const o of this.clients.values()) if (o !== c && o.info) this.sendTo(c, { t: 'join', p: o.info });
         this.broadcast({ t: 'join', p: c.info }, c);
@@ -178,7 +180,7 @@ class HostRoom {
     const i = c.info; if (!i) return;
     switch (m.t) {
       case 'mods': void addRecords(m.list); break; // new ones go out to everyone (see Net)
-      case 's': if (Array.isArray(m.p)) { const p = m.p as number[]; i.x = num(p[0], 60); i.y = num(p[1], 50); i.z = num(p[2], 60); i.ry = num(p[3], 10); c.spd = num(p[4], 1); c.g = p[5] ? 1 : 0; c.dirty = true; } break;
+      case 's': if (Array.isArray(m.p)) { const p = m.p as number[]; i.x = num(p[0], 60); i.y = num(p[1], 50); i.z = num(p[2], 60); i.ry = ang(p[3]); c.spd = num(p[4], 1); c.g = p[5] ? 1 : 0; c.dirty = true; } break;
       case 'chat': { const now = Date.now(); const msg = clean(m.m, 120); if (msg && now - c.chatAt > 600) { c.chatAt = now; this.broadcast({ t: 'chat', id: c.id, m: msg }); } break; }
       case 'emote': if (['wave', 'dance', 'cheer', 'clap'].includes(String(m.e)) || /^idle_[a-z]{2,12}$/.test(String(m.e))) // + unit emotes won from bosses
         this.broadcast({ t: 'emote', id: c.id, e: m.e }, c); break;
@@ -418,7 +420,7 @@ export class Net {
     const now = performance.now();
     if (now - this.sendTimer < 66) return;
     this.sendTimer = now;
-    this.send({ t: 's', p: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2), +ry.toFixed(2), +spd.toFixed(2), g ? 1 : 0] });
+    this.send({ t: 's', p: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2), +ang(ry).toFixed(2), +spd.toFixed(2), g ? 1 : 0] });
   }
 
   private teardown() {

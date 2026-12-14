@@ -5,6 +5,14 @@ export const VERSION = '1.5.8';
 
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 
+/** copy text to the clipboard (falls back to a hidden textarea for webviews that block the clipboard API) */
+export async function copyText(t: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* try the old way */ }
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.append(ta); ta.select(); ta.setSelectionRange(0, t.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* not allowed */ }
+  ta.remove(); return ok;
+}
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') {
   const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e;
 }

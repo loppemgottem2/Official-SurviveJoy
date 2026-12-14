@@ -45,7 +45,7 @@ export class PlayerBody {
     if (hs > 0.3) {
       const want = Math.atan2(this.vel.x, this.vel.z);
       let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * Math.min(1, dt * 14);
+      this.yaw += d * Math.min(1, dt * 14); this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
     }
     const moved = Math.hypot(this.pos.x - before.x, this.pos.z - before.z) / Math.max(dt, 1e-4);
     this.speed01 = Math.min(1, moved / SPEED);
