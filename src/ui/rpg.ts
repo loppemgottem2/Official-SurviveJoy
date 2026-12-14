@@ -928,9 +928,11 @@ export function openRpg(ctx: RpgCtx) {
       if (turn === 'over') return;
       turn = 'over'; paint();
       const won = loadWon(); const first = win && !won.includes(l.id);
-      const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 0;
-      const gems = win && first ? l.gems : 0;
+      // losing still gives 3 coins, and a 2% chance of 1 gem
+      const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 3;
+      const gems = win ? (first ? l.gems : 0) : Math.random() < 0.02 ? 1 : 0;
       if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
+      if (!win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }
       if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first) saveWon([...won, l.id]); }
       // secret boss rewards: the boss's gear and emotes (plus one extra accessory on very hard boss levels), once per
       // boss level; anything you already own isn't given again
@@ -949,7 +951,7 @@ export function openRpg(ctx: RpgCtx) {
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
         sheet.innerHTML = win
           ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? '<p>New levels revealed on the map!</p>' : ''}`
-          : `<h2>Defeated</h2><p>Your team was knocked out. Try again! (+${xp} XP)</p>`;
+          : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem` : ''} · +${xp} XP</p>`;
         if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${5 * ups} gems</p>`);
         if (prizes.length) setTimeout(() => prizeReveal(ctx.audio, prizes), 900); // shows over the victory screen
         const row = el('div', 'rpg-row');
