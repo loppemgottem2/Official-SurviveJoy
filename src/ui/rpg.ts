@@ -152,6 +152,30 @@ export function openRpg(ctx: RpgCtx) {
     const svg = world.lastElementChild as SVGElement;
     const dots = el('canvas', 'rpg-dots') as HTMLCanvasElement; drawDots(dots, won, false); world.append(dots);
     const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true); world.append(ghosts);
+    // the level you tapped glows with a white ring (under the numbers); it fades a second after you close the level
+    const NS = 'http://www.w3.org/2000/svg';
+    const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world.append(marks);
+    // a tiny white level number in the middle of every dot you can see (smaller for longer numbers)
+    world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums" viewBox="0 0 ${MW} ${MH}">${[...vis].filter((id) => id > 0).map((id) => {
+      const p = node(id), n = String(id), fs = n.length === 1 ? 0.85 : n.length === 2 ? 0.72 : 0.56;
+      // the dot is drawn centred on the level's point; digits stand on the baseline and are ~0.72em tall, so drop the baseline by half that
+      return `<text${LEVELS[id - 1].inside ? ' class="ghost"' : ''} x="${p.x.toFixed(2)}" y="${(p.y + fs * 0.36).toFixed(2)}" font-size="${fs}">${n}</text>`;
+    }).join('')}</svg>`);
+    let markOff = 0;
+    const markLevel = (id: number) => {
+      clearTimeout(markOff); marks.innerHTML = '';
+      const p = node(id), l = LEVELS[id - 1], done = won.includes(id), boss = l.bosses > 0;
+      const glow = boss ? (done ? '#fff36a' : '#ff6a6a') : done ? '#7dff6a' : '#7ab8ff';
+      marks.innerHTML = `<g class="rpg-mark${l.inside ? ' ghost' : ''}" style="--glow:${glow}"><circle cx="${p.x}" cy="${p.y}" r="2.1" fill="${glow}" opacity=".75"/><circle cx="${p.x}" cy="${p.y}" r="2.75" fill="none" stroke="#fff" stroke-width=".45"/></g>`;
+      // stays while the level is open, then fades out one second after it's closed
+      const sheetBack = ov.querySelector('.rpg-sheet-back');
+      const watch = () => {
+        if (!marks.isConnected) return;
+        if (sheetBack?.isConnected) { markOff = window.setTimeout(watch, 200); return; }
+        markOff = window.setTimeout(() => { const g = marks.firstElementChild as SVGElement | null; if (g) { g.classList.add('off'); markOff = window.setTimeout(() => { marks.innerHTML = ''; }, 400); } }, 1000);
+      };
+      watch();
+    };
     // a small "i" next to each beaten boss level that gave you prizes: tap it to see what you got there
     for (const l of LEVELS) {
       if (!l.bosses || !won.includes(l.id) || !ctx.inv.bossPrizes.includes(l.id)) continue;
@@ -178,7 +202,7 @@ export function openRpg(ctx: RpgCtx) {
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
     // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
-    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8, lastS = 0;
+    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8, lastS = 0, sharpT = 0;
     world.style.width = `${MW}px`; world.style.height = `${MH}px`;
     const apply = () => {
       const W = page.clientWidth, H = page.clientHeight;
@@ -186,7 +210,11 @@ export function openRpg(ctx: RpgCtx) {
       px = Math.min(0, Math.max(W - MW * s, px)); py = Math.min(0, Math.max(H - MH * s, py));
       if (MW * s < W) px = (W - MW * s) / 2; if (MH * s < H) py = (H - MH * s) / 2;
       world.style.transform = `translate(${px}px, ${py}px) scale(${s})`; // one cheap GPU move, no re-layout
-      if (s !== lastS) { lastS = s; svg.style.setProperty('--sw', `${1.5 / s}`); world.style.setProperty('--inv', `${1 / s}`); } // lines stay thin at any zoom
+      if (s !== lastS) {
+        lastS = s; svg.style.setProperty('--sw', `${1.5 / s}`); world.style.setProperty('--inv', `${1 / s}`); // lines stay thin at any zoom
+        // once the zoom settles, redraw the map at the new size so the level numbers stay sharp
+        clearTimeout(sharpT); sharpT = window.setTimeout(() => { world.style.willChange = 'auto'; requestAnimationFrame(() => requestAnimationFrame(() => { world.style.willChange = ''; })); }, 250);
+      }
     };
     const zoomAt = (k: number, cx: number, cy: number) => {
       const r = page.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
@@ -195,7 +223,7 @@ export function openRpg(ctx: RpgCtx) {
     };
     fit = () => {
       const H = page.clientHeight, W = page.clientWidth;
-      sMin = Math.min(W / MW, H / MH); sMax = Math.max(W / MW, H / MH) * 4;
+      sMin = Math.min(W / MW, H / MH); sMax = Math.max(W / MW, H / MH) * 12; // zoom in far enough to read the level numbers
       s = Math.max(H / 110, W / MW, 2);
       const f = node(focus);
       px = W / 2 - f.x * s; py = H / 2 - f.y * s; apply();
@@ -234,7 +262,7 @@ export function openRpg(ctx: RpgCtx) {
         const p = node(id), d = Math.hypot(p.x - mx, p.y - my) * s; // distance on screen
         if (d < Math.max(40, 6 * s) && d < best) { best = d; hit = id; }
       }
-      if (hit > 0) { ctx.audio.play('click'); showLevel(LEVELS[hit - 1]); } else if (hit === 0) ctx.audio.play('pop');
+      if (hit > 0) { ctx.audio.play('click'); showLevel(LEVELS[hit - 1]); markLevel(hit); } else if (hit === 0) ctx.audio.play('pop');
     };
     // backup: the phone's own "tap" (click) also opens a level, in case the finger moved a bit too much above
     page.onclick = (e) => { if (!dragged) openAt(e.clientX, e.clientY); };
@@ -952,7 +980,7 @@ export function openRpg(ctx: RpgCtx) {
         sheet.innerHTML = win
           ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? '<p>New levels revealed on the map!</p>' : ''}`
           : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem` : ''} · +${xp} XP</p>`;
-        if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${5 * ups} gems</p>`);
+        if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${5 * ups} gems</p>`);
         if (prizes.length) setTimeout(() => prizeReveal(ctx.audio, prizes), 900); // shows over the victory screen
         const row = el('div', 'rpg-row');
         const map = el('button', 'hb ' + (win ? 'pill-btn' : 'rpg-ghost'), 'Map');

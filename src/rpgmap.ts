@@ -506,6 +506,23 @@ function build() {
       for (const r of roads) for (const j of [0, 1]) r[j] = r[j] === A.id ? B.id : r[j] === B.id ? A.id : r[j];
     }
   }
+  // dots too close together are easy to mis-tap: nudge any two (both outside, or both inside a building) that are
+  // closer than MIN_GAP apart until they aren't (each moves only a little, so the map looks the same)
+  {
+    const MIN_GAP = 7;
+    for (let it = 0; it < 30; it++) {
+      let moved = false;
+      for (let i = 0; i < levels.length; i++) for (let j = i + 1; j < levels.length; j++) {
+        const a = levels[i], b = levels[j];
+        if (!!a.inside !== !!b.inside) continue;
+        const dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) >= MIN_GAP || Math.abs(dy) >= MIN_GAP) continue;
+        const d = Math.hypot(dx, dy) || 0.01; if (d >= MIN_GAP) continue;
+        const push = (MIN_GAP - d) / 2 + 0.01, ux = dx / d, uy = dy / d;
+        a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; moved = true;
+      }
+      if (!moved) break;
+    }
+  }
   return { levels, roads, handId, newOf, fin, fin5 };
 }
 /** Rewards were set for a 131-level trail: an estimate on the longer trail counts as the same share of the way. */

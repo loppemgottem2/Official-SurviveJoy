@@ -171,8 +171,8 @@ export class Inventory {
   get levelProgress() { let n = 1, x = this.xp; while (x >= Inventory.need(n)) { x -= Inventory.need(n); n++; } return x / Inventory.need(n); }
   /** XP into the current level and XP that level needs in all. */
   get levelXp() { let n = 1, x = this.xp; while (x >= Inventory.need(n)) { x -= Inventory.need(n); n++; } return { have: x, need: Inventory.need(n) }; }
-  /** Add XP; returns how many levels you went up (each level up also gives 5 gems). */
-  addXp(n: number) { const before = this.level; this.xp += Math.max(0, Math.round(n)); const up = this.level - before; if (up > 0) this.gems += 5 * up; this.save(); return up; }
+  /** Add XP; returns how many levels you went up (each level up also gives 20 coins and 5 gems). */
+  addXp(n: number) { const before = this.level; this.xp += Math.max(0, Math.round(n)); const up = this.level - before; if (up > 0) { this.gems += 5 * up; this.coins += 20 * up; } this.save(); return up; }
 
   addSkin(name: string, data: string, from?: string) {
     const s: OwnedSkin = { uid: newId(), name: name.slice(0, 24), data, from };

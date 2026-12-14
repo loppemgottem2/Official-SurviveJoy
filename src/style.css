@@ -1039,3 +1039,10 @@ button, input, textarea, select { font-family: inherit; }
 .xp-id { margin: 8px 0 0; font-size: 13px; user-select: text; } .xp-id b { letter-spacing: 1px; }
 .blocked-msg { text-align: center; font-size: 15px; }
 .hb.sq.admin, .hb.sq.admin svg, .hb.sq.admin svg g { color: #fff !important; fill: #fff !important; }
+/* RPG map: tiny white level numbers in the dots, and the glowing ring on the level you tapped */
+.rpg-world svg.rpg-nums { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.rpg-nums text { fill: #fff; font-family: Arial, Helvetica, sans-serif; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(20, 10, 40, .55); stroke-width: .14px; }
+.rpg-nums text.ghost, .rpg-nums .rpg-mark.ghost { animation: rpg-ghost 1.4s ease-in-out infinite; }
+.rpg-mark { filter: drop-shadow(0 0 1.2px var(--glow)) drop-shadow(0 0 .6px #fff); animation: rpg-mark-pulse 1s ease-in-out infinite alternate; transition: opacity .4s; }
+.rpg-mark.off { opacity: 0; animation: none; }
+@keyframes rpg-mark-pulse { from { opacity: .8; } to { opacity: 1; } }
