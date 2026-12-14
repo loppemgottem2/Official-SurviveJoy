@@ -1036,6 +1036,7 @@ button, input, textarea, select { font-family: inherit; }
 .admin-modal .ad-msg { min-height: 1.3em; margin: 8px 0 0; font-size: 13px; color: #ffd84a; }
 .admin-modal .ad-note { font-size: 11px; opacity: .75; margin: 10px 0 0; }
 .pcard .pc-id { display: block; font-size: 11px; opacity: .85; margin-top: 2px; } .pcard .pc-id i { font-style: normal; color: #22e05a; }
+.set-id { margin: -2px 0 10px !important; text-align: left; opacity: .85; }
 .xp-id { margin: 8px 0 0; font-size: 13px; user-select: text; } .xp-id b { letter-spacing: 1px; }
 .blocked-msg { text-align: center; font-size: 15px; }
 .hb.sq.admin, .hb.sq.admin svg, .hb.sq.admin svg g { color: #fff !important; fill: #fff !important; }

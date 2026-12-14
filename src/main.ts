@@ -130,14 +130,6 @@ function openMenu(id: string) {
         <p class="xp-need"><b>${(need - have).toLocaleString()} XP</b> to level ${lv + 1} · every level up gives 20 coins and 5 gems</p>
         <p class="xp-total">Total XP: ${inv.xp.toLocaleString()}</p>
         ${lv < 91 ? `<div class="xp-next"><div class="xp-mini">${starSvg(lv + 1)}<small>Lv ${lv + 1}</small></div><div class="xp-mini">${starSvg(nextBig)}<small>Lv ${nextBig} · ${STAR_TIERS[starTier(nextBig)].name}</small></div></div>` : ''}`;
-      // your Player ID (so admins can find you); tapping it 5 times lets the owner enter the owner key on this device
-      const idp = el('p', 'xp-id', `Player ID: <b>${myId() || '…'}</b>${myRole() !== 'player' ? ` · ${myRole() === 'owner' ? 'Owner' : 'Admin'}` : ''}`); b.append(idp);
-      let taps = 0;
-      idp.onclick = () => {
-        if (++taps < 5) return; taps = 0;
-        const k = prompt('Owner key');
-        if (k) void claimOwner(k).then((ok) => { hud.toast(ok ? 'Owner key accepted. Your Player ID is now 1.' : 'That isn’t the owner key.'); audio.play(ok ? 'coin' : 'error'); if (ok) { refreshAdmin(); idp.innerHTML = 'Player ID: <b>1</b> · Owner'; if (net.online) net.start(); } });
-      };
       break;
     }
     case 'emotes': {
@@ -282,6 +274,7 @@ function openSettings() {
   const { body: b } = modal('SETTINGS', undefined, 'small');
   b.innerHTML = `
     <label class="field"><span>Name</span><input class="f-name" id="f-name" maxlength="16"></label>
+    <p class="xp-id set-id"></p>
     <div class="srv-card"><div class="srv-head"><b>Server</b><span class="srv-state"></span></div>
       <div class="srv-info"></div>
       <div class="row"><input class="f-code" id="f-code" maxlength="5" placeholder="CODE" autocapitalize="characters" spellcheck="false"><button class="hb pill-btn f-join">Join code</button></div>
@@ -338,6 +331,15 @@ function openSettings() {
   $('.f-sc-restore', b).onclick = () => restore(scIn.value);
   const fn = $<HTMLInputElement>('.f-name', b);
   fn.value = myName;
+  // your Player ID (so admins can find you); tapping it 5 times lets the owner enter the owner key on this device
+  const idp = b.querySelector('.set-id') as HTMLElement;
+  idp.innerHTML = `Player ID: <b>${myId() || '…'}</b>${myRole() !== 'player' ? ` · ${myRole() === 'owner' ? 'Owner' : 'Admin'}` : ''}`;
+  let taps = 0;
+  idp.onclick = () => {
+    if (++taps < 5) return; taps = 0;
+    const k = prompt('Owner key');
+    if (k) void claimOwner(k).then((ok) => { hud.toast(ok ? 'Owner key accepted. Your Player ID is now 1.' : 'That isn’t the owner key.'); audio.play(ok ? 'coin' : 'error'); if (ok) { refreshAdmin(); idp.innerHTML = 'Player ID: <b>1</b> · Owner'; if (net.online) net.start(); } });
+  };
   fn.onchange = () => {
     const n = fn.value.replace(/[<>]/g, '').trim().slice(0, 16); if (!n) return;
     myName = n; store.set('sj.name', n); me.setName(n, '#ffe066'); hud.setName(n); net.send({ t: 'name', name: n });
