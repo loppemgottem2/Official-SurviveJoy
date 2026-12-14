@@ -687,7 +687,7 @@ function openAdmin() {
   const { body: b } = modal('ADMIN PANEL', undefined, 'small admin-modal');
   b.innerHTML = `<p class="ad-me">You: <b>${myId()}</b> · ${owner ? 'Owner' : 'Admin'}</p>
     <div class="ad-row"><input class="ad-id" placeholder="Player ID" maxlength="8" autocomplete="off" spellcheck="false"></div>
-    <p class="ad-sec">Time (optional)</p>
+    <p class="ad-sec">Time (optional - only works for Kick and Ban)</p>
     <div class="ad-time">${AD_UNITS.map(([n]) => `<label><input class="ad-t" data-u="${n}" type="number" inputmode="numeric" min="0" placeholder="0"><span>${n}</span></label>`).join('')}</div>
     <label class="ad-perm"><input type="checkbox" class="ad-permbox"> Permanent ban</label>
     <div class="ad-btns"><button class="hb pill-btn ad-kick">Kick</button><button class="hb pill-btn ad-ban">Ban</button><button class="hb pill-btn ad-unban">Unban</button></div>
