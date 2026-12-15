@@ -50,12 +50,12 @@ const bird = (k: DecorKit, x: number, y: number, z: number, c: string, beak: str
   add(k.box(0, 0.2 * s, 0, 0.3 * s, 0.26 * s, 0.44 * s, c)); add(k.box(0, 0.42 * s, 0.18 * s, 0.22 * s, 0.22 * s, 0.22 * s, c)); add(k.box(0, 0.4 * s, 0.34 * s, 0.08 * s, 0.06 * s, 0.12 * s, beak));
   const wl = add(k.box(-0.2 * s, 0.26 * s, 0, 0.3 * s, 0.05 * s, 0.3 * s, c)), wr = add(k.box(0.2 * s, 0.26 * s, 0, 0.3 * s, 0.05 * s, 0.3 * s, c));
   const t0 = k.rnd() * 6, r = 3 + k.rnd() * 4;
-  if (fly) k.upd((t) => { const a = t * 0.5 + t0; g.position.set(x + Math.cos(a) * r, y + Math.sin(t * 1.3 + t0) * 0.6, z + Math.sin(a) * r * 0.5); g.rotation.y = -a; wl.rotation.z = Math.sin(t * 14) * 0.7; wr.rotation.z = -Math.sin(t * 14) * 0.7; });
+  if (fly) k.upd((t) => { const a = t * 0.5 + t0; g.position.set(x + Math.cos(a) * r, Math.max(2, y + Math.sin(t * 1.3 + t0) * 0.6), z + Math.sin(a) * r * 0.5); g.rotation.y = -a; wl.rotation.z = Math.sin(t * 14) * 0.7; wr.rotation.z = -Math.sin(t * 14) * 0.7; });
   return g;
 };
 const chicken: Prop = (k, x, z) => { const g = bird(k, x, 0, z, '#ffffff', '#ffb02a', 1.3); const red = k.box(0, 0, 0, 0.08, 0.12, 0.12, '#e8303a'); k.scene.remove(red); red.position.set(0, 0.85, 0.25); g.add(red); const t0 = k.rnd() * 5; k.upd((t) => { g.rotation.x = Math.max(0, Math.sin(t * 2 + t0)) * 0.5; }); };
 const goose: Prop = (k, x, z) => { const g = bird(k, x, 0, z, '#f4f4f0', '#ff9a2a', 1.6); g.rotation.y = k.rnd() * 6; };
-const crow: Prop = (k, x, z, i) => { bird(k, x, i % 2 ? 0 : 2.4, z, '#1a1a22', '#3a3a40', 1.1, i % 2 === 1); };
+const crow: Prop = (k, x, z, i) => { bird(k, x, i % 2 ? 3.2 + k.rnd() * 1.5 : 0, z, '#1a1a22', '#3a3a40', 1.1, i % 2 === 1); }; // every other crow circles high up, the rest stand on the ground
 const gull: Prop = (k, x, z) => { bird(k, x, 4 + k.rnd() * 2, z, '#f4f4f8', '#ffb02a', 1.2, true); };
 const parrot: Prop = (k, x, z) => { k.box(x, 1, z, 0.12, 2, 0.12, '#8a5a2a'); k.box(x, 2, z, 0.8, 0.1, 0.1, '#8a5a2a'); bird(k, x, 2.05, z, '#e8303a', '#ffd23c', 1.3); };
 const owl: Prop = (k, x, z) => { k.box(x, 0.5, z, 1.2, 1, 1.2, '#6a4a2a'); const g = bird(k, x, 1, z, '#8a6a4a', '#ffb02a', 1.8); const e = (dx: number) => { const m = k.box(0, 0, 0, 0.1, 0.1, 0.04, '#ffe27a', '#ffd23c'); k.scene.remove(m); m.position.set(dx, 0.85, 0.52); g.add(m); }; e(-0.1); e(0.1); g.rotation.y = 0.3; };
