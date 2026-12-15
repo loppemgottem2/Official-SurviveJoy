@@ -998,6 +998,16 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
 }
 
 const BUILT = build();
+// The enemies in a level aren't all the same level: each normal enemy's health scale is spread out at random (fixed
+// for that level and spot, about 0.6x-1.65x), keeping the team's total health the same, so its Estimated Level holds.
+for (const l of BUILT.levels) {
+  const idx = l.enemies.map((_, i) => i).filter((i) => l.enemies[i][2] <= 1);
+  if (idx.length < 2) continue;
+  const f = idx.map((i) => Math.exp(0.5 * (2 * hash(l.id * 31 + i * 7, i * 13 + l.id * 3) - 1)));
+  const hp = idx.map((i) => (UNIT_BY_ID.get(l.enemies[i][0])?.hp ?? 1) * l.enemies[i][1]);
+  const sc = hp.reduce((a, b) => a + b, 0) / hp.reduce((a, h, j) => a + h * f[j], 0);
+  idx.forEach((i, j) => { const e = l.enemies[i]; l.enemies[i] = [e[0], Math.max(0.01, Math.round(e[1] * f[j] * sc * 100) / 100), ...e.slice(2)] as Foe; });
+}
 export const LEVELS: Level[] = BUILT.levels;
 export const ROADS: [number, number][] = BUILT.roads;
 /** Map progress saved before there were 90 levels: the same spots, new numbers. */

@@ -448,8 +448,14 @@ export function openRpg(ctx: RpgCtx) {
     /** its own first name in this fight (Steve) */ nick: string; /** an enemy's spot: "level:slot" (Encyclopedia) */ key?: string;
     /** health scale of its level */ k: number; boss: number; /** a boss that doesn't buff its team */ nb?: boolean; buff: number; base: { max: number; atk: number }; /** % taken off this unit's attacks until the end of its next turn (weaken, 1-50) */ weak: number; img: string;
     /** Revival: times revived, and the turn number it comes back on while knocked out */ revivals: number; reviveAt?: number; card?: HTMLElement; u3?: Unit3D;
-    /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
+    /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its Unit Level (as in the level popup), once worked out */ ulv?: number; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
+  /** The level shown above an enemy: its Unit Level, times its level multiplier if it rolled a different level. */
+  const shownLv = (f: Fighter) => (f.ulv ? Math.max(1, Math.round(f.ulv * (f.lvl?.mult ?? 1))) : undefined);
+  function showLv(f: Fighter) {
+    const e = f.card?.querySelector('.rpg-lv'), n = shownLv(f); if (!e || !n) return;
+    e.innerHTML = `Lv ${n.toLocaleString()}${f.lvl ? ` <i>x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}`;
+  }
   const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
   /** you've had this kind, or met it in a level: its picture shows (not a black ? silhouette) */
@@ -480,7 +486,11 @@ export function openRpg(ctx: RpgCtx) {
     // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
     foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
-    foes.forEach((f, i) => setTimeout(() => ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl: teamPower([[f.u.id, f.k, f.boss]]), nick: f.nick, lv: l.id }), 400 + i * 40));
+    foes.forEach((f, i) => setTimeout(() => {
+      const lvl = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
+      f.ulv = lvl; showLv(f); // its level, above its health bar
+      ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl, nick: f.nick, lv: l.id });
+    }, 150 + i * 40));
     /** an enemy knocked out one of your units */
     const ko = (a: Fighter, t: Fighter) => { if (a.side === 'foe' && t.side === 'me' && a.key) ctx.inv.encyKill(a.u.id, a.key); };
     const view = el('div', 'rpg-3d');
@@ -580,8 +590,8 @@ export function openRpg(ctx: RpgCtx) {
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff));
       if (f.u.shiny) stage.shiny(f.u3);
-      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.lvl ? `<span class="rpg-lv ${f.lvl.d > 0 ? 'up' : 'down'}">Lv ${f.lvl.level} <i>x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i></span>` : ''}`);
-      f.card = tag; tags.append(tag);
+      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.side === 'foe' ? `<span class="rpg-lv${f.lvl ? (f.lvl.d > 0 ? ' up' : ' down') : ''}"></span>` : ''}`);
+      f.card = tag; tags.append(tag); showLv(f);
       // tap the skull above a boss to learn what it does
       const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); explain(tag, text()); }; };
       info('.rpg-skull', () => bossText(f));
@@ -623,7 +633,7 @@ export function openRpg(ctx: RpgCtx) {
       if (f.guard) { const g = GUARDS.find((x) => x.id === f.guard)!; h += line('t-guard', `${ICONS.blocking} ${g.name}`, ` until your next turn. ${g.desc.replace('One unit', 'This unit').replace(' for one turn', '')}`); }
       if (f.revivals) h += line('t-buff', `Revived ${f.revivals}x`, ` (+${20 * f.revivals}% dodge)`);
       if (f.crazy) h += line('t-weak', 'Crazy Goblin', ` +${CRAZY_HP} health · drops ${CRAZY_COINS} coins and ${CRAZY_GEMS} gems`);
-      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `Level ${f.lvl.level}`, ` instead of 1 · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 ? ` · drops ${levelCoins(f.lvl.level)} coins` : ''}`);
+      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `Level ${shownLv(f) ?? f.lvl.level}`, `${f.ulv ? ` instead of ${f.ulv.toLocaleString()}` : ''} · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 ? ` · drops ${levelCoins(f.lvl.level)} coins` : ''}`);
       if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
       return h;
     }
