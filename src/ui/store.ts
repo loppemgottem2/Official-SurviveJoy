@@ -1,4 +1,4 @@
-import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS } from '../items';
+import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS, VARIANT_CHANCE, VARIANT_NAME, VARIANT_ROLL_COST, variantId, AccVariant } from '../items';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { valueLine, unitValue, accValue, skinValue, rarityLine, accRarity, skinRarity } from '../value';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
@@ -275,6 +275,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const accOrigin = (id: string) => {
     const a = ACC_BY_ID.get(id)!, from = inv.accFrom[id];
     const when = from?.at ? ` on ${new Date(from.at).toLocaleDateString()}` : '';
+    if (from?.roll) return `<div class="acc-from"><b>Rolled in the Shop${when}</b><span>Lucky roll! It took <b>${from.roll}</b> tr${from.roll === 1 ? 'y' : 'ies'} (${coin(from.roll * VARIANT_ROLL_COST)})</span></div>`;
     let lvId = from?.lv;
     if (!lvId && from?.price === undefined) {
       // a boss level you beat that gives it; else one you beat with that boss (the map's levels were renumbered); else the level that gives it now
@@ -492,6 +493,24 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       s.action(row, owned ? 'Owned' : `Buy ${coin(a.price)}`, 'go', () => {
         if (inv.buyAcc(a.id, a.price)) { ctx.audio.play('coin'); ctx.toast(`${a.name} added to your Bag`); accs(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
       }, owned || inv.coins < a.price);
+      // try your luck for its Jello or Reflective version (a separate item): 100 coins a go, as many times as you like
+      const has = (v: AccVariant) => inv.acc.includes(variantId(a.id, v));
+      const left = (['jello', 'shiny'] as AccVariant[]).filter((v) => !has(v));
+      row.insertAdjacentHTML('beforebegin', `<p class="var-odds">Roll for a <b class="v-jello">Jello</b> (${VARIANT_CHANCE.jello * 100}%) or <b class="v-shiny">Reflective</b> (${VARIANT_CHANCE.shiny * 100}%) ${esc(a.name)}${left.length < 2 ? ` · you have the ${(['jello', 'shiny'] as AccVariant[]).filter(has).map((v) => VARIANT_NAME[v]).join(' and ')} one` : ''}</p>`);
+      const roll = () => {
+        if (!left.length) return;
+        if (!inv.spend(VARIANT_ROLL_COST)) { ctx.audio.play('error'); ctx.toast('Not enough coins'); return; }
+        tries++;
+        const x = Math.random(); let got: AccVariant | null = null, acc = 0;
+        for (const v of (['shiny', 'jello'] as AccVariant[])) { acc += VARIANT_CHANCE[v]; if (x < acc) { got = v; break; } }
+        if (got && !has(got) && inv.rollAcc(variantId(a.id, got), tries)) {
+          ctx.audio.play('coin'); ctx.toast(`WOW! ${VARIANT_NAME[got]} ${a.name}! Find it in Bag → Accessories.`); tries = 0; s.setSel(a.id); accs(); return;
+        }
+        ctx.toast(`No luck (try ${tries}) · ${inv.coins.toLocaleString()} coins left`);
+        btn.disabled = inv.coins < VARIANT_ROLL_COST;
+      };
+      let tries = 0;
+      const btn = s.action(row, left.length ? `Roll ${coin(VARIANT_ROLL_COST)}` : 'Got both!', 'roll', roll, !left.length || inv.coins < VARIANT_ROLL_COST) as unknown as HTMLButtonElement;
     },
   })), '');
 
@@ -499,7 +518,8 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
   const crates = () => s.fill(CRATES.map((c) => { const cost = c.gems ? gem(c.price) : coin(c.price), have = c.gems ? inv.gems : inv.coins; return {
     key: c.id, html: `<div class="crate-ico">${crateHtml(c)}</div>`, name: c.name, badge: cost, select: () => {
       s.showCrate(c);
-      const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('');
+      const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('')
+        + `<li class="odds-shiny"><b>Shiny (reflective) card</b> ${+(shinyChance() * 100).toFixed(3)}% Chance, any unit</li>`;
       const row = s.detailHtml(c.name, undefined, `${cost} · one random team unit`, `<ul class="odds">${odds}</ul>`);
       const all = crateUnits(c), known = all.filter((u) => inv.seen.includes(u.id)).length;
       // get the crate reveal's picture maker ready while you look, so the first crate you open doesn't freeze

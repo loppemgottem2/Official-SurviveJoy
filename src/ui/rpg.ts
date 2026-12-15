@@ -6,6 +6,7 @@ import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
 import { nameUnits } from '../unitNames';
 import { bossPrizes, extraPrize, Prize } from '../prizes';
+import { VARIANT_ACCS, VARIANT_BOSS_CHANCE, AccVariant } from '../items';
 import { prizeReveal, prizeCard } from './store';
 import { thumbs } from '../thumbs';
 import type { Audio, SfxName } from '../audio';
@@ -14,10 +15,10 @@ import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, areaName, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 
-export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
+export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; /** opens the Shop on top */ openShop(): void; }
 
 const KEY = 'sj.rpg';
 // map progress (with a backup copy, like the rest of your save)
@@ -83,7 +84,8 @@ export function openRpg(ctx: RpgCtx) {
   document.getElementById('ui')!.append(ov);
   // your coins and gems, next to the X on the map and in battles
   const money = el('div', 'store-coins rpg-money');
-  const showMoney = () => { money.innerHTML = `<span class="mini-coin"></span>${ctx.inv.coins.toLocaleString()} &nbsp;<span class="mini-gem"></span>${ctx.inv.gems.toLocaleString()}`; };
+  // on the map it's small, see-through and in the corner, with your player level next to it
+  const showMoney = () => { money.innerHTML = `${money.classList.contains('onmap') ? `<span class="rpg-plv">Lv ${ctx.inv.level}</span>` : ''}<span class="mini-coin"></span>${ctx.inv.coins.toLocaleString()} &nbsp;<span class="mini-gem"></span>${ctx.inv.gems.toLocaleString()}`; };
   const prevChange = ctx.inv.onChange;
   ctx.inv.onChange = () => { prevChange?.(); showMoney(); };
   const close = () => { stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
@@ -112,7 +114,7 @@ export function openRpg(ctx: RpgCtx) {
       row.append(stay, go); body.append(row);
     };
     const page = el('div', 'rpg-page ' + cls);
-    showMoney(); ov.append(page, money, x);
+    money.classList.toggle('onmap', cls === 'rpg-map'); showMoney(); ov.append(page, money, x);
     return page;
   }
 
@@ -199,10 +201,10 @@ export function openRpg(ctx: RpgCtx) {
       };
       watch();
     };
-    // a small "i" next to each beaten boss level that gave you prizes: tap it to see what you got there
+    // a small "i" next to each beaten boss level: tap it to see what you got there (coins, gems, XP and any boss items)
     for (const l of LEVELS) {
-      if (!l.bosses || !won.includes(l.id) || !ctx.inv.bossPrizes.includes(l.id)) continue;
-      const got = prizesGot(l); if (!got.length) continue;
+      if (!l.bosses || !won.includes(l.id)) continue;
+      const got = prizesGot(l);
       const b = el('button', 'rpg-prize-i', 'i'); b.style.left = `${l.x + 2.6}px`; b.style.top = `${l.y - 2.6}px`;
       b.onpointerdown = (e) => e.stopPropagation();
       b.onclick = (e) => { e.stopPropagation(); ctx.audio.play('click'); showPrizes(l, got); };
@@ -322,8 +324,9 @@ export function openRpg(ctx: RpgCtx) {
   function showPrizes(l: Level, got: Prize[]) {
     if (ov.querySelector('.rpg-sheet-back')) return;
     const back = el('div', 'rpg-sheet-back'), sheet = el('div', 'rpg-sheet rpg-prizes');
-    sheet.innerHTML = `<h2>Level ${l.id} rewards</h2><p class="rpg-area">${l.name} · boss items you got here</p>
-      <div class="rp-list">${got.map(prizeCard).map((c) => `<div class="rp-item"><img alt="" src="${c.img}"><b>${c.name}</b><small>${c.kind}</small></div>`).join('')}</div>`;
+    sheet.innerHTML = `<h2>Level ${l.id} rewards</h2><p class="rpg-area">${l.name} · what you got for beating it</p>
+      <p class="rpg-reward"><span class="mini-coin"></span>+${l.reward.toLocaleString()} coins${l.gems ? ` · <span class="mini-gem"></span>+${l.gems} gems` : ''} · +${(40 + 10 * l.id).toLocaleString()} XP</p>
+      ${got.length ? `<div class="rp-list">${got.map(prizeCard).map((c) => `<div class="rp-item"><img alt="" src="${c.img}"><b>${c.name}</b><small>${c.kind}</small></div>`).join('')}</div>` : '<p class="rpg-area">No boss items from this one.</p>'}`;
     const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); }; sheet.append(x);
     back.append(sheet); ov.append(back);
   }
@@ -509,7 +512,7 @@ export function openRpg(ctx: RpgCtx) {
     };
     window.addEventListener('resize', () => requestAnimationFrame(fitBanner));
     page.append(view, tags, banner);
-    const stage = new BattleStage(view, l.theme, l.id);
+    const stage = new BattleStage(view, l.theme, l.id, cropOf(l));
     let autoTimer = 0;
     stopBattle = () => { clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; };
     fighting = () => turn !== 'over';
@@ -1065,6 +1068,13 @@ export function openRpg(ctx: RpgCtx) {
         prizes = [...bossPrizes(l), ...(extra ? [extra] : [])].filter((p) => (p.kind === 'acc' ? ctx.inv.grantAcc(p.id, l.id) : ctx.inv.grantEmote(p.id)));
         ctx.inv.bossPrizes.push(l.id); ctx.inv.save();
       }
+      // very rarely a boss also drops a Jello (or rarer, Reflective) version of a random Shop accessory
+      if (first && l.bosses && Math.random() < (Number(localStorage.getItem('sj.varDrop')) || VARIANT_BOSS_CHANCE)) {
+        const v: AccVariant = Math.random() < 2 / 3 ? 'jello' : 'shiny';
+        const pool = VARIANT_ACCS.filter((a) => a.variant === v && !ctx.inv.acc.includes(a.id));
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        if (pick && ctx.inv.grantAcc(pick.id, l.secret ? undefined : l.id)) prizes.push({ kind: 'acc', id: pick.id });
+      }
       // player XP: more for harder levels, less for replays, a little even for losing
       const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.id; // the secret levels count as far past the last level
       const xp = win ? (first ? 40 + 10 * xid : 10 + 2 * xid) : 5;
@@ -1081,11 +1091,14 @@ export function openRpg(ctx: RpgCtx) {
         const row = el('div', 'rpg-row');
         const map = el('button', 'hb ' + (win ? 'pill-btn' : 'rpg-ghost'), 'Map');
         map.onclick = () => { ctx.audio.play('click'); showMap(l.id); };
-        row.append(map);
+        const team = () => { const b = el('button', 'hb pill-btn rpg-team', 'Team'); b.onclick = () => { ctx.audio.play('open'); ctx.openTeam(); }; return b; };
+        const shop = () => { const b = el('button', 'hb pill-btn rpg-shopb', 'Shop'); b.onclick = () => { ctx.audio.play('open'); ctx.openShop(); }; return b; };
+        // a win: Team on the left of Map, Shop on its right; a loss: Map, Try again, Team, Shop
+        if (win) row.append(team(), map, shop()); else row.append(map);
         if (!win) {
           const again = el('button', 'hb pill-btn', 'Try again'); again.onclick = () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); }; row.append(again);
           // change your team, then come back here to try again
-          const team = el('button', 'hb pill-btn rpg-team', 'Team'); team.onclick = () => { ctx.audio.play('open'); ctx.openTeam(); }; row.append(team);
+          row.append(team(), shop());
         }
         sheet.append(row); back.append(sheet); ov.append(back);
       }, 700);

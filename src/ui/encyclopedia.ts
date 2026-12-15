@@ -116,7 +116,7 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
         `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>${l?.secret ? 'Secret level' : `Level ${t.lv}`}${l ? ` · ${l.name}` : ''}</p>`);
     };
     return { key: 't:' + i, cls: (open ? 'flipped' : 'face-down') + (i < 3 ? ' medal-' + MEDAL[i] : ''),
-      html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div></div>`,
+      html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div><span class="ency-flip" title="Flip"><svg viewBox="0 0 7 7" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v2H0zM6 2h1v1H6zM4 2h3v1H4zM5 3h1v1H5zM1 4h1v1H1zM2 5h3v1H2zM5 4h1v1H5z"/></svg></span></div>`,
       name: open ? name : 'Tap to flip', badge: open ? kw(t.kills, t.wins) : '',
       select: () => { if (revealed.has(t.key)) show(); else { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the card to flip it over and see this enemy.</p>'); } },
       tap: () => {

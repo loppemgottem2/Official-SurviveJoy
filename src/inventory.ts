@@ -41,7 +41,7 @@ export class Inventory {
   /** boss levels whose secret rewards you already got */
   bossPrizes: number[] = [];
   /** where each accessory came from: the boss level that gave it (lv) or the Shop price paid (price), and when */
-  accFrom: Record<string, { lv?: number; price?: number; at: number }> = {};
+  accFrom: Record<string, { lv?: number; price?: number; at: number; /** a Jello/Reflective item: rolled in the Shop (tries = rolls it took) */ roll?: number }> = {};
   /** Encyclopedia: enemy unit kinds you've fought (kills = your units they knocked out, wins = fights their team won)
    *  and the strongest single enemies you've met (each one is a spot in a level: "lv:slot"). */
   ency: Ency = { types: {}, top: [] };
@@ -245,6 +245,8 @@ export class Inventory {
   encyKill(type: string, key: string) { this.meetType(type); this.ency.types[type].kills++; const t = this.ency.top.find((x) => x.key === key); if (t) t.kills++; this.save(); }
   /** The enemy team beat you: every kind (once) and every top enemy in it gets a win. */
   encyWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); this.ency.types[t].wins++; } for (const t of this.ency.top) if (keys.includes(t.key)) t.wins++; this.save(); }
+  /** a Jello/Reflective roll in the Shop that hit (tries: how many rolls it took) */
+  rollAcc(id: string, tries: number) { if (this.acc.includes(id)) return false; this.acc.push(id); this.accFrom[id] = { roll: tries, at: Date.now() }; this.save(); return true; }
   grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) return false; this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }
   toggleAcc(id: string) {
     const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;

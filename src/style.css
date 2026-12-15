@@ -457,6 +457,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .rpg-row { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 6px; }
 .rpg-row .pill-btn { margin: 0; font-size: clamp(16px, 4.6vmin, 24px); }
 .rpg-row .rpg-team { background: linear-gradient(#ffcf5a, #ff9e2c 60%, #e0700f); }
+.rpg-row .rpg-shopb { background: linear-gradient(#6cc8ff, #2b8cff 60%, #1a5ec8); }
+.rpg-row { flex-wrap: wrap; gap: 8px; }
 .rpg-ghost { padding: .45em 1.3em; border-radius: 0; background: #4a3a80; color: #fff; border: 2px solid #fff; font-size: clamp(14px, 4vmin, 20px); font-weight: 700; }
 .rpg-result.win h2 { color: #ffd84a; }
 .rpg-result.lose h2 { color: #ff7d8a; }
@@ -991,8 +993,8 @@ button, input, textarea, select { font-family: inherit; }
 .pv-zoom button { width: 30px; height: 30px; padding: 0; background: #2b1d55; border: 2px solid #fff; color: #fff; font-size: 18px; line-height: 1; box-shadow: 0 3px 0 #120a28; display: grid; place-items: center; }
 .sd-view.crate-mode .pv-zoom { display: none; }
 /* map: the "i" by beaten boss levels that gave prizes, and its popup */
-.rpg-world .rpg-prize-i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; padding: 0 0 0 1px; box-sizing: border-box; border-radius: 50%; background: #2b8cff; border: 2px solid #fff; color: #fff;
-  font-size: 11px; line-height: 1; display: grid; place-items: center; z-index: 2; box-shadow: 0 1px 0 rgba(0,0,0,.5); min-width: 0; min-height: 0;
+.rpg-world .rpg-prize-i { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; padding: 0 0 0 1px; box-sizing: border-box; border-radius: 50%; background: #2b8cff; border: 1.5px solid #fff; color: #fff;
+  font-size: 7px; line-height: 1; display: grid; place-items: center; z-index: 2; box-shadow: 0 1px 0 rgba(0,0,0,.5); min-width: 0; min-height: 0;
   transform: scale(var(--inv, 1)); } /* always the same size on screen, whatever the zoom */
 .rpg-prizes { position: relative; max-width: min(92vw, 460px); }
 .rp-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
@@ -1081,3 +1083,18 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-world svg.rpg-fresh { transition: opacity .4s; } .rpg-world svg.rpg-fresh.off { opacity: 0; }
 
 .rpg-ulv .rpg-lvx { font-style: normal; font-size: .85em; } .rpg-ulv .rpg-lvx.up { color: #ff8a8a; } .rpg-ulv .rpg-lvx.down { color: #8affb0; }
+
+/* the RPG map: coins and gems small, see-through, in the top right corner, with your player level */
+.rpg-money.onmap { height: 28px; padding: 0 8px; font-size: 12px; border-width: 2px; background: rgba(0,0,0,.3); opacity: .72; display: flex; align-items: center; gap: 2px; top: max(6px, env(safe-area-inset-top)); right: calc(max(6px, env(safe-area-inset-right)) + 52px); }
+.rpg-money.onmap .mini-coin, .rpg-money.onmap .mini-gem { transform: scale(.8); }
+.rpg-money .rpg-plv { color: #ffe27a; margin-right: 8px; font-size: 11px; }
+
+/* Encyclopedia Top 50: the flip arrow in a card's corner (tapping it, or the card, turns the card over) */
+.scard .ency-flip { position: absolute; right: 3px; bottom: 3px; z-index: 2; width: 22px; height: 22px; display: grid; place-items: center; background: #2b1d55; border: 2px solid #fff; color: #fff; box-shadow: 0 2px 0 #120a28; cursor: pointer; }
+.scard .ency-flip svg { width: 13px; height: 13px; }
+
+/* Shop: rolling for a Jello / Reflective accessory; crate odds: the Shiny card chance */
+.var-odds { margin: 6px 0 2px; font-size: 12px; opacity: .9; }
+.var-odds .v-jello { color: #8affc8; } .var-odds .v-shiny { color: #cfe8ff; text-shadow: 0 0 4px #fff; }
+.sbtn.roll { background: linear-gradient(#b48aff, #7a4ae0); }
+.odds li.odds-shiny { --rar: #cfe8ff; }

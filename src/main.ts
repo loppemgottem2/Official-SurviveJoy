@@ -642,6 +642,9 @@ function frame() {
     openRpg({ inv, audio, openTeam: () => {
       openBag(storeCtx, 'Team');
       const m = [...document.querySelectorAll<HTMLElement>('.modal-back')].pop(); if (m) m.style.zIndex = '70'; // over the RPG
+    }, openShop: () => {
+      openShop(storeCtx);
+      const m = [...document.querySelectorAll<HTMLElement>('.modal-back')].pop(); if (m) m.style.zIndex = '70'; // over the RPG
     }, onClose: () => {
       body.pos.set(world.portalPos.x, 0, world.portalPos.z + 4); body.vel.set(0, 0, 0); body.yaw = 0;
       me.root.visible = true; portalCooldown = 1.5;

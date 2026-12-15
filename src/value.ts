@@ -1,7 +1,7 @@
 // Estimated Value: what an item, emote, skin or unit is roughly worth, in coins and in gems. It comes from what it
 // costs to get (shop price, or the crate price divided by the chance of pulling it), how rare it is and how hard it
 // is to win (boss rewards: the later and harder the level that gives it, the more it's worth).
-import { ACC_BY_ID, PRESET_SKINS, SPECIAL_SKINS, RARITIES } from './items';
+import { ACC_BY_ID, PRESET_SKINS, SPECIAL_SKINS, RARITIES, VARIANT_ROLL_COST, VARIANT_CHANCE } from './items';
 import { CRATES, UNITS, UnitDef, crateUnits } from './units';
 import { LEVELS, teamPower } from './rpgmap';
 import { bossPrizes, emoteRarity } from './prizes';
@@ -54,6 +54,8 @@ const levelRarity = (l: { id: number; est: number }) => Math.round(0.8 * l.id + 
 /** An accessory: its Shop price; a boss-only one is worth its boss level's rarity (the bonus prize of very hard levels counts as a Shop item). */
 export function accValue(id: string) {
   const a = ACC_BY_ID.get(id); if (!a) return 0;
+  // a Jello or Reflective version: what it costs on average to roll one in the Shop, and at least 2x (Jello) or 4x (Reflective) the plain one
+  if (a.variant && a.base) return Math.max(Math.round(VARIANT_ROLL_COST / VARIANT_CHANCE[a.variant]), (a.variant === 'shiny' ? 4 : 2) * (ACC_BY_ID.get(a.base)?.price ?? 0));
   const l = prizeLevel('acc', id);
   if (a.unitOnly || !a.price) return l ? levelRarity(l) * PER_RARITY : 500;
   return l ? Math.max(a.price, Math.round(levelRarity(l) * PER_RARITY * 0.6)) : a.price;
@@ -103,7 +105,7 @@ const adjust = (base: number, o: { n: number; of: number }) => {
 export interface RarityInfo { n: number; owners: number; of: number }
 export function accRarity(id: string): RarityInfo {
   const a = ACC_BY_ID.get(id), l = prizeLevel('acc', id);
-  const base = !a ? 1 : l ? levelRarity(l) + (a.price ? a.price / 60 : 0) : Math.max(1, a.price / 40);
+  const base = !a ? 1 : a.variant ? accValue(id) / 40 : l ? levelRarity(l) + (a.price ? a.price / 60 : 0) : Math.max(1, a.price / 40);
   const o = owners('acc', id); return { n: adjust(base, o), owners: o.n, of: o.of };
 }
 export function emoteRarityInfo(id: string): RarityInfo {

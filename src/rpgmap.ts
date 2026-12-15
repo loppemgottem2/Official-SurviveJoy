@@ -1,6 +1,6 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
-import type { Theme } from './battle3d';
+import type { Theme, Crop } from './battle3d';
 import { LEVEL_TEAMS, GAP_PICK, LEVEL_EST, LEVEL_DIFF, LEVEL_RAND6 } from './levelTeams';
 import { UNIT_BY_ID } from './units';
 import { SPOTS_V5 } from './levelSpotsV5';
@@ -1075,6 +1075,12 @@ export const node = (id: number): MapNode => (id === 0 ? HOME : secretLevel(id) 
 /** What the level popup says the level is in: the building or spot for special levels, else the map area
  *  (the castle's area outside its walls is the Castle Fields). */
 const PLACE_AREA: Record<Place, string> = { church: 'Old Church', castle: 'Royal Castle', barn: 'Farm Barn', field: 'Farm Fields', river: 'River Island', sea: 'Ocean Island', rock: 'Sea Rocks', ship: 'Pirate Ship', tent: 'Goblin Camp' };
+/** A farm field level's crop, from its name (Golden Wheat: wheat...); none for other levels. */
+export const cropOf = (l: Level): Crop | undefined => {
+  if (l.place !== 'field') return undefined;
+  const n = l.name.toLowerCase();
+  return n.includes('wheat') ? 'wheat' : n.includes('beet') ? 'beet' : n.includes('potato') ? 'potato' : n.includes('bean') ? 'bean' : n.includes('cabbage') ? 'cabbage' : n.includes('onion') ? 'onion' : 'mud';
+};
 export const areaName = (l: Level) => l.loc ?? (l.place ? PLACE_AREA[l.place] : l.theme === 'castlefield' ? 'Castle Fields' : AREAS[l.area].name);
 const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
 /** Level dots you can see: Home, beaten levels, and the levels right next to them. */
@@ -1129,7 +1135,15 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     for (let dx = -4; dx <= 4; dx++) { const X = cx + dx; put(X, y, Math.abs(dx) > 3 ? hex('#d8c48a') : hash(Math.round(X), y) > 0.9 ? hex('#a8e4ff') : hex('#3a8de0')); mark(X, y, 0); }
   }
   // farm fields
-  for (const [fx, fy, w, h] of [[150, 192, 26, 12], [204, 170, 20, 12], [120, 172, 16, 10]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { put(fx + i, fy + j, j % 3 === 0 ? hex('#8a5a30') : hex('#c8a44a')); mark(fx + i, fy + j, 0); }
+  // each bit of field grows the crop of the field level nearest to it (Golden Wheat: wheat, Beetroot Rows: beetroots...)
+  const fieldLv = LEVELS.filter((l) => l.place === 'field');
+  const CROP_PX: Record<Crop, [string, string]> = { wheat: ['#e0b84a', '#f5d77a'], beet: ['#3f8f3a', '#9a1f52'], potato: ['#5fa040', '#7ab850'], bean: ['#2f8a3a', '#7ad04a'], mud: ['#5a3a22', '#4a2e1a'], cabbage: ['#8ad05a', '#b8ec8a'], onion: ['#e8e4d0', '#5fb04a'] };
+  for (const [fx, fy, w, h] of [[150, 192, 26, 12], [204, 170, 20, 12], [120, 172, 16, 10]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const X = fx + i, Y = fy + j;
+    const near = fieldLv.reduce((b, l) => (Math.hypot(l.x - X, l.y - Y) < Math.hypot(b.x - X, b.y - Y) ? l : b), fieldLv[0]);
+    const [a, b] = CROP_PX[(near && cropOf(near)) || 'wheat'];
+    put(X, Y, j % 3 === 0 ? hex('#8a5a30') : hex((i + j) % 2 ? a : b)); mark(X, Y, 0);
+  }
 
   // a little wooden bridge across the river at every bridge level
   for (const l of LEVELS) if (l.theme === 'bridge' && !l.place) {

@@ -70,6 +70,17 @@ function fxTex(kind: FxTex) {
   return t;
 }
 
+/** The crops on the farm fields (each field level is one of them). */
+export type Crop = 'wheat' | 'beet' | 'potato' | 'bean' | 'mud' | 'cabbage' | 'onion';
+const CROPS: Record<Crop, { soil: string; soil2: string; path: string; plant: string; top: string; h: number; w: number; tw: number }> = {
+  wheat: { soil: '#b8963e', soil2: '#a08030', path: '#c8a85a', plant: '#e0b84a', top: '#f5d77a', h: 1.3, w: 0.22, tw: 0.3 },
+  beet: { soil: '#6a4020', soil2: '#583418', path: '#7a5030', plant: '#3f8f3a', top: '#9a1f52', h: 0.5, w: 0.5, tw: 0.32 },
+  potato: { soil: '#7a5230', soil2: '#684428', path: '#8a6240', plant: '#5fa040', top: '#f4f0d8', h: 0.55, w: 0.7, tw: 0.15 },
+  bean: { soil: '#6a4a2a', soil2: '#5a3e22', path: '#7a5a3a', plant: '#3f9a3a', top: '#7ad04a', h: 2.2, w: 0.18, tw: 0.4 },
+  mud: { soil: '#5a3a22', soil2: '#4a2e1a', path: '#6a4a2e', plant: '#4a2e1a', top: '#3a2414', h: 0, w: 0, tw: 0 },
+  cabbage: { soil: '#6a4a2a', soil2: '#5a3e22', path: '#7a5a3a', plant: '#5aa83a', top: '#a8e07a', h: 0.3, w: 0.3, tw: 0.65 },
+  onion: { soil: '#7a5a3a', soil2: '#684a2e', path: '#8a6a4a', plant: '#5fb04a', top: '#f0ece0', h: 0.9, w: 0.12, tw: 0.36 },
+};
 export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship' | 'castlefield';
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
@@ -108,7 +119,10 @@ export class BattleStage {
   onFrame?: () => void;
 
   private variant = 0;
-  constructor(private host: HTMLElement, theme: Theme, levelId = 0) {
+  /** a farm field level's crop (wheat, beetroot...): the fight happens out in that crop field */
+  private crop?: Crop;
+  constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop) {
+    this.crop = crop;
     this.variant = levelId % 3; // some themes look a little different from level to level
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -874,6 +888,34 @@ export class BattleStage {
     for (let i = 0; i < 160; i++) this.box((rnd() - 0.5) * 60, 0.01, (rnd() - 0.5) * 40, 0.6 + rnd() * 1.2, 0.02, 0.6 + rnd(), spots);
   }
 
+  /** A farm field level: rows of its crop all around and behind the fight, on tilled soil. */
+  private cropField(crop: Crop) {
+    const C = CROPS[crop];
+    this.sky('#6cc0ff', '#e3f4ff', '#e3f4ff', 30, 80);
+    this.ground(C.soil, C.soil2);
+    this.box(0, 0.02, 0, 26, 0.04, 9, C.path); // the trampled strip the units fight on
+    // hundreds of plants: drawn as 3 instanced meshes (furrows, stalks, tops) so it stays light on phones
+    const parts: Record<'soil' | 'plant' | 'top', number[][]> = { soil: [], plant: [], top: [] };
+    for (let z = -28; z <= 12; z += 1.6) for (let x = -26; x <= 26; x += 1.3) {
+      if (Math.abs(z) < 5 && Math.abs(x) < 13) continue; // keep the fighting ground clear
+      if (z > 5 && Math.abs(x) < 16) continue; // and the view from the camera
+      const j = rnd(), h = C.h * (0.75 + j * 0.5), px = x + (rnd() - 0.5) * 0.3;
+      parts.soil.push([px, 0.08, z, 1.1, 0.16, 0.5]); // the furrow
+      if (crop === 'mud') { if (j < 0.25) parts.top.push([px, 0.03, z + 0.5, 1, 0.04, 0.6]); continue; }
+      parts.plant.push([px, h / 2, z, C.w, h, C.w]);
+      if (C.top) parts.top.push([px, h + C.tw / 2 - 0.05, z, C.tw, C.tw, C.tw]);
+    }
+    const o = new THREE.Object3D();
+    for (const [k, c] of [['soil', C.soil2], ['plant', C.plant], ['top', C.top]] as const) {
+      const list = parts[k]; if (!list.length) continue;
+      const im = new THREE.InstancedMesh(geo, mat(c), list.length);
+      list.forEach(([x, y, z, w, h, d], i) => { o.position.set(x, y, z); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+      this.scene.add(im);
+    }
+    this.around(6, 30, 36, (x, z) => this.tree(x, z));
+    for (let i = 0; i < 3; i++) this.box(-18 + i * 16, 15 + rnd() * 3, -42, 6, 1.6, 3, '#ffffff'); // clouds
+  }
+
   private build(theme: Theme) {
     seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171 }[theme];
     const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.3 : 2.1);
@@ -889,6 +931,8 @@ export class BattleStage {
       for (let i = 0; i < 70; i++) { const x = (rnd() - 0.5) * 40, z = (rnd() - 0.5) * 22; if (Math.abs(z) < 4 && Math.abs(x) < 9) continue; this.box(x, 0.2, z, 0.25, 0.25, 0.25, ['#ff6fb5', '#ffd84a', '#ffffff', '#b98cff'][i % 4]); this.box(x, 0.06, z, 0.08, 0.2, 0.08, '#2f7d2b'); }
       this.around(26, 11, 22, (x, z) => this.tree(x, z));
       for (let i = 0; i < 4; i++) this.box(-20 + i * 13, 14 + rnd() * 3, -40, 6, 1.6, 3, '#ffffff'); // clouds
+    } else if (theme === 'farm' && this.crop) {
+      this.cropField(this.crop);
     } else if (theme === 'farm') {
       this.sky('#6cc0ff', '#e3f4ff', '#e3f4ff', 30, 80);
       this.ground('#62b24a', '#58a040');
