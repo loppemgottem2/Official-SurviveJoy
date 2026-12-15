@@ -432,7 +432,7 @@ export function openRpg(ctx: RpgCtx) {
     const buff = Math.max(0, ...l.enemies.map(foeBuff));
     return l.enemies.map(([t, k, b, nb]) => {
       const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb;
-      if (roll && !l.secret && b <= 1) levelUp(f, rollLevel()); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
+      if (roll && !l.secret && b <= 1) levelUp(f, rollLevel(l.id / LEVELS.length)); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
       return f;
     });
   }
@@ -1099,20 +1099,21 @@ export const rpgOpen = () => !!open;
 const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], SPEED_KEY = 'sj.speed';
 
 // ---- enemy levels ----
-// Every normal enemy is level 1. Now and then (LEVEL_CHANCE) one turns up at another level, from -1000 to 1000: the
-// further from 1, the rarer, exponentially: each extra level away halves the odds (2 away is 2x rarer than 1, 36 away
-// is 2^35 times rarer, about 1 in 34 billion), so big multipliers almost never happen. A higher level
-// multiplies its health, its damage or both by the level (level 3: x3); a lower one divides them (level 0: x1/2,
-// level -1: x1/3...).
-const LEVEL_CHANCE = 0.15, LEVEL_RANGE = 1000;
+// Every normal enemy has its usual level. Now and then one turns up at another level, up to 1000 levels away: the
+// further away, the rarer, exponentially. How far along the map the level is (t: 0 = the first level, 1 = the last)
+// makes it both more common and bigger: on the first levels 15% of enemies roll and each extra level away halves the
+// odds (36 away: about 1 in 34 billion); on the last levels 40% roll and each extra level away only takes 8% off the
+// odds, so 10, 20, even 50+ levels away turn up now and then. A higher level multiplies its health, its damage or both
+// (3 levels up: x4); a lower one divides them (1 down: x1/2, 2 down: x1/3...).
+const LEVEL_RANGE = 1000;
 export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number; level: number; mult: number; stat: 'hp' | 'atk' | 'both'; }
-const LEVEL_W = Array.from({ length: LEVEL_RANGE }, (_, i) => 2 ** -(i + 1)); // how likely 1, 2, 3... levels away is
-const LEVEL_SUM = LEVEL_W.reduce((a, b) => a + b, 0);
-export function rollLevel(rand = Math.random): LevelRoll | null {
-  const chance = (() => { try { const v = Number(localStorage.getItem('sj.lvChance')); return v > 0 ? v : LEVEL_CHANCE; } catch { return LEVEL_CHANCE; } })(); // testing hook, like sj.crazy
+/** the chance an enemy rolls, and how much each extra level away keeps of the odds, at map progress t (0-1) */
+export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.15 + 0.25 * x, keep: 0.5 + 0.42 * x ** 1.5 }; };
+export function rollLevel(t = 0, rand = Math.random): LevelRoll | null {
+  const o = levelOdds(t);
+  const chance = (() => { try { const v = Number(localStorage.getItem('sj.lvChance')); return v > 0 ? v : o.chance; } catch { return o.chance; } })(); // testing hook, like sj.crazy
   if (rand() >= chance) return null;
-  let r = rand() * LEVEL_SUM, m = 1;
-  for (; m < LEVEL_RANGE && r > LEVEL_W[m - 1]; m++) r -= LEVEL_W[m - 1];
+  const m = Math.min(LEVEL_RANGE, 1 + Math.floor(Math.log(1 - rand()) / Math.log(o.keep))); // 1, 2, 3... levels away, each rarer by "keep"
   const d = rand() < 0.5 ? m : -m, x = rand();
   return { d, level: 1 + d, mult: d > 0 ? 1 + d : 1 / (1 - d), stat: x < 1 / 3 ? 'hp' : x < 2 / 3 ? 'atk' : 'both' };
 }
