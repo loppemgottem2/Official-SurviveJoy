@@ -122,15 +122,21 @@ export class BattleStage {
   private variant = 0;
   /** a farm field level's crop (wheat, beetroot...): the fight happens out in that crop field */
   private crop?: Crop;
+  /** what grows in a plain farm's rows, from the level's name (Pumpkin Row: pumpkins...) */
+  private rowCrop = '';
+  /** a farm level named after its animals (Goat Pen, Cow Pasture...): an open grass pen instead of crop rows */
+  private pasture = false;
   constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop, decorName?: string) {
     this.crop = crop;
+    this.pasture = /cow|goat|sheep|pig|chicken|coop|goose|duck|horse|\bpen\b|pasture|sty|stable|paddock/i.test(decorName ?? '');
+    this.rowCrop = (decorName?.toLowerCase().match(/pumpkin|carrot|turnip|berr|cabbage|lettuce|corn|squash/) ?? [''])[0];
     this.variant = levelId % 3; // some themes look a little different from level to level
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.append(this.renderer.domElement);
     this.build(theme);
     // the level's name brings its own props (Cow Pasture: cows, Windmill Rise: a windmill...)
-    if (decorName) addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, decorName);
+    if (decorName) addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, theme === 'farm' && this.rowCrop ? decorName.replace(new RegExp(this.rowCrop + '\\w*', 'i'), '') : decorName, theme === 'beach' || theme === 'island' || theme === 'rocks');
     this.resize();
     window.addEventListener('resize', this.resize);
     const loop = () => { this.raf = requestAnimationFrame(loop); this.frame(); };
@@ -896,17 +902,22 @@ export class BattleStage {
     const C = CROPS[crop];
     this.sky('#6cc0ff', '#e3f4ff', '#e3f4ff', 30, 80);
     this.ground(C.soil, C.soil2);
-    this.box(0, 0.02, 0, 26, 0.04, 9, C.path); // the trampled strip the units fight on
-    // hundreds of plants: drawn as 3 instanced meshes (furrows, stalks, tops) so it stays light on phones
+    // the whole ground is the field: rows of crops run left to right everywhere, also right where the units stand
+    // (they fight in the crops). Near the fight and in front of the camera tall crops come up to about the waist so
+    // nobody is hidden. Drawn as 3 instanced meshes (furrows, stalks, tops) so it stays light on phones.
     const parts: Record<'soil' | 'plant' | 'top', number[][]> = { soil: [], plant: [], top: [] };
-    for (let z = -28; z <= 12; z += 1.6) for (let x = -26; x <= 26; x += 1.3) {
-      if (Math.abs(z) < 5 && Math.abs(x) < 13) continue; // keep the fighting ground clear
-      if (z > 5 && Math.abs(x) < 16) continue; // and the view from the camera
-      const j = rnd(), h = C.h * (0.75 + j * 0.5), px = x + (rnd() - 0.5) * 0.3;
-      parts.soil.push([px, 0.08, z, 1.1, 0.16, 0.5]); // the furrow
-      if (crop === 'mud') { if (j < 0.25) parts.top.push([px, 0.03, z + 0.5, 1, 0.04, 0.6]); continue; }
-      parts.plant.push([px, h / 2, z, C.w, h, C.w]);
-      if (C.top) parts.top.push([px, h + C.tw / 2 - 0.05, z, C.tw, C.tw, C.tw]);
+    const tall = C.h > 0.6, step = crop === 'cabbage' ? 1.25 : crop === 'wheat' ? 0.55 : 0.9, row = crop === 'wheat' ? 0.9 : 1.5;
+    for (let z = -30; z <= 14; z += row) {
+      parts.soil.push([0, 0.06, z, 64, 0.12, row * 0.45]); // the ridge each row grows on
+      for (let x = -32; x <= 32; x += step) {
+        const near = Math.abs(z) < 6 && Math.abs(x) < 15, front = z > 5;
+        const px = x + (rnd() - 0.5) * step * 0.4, pz = z + (rnd() - 0.5) * 0.15, j = rnd();
+        if (front && Math.abs(x) < 14 && j < 0.35) continue; // a thinner foreground, so the view stays open
+        if (crop === 'mud') { if (j < 0.2) parts.top.push([px, 0.03, pz + row / 2, 1, 0.04, 0.6]); continue; }
+        const k = tall && (near || front) ? 0.45 : 1, h = C.h * k * (0.8 + j * 0.4);
+        parts.plant.push([px, h / 2 + 0.1, pz, C.w, h, C.w]);
+        if (C.top) parts.top.push([px, h + 0.1 + C.tw / 2 - 0.05, pz, C.tw, crop === 'wheat' ? C.tw * 1.6 : C.tw, C.tw]);
+      }
     }
     const o = new THREE.Object3D();
     for (const [k, c] of [['soil', C.soil2], ['plant', C.plant], ['top', C.top]] as const) {
@@ -1007,8 +1018,24 @@ export class BattleStage {
     } else if (theme === 'farm') {
       this.sky('#6cc0ff', '#e3f4ff', '#e3f4ff', 30, 80);
       this.ground('#62b24a', '#58a040');
+      if (this.pasture && !this.rowCrop) { // an animal pen: trampled patches and a feeding trough, the animals roam it
+        for (const [x, z, w, d] of [[2, -11, 5, 3], [-3, -15, 4, 2.5], [7, -16, 3, 2]]) this.box(x, 0.02, z, w, 0.04, d, '#8a7a4a');
+        this.box(11, 0.35, -8, 2.6, 0.5, 0.8, '#8a5a2a'); this.box(11, 0.58, -8, 2.3, 0.06, 0.55, '#d8c070'); this.box(-11, 0.4, -8, 1.2, 0.8, 1.2, '#9aa0aa'); this.box(-11, 0.78, -8, 1, 0.04, 1, '#4a8ad0');
+      } else {
       for (let r = 0; r < 7; r++) this.box(-4 + r * 2.2, 0.15, -14, 1.2, 0.3, 10, '#7a4a26'); // crop rows
-      for (let r = 0; r < 7; r++) for (let k = 0; k < 6; k++) this.box(-4 + r * 2.2, 0.55, -18 + k * 1.6, 0.5, 0.6, 0.5, '#6cc152');
+      // what grows in the rows comes from the level's name: neat spacing, nothing inside anything else
+      const rc = this.rowCrop;
+      for (let r = 0; r < 7; r++) for (let k = 0; k < 6; k++) {
+        const x = -4 + r * 2.2, z = -18 + k * 1.6, j = rnd();
+        if (rc === 'pumpkin' || rc === 'squash') { const s = 0.6 + j * 0.35; this.box(x, 0.3 + s * 0.4, z, s, s * 0.8, s, rc === 'squash' ? '#e8c84a' : j > 0.5 ? '#ff8a1c' : '#f07a14'); this.box(x, 0.35 + s * 0.85, z, 0.08, 0.2, 0.08, '#3f6a2a'); this.box(x + 0.35, 0.33, z + 0.5, 0.12, 0.04, 0.7, '#3f8a2a'); }
+        else if (rc === 'carrot') { this.box(x, 0.4, z, 0.3, 0.2, 0.3, '#ff8a1c'); for (const d of [-0.12, 0, 0.12]) this.box(x + d, 0.75, z, 0.08, 0.5, 0.08, '#4aac44'); }
+        else if (rc === 'turnip') { this.box(x, 0.42, z, 0.4, 0.3, 0.4, '#e8d8f0'); this.box(x, 0.48, z, 0.42, 0.12, 0.42, '#a85ab0'); this.box(x, 0.8, z, 0.3, 0.4, 0.1, '#4aac44'); }
+        else if (rc === 'berr') { this.box(x, 0.75, z, 0.9, 0.9, 0.9, '#3f8a3a'); for (let b = 0; b < 4; b++) this.box(x + (rnd() - 0.5) * 0.8, 0.5 + rnd() * 0.6, z + 0.46, 0.12, 0.12, 0.05, '#5a3aa8'); }
+        else if (rc === 'cabbage' || rc === 'lettuce') this.box(x, 0.55, z, 0.75, 0.55, 0.75, rc === 'cabbage' ? '#a8e07a' : '#7ad04a');
+        else if (rc === 'corn') { this.box(x, 1.3, z, 0.15, 2.3, 0.15, '#6cc152'); this.box(x + 0.12, 1.5, z, 0.16, 0.5, 0.16, '#f2d04a'); }
+        else this.box(x, 0.55, z, 0.5, 0.6, 0.5, '#6cc152');
+      }
+      }
       // barn
       this.box(-15, 2.5, -12, 7, 5, 6, '#c8323e'); this.box(-15, 1.6, -8.95, 2.6, 3.2, 0.1, '#ffffff'); this.box(-15, 1.6, -8.9, 2.2, 2.8, 0.1, '#8a1f2a');
       const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 4.4, 2.6, 4, 1), mat('#5a5a6e')); roof.rotation.y = Math.PI / 4; roof.scale.set(1.15, 1, 0.98); roof.position.set(-15, 6.3, -12); this.scene.add(roof);

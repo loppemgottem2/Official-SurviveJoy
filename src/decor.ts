@@ -87,7 +87,10 @@ const fence: Prop = (k, x, z) => { for (let i = 0; i < 6; i++) k.box(x - 5 + i *
 const cart: Prop = (k, x, z) => { k.box(x, 0.9, z, 2.2, 0.6, 1.3, '#9a6a3a'); for (const dx of [-0.7, 0.7]) for (const dz of [-0.7, 0.7]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 10), new THREE.MeshLambertMaterial({ color: '#5a3a1e' })); w.rotation.x = Math.PI / 2; w.position.set(x + dx, 0.45, z + dz); k.add(w); } k.box(x + 1.7, 0.7, z, 1.6, 0.1, 0.1, '#7a4a26'); };
 const silo: Prop = (k, x, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 6, 12), new THREE.MeshLambertMaterial({ color: '#c8c8d0' })); c.position.set(x, 3, z); k.add(c); const d = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#a8503a' })); d.position.set(x, 6, z); k.add(d); };
 const barrels: Prop = (k, x, z) => { for (const [dx, dz, y] of [[0, 0, 0], [0.9, 0.1, 0], [0.45, 0.05, 1]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.95, 10), new THREE.MeshLambertMaterial({ color: '#8a5a2a' })); b.position.set(x + dx, 0.48 + y * 0.95, z + dz); k.add(b); k.box(x + dx, 0.3 + y * 0.95, z + dz, 0.86, 0.06, 0.86, '#4a4a52'); k.box(x + dx, 0.7 + y * 0.95, z + dz, 0.86, 0.06, 0.86, '#4a4a52'); } };
-const pumpkins: Prop = (k, x, z) => { for (let i = 0; i < 5; i++) { const s = 0.5 + k.rnd() * 0.5, px = x + (k.rnd() - 0.5) * 4, pz = z + (k.rnd() - 0.5) * 2; k.box(px, s * 0.4, pz, s, s * 0.8, s, '#ff8a1c'); k.box(px, s * 0.85, pz, 0.08, 0.2, 0.08, '#3f6a2a'); } };
+const pumpkins: Prop = (k, x, z) => { // a neat row on a strip of soil, each with its own space, joined by a vine
+  k.box(x, 0.03, z, 6.4, 0.06, 1.2, '#6a4424'); k.box(x, 0.08, z - 0.35, 6.2, 0.05, 0.08, '#3f8a2a');
+  for (let i = 0; i < 5; i++) { const s = 0.6 + k.rnd() * 0.3, px = x - 2.6 + i * 1.3; k.box(px, s * 0.4 + 0.06, z, s, s * 0.8, s, i % 2 ? '#ff8a1c' : '#f07a14'); k.box(px - s * 0.2, s * 0.4 + 0.06, z + s * 0.5, 0.06, s * 0.7, 0.02, '#d86a10'); k.box(px + s * 0.2, s * 0.4 + 0.06, z + s * 0.5, 0.06, s * 0.7, 0.02, '#d86a10'); k.box(px, s * 0.85 + 0.06, z, 0.08, 0.2, 0.08, '#3f6a2a'); k.box(px + 0.3, 0.1, z - 0.3, 0.4, 0.04, 0.3, '#4aac44'); }
+};
 const bushes = (berry: string | null): Prop => (k, x, z) => { for (let i = 0; i < 4; i++) { const bx = x + i * 1.3 - 2, s = 0.9 + k.rnd() * 0.5; k.box(bx, s / 2, z, s, s, s, berry ? '#3f8a3a' : '#4a5a2a'); if (berry) for (let j = 0; j < 4; j++) k.box(bx + (k.rnd() - 0.5) * s, s * (0.3 + k.rnd() * 0.6), z + s / 2, 0.12, 0.12, 0.06, berry); else for (let j = 0; j < 3; j++) k.box(bx + (k.rnd() - 0.5) * s, s * (0.3 + k.rnd() * 0.6), z + s / 2, 0.04, 0.2, 0.2, '#c8b8a0'); } };
 const crops = (top: string, leaf = '#4aac44'): Prop => (k, x, z) => { k.box(x, 0.05, z, 4, 0.1, 2.4, '#7a5230'); for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { k.box(x - 1.6 + i * 0.65, 0.25, z - 0.8 + j * 0.8, 0.14, 0.3, 0.14, leaf); k.box(x - 1.6 + i * 0.65, 0.1, z - 0.8 + j * 0.8 + 0.1, 0.22, 0.16, 0.22, top); } };
 const well: Prop = (k, x, z) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1, 10), new THREE.MeshLambertMaterial({ color: '#9a9aa6' })); w.position.set(x, 0.5, z); k.add(w); k.box(x, 0.98, z, 1.4, 0.04, 1.4, '#2a4a7a'); for (const s of [-1, 1]) k.box(x + s * 0.8, 1.6, z, 0.12, 1.3, 0.12, '#7a4a26'); k.box(x, 2.3, z, 2.2, 0.3, 1.4, '#a8503a'); k.box(x, 1.9, z, 1.6, 0.08, 0.08, '#7a4a26'); k.box(x, 1.4, z, 0.3, 0.3, 0.3, '#8a5a2a'); };
@@ -180,14 +183,23 @@ const RULES: [RegExp, Prop, number][] = [
 const SPOTS: [number, number][] = [[-4.5, -11], [4.5, -11.5], [0, -14], [-7, -14.5], [7, -15], [-2.5, -17.5], [3, -18], [-9, -10], [9, -10], [-6, -19], [6, -19.5]];
 
 /** Adds the scenery the level's name asks for. Returns the words it matched (for testing). */
-export function addDecor(k: DecorKit, name: string): number {
-  const n = name.toLowerCase(); let spot = 0, kinds = 0;
+/** On a beach, island or sea rock the water starts just behind the fight: land things stand on the sand beside it. */
+const SHORE_SPOTS: [number, number][] = [[-7.5, -5.5], [7.5, -6], [-10.5, -3.5], [10.5, -4], [-5, -6.5], [5, -6.8], [-13, -1], [13, -1.5]];
+/** the things that belong out in the water */
+const IN_WATER = new Set<Prop>([shark, fish, rowboat, kelp, coral, gull, bats, lark, butterflies, kite, moon, sun, fog]);
+
+export function addDecor(k: DecorKit, name: string, shore = false): number {
+  const n = name.toLowerCase(); let spot = 0, land = 0, kinds = 0;
   for (const [re, prop, count] of RULES) {
     if (!re.test(n) || kinds >= 3) continue;
     kinds++;
     let p = prop;
     if (re.source.startsWith('daisy')) { const f = FLOWER.find(([r]) => r.test(n)); p = flowers(f ? f[1] : ['#ff8ac8', '#ffd23c', '#ffffff', '#a87ae8']); }
-    for (let i = 0; i < count; i++) { const [x, z] = SPOTS[spot++ % SPOTS.length]; p(k, x + (k.rnd() - 0.5) * 1.5, z + (k.rnd() - 0.5), i); }
+    const onShore = shore && !IN_WATER.has(prop);
+    for (let i = 0; i < count; i++) {
+      const [x, z] = onShore ? SHORE_SPOTS[land++ % SHORE_SPOTS.length] : SPOTS[spot++ % SPOTS.length];
+      p(k, x + (k.rnd() - 0.5) * (onShore ? 0.6 : 1.5), z + (k.rnd() - 0.5) * (onShore ? 0.4 : 1), i);
+    }
   }
   return kinds;
 }
