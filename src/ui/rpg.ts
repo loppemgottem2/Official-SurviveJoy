@@ -334,7 +334,7 @@ export function openRpg(ctx: RpgCtx) {
     const back = el('div', 'rpg-sheet-back');
     const sheet = el('div', 'rpg-sheet lvl');
     const body = el('div', 'rpg-body'); // the part that scrolls
-    const foes = foesOf(l);
+    const foes = foesOf(l, true); // enemies that roll a different level show it here, and fight at that level
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     nameAll(mine, foes, l);
     // both teams side by side in one strip that scrolls sideways: yours, then the enemies. Each team is stacked two
@@ -345,7 +345,7 @@ export function openRpg(ctx: RpgCtx) {
     // an enemy kind you've already met in a level (won or not) shows its picture, but its name stays ??? until you've had one,
     // and attributes and abilities none of your units have ever had show as ???
     const kt = knownTraits(ctx.inv.seen);
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${looks(f) ? '' : ' unknown'}">${looks(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${looks(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${looks(f) ? '' : ' unknown'}">${looks(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b>${f.lvl ? ` <i class="rpg-lvx ${f.lvl.d > 0 ? 'up' : 'down'}">x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}</small>${looks(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
     body.innerHTML = `<h2>${lvTitle(l)}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
@@ -365,7 +365,7 @@ export function openRpg(ctx: RpgCtx) {
     requestAnimationFrame(() => fillPic(0));
     const nextUnit = (i: number) => {
       if (i >= cards.length || !back.isConnected) return;
-      const f = cards[i]; ulv[i].textContent = l.secret === 2 && f.boss > 1 ? l.est.toLocaleString() : String(teamPower([[f.u.id, f.k, f.boss]]));
+      const f = cards[i]; f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]); ulv[i].textContent = (shownLv(f) ?? f.ulv).toLocaleString();
       fitCard(ulv[i].closest('.rpg-mini') as HTMLElement);
       setTimeout(() => nextUnit(i + 1), 60);
     };
@@ -380,7 +380,7 @@ export function openRpg(ctx: RpgCtx) {
     const go = el('button', 'hb pill-btn', 'Fight!');
     const cancel = el('button', 'hb rpg-ghost', 'Back');
     if (!team.length) go.disabled = true;
-    go.onclick = () => { ctx.audio.play('join'); battle(l); };
+    go.onclick = () => { ctx.audio.play('join'); battle(l, foes); };
     cancel.onclick = () => { ctx.audio.play('close'); back.remove(); };
     // only the red X or Back closes it, not a tap outside
     const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); }; sheet.append(x);
@@ -476,12 +476,12 @@ export function openRpg(ctx: RpgCtx) {
     return { u, side, max, hp: max, atk, k, nick: '', boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, revivals: 0, get img() { return img || (img = unitThumb(u)); } };
   }
 
-  function battle(l: Level) {
+  function battle(l: Level, rolled?: Fighter[]) {
     lastLevel = l.id;
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
-    const foes = foesOf(l, true);
+    const foes = rolled ?? foesOf(l, true);
     nameAll(mine, foes, l);
     // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
