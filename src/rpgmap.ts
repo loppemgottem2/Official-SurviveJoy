@@ -26,7 +26,7 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
  *  it really plays like). bosses: how many bosses it has. */
 /** Where a level from the newest batch sits when it isn't on plain ground (inside a building, on the water...). */
 export type Place = 'church' | 'castle' | 'barn' | 'field' | 'river' | 'sea' | 'rock' | 'ship' | 'tent';
-export interface Level extends MapNode { name: string; area: AreaId; theme: Theme; enemies: Foe[]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number;
+export interface Level extends MapNode { /** a secret level (1: behind the portal, 2: the Portal Nemesis) and its place's name */ secret?: 1 | 2; loc?: string; name: string; area: AreaId; theme: Theme; enemies: Foe[]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number;
   /** its number before the newest batch of levels (keeps each boss's prizes the same) */ v4?: number; place?: Place; /** inside a building: drawn see-through and blinking */ inside?: boolean; }
 
 /** A boss's good stats go up only a little (never its miss chance): critical, lethality, armor and blocking get
@@ -1029,11 +1029,43 @@ export const ghostRoad = (a: number, b: number) => {
 /** Map progress saved with 131 levels: the same spots, new numbers. */
 export const v4Won = (old: number[]) => old.map(levelV4).filter((id) => id > 0);
 
-export const node = (id: number): MapNode => (id === 0 ? HOME : LEVELS[id - 1]);
+// ---------------- the secret levels ----------------
+// Two levels nobody can see, behind the portal. Double tap just behind the portal for the first; beat it, and a
+// double tap in the far bottom left corner of the map opens the second: the Portal Nemesis in the Hidden Tumor.
+export const SECRET1 = 9001, SECRET2 = 9002;
+/** Random level-1000 teams for the first secret level (one is picked each time you open it): higher-level units,
+ *  big bosses, whole teams of bosses, or a mix. Each worked out with the battle simulator to come to about 1000. */
+const SECRET1_TEAMS: Foe[][] = [
+  [['zombie', 154, 1], ['scarecrow', 154, 1], ['pirate', 154, 1], ['wizard', 154, 1]],
+  [['farmer', 1, 79.3], ['frogman', 1, 1]],
+  [['knight', 1, 11.8, 1], ['peasant', 1, 11.8, 1], ['angel', 1, 11.8, 1], ['wizard', 1, 11.8, 1]],
+  [['crossbowman', 1, 2.7], ['guard', 175, 1], ['frogman', 175, 1], ['shellwarrior', 175, 1], ['pirate', 175, 1], ['pirate', 175, 1]],
+  [['zombie', 59.9, 1], ['scarecrow', 59.9, 1], ['skeleton', 59.9, 1], ['archer', 59.9, 1]],
+  [['knight', 1, 35.9], ['zombie', 1, 1], ['zombie', 1, 1], ['farmer', 1, 1]],
+  [['wizard', 1, 3.81], ['knight', 478, 1], ['apprentice', 478, 1]],
+  [['guard', 1, 30.6, 1], ['wizard', 1, 30.6, 1]],
+  [['frogman', 120, 1], ['shellwarrior', 120, 1], ['angel', 120, 1]],
+  [['pirate', 1, 4.15], ['skeleton', 328, 1], ['king', 328, 1], ['apprentice', 328, 1]],
+  [['guard', 1, 49.3], ['peasant', 1, 1], ['pirate', 1, 1]],
+  [['frogman', 136, 1], ['goblin', 136, 1], ['skeleton', 136, 1], ['peasant', 136, 1]],
+];
+/** The Portal Nemesis's boss boost: past about level 3,000 the Estimated Level scale stops growing (whatever the
+ *  boost, it wins in one hit), so the level is labelled 10,000 and the boss gets x10,000 health and damage */
+export const NEMESIS_BOOST = 10000;
+const P1: Foe = ['peasant', 1, 1];
+export const SECRET_LEVELS: Level[] = [
+  { id: SECRET1, x: 12, y: 211, name: 'Beyond the Portal', loc: 'Behind the Portal', secret: 1, area: 'meadow', theme: 'chapel', enemies: SECRET1_TEAMS[0], reward: 2000, gems: 80, difficulty: 'Extreme', est: 1000, bosses: 0 },
+  { id: SECRET2, x: 4, y: 221, name: 'Hidden Tumor', loc: 'Hidden Tumor', secret: 2, area: 'meadow', theme: 'castle', enemies: [P1, P1, ['nemesis', 1, NEMESIS_BOOST, 1], P1, P1], reward: 10000, gems: 300, difficulty: 'Extreme', est: 10000, bosses: 1 },
+];
+/** A new random team for the first secret level. */
+export function rollSecret1() { const l = SECRET_LEVELS[0]; l.enemies = SECRET1_TEAMS[Math.floor(Math.random() * SECRET1_TEAMS.length)].map((e) => [...e] as Foe); l.bosses = l.enemies.filter((e) => e[2] > 1).length; return l; }
+export const secretLevel = (id: number) => SECRET_LEVELS.find((l) => l.id === id);
+
+export const node = (id: number): MapNode => (id === 0 ? HOME : secretLevel(id) ?? LEVELS[id - 1]);
 /** What the level popup says the level is in: the building or spot for special levels, else the map area
  *  (the castle's area outside its walls is the Castle Fields). */
 const PLACE_AREA: Record<Place, string> = { church: 'Old Church', castle: 'Royal Castle', barn: 'Farm Barn', field: 'Farm Fields', river: 'River Island', sea: 'Ocean Island', rock: 'Sea Rocks', ship: 'Pirate Ship', tent: 'Goblin Camp' };
-export const areaName = (l: Level) => (l.place ? PLACE_AREA[l.place] : l.theme === 'castlefield' ? 'Castle Fields' : AREAS[l.area].name);
+export const areaName = (l: Level) => l.loc ?? (l.place ? PLACE_AREA[l.place] : l.theme === 'castlefield' ? 'Castle Fields' : AREAS[l.area].name);
 const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
 /** Level dots you can see: Home, beaten levels, and the levels right next to them. */
 export function visible(won: number[]) {

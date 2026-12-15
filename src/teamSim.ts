@@ -1,13 +1,13 @@
 // The battle simulator behind the Estimated Level Difficulty and the Estimated Team Power: the game's real unit
 // stats, boss boosts, boss buffs, rally and the Poisonous Mystic Shell, played like Auto. Used by
 // tools/level-est.cjs for every level, and in the game to score any team (yours or the enemy's) as if it were a level.
-import { UNITS } from './units';
+import { UNITS, SECRET_UNITS } from './units';
 import { foeBuff, type Foe, buffOf, bossStats, bossAbilities, shellChance, RALLY, REVIVE_ROUNDS, MAX_REVIVES } from './rpgmap';
 import { EST_CURVES, EST_TEAMS } from './levelTeams';
 
 /** A team to test: [unit, health scale, boss boost (1 = not a boss)] */
 export type SimTeam = Foe[];
-const U = new Map(UNITS.map((u) => [u.id, u]));
+const U = new Map([...UNITS, ...SECRET_UNITS].map((u) => [u.id, u]));
 
 interface F { id: string; st: { miss: number; crit: number; leth: number; armor: number; block: number; dodge: number }; ab: string[]; boss: number; nb?: boolean; reviveAt?: number; revivals?: number; buff: number; base: { max: number; atk: number }; max: number; hp: number; atk: number; weak: number; }
 

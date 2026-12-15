@@ -14,7 +14,7 @@ import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, areaName, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, areaName, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -37,6 +37,16 @@ export function loadWon(): number[] {
   }
   return [];
 }
+/** the secret levels you've beaten (1: behind the portal, 2: the Portal Nemesis) */
+const SECRET_KEY = 'sj.secret';
+function loadSecret(): number[] { try { const v = JSON.parse(localStorage.getItem(SECRET_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => x === 1 || x === 2) : []; } catch { return []; } }
+function saveSecret(n: number) { const v = loadSecret(); if (!v.includes(n)) v.push(n); try { localStorage.setItem(SECRET_KEY, JSON.stringify(v)); } catch { /* storage unavailable */ } }
+const beaten = (l: Level) => (l.secret ? loadSecret().includes(l.secret) : loadWon().includes(l.id));
+const lvTitle = (l: Level) => (l.secret === 1 ? 'Secret Level' : l.secret === 2 ? 'Secret Boss Level' : `Level ${l.id}`);
+/** Levels that a win just opened on the map: they show light blue the next time you see the map (until you open
+ *  a level or go to another screen), so you can tell which ones are new. */
+let freshLevels = new Set<number>();
+const newlyOpen = (won: number[], id: number) => { const before = visible(won), after = visible([...won, id]); return new Set([...after].filter((x) => x > 0 && !before.has(x))); };
 function saveWon(won: number[]) { try { const j = JSON.stringify({ v: 6, won }); localStorage.setItem(KEY, j); localStorage.setItem(KEY + '.bak', j); } catch { /* storage unavailable */ } }
 
 // ---------------- battle shop ----------------
@@ -160,6 +170,13 @@ export function openRpg(ctx: RpgCtx) {
     const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true); world.append(ghosts);
     // the level you tapped glows with a white ring (under the numbers); it fades a second after you close the level
     const NS = 'http://www.w3.org/2000/svg';
+    // levels the last win just opened are light blue (this time only: they're back to normal once you open a level
+    // or come back to the map from another screen)
+    const fresh = [...freshLevels].filter((id) => vis.has(id) && !won.includes(id)); freshLevels = new Set();
+    const freshSvg = document.createElementNS(NS, 'svg'); freshSvg.setAttribute('class', 'rpg-nums rpg-fresh'); freshSvg.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
+    freshSvg.innerHTML = fresh.map((id) => { const p = node(id); return `<circle${LEVELS[id - 1].inside ? ' class="ghost"' : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; }).join('');
+    world.append(freshSvg);
+    const unfresh = () => { if (!freshSvg.childElementCount) return; freshSvg.classList.add('off'); setTimeout(() => { freshSvg.innerHTML = ''; }, 400); };
     const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world.append(marks);
     // a tiny white level number in the middle of every dot you can see (smaller for longer numbers)
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums" viewBox="0 0 ${MW} ${MH}">${[...vis].filter((id) => id > 0).map((id) => {
@@ -268,7 +285,20 @@ export function openRpg(ctx: RpgCtx) {
         const p = node(id), d = Math.hypot(p.x - mx, p.y - my) * s; // distance on screen
         if (d < Math.max(40, 6 * s) && d < best) { best = d; hit = id; }
       }
-      if (hit > 0) { ctx.audio.play('click'); showLevel(LEVELS[hit - 1]); markLevel(hit); } else if (hit === 0) ctx.audio.play('pop');
+      // the secret levels: nothing to see, but a double tap just behind the portal opens the first, and once that's
+      // beaten, a double tap in the far bottom left corner opens the Portal Nemesis
+      const now = performance.now(), dt = now - lastTap.t, same = Math.hypot(x - lastTap.x, y - lastTap.y) < 40;
+      if (dt < 80 && same) return; // the same tap again (the finger lifting and the phone's own click both call this)
+      const double = dt < 450 && same; lastTap = { t: now, x, y };
+      const near = (id: number, r: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my) * s < Math.max(r, 9 * s); };
+      if (double && near(SECRET2, 46) && loadSecret().includes(1)) { lastTap.t = 0; openSecret(SECRET2); return; }
+      if (double && (near(SECRET1, 46) || hit === 0)) { lastTap.t = 0; openSecret(SECRET1); return; }
+      if (hit > 0) { ctx.audio.play('click'); unfresh(); showLevel(LEVELS[hit - 1]); markLevel(hit); } else if (hit === 0) ctx.audio.play('pop');
+    };
+    let lastTap = { t: 0, x: 0, y: 0 };
+    const openSecret = (id: number) => {
+      ctx.audio.play('open'); unfresh();
+      showLevel(id === SECRET1 ? rollSecret1() : secretLevel(id)!); // a new random team every time for the first
     };
     // backup: the phone's own "tap" (click) also opens a level, in case the finger moved a bit too much above
     page.onclick = (e) => { if (!dragged) openAt(e.clientX, e.clientY); };
@@ -300,7 +330,7 @@ export function openRpg(ctx: RpgCtx) {
 
   // ---- level info ----
   function showLevel(l: Level) {
-    const won = loadWon().includes(l.id);
+    const won = beaten(l);
     const back = el('div', 'rpg-sheet-back');
     const sheet = el('div', 'rpg-sheet lvl');
     const body = el('div', 'rpg-body'); // the part that scrolls
@@ -316,7 +346,7 @@ export function openRpg(ctx: RpgCtx) {
     // and attributes and abilities none of your units have ever had show as ???
     const kt = knownTraits(ctx.inv.seen);
     const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${looks(f) ? '' : ' unknown'}">${looks(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b></small>${looks(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
-    body.innerHTML = `<h2>Level ${l.id}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
+    body.innerHTML = `<h2>${lvTitle(l)}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
           <div class="rpg-grid">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div></section>
@@ -335,7 +365,7 @@ export function openRpg(ctx: RpgCtx) {
     requestAnimationFrame(() => fillPic(0));
     const nextUnit = (i: number) => {
       if (i >= cards.length || !back.isConnected) return;
-      const f = cards[i]; ulv[i].textContent = String(teamPower([[f.u.id, f.k, f.boss]]));
+      const f = cards[i]; ulv[i].textContent = l.secret === 2 && f.boss > 1 ? l.est.toLocaleString() : String(teamPower([[f.u.id, f.k, f.boss]]));
       fitCard(ulv[i].closest('.rpg-mini') as HTMLElement);
       setTimeout(() => nextUnit(i + 1), 60);
     };
@@ -398,11 +428,11 @@ export function openRpg(ctx: RpgCtx) {
 
   // ---- battle ----
   /** The enemy team of a level: bosses boosted, everyone else buffed by the strongest boss (buffs don't stack). */
-  function foesOf(l: Level) {
+  function foesOf(l: Level, roll = false) {
     const buff = Math.max(0, ...l.enemies.map(foeBuff));
     return l.enemies.map(([t, k, b, nb]) => {
       const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb;
-      if (b <= 1) levelUp(f, rollLevel()); // normal enemies (not bosses) can turn up at a higher or lower level
+      if (roll && !l.secret && b <= 1) levelUp(f, rollLevel()); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
       return f;
     });
   }
@@ -445,7 +475,7 @@ export function openRpg(ctx: RpgCtx) {
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
-    const foes = foesOf(l);
+    const foes = foesOf(l, true);
     nameAll(mine, foes, l);
     // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
@@ -487,7 +517,7 @@ export function openRpg(ctx: RpgCtx) {
     const infoBtn = el('button', 'hb rpg-fast rpg-info-btn', '<b>i</b>');
     infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (!on) infoBox?.remove(); };
     // with "i" on, the top of the screen says which level this is: its number, where it is, how hard it is
-    const lvTop = el('div', 'rpg-lvtop', `<b>Level ${l.id}</b> · ${l.name}, ${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
+    const lvTop = el('div', 'rpg-lvtop', `<b>${lvTitle(l)}</b> · ${l.name}, ${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
     ov.append(lvTop);
     menu.append(infoBtn);
     const showCtl = () => {
@@ -998,30 +1028,33 @@ export function openRpg(ctx: RpgCtx) {
     function end(win: boolean) {
       if (turn === 'over') return;
       turn = 'over'; paint();
-      const won = loadWon(); const first = win && !won.includes(l.id);
+      const won = loadWon(); const first = win && !beaten(l);
+      // the Portal Nemesis: once you've fought it (won or lost) its name and info aren't ??? any more
+      if (foes.some((f) => f.u.secret) && !ctx.inv.seen.includes('nemesis')) { ctx.inv.seen.push('nemesis'); ctx.inv.save(); }
       // losing still gives 3 coins, and a 2% chance of 1 gem
       const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 3;
       const gems = win ? (first ? l.gems : 0) : Math.random() < 0.02 ? 1 : 0;
       if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
       if (!win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }
-      if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first) saveWon([...won, l.id]); }
+      if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first && l.secret) saveSecret(l.secret); else if (first) { freshLevels = newlyOpen(won, l.id); saveWon([...won, l.id]); } }
       // secret boss rewards: the boss's gear and emotes (plus one extra accessory on very hard boss levels), once per
       // boss level; anything you already own isn't given again
       let prizes: Prize[] = [];
-      if (win && l.bosses && !ctx.inv.bossPrizes.includes(l.id)) {
+      if (win && l.bosses && !l.secret && !ctx.inv.bossPrizes.includes(l.id)) {
         const extra = extraPrize(l, ctx.inv.acc);
         prizes = [...bossPrizes(l), ...(extra ? [extra] : [])].filter((p) => (p.kind === 'acc' ? ctx.inv.grantAcc(p.id, l.id) : ctx.inv.grantEmote(p.id)));
         ctx.inv.bossPrizes.push(l.id); ctx.inv.save();
       }
       // player XP: more for harder levels, less for replays, a little even for losing
-      const xp = win ? (first ? 40 + 10 * l.id : 10 + 2 * l.id) : 5;
+      const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.id; // the secret levels count as far past the last level
+      const xp = win ? (first ? 40 + 10 * xid : 10 + 2 * xid) : 5;
       const ups = ctx.inv.addXp(xp);
       setTimeout(() => {
         ctx.audio.jingle(win ? 'win' : 'lose');
         const back = el('div', 'rpg-sheet-back');
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
         sheet.innerHTML = win
-          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? '<p>New levels revealed on the map!</p>' : ''}`
+          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? (l.secret === 1 ? '<p>Something stirs in the far bottom left corner of the map…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
           : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem` : ''} · +${xp} XP</p>`;
         if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${2 * ups} gems</p>`);
         if (prizes.length) setTimeout(() => prizeReveal(ctx.audio, prizes), 900); // shows over the victory screen

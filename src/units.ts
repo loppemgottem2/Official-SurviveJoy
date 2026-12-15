@@ -1,7 +1,7 @@
 // Team units: collectible characters for the future RPG mode. Each has its own pixel skin,
 // sometimes gear, and simple stats (health and attack).
 import { Rarity, RARITIES } from './items';
-import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx, rgbOf, customColor } from './skin';
+import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx, rgbOf, customColor, faceDims } from './skin';
 
 export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing' | 'splash' | 'mysticshell' | 'spiritual' | 'ultrapiercing' | 'brokenbone' | 'revival' | 'forage';
 /** How a unit attacks: melee styles run up and hit; arrow/magic/holy shoot from where they stand. */
@@ -9,13 +9,15 @@ export type AttackStyle = 'punch' | 'slash' | 'stab' | 'claw' | 'bite' | 'bone' 
 export const RANGED_STYLES: AttackStyle[] = ['arrow', 'bolt', 'magic', 'holy'];
 /** Battle attributes, all percentages (see Bag → Team → Info). */
 export interface UnitAttrs { miss: number; crit: number; leth: number; armor: number; block: number; /** % chance attacks on it miss (on top of the attacker's own miss) */ dodge: number; abilities: Ability[]; style: AttackStyle; }
-export interface UnitDef extends UnitAttrs { /** a Shiny version (0.1% from crates): reflective, +5% armor, can't be crafted */ shiny?: boolean; rig: Rig; id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
+export interface UnitDef extends UnitAttrs { /** a Shiny version (0.1% from crates): reflective, +5% armor, can't be crafted */ shiny?: boolean; /** only fights against you; can't be had */ secret?: boolean; rig: Rig; id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
 
 // Attributes per unit. Rarer units get better odds overall (less missing, more crits and lethality,
 // more armor/blocking) and the abilities fit the character.
 const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   // ---- common ----
   peasant:    { miss: 9, crit: 5,  leth: 50, armor: 0,  block: 5,  abilities: [], style: 'punch' },
+  // the secret boss behind the portal (can't be had as a unit)
+  nemesis:    { miss: 4, crit: 18, leth: 75, armor: 15, block: 15, dodge: 10, abilities: ['weaken', 'splash'], style: 'punch' },
   farmer:     { miss: 5, crit: 10, leth: 60, armor: 0,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
   goblin:     { miss: 5, crit: 14, leth: 75, armor: 15,  block: 0,  abilities: ['ultrapiercing'], style: 'slash' }, // sneaky dagger: wild but lucky
   skeleton:   { miss: 0, crit: 8,  leth: 69, armor: 25, block: 0,  dodge: 10, abilities: ['brokenbone', 'revival'], style: 'bone' },        // bony, hard to hurt
@@ -64,6 +66,7 @@ const RIGS: Record<string, Rig> = {
   scarecrow:  { weapons: ['w_sickle'], idle: 'calm', move: 'chop' },
   pirate:     { weapons: ['w_cutlass'], idle: 'sentry', move: 'chop' },
   frogman:    { weapons: ['w_trident'], idle: 'goblin', move: 'thrust' },
+  nemesis:    { weapons: [], idle: 'calm', move: 'jab' },
 };
 
 const DEFAULT_ATTRS: UnitAttrs = { dodge: 0, miss: 10, crit: 5, leth: 25, armor: 0, block: 0, abilities: [], style: 'punch' };
@@ -178,6 +181,7 @@ const DETAIL: Record<string, (s: Skin) => void> = {
     for (let fc = 0; fc < 6; fc++) if (fc !== 4) for (const [x, y] of [[4, 4], [5, 4], [4, 5], [14, 7], [15, 7], [15, 8], [9, 14], [10, 14], [17, 16], [6, 18], [7, 18]]) s[hidx(0, fc, x, y)] = dark;
   },
   goblin: (s) => goblinGrin(s, clearMouth(s, 2, 16, 19, 21)),
+  nemesis: (s) => nemesisLook(s),
   zombie: (s) => zombieMouth(s, clearMouth(s, 3, 16, 18, 21)),
   werewolf: (s) => wolfSnout(s),
   skeleton: (s) => {
@@ -188,6 +192,37 @@ const DETAIL: Record<string, (s: Skin) => void> = {
     rect(s, 0, 4, 6, 18, 15, 18, k); for (let x = 7; x <= 14; x += 2) rect(s, 0, 4, x, 19, x, 20, k); // teeth
   },
 };
+
+/** The Portal Nemesis: an angry ashen peasant face (glowing red eyes under furious brows, a snarl), blood
+ *  splattered on it, and little dark portals swirling all over the cloak. */
+function nemesisLook(s: Skin) {
+  const f = clearMouth(s, 2, 7, 19, 21), shade = mixC(f, [0, 0, 0], 0.35);
+  // furious eyes: brows slanting down to the nose, glowing red slits
+  const brow = col([20, 12, 24]), red = col([255, 40, 40]), glow = col([255, 150, 120]);
+  for (let i = 0; i < 6; i++) { put(s, 3 + i, 8 + (i >> 1), brow); put(s, 18 - i, 8 + (i >> 1), brow); put(s, 3 + i, 9 + (i >> 1), brow); put(s, 18 - i, 9 + (i >> 1), brow); }
+  for (const x0 of [4, 13]) { rect(s, 0, 4, x0, 12, x0 + 4, 13, red); put(s, x0 + (x0 < 10 ? 3 : 1), 12, glow); }
+  for (let x = 4; x <= 17; x++) put(s, x, 14, shade);
+  // a snarl: a downturned dark mouth with bared teeth
+  const dark = col([25, 8, 12]), tooth = col([230, 225, 205]);
+  for (let x = 7; x <= 14; x++) put(s, x, 17, dark); put(s, 6, 18, dark); put(s, 15, 18, dark); put(s, 5, 19, dark); put(s, 16, 19, dark);
+  for (let x = 8; x <= 13; x += 2) put(s, x, 18, tooth); for (let x = 9; x <= 13; x += 2) put(s, x, 18, dark);
+  // blood: splashes on the face and down the clothes
+  const blood = col([140, 0, 12]), bloodDk = col([90, 0, 8]);
+  for (const [x, y, c] of [[3, 16, blood], [4, 16, blood], [4, 17, bloodDk], [4, 18, blood], [17, 5, blood], [18, 5, bloodDk], [18, 6, blood], [12, 20, blood], [13, 20, bloodDk], [13, 21, blood], [10, 3, bloodDk]] as const) put(s, x, y, c);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) { const p = 1 + Math.floor(rnd() * 5), fc = [0, 1, 4, 5][Math.floor(rnd() * 4)], [w, h] = faceDims(p, fc), x = Math.floor(rnd() * w), y = Math.floor(rnd() * h); s[hidx(p, fc, x, y)] = rnd() < 0.5 ? blood : bloodDk; if (y + 1 < h) s[hidx(p, fc, x, y + 1)] = bloodDk; }
+  // dark portals: a black heart, a purple swirl round it, a faint glow, dotted over every part
+  const core = col([8, 0, 16]), ring = col([110, 30, 200]), ring2 = col([60, 10, 120]), spark = col([200, 120, 255]);
+  for (let i = 0; i < 16; i++) {
+    const p = Math.floor(rnd() * 6), fc = [0, 1, 4, 5, 2][Math.floor(rnd() * 5)], [w, h] = faceDims(p, fc);
+    if (p === 0 && fc === 4) continue; // not over the face
+    const cx = 1 + Math.floor(rnd() * Math.max(1, w - 3)), cy = 1 + Math.floor(rnd() * Math.max(1, h - 3));
+    const at2 = (x: number, y: number, c: number) => { if (x >= 0 && y >= 0 && x < w && y < h) s[hidx(p, fc, x, y)] = c; };
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) at2(cx + dx, cy + dy, ring);
+    for (const [dx, dy] of [[-1, -1], [1, 1]]) at2(cx + dx, cy + dy, ring2);
+    at2(cx + 1, cy - 1, spark); at2(cx, cy, core);
+  }
+}
 
 // make() here draws an old-style (legacy) skin; catalogSkin below turns each into a full skin.
 export const UNITS: UnitDef[] = ([
@@ -336,7 +371,24 @@ export const UNITS: UnitDef[] = ([
 // units are drawn on the old 8x8 grid over a base look; show them as that look in full detail plus their painted parts
 for (const u of UNITS) { Object.assign(u, { ...DEFAULT_ATTRS, ...ATTRS[u.id], dodge: ATTRS[u.id]?.dodge ?? 0 }); u.rig = RIGS[u.id] ?? { weapons: [], idle: 'calm', move: 'jab' }; u.acc = [...u.acc, ...u.rig.weapons]; }
 for (const u of UNITS) u.make = catalogSkin(u.make.bind(u) as unknown as () => Legacy, false, DETAIL[u.id]);
-export const UNIT_BY_ID = new Map(UNITS.map((u) => [u.id, u]));
+/** Units that only ever fight against you (never in crates, the Bag, trading or the Encyclopedia lists): the
+ *  Portal Nemesis, the boss of the secret level behind the portal. It looks like a Peasant gone dark: a hooded
+ *  black cloak, ashen skin, an angry face, blood, and little dark portals all over it. */
+export const SECRET_UNITS: UnitDef[] = ([
+  { id: 'nemesis', name: 'Portal Nemesis', rarity: 'legendary', crate: 'yellow', hp: 160, atk: 26, acc: [], secret: true, make() {
+    const s = base({ skin: 2, hair: 0, shirt: 31, pants: 31, shoes: 0, accent: 26 });
+    // a hood over the head (open at the face), the cloak hanging over the body and arms
+    px(s, 0, FRONT, ['xxxxxxxx', 'xxxxxxxx', 'xx....xx', 'x......x', 'x......x', 'x......x', 'x......x', 'xx....xx']);
+    rows(s, 0, [LEFT, RIGHT, BACK], 0, 7, 'x'); rows(s, 0, [TOP], 0, 7, 'x');
+    px(s, 1, FRONT, ['xxxkkxxx', 'xxxkkxxx', 'xxxkkxxx', 'xxkkkkxx', 'xxkkkkxx', 'VVVVVVVV', 'xxxkkxxx', 'xxkkkkxx']);
+    rows(s, 1, [LEFT, RIGHT, BACK], 0, 7, 'x');
+    for (const p of [2, 3]) { rows(s, p, SIDES, 0, 5, 'x'); rows(s, p, SIDES, 6, 7, 'd'); }
+    for (const p of [4, 5]) rows(s, p, SIDES, 0, 7, 'k');
+    return s; } },
+] as unknown[]) as UnitDef[];
+for (const u of SECRET_UNITS) { Object.assign(u, { ...DEFAULT_ATTRS, ...ATTRS[u.id], dodge: ATTRS[u.id]?.dodge ?? 0 }); u.rig = RIGS[u.id] ?? { weapons: [], idle: 'calm', move: 'jab' }; u.acc = [...u.acc, ...u.rig.weapons]; }
+for (const u of SECRET_UNITS) u.make = catalogSkin(u.make.bind(u) as unknown as () => Legacy, false, DETAIL[u.id]);
+export const UNIT_BY_ID = new Map([...UNITS, ...SECRET_UNITS].map((u) => [u.id, u]));
 
 // ---------- crates ----------
 /** odds are the chances shown to players; rarities left out can't drop from that crate. */

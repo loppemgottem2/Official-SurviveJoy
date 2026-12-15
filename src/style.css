@@ -1074,3 +1074,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-lvtop { display: none; position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 56px); width: max-content; max-width: calc(100% - 20px); box-sizing: border-box; padding: 6px 10px; text-align: center; font-size: 12px; line-height: 1.35; color: #ece8f8; background: rgba(30, 18, 60, .92); border: 2px solid #c8b8ff; pointer-events: none; }
 .rpg-lvtop.on { display: block; }
 .rpg-lvtop b { color: #fff; } .rpg-lvtop .rpg-diff { padding: 0 4px; }
+/* levels the last win just opened: light blue until you open a level or leave the map */
+.rpg-world svg.rpg-fresh circle { fill: #9fe0ff; filter: drop-shadow(0 0 .6px #cff0ff); }
+.rpg-world svg.rpg-fresh circle.ghost { animation: rpg-ghost 1.4s ease-in-out infinite; }
+.rpg-world svg.rpg-fresh { transition: opacity .4s; } .rpg-world svg.rpg-fresh.off { opacity: 0; }

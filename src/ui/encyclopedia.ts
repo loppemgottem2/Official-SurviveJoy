@@ -9,7 +9,7 @@ import { encodeSkin } from '../skin';
 import { thumbs } from '../thumbs';
 import { Avatar, bodyFrame, fitBody } from '../avatar';
 import * as THREE from 'three';
-import { LEVELS, unitSize } from '../rpgmap';
+import { LEVELS, unitSize, secretLevel } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { nameUnits } from '../unitNames';
 import { ICONS } from './icons';
@@ -109,11 +109,11 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
   return Array.from({ length: TOP_N }, (_, i) => {
     const t: EncyTop | undefined = list[i], u = t && UNIT_BY_ID.get(t.type);
     if (!t || !u) return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span></div><div class="ency-3d"><div class="ency-q">?</div></div>`, name: '???', badge: '', select: () => { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Not met yet', '<p class="ency-note">Meet stronger enemies in levels to fill this spot.</p>'); } };
-    const l = LEVELS.find((x) => x.id === t.lv), open = revealed.has(t.key), name = `${u.name} ${t.nick}`;
+    const l = LEVELS.find((x) => x.id === t.lv) ?? secretLevel(t.lv), open = revealed.has(t.key), name = `${u.name} ${t.nick}`;
     const show = () => {
       v.show3d(u, unitSize(t.boss));
       v.detail(`#${i + 1} ${name}`, undefined, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
-        `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>Level ${t.lv}${l ? ` · ${l.name}` : ''}</p>`);
+        `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>${l?.secret ? 'Secret level' : `Level ${t.lv}`}${l ? ` · ${l.name}` : ''}</p>`);
     };
     return { key: 't:' + i, cls: (open ? 'flipped' : 'face-down') + (i < 3 ? ' medal-' + MEDAL[i] : ''),
       html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div></div>`,
