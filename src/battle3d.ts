@@ -127,10 +127,8 @@ export class BattleStage {
   /** a farm level named after its animals (Goat Pen, Cow Pasture...): an open grass pen instead of crop rows */
   private pasture = false;
   /** the level's name (lower case), for scenery that goes with it */
-  private levelName = '';
   constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop, decorName?: string) {
     this.crop = crop;
-    this.levelName = (decorName ?? '').toLowerCase();
     this.pasture = /cow|goat|sheep|pig|chicken|coop|goose|duck|horse|\bpen\b|pasture|sty|stable|paddock/i.test(decorName ?? '');
     this.rowCrop = (decorName?.toLowerCase().match(/pumpkin|carrot|turnip|berr|cabbage|lettuce|corn|squash/) ?? [''])[0];
     this.variant = levelId % 3; // some themes look a little different from level to level
@@ -950,19 +948,6 @@ export class BattleStage {
 
   /** Skull Rock: a huge skull-shaped crag rising out of the sea behind the fight, with dark eye sockets that glow faintly. */
 
-  private skullRock(x: number, z: number) {
-    const bone = '#c8c4b4', shade = '#a8a498', dark = '#141018', k = 0.55; // k: the skull's size (it must fit under the camera's view)
-    const bx = (dx: number, y: number, dz: number, w: number, h: number, d: number, c: string, e?: string) => this.box(x + dx * k, y * k, z + dz * k, w * k, h * k, d * k, c, e);
-    const mound = new THREE.Mesh(new THREE.CylinderGeometry(9 * k, 11 * k, 2, 10), mat('#6a6a78')); mound.position.set(x, -0.8, z); this.scene.add(mound); // the rock it rises from
-    bx(0, 7, 0, 12, 9, 9, bone); // the cranium
-    bx(0, 11.8, 0, 10, 1.2, 8, bone); bx(-6.2, 7.5, 0, 0.6, 6, 7, shade); bx(6.2, 7.5, 0, 0.6, 6, 7, shade); // its round top and temples
-    bx(0, 2.2, 0.6, 8, 2, 7, shade); // the jaw
-    for (const s of [-1, 1]) { bx(s * 2.7, 6.8, 4.51, 3.2, 3, 0.1, dark); const glow = bx(s * 2.7, 6.6, 4.6, 0.7, 0.7, 0.05, '#ff5a3a', '#ff3a1a'); this.updaters.push((t) => { (glow.material as THREE.MeshLambertMaterial).emissiveIntensity = 0.5 + Math.sin(t * 2 + s) * 0.4; }); } // eye sockets
-    bx(0, 4.6, 4.51, 1.4, 1.6, 0.1, dark); // nose
-    bx(0, 3.1, 4.15, 7, 0.6, 0.1, dark); for (let i = -3; i <= 3; i++) bx(i, 3.1, 4.25, 0.75, 1.1, 0.1, '#e8e4d4'); // teeth
-    for (const [cx, cy] of [[-3, 10], [3.5, 9], [-4.5, 5]]) bx(cx, cy, 4.53, 0.15, 1.6, 0.05, shade); // cracks
-  }
-
   /** A river bog: everyone stands ankle deep in murky water, with muddy soil patches, lily pads (some with flowers),
    *  mushrooms on the mud and clumps of cattails all around, willow-ish trees behind. */
   private bog() {
@@ -1306,7 +1291,6 @@ export class BattleStage {
         for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2 + rnd() * 0.1, x = Math.cos(a) * 15, z = Math.sin(a) * 6.5; if (z > 3.5 && Math.abs(x) < 10) continue; const h = 0.35 + rnd() * 0.45; const r = this.box(x, h / 2 - 0.15, z, 1.6 + rnd() * 1.2, h, 1.3 + rnd(), rnd() > 0.5 ? '#7a7a86' : '#6a6a78'); r.rotation.y = rnd() * 3; }
         for (const [x, z, h] of [[-26, -14, 6], [22, -18, 8], [5, -30, 4]]) { const r = new THREE.Mesh(new THREE.ConeGeometry(h * 0.6, h, 6), mat('#7a7a86')); r.position.set(x, h / 2 - 0.4, z); this.scene.add(r); } // sea stacks
         for (let i = 0; i < 14; i++) this.box((rnd() - 0.5) * 24, 0.08, (rnd() - 0.5) * 9, 0.6, 0.06, 0.6, '#3a6a3a'); // seaweed
-        if (/skull/.test(this.levelName)) this.skullRock(0, -20);
         for (let i = 0; i < 8; i++) { const x = (rnd() - 0.5) * 22, z = (rnd() - 0.5) * 8; this.box(x, 0.12, z, 0.4, 0.15, 0.4, i % 2 ? '#2a2a3a' : '#e86a4a'); } // mussels and crabs
         const gull = this.box(0, 9, -10, 1.4, 0.12, 0.3, '#ffffff'); this.updaters.push((t) => { gull.position.set(Math.sin(t * 0.4) * 14, 9 + Math.sin(t * 2) * 0.3, -10 + Math.cos(t * 0.4) * 4); gull.rotation.y = -t * 0.4; });
       } else if (theme === 'boat') {
