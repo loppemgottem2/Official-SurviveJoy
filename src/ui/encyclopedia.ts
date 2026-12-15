@@ -11,7 +11,7 @@ import { Avatar, bodyFrame, fitBody } from '../avatar';
 import * as THREE from 'three';
 import { LEVELS, unitSize, secretLevel } from '../rpgmap';
 import { teamPower } from '../teamSim';
-import { nameUnits } from '../unitNames';
+import { enemyName } from '../unitNames';
 import { ICONS } from './icons';
 import { loadWon } from './rpg';
 
@@ -61,7 +61,7 @@ export function seedTop(inv: Inventory): Promise<void> {
   const byType = new Map<string, C[]>();
   for (const l of LEVELS) {
     if (!won.has(l.id)) continue;
-    const nicks = nameUnits(l.enemies.map(([t], i) => ({ type: t, seed: l.id * 5 + i * 3 })));
+    const nicks = l.enemies.map(([t], i) => enemyName(LEVELS, l.id, i, t));
     l.enemies.forEach(([t, k, b], i) => { const c = { key: `${l.id}:${i}`, type: t, k, boss: b, lv: l.id, nick: nicks[i] }; (byType.get(t) ?? byType.set(t, []).get(t)!).push(c); });
   }
   // the same kind only gets stronger with more health scale and a bigger boss boost, so only its strongest few can make it

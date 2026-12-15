@@ -12,7 +12,7 @@ import { unitAttrs, statsTable, knownTraits } from './unitStats';
 import { ICONS } from './icons';
 import { el, modal, $ } from './hud';
 import type { Prize } from '../prizes';
-import { UNIT_EMOTES, bossPrizes, bossUnit, prizeBoss } from '../prizes';
+import { UNIT_EMOTES, bossPrizes, bossUnit, prizeBoss, allBossItems } from '../prizes';
 import { LEVELS, Level } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView } from './encyclopedia';
@@ -203,10 +203,32 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const s = shell('BAG', ctx);
   let tab = startTab, teamTab = 'Team';
   const render = () => {
-    s.tabs(s.top, ['Skins', 'Accessories', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
+    s.tabs(s.top, ['Skins', 'Accessories', 'Boss items', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false);
-    if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs();
+    if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs(); else if (tab === 'Boss items') bossItems();
     else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Stats' ? (UNITS.every((u) => inv.seen.includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
+  };
+
+  // Boss items: everything bosses can give (their gear and emotes, the odd bonus items, the Portal Aura); the ones
+  // you haven't won yet are a "?"
+  const bossItems = () => {
+    const all = allBossItems(), have = (p: Prize) => (p.kind === 'acc' ? inv.acc.includes(p.id) : inv.emotes.includes(p.id));
+    const hint = (p: Prize) => {
+      if (p.id === 'portal_aura') return 'Beat the Portal Nemesis, the secret boss far behind the portal.';
+      const t = prizeBoss(p.kind, p.id), u = t ? UNIT_BY_ID.get(t) : undefined;
+      return u ? `Beat a ${inv.seen.includes(u.id) ? u.name : '???'} boss on the map.` : 'A bonus item from beating a very hard boss level.';
+    };
+    s.extra.innerHTML = `<div class="ro-head">Boss items <span>${all.filter(have).length}/${all.length} found</span></div>`;
+    // the ones you've found come first
+    s.fill([...all.filter(have), ...all.filter((p) => !have(p))].map((p) => {
+      const got = have(p), c = prizeCard(p);
+      return got
+        ? { key: 'b:' + p.id, img: c.img, name: c.name, badge: p.kind === 'emote' ? 'Emote' : 'Owned', select: () => {
+            if (p.kind === 'acc') s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== ACC_BY_ID.get(p.id)!.slot), p.id]); else s.showMystery();
+            s.detailHtml(c.name, undefined, c.kind, p.kind === 'acc' ? accOrigin(p.id) + valueLine(accValue(p.id)) : '');
+          } }
+        : { key: 'b:' + p.id, html: '<div class="ency-3d"><div class="ency-q">?</div></div>', name: '???', badge: 'Not found', select: () => { s.showMystery(); s.detailHtml('???', undefined, 'Not found yet', `<p class="ency-note">${hint(p)}</p>`); } };
+    }), '');
   };
 
   // what the symbols on units mean
@@ -275,6 +297,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const accOrigin = (id: string) => {
     const a = ACC_BY_ID.get(id)!, from = inv.accFrom[id];
     const when = from?.at ? ` on ${new Date(from.at).toLocaleDateString()}` : '';
+    if (id === 'portal_aura') return `<div class="acc-from"><b>Dropped by the Portal Nemesis${when}</b><span>For beating the Hidden Tumor, the secret boss level far behind the portal</span></div>`;
     if (from?.roll) return `<div class="acc-from"><b>Rolled in the Shop${when}</b><span>Lucky roll! It took <b>${from.roll}</b> tr${from.roll === 1 ? 'y' : 'ies'} (${coin(from.roll * VARIANT_ROLL_COST)})</span></div>`;
     let lvId = from?.lv;
     if (!lvId && from?.price === undefined) {

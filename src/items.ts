@@ -363,6 +363,90 @@ const WEAPONS: Accessory[] = [
 ];
 ACCESSORIES.push(...WEAPONS);
 
+// ---- boss-only bonus items ----
+// The extra item very hard boss levels give: odd things you can't buy (a rubber duck, rusty and broken versions of
+// Shop items, seaweed, a trash can...). The Portal Nemesis drops its own Portal Aura.
+export const BOSS_BONUS: Accessory[] = [
+  { id: 'rubber_duck', name: 'Rubber Duck', slot: 'head', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), Y = '#ffd23c';
+    bx(g, 0.46, 0.3, 0.56, 0, 1.02, -0.04, Y); bx(g, 0.2, 0.14, 0.14, 0, 1.12, -0.32, Y); // body and its tail
+    bx(g, 0.3, 0.28, 0.28, 0, 1.3, 0.12, Y);                                             // head
+    bx(g, 0.18, 0.07, 0.14, 0, 1.26, 0.32, '#ff8a1c');                                   // beak
+    for (const sd of [-1, 1]) bx(g, 0.05, 0.06, 0.03, sd * 0.08, 1.36, 0.27, '#111118'); // eyes
+    return g; },
+    animate(g, t) { g.rotation.z = Math.sin(t * 2) * 0.06; } },
+  { id: 'rusty_crown', name: 'Rusty Crown', slot: 'head', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), c = '#9a5a2a', r = '#6a3a1c';
+    bx(g, 0.9, 0.16, 0.08, 0, 0.94, 0.41, c); bx(g, 0.9, 0.16, 0.08, 0, 0.94, -0.41, r); bx(g, 0.08, 0.16, 0.9, 0.41, 0.94, 0, c); bx(g, 0.08, 0.16, 0.9, -0.41, 0.94, 0, r);
+    for (const [x, z, h] of [[-0.41, 0.41, 0.18], [0.41, 0.41, 0.1], [-0.41, -0.41, 0.18], [0, 0.41, 0.18], [0, -0.41, 0.08]]) bx(g, 0.1, h, 0.1, x, 1.02 + h / 2, z, c); // a spike snapped off, two bent short
+    for (const [x, y, z] of [[0.2, 0.92, 0.455], [-0.3, 0.97, 0.455], [0.455, 0.92, -0.2]]) bx(g, 0.1, 0.08, 0.02, x, y, z, '#4a7a5a'); // green rust spots
+    bx(g, 0.14, 0.12, 0.04, 0, 0.94, 0.46, '#5a3a3a'); // the jewel fell out
+    g.rotation.z = 0.1; return g; } },
+  { id: 'broken_top_hat', name: 'Broken Top Hat', slot: 'head', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), c = '#3a3040';
+    bx(g, 1.16, 0.06, 1.16, 0, 0.89, 0, c); bx(g, 0.72, 0.36, 0.72, 0, 1.1, 0, c);
+    const top = bx(g, 0.72, 0.3, 0.72, 0.06, 1.4, 0.02, c); top.rotation.z = 0.28; // squashed and folded over
+    bx(g, 0.74, 0.1, 0.74, 0, 0.97, 0, '#7a5a4a');                                // faded band
+    bx(g, 0.14, 0.14, 0.02, -0.16, 1.12, 0.365, '#111118');                      // a hole
+    bx(g, 0.2, 0.16, 0.02, 0.18, 1.06, 0.37, '#8a6a3a');                         // a patch
+    return g; } },
+  { id: 'seaweed', name: 'Seaweed Wig', slot: 'head', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), G = ['#2f8a4a', '#3fa85a', '#256a3a'];
+    bx(g, 0.94, 0.1, 0.94, 0, 0.9, 0, G[0]);
+    let k = 0;
+    for (const [x, z] of [[-0.44, 0.3], [-0.44, -0.1], [-0.44, -0.4], [0.44, 0.3], [0.44, -0.1], [0.44, -0.4], [-0.2, -0.44], [0.1, -0.44], [0.35, -0.44], [-0.3, 0.44], [0.3, 0.44]]) {
+      const h = 0.3 + ((k * 37) % 5) * 0.08; bx(g, 0.1, h, 0.1, x, 0.9 - h / 2, z, G[k++ % 3]);
+    }
+    for (let i = 0; i < 4; i++) bx(g, 0.1, 0.16, 0.1, -0.3 + i * 0.2, 1.0, 0.1 - i * 0.1, G[i % 3]); // floppy bits on top
+    return g; } },
+  { id: 'trash_hat', name: 'Trash Can Hat', slot: 'head', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), M = '#9aa3ad';
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.56, 10), mat(M)); can.position.y = 1.14; g.add(can);
+    for (const y of [0.98, 1.14, 1.3]) { const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.04, 10), mat('#7a838d')); ring.position.y = y; g.add(ring); }
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 10), mat('#b8c0c8')); lid.position.set(0.12, 1.5, 0); lid.rotation.z = -0.4; g.add(lid);
+    bx(g, 0.04, 0.24, 0.02, -0.1, 1.5, 0.1, '#f4f0d8'); bx(g, 0.18, 0.03, 0.02, -0.1, 1.55, 0.1, '#f4f0d8'); // a fish bone sticking out
+    bx(g, 0.2, 0.14, 0.12, 0.1, 1.46, -0.12, '#6a9a3a'); // a banana peel
+    return g; } },
+  { id: 'cracked_shades', name: 'Cracked Shades', slot: 'face', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), f = '#2a2a30';
+    bx(g, 0.94, 0.06, 0.03, 0, 0.47, 0.455, f);
+    for (const sd of [-1, 1]) { bx(g, 0.32, 0.2, 0.03, sd * 0.21, 0.37, 0.455, '#2d2d3a'); bx(g, 0.32, 0.03, 0.03, sd * 0.21, 0.26, 0.455, f); }
+    bx(g, 0.1, 0.04, 0.03, 0, 0.42, 0.455, f);
+    for (const [x, y, w, h] of [[0.16, 0.42, 0.02, 0.1], [0.2, 0.36, 0.1, 0.02], [0.25, 0.31, 0.02, 0.08], [0.13, 0.33, 0.06, 0.02]]) bx(g, w, h, 0.035, x, y, 0.46, '#e8eef4'); // the crack
+    glassArms(g, f, 0.47); g.rotation.z = -0.06; return g; } },
+  { id: 'bucket_hat', name: 'Old Bucket', slot: 'head', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.6, 8), mat('#8a949e')); b.position.y = 1.12; g.add(b);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.05, 8), mat('#6a747e')); rim.position.y = 0.84; g.add(rim);
+    bx(g, 0.04, 0.04, 0.9, 0.52, 0.8, 0, '#5a646e'); // the handle hanging down
+    bx(g, 0.16, 0.12, 0.02, 0.1, 1.1, 0.43, '#9a5a2a'); bx(g, 0.1, 0.1, 0.02, -0.2, 1.24, 0.38, '#9a5a2a'); // rust
+    return g; } },
+  { id: 'tattered_cape', name: 'Tattered Cape', slot: 'back', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), c = '#6a4a5a', w = new THREE.Group(); w.position.set(0, 0.74, -0.26); w.rotation.x = 0.12; g.add(w);
+    bx(w, 0.74, 0.7, 0.05, 0, -0.35, 0, c);
+    [0.32, 0.18, 0.4, 0.12, 0.28].forEach((h, i) => bx(w, 0.148, h, 0.05, -0.296 + i * 0.148, -0.7 - h / 2, 0, c)); // ragged bottom
+    bx(w, 0.1, 0.1, 0.06, 0.18, -0.3, 0, '#2a1a20'); bx(w, 0.08, 0.12, 0.06, -0.2, -0.5, 0, '#2a1a20'); // holes
+    return g; },
+    animate(g, t) { g.children[0].rotation.x = 0.12 + Math.sin(t * 3) * 0.06; } },
+  { id: 'patched_sack', name: 'Patched Sack', slot: 'back', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group();
+    bx(g, 0.56, 0.62, 0.3, 0, 0.42, -0.37, '#b8925a'); bx(g, 0.3, 0.14, 0.2, 0, 0.8, -0.37, '#a07a42'); // the sack, tied at the top
+    bx(g, 0.18, 0.18, 0.02, -0.12, 0.3, -0.525, '#5a8acd'); bx(g, 0.14, 0.12, 0.02, 0.15, 0.55, -0.525, '#cd5a5a'); // patches
+    for (const sd of [-1, 1]) bx(g, 0.06, 0.62, 0.03, sd * 0.2, 0.46, 0.235, '#6a4a2a'); // rope straps
+    return g; } },
+  { id: 'portal_aura', name: 'Portal Aura', slot: 'back', price: 0, unitOnly: true, build() {
+    // two rings of glowing purple portal bits circling the wearer
+    const g = new THREE.Group();
+    for (const [y, r, n, tilt] of [[0.35, 0.72, 12, 0.25], [0.9, 0.6, 10, -0.3]] as const) {
+      const ring = new THREE.Group(); ring.position.y = y; ring.rotation.x = tilt;
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, c = ['#b84dff', '#6a1fb0', '#ff7aff'][i % 3]; bx(ring, 0.1, 0.1, 0.1, Math.cos(a) * r, 0, Math.sin(a) * r, c, 0.9); }
+      g.add(ring);
+    }
+    return g; },
+    animate(g, t) { g.children[0].rotation.y = t * 1.6; g.children[1].rotation.y = -t * 2.2; g.children[1].position.y = 0.9 + Math.sin(t * 2) * 0.08; } },
+];
+ACCESSORIES.push(...BOSS_BONUS);
+
 // ---- Jello and Reflective accessories ----
 // Every Shop accessory also comes in a Jello version (see-through and glossy, like jelly) and a Reflective version
 // (mirror-shiny). They're their own items: a rare boss drop, or a lucky roll in the Shop (100 coins a try).

@@ -1,7 +1,7 @@
 // Secret boss rewards: beating a boss level the first time can give the boss's own gear (hats, ears, the
 // weapon it holds) and its idle animation as an emote. Very hard boss levels also give one extra accessory.
 import { LEVELS, Level, LEVELS_V4 } from './rpgmap';
-import { ACCESSORIES } from './items';
+import { BOSS_BONUS } from './items';
 
 /** Unit emotes you can win: the emote id ('idle_<stance>'), its name and the unit whose animation it is. */
 export const UNIT_EMOTES: Record<string, { name: string; unit: string }> = {
@@ -40,13 +40,25 @@ export function bossPrizes(l: Level): Prize[] {
   const k = LEVELS.filter((x) => x.bosses && (x.v4 ?? 1e5 + x.id) < (l.v4 ?? 1e5 + l.id) && bossUnit(x) === type).length;
   return BY_BOSS[type]?.[k] ?? [];
 }
-/** One extra accessory from the Shop you don't have yet, for a very hard boss level (always the same pick per level
- *  until you own it). */
+
 /** The boss unit kind whose boss levels give this prize. */
 export const prizeBoss = (kind: Prize['kind'], id: string) => Object.keys(BY_BOSS).find((t) => BY_BOSS[t].some((ps) => ps.some((p) => p.kind === kind && p.id === id)));
+/** The odd boss-only items (a rubber duck, a rusty crown...) very hard boss levels give one of: never Shop items. */
+const BONUS_POOL = BOSS_BONUS.filter((a) => a.id !== 'portal_aura');
+/** What the Portal Nemesis drops the first time you beat it. */
+export const NEMESIS_PRIZE: Prize = { kind: 'acc', id: 'portal_aura' };
+/** Every boss item there is (each boss's gear and emotes, the bonus items, the Portal Aura), for the Bag's Boss items page. */
+export function allBossItems(): Prize[] {
+  const seen = new Set<string>(), out: Prize[] = [];
+  const add = (p: Prize) => { const k = p.kind + ':' + p.id; if (!seen.has(k)) { seen.add(k); out.push(p); } };
+  for (const lists of Object.values(BY_BOSS)) for (const ps of lists) ps.forEach(add);
+  BONUS_POOL.forEach((a) => add(acc(a.id))); add(NEMESIS_PRIZE);
+  return out;
+}
+/** One extra boss-only item you don't have yet, for a very hard boss level (always the same pick per level until you own it). */
 export function extraPrize(l: Level, owned: string[]): Prize | null {
   if (!l.bosses || l.est < VERY_HARD) return null;
-  const pool = ACCESSORIES.filter((a) => !a.unitOnly && !owned.includes(a.id));
+  const pool = BONUS_POOL.filter((a) => !owned.includes(a.id));
   return pool.length ? acc(pool[((l.v4 ?? l.id) * 7) % pool.length].id) : null;
 }
 

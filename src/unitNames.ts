@@ -38,3 +38,28 @@ export function nameUnits(units: { type: string; seed: number }[]): string[] {
     used.add(list[0] + ' ' + k); return list[0] + ' ' + k;
   });
 }
+
+// ---- enemies: one name each in the whole game ----
+// Every enemy spot on the map (a level and its slot in that team) has its own name that no other enemy anywhere has:
+// a first name that suits its kind plus a family name or title (Tom Mudfoot, Steve the Bold). No numbers.
+const EPITHETS = ['the Bold', 'the Grim', 'the Swift', 'the Loud', 'the Sly', 'the Brave', 'the Meek', 'the Tall', 'the Short', 'the Wise', 'the Wild', 'the Old',
+  'the Young', 'the Lucky', 'the Grumpy', 'the Quiet', 'the Mighty', 'the Sneaky', 'the Stout', 'the Fierce', 'the Lazy', 'the Proud', 'the Red', 'the Grey',
+  'Mudfoot', 'Ironside', 'Blackwood', 'Stonehand', 'Oakheart', 'Fairweather', 'Thornbury', 'Ashdown', 'Coldbrook', 'Hollowell', 'Underhill', 'Bramblebee',
+  'Crowfield', 'Duskwood', 'Emberly', 'Fenwick', 'Gristlewood', 'Hawthorne', 'Kettleby', 'Longbottom', 'Marshwell', 'Nettlefold', 'Puddlewick', 'Quickstep'];
+const typeOff = (type: string) => [...type].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % EPITHETS.length;
+/** the k-th name for a kind (k = 0, 1, 2...): every k up to (its names x 48) gives a different one */
+const fullName = (type: string, k: number) => {
+  const list = NAMES[type] ?? SPARE, n = list.length;
+  const E = EPITHETS.length, r = k % E, q = Math.floor(k / E); // (r, q) -> (title, first name) never repeats
+  return `${list[(r + q) % n]} ${EPITHETS[(r * 7 + typeOff(type)) % E]}`;
+};
+let enemyMap: Map<string, string> | null = null;
+/** The name of the enemy in slot i of level id (of this kind). Worked out once for the whole map, in level order. */
+export function enemyName(levels: { id: number; enemies: [string, ...unknown[]][] }[], id: number, i: number, type: string): string {
+  if (!enemyMap) {
+    enemyMap = new Map(); const next = new Map<string, number>();
+    for (const l of levels) l.enemies.forEach(([t], j) => { const k = next.get(t) ?? 0; next.set(t, k + 1); enemyMap!.set(`${l.id}:${j}:${t}`, fullName(t, k)); });
+  }
+  // the secret levels (their teams change) take names from the far end of each kind's list, which the map never reaches
+  return enemyMap.get(`${id}:${i}:${type}`) ?? fullName(type, (NAMES[type] ?? SPARE).length * EPITHETS.length - 1 - i);
+}

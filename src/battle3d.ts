@@ -1,3 +1,4 @@
+import { addDecor } from './decor';
 // 3D battle stage for RPG mode: the two teams stand facing each other in a place that
 // matches the level on the map (meadow, farm, goblin camp, bridge, spooky woods).
 import { idlePose, attackPose, STRIKE } from './idle';
@@ -81,7 +82,7 @@ const CROPS: Record<Crop, { soil: string; soil2: string; path: string; plant: st
   cabbage: { soil: '#6a4a2a', soil2: '#5a3e22', path: '#7a5a3a', plant: '#5aa83a', top: '#a8e07a', h: 0.3, w: 0.3, tw: 0.65 },
   onion: { soil: '#7a5a3a', soil2: '#684a2e', path: '#8a6a4a', plant: '#5fb04a', top: '#f0ece0', h: 0.9, w: 0.12, tw: 0.36 },
 };
-export type Theme = 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship' | 'castlefield';
+export type Theme = 'bog' | 'stream' | 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship' | 'castlefield';
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
 const mat = (c: string, emissive?: string) => {
@@ -121,13 +122,15 @@ export class BattleStage {
   private variant = 0;
   /** a farm field level's crop (wheat, beetroot...): the fight happens out in that crop field */
   private crop?: Crop;
-  constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop) {
+  constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop, decorName?: string) {
     this.crop = crop;
     this.variant = levelId % 3; // some themes look a little different from level to level
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.append(this.renderer.domElement);
     this.build(theme);
+    // the level's name brings its own props (Cow Pasture: cows, Windmill Rise: a windmill...)
+    if (decorName) addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, decorName);
     this.resize();
     window.addEventListener('resize', this.resize);
     const loop = () => { this.raf = requestAnimationFrame(loop); this.frame(); };
@@ -916,8 +919,74 @@ export class BattleStage {
     for (let i = 0; i < 3; i++) this.box(-18 + i * 16, 15 + rnd() * 3, -42, 6, 1.6, 3, '#ffffff'); // clouds
   }
 
+  /** A river bog: everyone stands ankle deep in murky water, with muddy soil patches, lily pads (some with flowers),
+   *  mushrooms on the mud and clumps of cattails all around, willow-ish trees behind. */
+  private bog() {
+    this.sky('#8ac8d8', '#dcecd0', '#c8dcc0', 26, 80);
+    const mud = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#5a4a30')); mud.rotation.x = -Math.PI / 2; mud.position.y = -0.25; this.scene.add(mud);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: '#4a8a7a', emissive: '#103a30', emissiveIntensity: 0.3, transparent: true, opacity: 0.62, depthWrite: false }));
+    water.rotation.x = -Math.PI / 2; water.position.y = 0.14; water.renderOrder = 1; this.scene.add(water); // the units' feet are under it
+    this.updaters.push((t) => { water.position.y = 0.14 + Math.sin(t * 1.2) * 0.015; });
+    // soil patches sticking out of the water, mushrooms on some
+    for (let i = 0; i < 26; i++) {
+      const x = (rnd() - 0.5) * 50, z = -4 - rnd() * 24 + (i % 4 === 0 ? 14 : 0); if (Math.abs(x) < 12 && z > -6 && z < 5) continue;
+      const w = 1.2 + rnd() * 2.2, d = 0.9 + rnd() * 1.6; this.box(x, 0.12, z, w, 0.3, d, rnd() > 0.5 ? '#6a5030' : '#7a5a36'); this.box(x, 0.28, z, w * 0.8, 0.04, d * 0.7, '#4f8a3a');
+      if (rnd() < 0.55) for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) {
+        const mx = x + (rnd() - 0.5) * w * 0.6, mz = z + (rnd() - 0.5) * d * 0.5, sc = 0.6 + rnd() * 0.7, cap = ['#c8323e', '#a8703a', '#e8d8b0'][Math.floor(rnd() * 3)];
+        this.box(mx, 0.42 * sc + 0.2, mz, 0.12 * sc, 0.4 * sc, 0.12 * sc, '#f0e8d8'); this.box(mx, 0.66 * sc + 0.2, mz, 0.42 * sc, 0.14 * sc, 0.42 * sc, cap);
+        if (cap === '#c8323e') this.box(mx + 0.08 * sc, 0.74 * sc + 0.2, mz, 0.08 * sc, 0.03, 0.08 * sc, '#ffffff');
+      }
+    }
+    // lily pads floating on the water (a notch cut out), some with a pink flower
+    for (let i = 0; i < 34; i++) {
+      const x = (rnd() - 0.5) * 44, z = (rnd() - 0.5) * 30; if (Math.abs(x) < 12 && Math.abs(z) < 5) continue;
+      const r = 0.4 + rnd() * 0.5, pad = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 14, 1, false, 0.5, Math.PI * 2 - 0.6), mat(rnd() > 0.5 ? '#3a9a3a' : '#4aac44'));
+      pad.position.set(x, 0.17, z); pad.rotation.y = rnd() * 6; this.scene.add(pad);
+      if (rnd() < 0.3) { this.box(x, 0.26, z, 0.26, 0.14, 0.26, '#ff8ac8'); this.box(x, 0.32, z, 0.1, 0.06, 0.1, '#ffe27a'); }
+    }
+    // cattails: tall stalks with a brown top, in clumps
+    for (let c = 0; c < 16; c++) {
+      const cx = (rnd() - 0.5) * 50, cz = -5 - rnd() * 20 + (c % 3 === 0 ? 13 : 0); if (Math.abs(cx) < 12 && cz > -6 && cz < 5) continue;
+      for (let k = 0; k < 5; k++) { const x = cx + (rnd() - 0.5) * 1.4, z = cz + (rnd() - 0.5) * 1, h = 1.4 + rnd() * 1.2; this.box(x, h / 2, z, 0.08, h, 0.08, '#5a8a2a'); this.box(x, h + 0.2, z, 0.16, 0.42, 0.16, '#6a4020'); this.box(x + 0.15, h * 0.6, z, 0.3, 0.05, 0.08, '#6a9a3a'); }
+    }
+    for (const [x, z, sc] of [[-16, -12, 1.1], [15, -14, 1.2], [-28, -20, 1.4], [26, -22, 1.3], [0, -26, 1.2]] as const) { // drooping willows
+      this.box(x, 1.4 * sc, z, 0.7 * sc, 2.8 * sc, 0.7 * sc, '#6a4a2a'); this.box(x, 3.2 * sc, z, 3.4 * sc, 1.2 * sc, 3.4 * sc, '#5a9a4a');
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; this.box(x + Math.cos(a) * 1.5 * sc, 2 * sc, z + Math.sin(a) * 1.5 * sc, 0.3 * sc, 2 * sc, 0.3 * sc, '#6aaa52'); }
+    }
+    const fly = this.box(4, 1.6, -3, 0.08, 0.08, 0.08, '#ffffa0', '#ffff60'); this.updaters.push((t) => { fly.position.set(4 + Math.sin(t * 0.7) * 6, 1.4 + Math.sin(t * 2.3) * 0.4, -4 + Math.cos(t * 0.9) * 2); }); // a firefly
+  }
+  /** A flowing river: the fight is on a gravel bar in the middle of the stream, the water rushing past behind and in
+   *  front (streaks of foam sliding along), rocks with splashes, grassy banks and trees far behind. */
+  private stream() {
+    this.sky('#5ab4ff', '#e0f4ff', '#d8eef8', 30, 90);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: '#3a8de0', emissive: '#103a70', emissiveIntensity: 0.35 }));
+    water.rotation.x = -Math.PI / 2; water.position.y = -0.3; this.scene.add(water);
+    // the gravel bar
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.06, 0.4, 36), mat('#b8b0a0')); bar.scale.set(15, 1, 6); bar.position.y = -0.2; this.scene.add(bar);
+    for (let i = 0; i < 70; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()); this.box(Math.cos(a) * r * 14, 0.02, Math.sin(a) * r * 5.4, 0.2 + rnd() * 0.4, 0.06, 0.2 + rnd() * 0.3, ['#9a948a', '#c8c0b0', '#8a8478'][i % 3]); }
+    // foam streaks flowing left to right, faster in the middle of the current
+    const streaks: { m: THREE.Mesh; v: number }[] = [];
+    for (let i = 0; i < 70; i++) {
+      const z = rnd() > 0.3 ? -7 - rnd() * 18 : 7 + rnd() * 8, m = this.box((rnd() - 0.5) * 80, -0.26, z, 1 + rnd() * 2.5, 0.03, 0.12, rnd() > 0.5 ? '#e8f6ff' : '#9ad0ff');
+      streaks.push({ m, v: 3 + rnd() * 3 });
+    }
+    let last = 0;
+    this.updaters.push((t) => { const dt = Math.min(0.1, t - last); last = t; for (const s of streaks) { s.m.position.x += s.v * dt; if (s.m.position.x > 40) s.m.position.x -= 80; } water.position.y = -0.3 + Math.sin(t * 2) * 0.02; });
+    // rocks in the current with white water around them
+    for (let i = 0; i < 12; i++) {
+      const x = (rnd() - 0.5) * 50, z = rnd() > 0.35 ? -8 - rnd() * 14 : 8 + rnd() * 5, h = 0.5 + rnd() * 1.2;
+      const r = this.box(x, h / 2 - 0.3, z, 1 + rnd() * 1.4, h, 0.9 + rnd(), rnd() > 0.5 ? '#7a7a86' : '#8c8c98'); r.rotation.y = rnd() * 3;
+      const foam = this.box(x - 0.9, -0.25, z, 0.6, 0.05, 1.4, '#ffffff'); this.updaters.push((t) => { foam.scale.x = 0.6 + Math.sin(t * 6 + i) * 0.25; });
+    }
+    // banks and trees far behind
+    const bank = new THREE.Mesh(new THREE.PlaneGeometry(400, 60), mat('#5fb048')); bank.rotation.x = -Math.PI / 2; bank.position.set(0, -0.1, -58); this.scene.add(bank);
+    this.box(0, -0.2, -28.5, 400, 0.3, 0.8, '#c9b07a');
+    this.around(30, 30, 44, (x, z) => { if (z < -30) this.tree(x, z); });
+    for (const [x, z] of [[-13, -2.5], [13.5, -1.8]]) for (let k = 0; k < 4; k++) { const xx = x + (rnd() - 0.5) * 1.5, h = 1 + rnd(); this.box(xx, h / 2, z + (rnd() - 0.5), 0.08, h, 0.08, '#5a8a2a'); this.box(xx, h + 0.15, z, 0.14, 0.34, 0.14, '#6a4020'); } // a few reeds on the bar
+  }
+
   private build(theme: Theme) {
-    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171 }[theme];
+    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171, bog: 181, stream: 191 }[theme];
     const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.3 : 2.1);
     const sun = new THREE.DirectionalLight(theme === 'woods' ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.9 : 1.5); sun.position.set(-6, 12, 8);
     this.scene.add(hemi, sun);
@@ -925,7 +994,9 @@ export class BattleStage {
     const boost = () => { hemi.intensity = h0 * lightBoost(); sun.intensity = s0 * lightBoost(); };
     boost(); this.offBright = onBrightness(boost);
 
-    if (theme === 'meadow') {
+    if (theme === 'bog') this.bog();
+    else if (theme === 'stream') this.stream();
+    else if (theme === 'meadow') {
       this.sky('#5fb6ff', '#cdeeff', '#cdeeff', 30, 80);
       this.ground('#5fb048', '#6cc152');
       for (let i = 0; i < 70; i++) { const x = (rnd() - 0.5) * 40, z = (rnd() - 0.5) * 22; if (Math.abs(z) < 4 && Math.abs(x) < 9) continue; this.box(x, 0.2, z, 0.25, 0.25, 0.25, ['#ff6fb5', '#ffd84a', '#ffffff', '#b98cff'][i % 4]); this.box(x, 0.06, z, 0.08, 0.2, 0.08, '#2f7d2b'); }

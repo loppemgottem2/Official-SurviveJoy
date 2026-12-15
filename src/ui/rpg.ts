@@ -4,8 +4,8 @@ import { Inventory } from '../inventory';
 import { UNIT_BY_ID, UnitDef, Ability, defOf } from '../units';
 import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
-import { nameUnits } from '../unitNames';
-import { bossPrizes, extraPrize, Prize } from '../prizes';
+import { nameUnits, enemyName } from '../unitNames';
+import { bossPrizes, extraPrize, Prize, NEMESIS_PRIZE } from '../prizes';
 import { VARIANT_ACCS, VARIANT_BOSS_CHANCE, AccVariant } from '../items';
 import { prizeReveal, prizeCard } from './store';
 import { thumbs } from '../thumbs';
@@ -236,9 +236,15 @@ export function openRpg(ctx: RpgCtx) {
       if (MW * s < W) px = (W - MW * s) / 2; if (MH * s < H) py = (H - MH * s) / 2;
       world.style.transform = `translate(${px}px, ${py}px) scale(${s})`; // one cheap GPU move, no re-layout
       if (s !== lastS) {
-        lastS = s; svg.style.setProperty('--sw', `${1.5 / s}`); world.style.setProperty('--inv', `${1 / s}`); // lines stay thin at any zoom
-        // once the zoom settles, redraw the map at the new size so the level numbers stay sharp
-        clearTimeout(sharpT); sharpT = window.setTimeout(() => { world.style.willChange = 'auto'; requestAnimationFrame(() => requestAnimationFrame(() => { world.style.willChange = ''; })); }, 250);
+        // while zooming the map just scales as one picture (smooth, nothing redrawn); once the zoom settles the
+        // trail lines get their thin width back and the map is redrawn sharp at the new size. Changing the line
+        // width on every step made the trails redraw (flicker in) all through a pinch.
+        const first = !lastS; lastS = s;
+        const settle = () => {
+          svg.style.setProperty('--sw', `${1.5 / s}`); world.style.setProperty('--inv', `${1 / s}`); // lines stay thin at any zoom
+          world.style.willChange = 'auto'; requestAnimationFrame(() => requestAnimationFrame(() => { world.style.willChange = ''; }));
+        };
+        clearTimeout(sharpT); if (first) settle(); else sharpT = window.setTimeout(settle, 220);
       }
     };
     const zoomAt = (k: number, cx: number, cy: number) => {
@@ -453,6 +459,8 @@ export function openRpg(ctx: RpgCtx) {
     /** Revival: times revived, and the turn number it comes back on while knocked out */ revivals: number; reviveAt?: number; card?: HTMLElement; u3?: Unit3D;
     /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its Unit Level (as in the level popup), once worked out */ ulv?: number; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
+  /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
+  const lvSize = (f: Fighter) => (f.lvl ? Math.min(2.2, Math.max(0.6, 1 + 0.18 * Math.log2(f.lvl.mult))) : 1);
   /** The level shown above an enemy: its Unit Level, times its level multiplier if it rolled a different level. */
   const shownLv = (f: Fighter) => (f.ulv ? Math.max(1, Math.round(f.ulv * (f.lvl?.mult ?? 1))) : undefined);
   function showLv(f: Fighter) {
@@ -466,8 +474,9 @@ export function openRpg(ctx: RpgCtx) {
   /** Gives everyone in a fight a first name: your units by their team spot (the same in every fight), the enemies by
    *  the level and their spot in it. */
   const nameAll = (mine: Fighter[], foes: Fighter[], l: Level) => {
-    const names = nameUnits([...mine.map((f, i) => ({ type: f.u.id, seed: i * 3 })), ...foes.map((f, i) => ({ type: f.u.id, seed: l.id * 5 + i * 3 }))]);
-    [...mine, ...foes].forEach((f, i) => { f.nick = names[i]; });
+    const names = nameUnits(mine.map((f, i) => ({ type: f.u.id, seed: i * 3 })));
+    mine.forEach((f, i) => { f.nick = names[i]; });
+    foes.forEach((f, i) => { f.nick = enemyName(LEVELS, l.id, i, f.u.id); }); // no two enemies in the game share a name
   };
   function fighter(u0: UnitDef, k: number, side: 'me' | 'foe', boss = 1, buff = 0): Fighter {
     const u: UnitDef = boss > 1 ? { ...u0, ...bossStats(u0, boss), abilities: bossAbilities(u0.abilities) } : u0; // a boss's good stats go up too; no lifesteal
@@ -512,7 +521,7 @@ export function openRpg(ctx: RpgCtx) {
     };
     window.addEventListener('resize', () => requestAnimationFrame(fitBanner));
     page.append(view, tags, banner);
-    const stage = new BattleStage(view, l.theme, l.id, cropOf(l));
+    const stage = new BattleStage(view, l.theme, l.id, cropOf(l), l.inside || l.place === 'ship' || l.secret ? undefined : l.name); // indoors, on the ship and in secret levels: no outdoor props
     let autoTimer = 0;
     stopBattle = () => { clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; };
     fighting = () => turn !== 'over';
@@ -591,7 +600,7 @@ export function openRpg(ctx: RpgCtx) {
     let busy = false;
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
-      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff));
+      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff) * lvSize(f));
       if (f.u.shiny) stage.shiny(f.u3);
       const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.side === 'foe' ? `<span class="rpg-lv${f.lvl ? (f.lvl.d > 0 ? ' up' : ' down') : ''}"></span>` : ''}`);
       f.card = tag; tags.append(tag); showLv(f);
@@ -1009,7 +1018,7 @@ export function openRpg(ctx: RpgCtx) {
         if (f.boss > 1 || f.hp <= 0 || f.buff === buff) continue;
         const max = Math.max(1, Math.round(f.base.max * (1 + buff)));
         f.hp = Math.max(1, Math.round((f.hp * max) / f.max)); f.max = max; f.atk = Math.round(f.base.atk * (1 + buff)); f.buff = buff; changed = true;
-        if (f.u3) stage.resizeUnit(f.u3, unitSize(1, buff)); // buffed units shrink back to normal when the buff ends
+        if (f.u3) stage.resizeUnit(f.u3, unitSize(1, buff) * lvSize(f)); // buffed units shrink back to normal when the buff ends
       }
       if (changed) pop(dead, buff ? `${ICONS.strong}BUFF +${Math.round(buff * 100)}%` : `${ICONS.strong}BUFF ENDS`, 'buff-end', 3, 380);
     }
@@ -1068,6 +1077,8 @@ export function openRpg(ctx: RpgCtx) {
         prizes = [...bossPrizes(l), ...(extra ? [extra] : [])].filter((p) => (p.kind === 'acc' ? ctx.inv.grantAcc(p.id, l.id) : ctx.inv.grantEmote(p.id)));
         ctx.inv.bossPrizes.push(l.id); ctx.inv.save();
       }
+      // the Portal Nemesis drops its Portal Aura the first time you beat it
+      if (win && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_PRIZE.id)) prizes.push(NEMESIS_PRIZE);
       // very rarely a boss also drops a Jello (or rarer, Reflective) version of a random Shop accessory
       if (first && l.bosses && Math.random() < (Number(localStorage.getItem('sj.varDrop')) || VARIANT_BOSS_CHANCE)) {
         const v: AccVariant = Math.random() < 2 / 3 ? 'jello' : 'shiny';
@@ -1121,7 +1132,8 @@ const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], SPEED_KEY = 'sj.speed';
 const LEVEL_RANGE = 1000;
 export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number; level: number; mult: number; stat: 'hp' | 'atk' | 'both'; }
 /** the chance an enemy rolls, and how much each extra level away keeps of the odds, at map progress t (0-1) */
-export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.15 + 0.25 * x, keep: 0.5 + 0.42 * x ** 1.5 }; };
+// rises very slowly at first, faster near the end of the map
+export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.15 + 0.25 * x ** 2, keep: 0.5 + 0.42 * x ** 2.5 }; };
 export function rollLevel(t = 0, rand = Math.random): LevelRoll | null {
   const o = levelOdds(t);
   const chance = (() => { try { const v = Number(localStorage.getItem('sj.lvChance')); return v > 0 ? v : o.chance; } catch { return o.chance; } })(); // testing hook, like sj.crazy
