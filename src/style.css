@@ -1090,8 +1090,10 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-money .rpg-plv { color: #ffe27a; margin-right: 8px; font-size: 11px; }
 
 /* Encyclopedia Top 50: the flip arrow in a card's corner (tapping it, or the card, turns the card over) */
-.scard .ency-flip { position: absolute; right: 3px; bottom: 3px; z-index: 2; width: 22px; height: 22px; display: grid; place-items: center; background: #2b1d55; border: 2px solid #fff; color: #fff; box-shadow: 0 2px 0 #120a28; cursor: pointer; }
-.scard .ency-flip svg { width: 13px; height: 13px; }
+/* the flip triangle: sits exactly in the card picture's bottom right corner */
+.scard .ency-flip { position: absolute; right: 0; bottom: 0; z-index: 2; width: 28px; height: 28px; cursor: pointer; }
+.scard .ency-flip::before, .scard .ency-flip::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: #fff; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.scard .ency-flip::after { background: #2b1d55; clip-path: polygon(100% 22%, 100% 100%, 22% 100%); }
 
 /* Shop: rolling for a Jello / Reflective accessory; crate odds: the Shiny card chance */
 .var-odds { margin: 6px 0 2px; font-size: 12px; opacity: .9; }

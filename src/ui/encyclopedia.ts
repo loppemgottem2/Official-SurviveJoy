@@ -81,7 +81,7 @@ export function seedTop(inv: Inventory): Promise<void> {
   return seeding;
 }
 
-export interface EncyCard { key: string; img?: () => string; html?: string; name: string; badge: string; rarity?: UnitDef['rarity']; cls?: string; select(): void; tap?(): void; }
+export interface EncyCard { key: string; img?: () => string; html?: string; name: string; badge: string; rarity?: UnitDef['rarity']; cls?: string; select(): void; tap?(): void; /** only a tap on the card's corner triangle */ flip?(): void; }
 /** Top 50 cards you've turned over (this session): only those show their unit, so the list opens without drawing
  *  50 models at once. */
 export const revealed = new Set<string>();
@@ -116,18 +116,18 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
         `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>${l?.secret ? 'Secret level' : `Level ${t.lv}`}${l ? ` · ${l.name}` : ''}</p>`);
     };
     return { key: 't:' + i, cls: (open ? 'flipped' : 'face-down') + (i < 3 ? ' medal-' + MEDAL[i] : ''),
-      html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div><span class="ency-flip" title="Flip"><svg viewBox="0 0 7 7" shape-rendering="crispEdges"><path fill="currentColor" d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v2H0zM6 2h1v1H6zM4 2h3v1H4zM5 3h1v1H5zM1 4h1v1H1zM2 5h3v1H2zM5 4h1v1H5z"/></svg></span></div>`,
-      name: open ? name : 'Tap to flip', badge: open ? kw(t.kills, t.wins) : '',
-      select: () => { if (revealed.has(t.key)) show(); else { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the card to flip it over and see this enemy.</p>'); } },
-      tap: () => {
+      html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div></div><span class="ency-flip" title="Flip"></span>`,
+      name: open ? name : '???', badge: open ? kw(t.kills, t.wins) : '',
+      select: () => { if (revealed.has(t.key)) show(); else { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the triangle in the card’s bottom right corner to flip it over and see this enemy.</p>'); } },
+      flip: () => {
         const box = document.querySelector<HTMLElement>(`.ency-3d[data-top="${CSS.escape(t.key)}"]`), card = box?.closest('.scard');
         if (revealed.has(t.key)) { // tap a turned card again to turn it back face down (and stop drawing its 3D model)
           revealed.delete(t.key);
           if (card) {
             card.classList.remove('flipped'); card.classList.add('face-down', 'flipping'); setTimeout(() => card.classList.remove('flipping'), 500);
-            card.querySelector('.sc-name')!.textContent = 'Tap to flip'; card.querySelector('.sc-badge')!.innerHTML = ''; card.querySelector('.ency-lv')!.textContent = '';
+            card.querySelector('.sc-name')!.textContent = '???'; card.querySelector('.sc-badge')!.innerHTML = ''; card.querySelector('.ency-lv')!.textContent = '';
           }
-          v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the card to flip it over and see this enemy.</p>');
+          v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the triangle in the card’s bottom right corner to flip it over and see this enemy.</p>');
           return;
         }
         revealed.add(t.key);

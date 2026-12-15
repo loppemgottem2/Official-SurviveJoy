@@ -76,7 +76,7 @@ export const crateHtml = (c: Crate) => `<div class="crate3d" style="--cc:${c.col
   <i class="crate f-front">${bands}${LOCK}</i><i class="crate f-back">${bands}</i><i class="crate f-right">${bands}</i>
   <i class="crate f-left">${bands}</i><i class="crate f-top"></i><i class="crate f-bottom"></i></div></div>`;
 
-interface Card { /** extra classes for the card */ cls?: string; /** a Shiny unit: shimmering edges */ shiny?: boolean; key: string; wide?: boolean; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; dbl?(): void; }
+interface Card { /** extra classes for the card */ cls?: string; /** a Shiny unit: shimmering edges */ shiny?: boolean; key: string; wide?: boolean; img?: string | (() => string); html?: string; name: string; badge: string; count?: number; rarity?: Rarity; hot?: boolean; picked?: boolean; select(): void; tap?(): void; /** only a tap on the corner triangle (.ency-flip) */ flip?(): void; dbl?(): void; }
 
 /** Shared layout: tab rows on top, a grid of cards on the left and a details panel on the right. */
 function shell(title: string, ctx: StoreCtx) {
@@ -132,12 +132,13 @@ function shell(title: string, ctx: StoreCtx) {
           (img as HTMLImageElement & { show?: () => void }).show = show; lazy.observe(img);
         }
       }
-      d.onclick = () => {
+      d.onclick = (e) => {
         // a card with dbl: one tap just shows it, a quick second tap on the same card does the action
         const now = performance.now(), twice = !!c.dbl && lastTap.key === c.key && now - lastTap.t < 400;
         lastTap = twice ? { key: '', t: 0 } : { key: c.key, t: now };
         if (twice) { c.dbl!(); return; }
         ctx.audio.play('click'); selected = c.key; grid.querySelectorAll('.scard').forEach((x) => x.classList.remove('on')); d.classList.add('on'); c.select(); c.tap?.();
+        if (c.flip && (e.target as Element).closest('.ency-flip')) c.flip();
       };
       grid.append(d);
     }
