@@ -1057,3 +1057,20 @@ button, input, textarea, select { font-family: inherit; }
 .admin-modal .ad-perm { display: flex; align-items: center; gap: 6px; margin: 8px 0 10px; font-size: 13px; color: #1f6a32; }
 .admin-modal .ad-perm input { flex: none; width: 18px; height: 18px; }
 .admin-modal .ad-id { flex: 1; min-width: 0; }
+/* an enemy at a different level: tiny label under its health bar with what its level multiplies */
+.rpg-tag .rpg-lv { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: -3px; white-space: nowrap; font-size: 9px; line-height: 1; color: #fff; text-shadow: 0 1px 0 #000, 0 0 2px #000; pointer-events: none; }
+.rpg-tag .rpg-lv i { font-style: normal; font-size: 8px; opacity: .9; }
+.rpg-tag .rpg-lv.up i { color: #ff8a8a; } .rpg-tag .rpg-lv.down i { color: #8affb0; }
+.rpg-info .t-lvup { color: #ff8a8a; } .rpg-info .t-lvdown { color: #8affb0; }
+/* the "i" info box sits above everything in a battle (coins and gems, the X, the buttons) */
+.rpg > .rpg-info.top { z-index: 10000; }
+/* coins (and gems) an enemy drops when knocked out */
+.rpg-pop.drop { color: #ffd84a; --o: #4a3200; }
+.rpg-pop.drop .mini-coin, .rpg-pop.drop .mini-gem { width: .8em; height: .8em; vertical-align: -1px; }
+/* Withdraw: top right next to the coins, once 2 enemies are down */
+.rpg-withdraw { position: absolute; z-index: 6; top: max(10px, env(safe-area-inset-top)); height: 46px; padding: 0 10px; font-size: 14px; color: #fff; background: #2f8a4a; border: 3px solid #fff; border-radius: 0; box-sizing: border-box; animation: withdrawIn .3s ease-out; }
+@keyframes withdrawIn { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+/* "i" on: which level this is, along the top */
+.rpg-lvtop { display: none; position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 56px); width: max-content; max-width: calc(100% - 20px); box-sizing: border-box; padding: 6px 10px; text-align: center; font-size: 12px; line-height: 1.35; color: #ece8f8; background: rgba(30, 18, 60, .92); border: 2px solid #c8b8ff; pointer-events: none; }
+.rpg-lvtop.on { display: block; }
+.rpg-lvtop b { color: #fff; } .rpg-lvtop .rpg-diff { padding: 0 4px; }

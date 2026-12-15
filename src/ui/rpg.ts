@@ -14,7 +14,7 @@ import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, areaName, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; }
@@ -52,6 +52,12 @@ const GUARD_USES = 2;
 const warm = { jobs: [] as (() => void)[], quietAt: 0, running: false };
 /** Crazy Goblin: chance per battle that one enemy goblin goes crazy, and the health it gains */
 const CRAZY_CHANCE = 0.1, CRAZY_HP = 300;
+/** what a Crazy Goblin drops when it's knocked out */
+const CRAZY_COINS = 100, CRAZY_GEMS = 10;
+/** coins an enemy at a higher level drops (level 20: 14 coins) */
+const levelCoins = (level: number) => Math.max(1, Math.round(level * 0.7));
+/** coins for withdrawing from a battle (after knocking out 2 enemies) */
+const WITHDRAW_COINS = 2;
 
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
@@ -394,14 +400,25 @@ export function openRpg(ctx: RpgCtx) {
   /** The enemy team of a level: bosses boosted, everyone else buffed by the strongest boss (buffs don't stack). */
   function foesOf(l: Level) {
     const buff = Math.max(0, ...l.enemies.map(foeBuff));
-    return l.enemies.map(([t, k, b, nb]) => { const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb; return f; });
+    return l.enemies.map(([t, k, b, nb]) => {
+      const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb;
+      if (b <= 1) levelUp(f, rollLevel()); // normal enemies (not bosses) can turn up at a higher or lower level
+      return f;
+    });
+  }
+  /** Gives an enemy a different level: its health, its damage or both are multiplied by the level's multiplier. */
+  function levelUp(f: Fighter, r: LevelRoll | null) {
+    if (!r) return;
+    f.lvl = r;
+    if (r.stat !== 'atk') { f.base.max = Math.max(1, Math.round(f.base.max * r.mult)); f.max = Math.max(1, Math.round(f.max * r.mult)); f.hp = f.max; }
+    if (r.stat !== 'hp') { f.base.atk = Math.max(1, Math.round(f.base.atk * r.mult)); f.atk = Math.max(1, Math.round(f.atk * r.mult)); }
   }
   interface Fighter { u: UnitDef; side: 'me' | 'foe'; max: number; hp: number; atk: number; used: boolean;
     /** boss multiplier (1 = not a boss); buff = the boss buff this unit has right now (0.5 = +50%); base = health and damage without the buff */
     /** its own first name in this fight (Steve) */ nick: string; /** an enemy's spot: "level:slot" (Encyclopedia) */ key?: string;
     /** health scale of its level */ k: number; boss: number; /** a boss that doesn't buff its team */ nb?: boolean; buff: number; base: { max: number; atk: number }; /** % taken off this unit's attacks until the end of its next turn (weaken, 1-50) */ weak: number; img: string;
     /** Revival: times revived, and the turn number it comes back on while knocked out */ revivals: number; reviveAt?: number; card?: HTMLElement; u3?: Unit3D;
-    /** battle shop protection for this turn */ guard?: Guard; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
+    /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
@@ -454,33 +471,34 @@ export function openRpg(ctx: RpgCtx) {
     page.append(view, tags, banner);
     const stage = new BattleStage(view, l.theme, l.id);
     let autoTimer = 0;
-    stopBattle = () => { clearTimeout(autoTimer); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; };
+    stopBattle = () => { clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; };
     fighting = () => turn !== 'over';
     stage.onSfx = (n) => ctx.audio.play(n);
     // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
-    // Speed: everything (attacks, waits, enemy turns) happens 1x to 5x as fast. The speed button shows the speed;
-    // tapping it opens the other speeds above it (tap it again to close them). The speed you pick is remembered
-    // for your next battles. Auto starts off in every battle.
+    // Speed: everything (attacks, waits, enemy turns) happens 1x to 10x as fast. The speed button shows the speed;
+    // each tap goes up one (after 10x it goes back to 1x). The speed you pick is remembered for your next battles.
+    // Auto starts off in every battle.
     let auto = false, speed = SPEEDS.includes(savedSpeed()) ? savedSpeed() : 1; stage.speed = speed;
     const wait = (fn: () => void, ms: number) => setTimeout(fn, ms / speed);
     const ctl = el('div', 'rpg-ctl');
     const autoBtn = el('button', 'hb rpg-auto'), speedBtn = el('button', 'hb rpg-fast rpg-speed');
-    const menu = el('div', 'rpg-speed-menu');
+    const menu = el('div', 'rpg-speed-menu open');
     // the "i" button (top of the menu): question marks over every unit; tap one to see everything about that unit
     const infoBtn = el('button', 'hb rpg-fast rpg-info-btn', '<b>i</b>');
-    infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); menu.classList.remove('open'); if (!on) infoBox?.remove(); };
+    infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (!on) infoBox?.remove(); };
+    // with "i" on, the top of the screen says which level this is: its number, where it is, how hard it is
+    const lvTop = el('div', 'rpg-lvtop', `<b>Level ${l.id}</b> · ${l.name}, ${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
+    ov.append(lvTop);
     menu.append(infoBtn);
-    const opts = SPEEDS.slice().reverse().map((n) => { const b = el('button', 'hb rpg-fast', n + 'x'); b.onclick = () => setSpeed(n); menu.append(b); return [n, b] as const; });
     const showCtl = () => {
       autoBtn.innerHTML = (auto ? ICONS.pause : ICONS.auto) + `<span>${auto ? 'Pause' : 'Auto'}</span>`;
       autoBtn.classList.toggle('on', auto);
       speedBtn.textContent = speed + 'x'; speedBtn.classList.toggle('on', speed !== 1);
-      for (const [n, b] of opts) b.style.display = n === speed ? 'none' : ''; // the one you're on is the button itself
     };
     autoBtn.onclick = () => { auto = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
-    speedBtn.onclick = () => { ctx.audio.play('click'); menu.classList.toggle('open'); };
+    speedBtn.onclick = () => setSpeed(speed >= SPEEDS[SPEEDS.length - 1] ? SPEEDS[0] : speed + 1);
     const setSpeed = (n: number) => {
-      speed = n; stage.speed = speed; menu.classList.remove('open'); ctx.audio.play('click'); showCtl();
+      speed = n; stage.speed = speed; ctx.audio.play('click'); showCtl();
       try { localStorage.setItem(SPEED_KEY, String(n)); } catch { /* */ }
     };
     const speeds = el('div', 'rpg-speeds'); speeds.append(menu, speedBtn);
@@ -523,7 +541,7 @@ export function openRpg(ctx: RpgCtx) {
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff));
       if (f.u.shiny) stage.shiny(f.u3);
-      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>`);
+      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.lvl ? `<span class="rpg-lv ${f.lvl.d > 0 ? 'up' : 'down'}">Lv ${f.lvl.level} <i>x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i></span>` : ''}`);
       f.card = tag; tags.append(tag);
       // tap the skull above a boss to learn what it does
       const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); explain(tag, text()); }; };
@@ -536,11 +554,10 @@ export function openRpg(ctx: RpgCtx) {
       infoBox?.remove();
       const box = el('div', 'rpg-info', html); infoBox = box;
       const x = el('button', 'hb close rpg-info-x', ICONS.close); x.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('close'); box.remove(); }; box.append(x);
-      tags.append(box);
-      // always fully on screen and never under the big red X (top right), wherever the unit stands
-      const T = tags.getBoundingClientRect(), W = T.width, H = T.height, pad = 8;
-      const xb = (ov.querySelector('.rpg-x') as HTMLElement | null)?.getBoundingClientRect();
-      const right = xb ? Math.min(W, xb.left - T.left) - pad : W - pad; // keep left of the X
+      // on top of everything in the battle (the coins and gems, the X, the buttons), always fully on screen
+      box.classList.add('top'); ov.append(box);
+      const T = ov.getBoundingClientRect(), W = T.width, H = T.height, pad = 8;
+      const right = W - pad;
       box.style.maxWidth = `${Math.max(160, Math.min(320, right - pad))}px`;
       box.style.maxHeight = `${H - pad * 2}px`; box.style.overflowY = 'auto';
       const r = tag.getBoundingClientRect(), cx = r.left - T.left + r.width / 2, bw = box.offsetWidth, bh = box.offsetHeight;
@@ -566,7 +583,8 @@ export function openRpg(ctx: RpgCtx) {
       if (f.weak > 0) h += line('t-weak', `${ICONS.weaken} Weakened ${f.weak}%`, ` less damage until the end of its next turn`);
       if (f.guard) { const g = GUARDS.find((x) => x.id === f.guard)!; h += line('t-guard', `${ICONS.blocking} ${g.name}`, ` until your next turn. ${g.desc.replace('One unit', 'This unit').replace(' for one turn', '')}`); }
       if (f.revivals) h += line('t-buff', `Revived ${f.revivals}x`, ` (+${20 * f.revivals}% dodge)`);
-      if (f.crazy) h += line('t-weak', 'Crazy Goblin', ` +${CRAZY_HP} health`);
+      if (f.crazy) h += line('t-weak', 'Crazy Goblin', ` +${CRAZY_HP} health · drops ${CRAZY_COINS} coins and ${CRAZY_GEMS} gems`);
+      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `Level ${f.lvl.level}`, ` instead of 1 · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 ? ` · drops ${levelCoins(f.lvl.level)} coins` : ''}`);
       if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
       return h;
     }
@@ -836,9 +854,34 @@ export function openRpg(ctx: RpgCtx) {
       if (!alive(foes).length) end(true); else if (!alive(mine).length) end(false);
     }
 
+    // Withdraw (top right, next to your coins): once you've knocked out at least 2 enemies you can leave the battle
+    // without losing coins, and get +2 coins
+    const downed = new Set<Fighter>();
+    const withdraw = el('button', 'hb rpg-withdraw', 'Withdraw +2');
+    withdraw.onclick = () => {
+      if (turn === 'over' || downed.size < 2) return;
+      turn = 'over'; ctx.inv.earn(WITHDRAW_COINS); ctx.audio.play('coin'); showMap(l.id);
+    };
+    const showWithdraw = () => {
+      if (downed.size < 2 || turn === 'over' || withdraw.isConnected) return;
+      ov.append(withdraw);
+      const O = ov.getBoundingClientRect(), M = money.getBoundingClientRect();
+      withdraw.style.right = `${Math.round(O.right - M.left + 8)}px`;
+    };
+    /** coins (and gems) an enemy drops when it's knocked out: a Crazy Goblin 100 coins and 10 gems, an enemy at a
+     *  higher level than normal more coins the higher it is (level 20: 14 coins) */
+    function drop(t: Fighter, row: number) {
+      if (t.dropped) return;
+      const coins = (t.crazy ? CRAZY_COINS : 0) + (t.lvl && t.lvl.d > 0 ? levelCoins(t.lvl.level) : 0), gems = t.crazy ? CRAZY_GEMS : 0;
+      if (!coins && !gems) return;
+      t.dropped = true; ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems);
+      sfx('coin', 200);
+      pop(t, `<span class="mini-coin"></span>+${coins}${gems ? ` <span class="mini-gem"></span>+${gems}` : ''}`, 'drop', row + 1, 350);
+    }
     /** t was knocked out (by a, if anyone). */
     function kill(a: Fighter | null, t: Fighter, row: number) {
       stage.die(t.u3!); sfx('ko', 120); if (a) ko(a, t);
+      if (t.side === 'foe') { downed.add(t); showWithdraw(); drop(t, row); }
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
       t.weak = 0;
@@ -1000,7 +1043,29 @@ export function openRpg(ctx: RpgCtx) {
 export const rpgOpen = () => !!open;
 
 /** Battle speeds, and the one you picked last (kept between battles). */
-const SPEEDS = [1, 2, 3, 4, 5], SPEED_KEY = 'sj.speed';
+const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], SPEED_KEY = 'sj.speed';
+
+// ---- enemy levels ----
+// Every normal enemy is level 1. Now and then (LEVEL_CHANCE) one turns up at another level, from -1000 to 1000: the
+// further from 1, the rarer (each step away is rarer than the last, by the square of how far it is). A higher level
+// multiplies its health, its damage or both by the level (level 3: x3); a lower one divides them (level 0: x1/2,
+// level -1: x1/3...).
+const LEVEL_CHANCE = 0.15, LEVEL_RANGE = 1000;
+export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number; level: number; mult: number; stat: 'hp' | 'atk' | 'both'; }
+const LEVEL_W = Array.from({ length: LEVEL_RANGE }, (_, i) => 1 / (i + 2) ** 2); // how likely 1, 2, 3... levels away is
+const LEVEL_SUM = LEVEL_W.reduce((a, b) => a + b, 0);
+export function rollLevel(rand = Math.random): LevelRoll | null {
+  const chance = (() => { try { const v = Number(localStorage.getItem('sj.lvChance')); return v > 0 ? v : LEVEL_CHANCE; } catch { return LEVEL_CHANCE; } })(); // testing hook, like sj.crazy
+  if (rand() >= chance) return null;
+  let r = rand() * LEVEL_SUM, m = 1;
+  for (; m < LEVEL_RANGE && r > LEVEL_W[m - 1]; m++) r -= LEVEL_W[m - 1];
+  const d = rand() < 0.5 ? m : -m, x = rand();
+  return { d, level: 1 + d, mult: d > 0 ? 1 + d : 1 / (1 - d), stat: x < 1 / 3 ? 'hp' : x < 2 / 3 ? 'atk' : 'both' };
+}
+const LV_STAT = { hp: 'health', atk: 'damage', both: 'health & damage' } as const;
+const LV_SHORT = { hp: 'HP', atk: 'DMG', both: 'HP+DMG' } as const;
+/** x3, x1/2, x0.33… */
+const fmtMult = (m: number) => (m >= 1 ? String(m) : `1/${Math.round(1 / m)}`);
 const savedSpeed = () => { try { return Number(localStorage.getItem(SPEED_KEY)) || 1; } catch { return 1; } };
 
 /** A small pixel skull (bosses). */
