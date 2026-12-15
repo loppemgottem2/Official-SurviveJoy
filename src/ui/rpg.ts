@@ -15,7 +15,7 @@ import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; /** opens the Shop on top */ openShop(): void; }
@@ -115,6 +115,7 @@ export function openRpg(ctx: RpgCtx) {
     };
     const page = el('div', 'rpg-page ' + cls);
     money.classList.toggle('onmap', cls === 'rpg-map'); showMoney(); ov.append(page, money, x);
+    if (cls !== 'rpg-map') ov.classList.remove('rpg-clean');
     return page;
   }
 
@@ -181,7 +182,7 @@ export function openRpg(ctx: RpgCtx) {
     const unfresh = () => { if (!freshSvg.childElementCount) return; freshSvg.classList.add('off'); setTimeout(() => { freshSvg.innerHTML = ''; }, 400); };
     const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world.append(marks);
     // a tiny white level number in the middle of every dot you can see (smaller for longer numbers)
-    world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums" viewBox="0 0 ${MW} ${MH}">${[...vis].filter((id) => id > 0).map((id) => {
+    world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums rpg-lvnums" viewBox="0 0 ${MW} ${MH}">${[...vis].filter((id) => id > 0).map((id) => {
       const p = node(id), n = String(id), fs = n.length === 1 ? 0.85 : n.length === 2 ? 0.72 : 0.56;
       // the dot is drawn centred on the level's point; digits stand on the baseline and are ~0.72em tall, so drop the baseline by half that
       return `<text${LEVELS[id - 1].inside ? ' class="ghost"' : ''} x="${p.x.toFixed(2)}" y="${(p.y + fs * 0.36).toFixed(2)}" font-size="${fs}">${n}</text>`;
@@ -190,7 +191,7 @@ export function openRpg(ctx: RpgCtx) {
     const markLevel = (id: number) => {
       clearTimeout(markOff); marks.innerHTML = '';
       const p = node(id), l = LEVELS[id - 1], done = won.includes(id), boss = l.bosses > 0;
-      const glow = boss ? (done ? '#f0e070' : '#f07070') : done ? '#80e070' : '#80aef0';
+      const glow = l.kind === 'purple' ? (done ? '#ffa8e0' : '#c890ff') : l.kind === 'dark' ? (done ? '#ff70ff' : '#9a5ad8') : boss ? (done ? '#f0e070' : '#f07070') : done ? '#80e070' : '#80aef0';
       marks.innerHTML = `<g class="rpg-mark${l.inside ? ' ghost' : ''}" style="--glow:${glow}"><circle cx="${p.x}" cy="${p.y}" r="2.05" fill="${glow}" opacity=".32"/><circle cx="${p.x}" cy="${p.y}" r="2.7" fill="none" stroke="#fff" stroke-width=".38" opacity=".9"/></g>`;
       // stays while the level is open, then fades out one second after it's closed
       const sheetBack = ov.querySelector('.rpg-sheet-back');
@@ -202,13 +203,15 @@ export function openRpg(ctx: RpgCtx) {
       watch();
     };
     // a small "i" next to each beaten boss level: tap it to see what you got there (coins, gems, XP and any boss items)
+    // (they sit in their own layer over the map and are moved, never scaled, with it: the same size at any zoom)
+    const pins = el('div', 'rpg-pins'), pinList: [HTMLElement, number, number][] = [];
     for (const l of LEVELS) {
       if (!l.bosses || !won.includes(l.id)) continue;
       const got = prizesGot(l);
-      const b = el('button', 'rpg-prize-i', 'i'); b.style.left = `${l.x + 2.6}px`; b.style.top = `${l.y - 2.6}px`;
+      const b = el('button', 'rpg-prize-i', 'i');
       b.onpointerdown = (e) => e.stopPropagation();
       b.onclick = (e) => { e.stopPropagation(); ctx.audio.play('click'); showPrizes(l, got); };
-      world.append(b);
+      pins.append(b); pinList.push([b, l.x + 2.6, l.y - 2.6]);
     }
     // the portal: a pixel-art purple spiral, redrawn a few times a second so it spins in chunky pixels.
     // A bright core, two swirling arms shaded through a purple ramp, a lit rim and twinkling sparkles.
@@ -223,7 +226,14 @@ export function openRpg(ctx: RpgCtx) {
       spin += 0.45; frame++; setTimeout(drawPortal, 100);
     };
     drawPortal();
-    page.append(world);
+    page.append(world, pins);
+    // the eye button under the X: hides the trail lines, level numbers, the info buttons, your coins, gems and level
+    // (just the map's picture and its dots), tap again to bring them back. Remembered.
+    const eye = el('button', 'hb rpg-eye', '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 3h4v1H4zM2 4h2v1H2zM8 4h2v1H8zM1 5h1v2H1zM10 5h1v2h-1zM2 7h2v1H2zM8 7h2v1H8zM4 8h4v1H4zM5 5h2v2H5z"/></svg>');
+    const clean = (on: boolean) => { ov.classList.toggle('rpg-clean', on); eye.classList.toggle('on', on); try { localStorage.setItem('sj.mapClean', on ? '1' : ''); } catch { /* fine */ } };
+    eye.onclick = () => { ctx.audio.play('click'); clean(!ov.classList.contains('rpg-clean')); };
+    try { clean(localStorage.getItem('sj.mapClean') === '1'); } catch { clean(false); }
+    ov.append(eye);
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
     // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
@@ -235,6 +245,7 @@ export function openRpg(ctx: RpgCtx) {
       px = Math.min(0, Math.max(W - MW * s, px)); py = Math.min(0, Math.max(H - MH * s, py));
       if (MW * s < W) px = (W - MW * s) / 2; if (MH * s < H) py = (H - MH * s) / 2;
       world.style.transform = `translate(${px}px, ${py}px) scale(${s})`; // one cheap GPU move, no re-layout
+      for (const [b, x, y] of pinList) b.style.transform = `translate(${(px + x * s).toFixed(1)}px, ${(py + y * s).toFixed(1)}px)`;
       if (s !== lastS) {
         // while zooming the map just scales as one picture (smooth, nothing redrawn); once the zoom settles the
         // trail lines get their thin width back and the map is redrawn sharp at the new size. Changing the line
@@ -355,7 +366,7 @@ export function openRpg(ctx: RpgCtx) {
     // and attributes and abilities none of your units have ever had show as ???
     const kt = knownTraits(ctx.inv.seen);
     const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${looks(f) ? '' : ' unknown'}">${looks(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b>${f.lvl ? ` <i class="rpg-lvx ${f.lvl.d > 0 ? 'up' : 'down'}">x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}</small>${looks(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
-    body.innerHTML = `<h2>${lvTitle(l)}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
+    body.innerHTML = `<h2>${lvTitle(l)}${l.kind === 'purple' ? ' <span class="rpg-kind purple">Purple Level</span>' : l.kind === 'dark' ? ' <span class="rpg-kind dark">Dark Purple Boss Level</span>' : ''}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
           <div class="rpg-grid">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div></section>
@@ -437,11 +448,17 @@ export function openRpg(ctx: RpgCtx) {
 
   // ---- battle ----
   /** The enemy team of a level: bosses boosted, everyone else buffed by the strongest boss (buffs don't stack). */
+  /** what a Pirate shouts as it attacks (with its own growl) */
+  const PIRATE_CRIES: [SfxName, string][] = [['arrr', 'ARRRR!'], ['yoho', 'YO HO HO!'], ['harhar', 'HAR HAR HAR!'], ['plunder', 'PLUNDER THEM!'], ['arrr', 'TO DAVY JONES!'], ['harhar', 'NO MERCY!'], ['plunder', 'WALK THE PLANK!'], ['yoho', 'SHIVER ME TIMBERS!']];
+  /** Enemies in a special place (a barn, tent, church, castle, a crop field, the river, the sea, a sea rock, a ship
+   *  or on a bridge) have Last Defense: +25% dodge for their whole team. */
+  const lastStand = (l: Level) => !l.secret && (!!l.place || l.theme === 'bridge');
   function foesOf(l: Level, roll = false) {
     const buff = Math.max(0, ...l.enemies.map(foeBuff));
     return l.enemies.map(([t, k, b, nb]) => {
       const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb;
       if (roll && !l.secret && b <= 1) levelUp(f, rollLevel(l.id / LEVELS.length)); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
+      if (lastStand(l)) f.u = { ...f.u, abilities: [...f.u.abilities, 'lastdefense'] }; // they defend their own place
       return f;
     });
   }
@@ -632,7 +649,7 @@ export function openRpg(ctx: RpgCtx) {
     function unitInfo(f: Fighter) {
       const side = f.side === 'me' ? 'Your unit' : 'Enemy';
       const kt = knownTraits(ctx.inv.seen);
-      const rally = rallyBonus(f.side), dodge = f.u.dodge + 20 * f.revivals;
+      const rally = rallyBonus(f.side), dodge = f.u.dodge + 20 * f.revivals + defOf(f.side);
       const line = (cls: string, title: string, text: string) => `<br><b class="${cls}">${title}</b>${text}`;
       let h = `<b class="t-unit">${nameOf(f)}${known(f) && f.nick ? ` <i class="nick">${f.nick}</i>` : ''}</b>${side}${f.u.shiny ? ' · <b>Shiny</b>' : ''}${known(f) ? ` · ${f.u.rarity[0].toUpperCase() + f.u.rarity.slice(1)}` : ''}`
         + `<br>${trait(kt, 'heart', ` <b>${Math.max(0, f.hp)}</b> / ${f.max} health`)} · ${trait(kt, 'sword', ` <b>${Math.round(f.atk * (1 + rally) * (1 - f.weak / 100))}</b> damage`)}`
@@ -747,6 +764,8 @@ export function openRpg(ctx: RpgCtx) {
 
     // ---- the attack math (see Bag → Team → Info) ----
     // rally doesn't stack: +25% while at least one rallying unit on that side is still alive
+    /** Last Defense: +25% dodge for every unit on a team while one of them with it is still standing (doesn't stack) */
+    const defOf = (side: Fighter['side']) => [...mine, ...foes].some((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('lastdefense')) ? LAST_DEFENSE : 0;
     const rallyBonus = (side: Fighter['side']) => [...mine, ...foes].some((f) => f.side === side && f.hp > 0 && f.u.abilities.includes('rally')) ? RALLY : 0;
     const chance = (pct: number) => Math.random() * 100 < pct;
     const has = (f: Fighter, ab: Ability) => f.u.abilities.includes(ab);
@@ -754,6 +773,7 @@ export function openRpg(ctx: RpgCtx) {
     const armOf = (t: Fighter) => Math.max(0, t.u.armor - (t.weak > 0 ? 5 : 0));
     /** Ultra Piercing hits a lightly armored unit twice (1-15% armor) and a medium armored one three times (16-50%). */
     const hitsOf = (a: Fighter, t: Fighter) => {
+      if (has(a, 'flurry')) return FLURRY_HITS; // Flurry: always 4 quick hits
       if (!has(a, 'ultrapiercing') || has(t, 'blessed')) return 1;
       const arm = armOf(t); return arm >= 16 && arm <= 50 ? 3 : arm >= 1 && arm <= 15 ? 2 : 1;
     };
@@ -769,7 +789,7 @@ export function openRpg(ctx: RpgCtx) {
       // a miss (the attacker's miss chance) or a dodge (the target's dodging, +20% for each time a Skeleton revived); they add up
       const mr = Math.random() * 100, missP = a.u.miss;
       if (mr < missP) return { kind: 'miss' as HitKind, ...no };
-      if (mr < missP + t.u.dodge + 20 * t.revivals) return { kind: 'miss' as HitKind, ...no, dodged: true };
+      if (mr < missP + t.u.dodge + 20 * t.revivals + defOf(t.side)) return { kind: 'miss' as HitKind, ...no, dodged: true };
       let d = a.atk * (1 + rallyBonus(a.side)) * (1 - a.weak / 100) * scale; // rally boost (stacks on a boss buff, already in atk), weaken: 1-50% less (splash: half)
       const arm = armOf(t);
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
@@ -833,6 +853,10 @@ export function openRpg(ctx: RpgCtx) {
         }, then);
         return;
       }
+      if (a.u.id === 'pirate') { // a dramatic battle cry every time a Pirate swings
+        const [snd, cry] = PIRATE_CRIES[Math.floor(Math.random() * PIRATE_CRIES.length)];
+        sfx(snd); pop(a, cry, 'pirate-cry', -2.6, 0);
+      }
       const hits = hitsOf(a, t);                       // Ultra Piercing: 1-3 hits
       const r = roll(a, t);
       const near = has(a, 'splash') ? around(t) : [];  // picked before the hit lands
@@ -856,7 +880,7 @@ export function openRpg(ctx: RpgCtx) {
             if (t.hp > 0 && turn !== 'over' && stage.units.length) {
               const rk = roll(a, t);
               stage.splashHit(a.u3!, t.u3!, a.u.style, rk.kind);
-              pop(t, `${ICONS.ultrapiercing}HIT x${k + 1}`, 'pierce', -1.4, 0);
+              pop(t, has(a, 'flurry') ? `${ICONS.flurry}FLURRY x${k + 1}` : `${ICONS.ultrapiercing}HIT x${k + 1}`, 'pierce', -1.4, 0);
               land(a, t, rk, true);
               paint();
             }
@@ -936,7 +960,8 @@ export function openRpg(ctx: RpgCtx) {
       if (t.dropped) return;
       const coins = (t.crazy ? CRAZY_COINS : 0) + (t.lvl && t.lvl.d > 0 ? levelCoins(t.lvl.level) : 0), gems = t.crazy ? CRAZY_GEMS : 0;
       if (!coins && !gems) return;
-      t.dropped = true; ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems);
+      // the coins are saved a moment later, not in the same frame the unit starts falling (saving is slow on phones)
+      t.dropped = true; setTimeout(() => { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }, 300);
       sfx('coin', 200);
       pop(t, `<span class="mini-coin"></span>+${coins}${gems ? ` <span class="mini-gem"></span>+${gems}` : ''}`, 'drop', row + 1, 350);
     }
@@ -989,13 +1014,13 @@ export function openRpg(ctx: RpgCtx) {
           pop(a, `+${heal}`, 'heal', 0, 150);
         }
       }
-      if (has(a, 'weaken') && t.hp > 0 && !splash) {
+      if ((has(a, 'weaken') || has(a, 'doubleweaken')) && t.hp > 0 && !splash) {
         if (blessed) shielded = true;
         else if (spiritual) spirit = true;           // Spiritual: can't be weakened
         else {
           // Weaken: 1-50% less damage and 5% less armor until the end of its next turn. Doesn't stack: a stronger
           // weaken replaces a weaker one, a weaker one changes nothing.
-          const w = 1 + Math.floor(Math.random() * 50);
+          const w = has(a, 'doubleweaken') ? 40 + Math.floor(Math.random() * 21) : 1 + Math.floor(Math.random() * 50); // Double Weaken: 40-60%
           stage.weakenFx(t.u3!); sfx('weaken', 200);
           if (w > t.weak) { t.weak = w; pop(t, `${ICONS.weaken}WEAKENED -${w}% · ARMOR -5%`, 'weak', row++, 220); }
           else pop(t, `${ICONS.weaken}WEAKEN -${w}% · STILL -${t.weak}%`, 'weak', row++, 220);

@@ -447,6 +447,48 @@ export const BOSS_BONUS: Accessory[] = [
 ];
 ACCESSORIES.push(...BOSS_BONUS);
 
+// ---- dark purple boss items ----
+// Each dark purple boss level gives its own one-of-a-kind item, fancier than the other boss items: glowing purple
+// shadow gear.
+export const DARK_ITEMS: Accessory[] = [
+  { id: 'void_crown', name: 'Void Crown', slot: 'head', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), c = '#2a0a4a', e = '#b84dff';
+    bx(g, 0.92, 0.18, 0.92, 0, 0.95, 0, c);
+    for (const [x, z] of [[-0.38, 0.38], [0, 0.42], [0.38, 0.38], [-0.38, -0.38], [0.38, -0.38], [0, -0.42]]) bx(g, 0.12, 0.34, 0.12, x, 1.18, z, c);
+    for (const [x, z] of [[-0.38, 0.38], [0, 0.42], [0.38, 0.38]]) bx(g, 0.08, 0.08, 0.08, x, 1.38, z, e, 0.9); // glowing tips
+    bx(g, 0.18, 0.14, 0.04, 0, 0.96, 0.47, '#ff7aff', 0.9); // a void gem
+    return g; },
+    animate(g, t) { g.position.y = Math.sin(t * 2) * 0.03; } },
+  { id: 'shadow_cape', name: 'Shadow Cape', slot: 'back', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.position.set(0, 0.74, -0.26); w.rotation.x = 0.12; g.add(w);
+    bx(w, 0.8, 1.2, 0.05, 0, -0.6, 0, '#1a0a2a');
+    for (let i = 0; i < 5; i++) bx(w, 0.12, 0.12, 0.06, -0.3 + i * 0.15, -1.1 + (i % 2) * 0.1, 0, '#8a2ad0', 0.8); // purple sparks along the hem
+    bx(w, 0.8, 0.08, 0.06, 0, -0.02, 0, '#b84dff', 0.6);
+    return g; },
+    animate(g, t) { g.children[0].rotation.x = 0.12 + Math.sin(t * 2.4) * 0.08; } },
+  { id: 'amethyst_halo', name: 'Amethyst Halo', slot: 'head', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), ring = new THREE.Group(); ring.position.y = 1.32; g.add(ring);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; bx(ring, 0.12, 0.08, 0.12, Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42, i % 2 ? '#9a4ae0' : '#d8a8ff', 0.7); }
+    return g; },
+    animate(g, t) { g.children[0].rotation.y = t * 1.2; g.children[0].position.y = 1.32 + Math.sin(t * 2) * 0.05; } },
+  { id: 'nightshade_mask', name: 'Nightshade Mask', slot: 'face', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group(), c = '#2a1040';
+    bx(g, 0.94, 0.36, 0.04, 0, 0.36, 0.46, c);
+    for (const sd of [-1, 1]) { bx(g, 0.2, 0.1, 0.05, sd * 0.2, 0.4, 0.47, '#ff3aff', 0.9); bx(g, 0.08, 0.2, 0.05, sd * 0.42, 0.56, 0.46, c); } // glowing eyes and little horns
+    bx(g, 0.5, 0.04, 0.05, 0, 0.22, 0.47, '#8a2ad0');
+    return g; } },
+  { id: 'eclipse_wings', name: 'Eclipse Wings', slot: 'back', price: 0, unitOnly: true, build() {
+    const g = new THREE.Group();
+    for (const sd of [-1, 1]) {
+      const w = new THREE.Group(); w.position.set(sd * 0.2, 0.7, -0.3); g.add(w);
+      for (let i = 0; i < 4; i++) bx(w, 0.5 - i * 0.08, 0.14, 0.05, sd * (0.3 + i * 0.12), 0.25 - i * 0.18, 0, i % 2 ? '#3a1060' : '#1a0a2a');
+      bx(w, 0.1, 0.1, 0.06, sd * 0.62, 0.32, 0, '#ffb84a', 0.9); // a ring of light at the tip
+    }
+    return g; },
+    animate(g, t) { const f = Math.sin(t * 3) * 0.25; g.children[0].rotation.y = f; g.children[1].rotation.y = -f; } },
+];
+ACCESSORIES.push(...DARK_ITEMS);
+
 // ---- Jello and Reflective accessories ----
 // Every Shop accessory also comes in a Jello version (see-through and glossy, like jelly) and a Reflective version
 // (mirror-shiny). They're their own items: a rare boss drop, or a lucky roll in the Shop (100 coins a try).

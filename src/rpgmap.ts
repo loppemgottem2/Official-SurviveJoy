@@ -1,13 +1,14 @@
 // The RPG world map: 90 levels in 8 areas joined by branching paths, drawn as pixel art.
 // Areas further from Home are harder, and each area's enemies fit the place.
 import type { Theme, Crop } from './battle3d';
+import { SPECIAL, SpecialKind } from './specialLevels';
 import { LEVEL_TEAMS, GAP_PICK, LEVEL_EST, LEVEL_DIFF, LEVEL_RAND6 } from './levelTeams';
 import { UNIT_BY_ID } from './units';
 import { SPOTS_V5 } from './levelSpotsV5';
 
 export const MW = 400, MH = 225; // map size in map pixels
 
-type AreaId = 'meadow' | 'farm' | 'forest' | 'hills' | 'church' | 'beach' | 'cemetery' | 'castle';
+export type AreaId = 'meadow' | 'farm' | 'forest' | 'hills' | 'church' | 'beach' | 'cemetery' | 'castle';
 interface Area { id: AreaId; name: string; cx: number; cy: number; theme: Theme; pool: string[]; boss?: string; }
 const AREAS: Record<AreaId, Area> = {
   meadow: { id: 'meadow', name: 'Meadow', cx: 70, cy: 190, theme: 'meadow', pool: ['peasant', 'farmer'] },
@@ -26,7 +27,7 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
  *  it really plays like). bosses: how many bosses it has. */
 /** Where a level from the newest batch sits when it isn't on plain ground (inside a building, on the water...). */
 export type Place = 'church' | 'castle' | 'barn' | 'field' | 'river' | 'sea' | 'rock' | 'ship' | 'tent';
-export interface Level extends MapNode { /** a secret level (1: behind the portal, 2: the Portal Nemesis) and its place's name */ secret?: 1 | 2; loc?: string; name: string; area: AreaId; theme: Theme; enemies: Foe[]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number;
+export interface Level extends MapNode { /** a secret level (1: behind the portal, 2: the Portal Nemesis) and its place's name */ secret?: 1 | 2; loc?: string; name: string; area: AreaId; theme: Theme; enemies: Foe[]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number; /** an extra level off the trail: purple (no bosses, harder than boss levels), dark purple (a boss, harder still) or the little boat */ kind?: SpecialKind;
   /** its number before the newest batch of levels (keeps each boss's prizes the same) */ v4?: number; place?: Place; /** inside a building: drawn see-through and blinking */ inside?: boolean; }
 
 /** A boss's good stats go up only a little (never its miss chance): critical, lethality, armor and blocking get
@@ -44,6 +45,10 @@ export const shellChance = (boss: number) => (boss > 1 ? Math.min(35, Math.round
 
 /** Rally: +25% damage for the whole team while a rallying unit is alive (doesn't stack). */
 export const RALLY = 0.25;
+/** Last Defense: +25% dodge for a team defending its own place */
+export const LAST_DEFENSE = 25;
+/** Flurry (Pirate): hits this many times per attack, each with its own roll */
+export const FLURRY_HITS = 4;
 /** Broken Bone: % chance EACH bone a Skeleton's hit throws out is a black bone (1000 damage to whoever it touches,
  *  either team). A hit throws out BONES_PER_HIT bones. */
 export const BONE_CHANCE = 0.1;
@@ -1014,6 +1019,18 @@ for (const l of BUILT.levels) {
   const sc = hp.reduce((a, b) => a + b, 0) / hp.reduce((a, h, j) => a + h * f[j], 0);
   idx.forEach((i, j) => { const e = l.enemies[i]; l.enemies[i] = [e[0], Math.max(0.01, Math.round(e[1] * f[j] * sc * 100) / 100), ...e.slice(2)] as Foe; });
 }
+// the extra levels, numbered after the whole trail (so every other level keeps its number), each joined to its level
+{
+  const N = BUILT.levels.length, bonus = { purple: 1.5, dark: 2, boat: 1 };
+  SPECIAL.forEach((sp, i) => {
+    const id = N + 1 + i, bosses = sp.enemies.filter((e) => e[2] > 1).length;
+    const l: Level = { id, x: sp.x, y: sp.y, name: sp.name, area: sp.area, theme: sp.theme, enemies: sp.enemies.map((e) => [...e] as Foe), est: sp.est, bosses, kind: sp.kind,
+      difficulty: sp.kind === 'boat' ? 'Hard' : 'Extreme', reward: 0, gems: 0, ...(sp.kind === 'boat' ? { place: 'ship' as Place, loc: 'The Little Boat' } : {}) };
+    l.reward = Math.round(coinsFor(l.est * EST_TO_OLD(N), l.difficulty) * bonus[sp.kind] / 5) * 5;
+    l.gems = Math.round(gemsFor(l.est * EST_TO_OLD(N), l.difficulty, true) * bonus[sp.kind]);
+    BUILT.levels.push(l); BUILT.roads.push([sp.link, id]);
+  });
+}
 export const LEVELS: Level[] = BUILT.levels;
 export const ROADS: [number, number][] = BUILT.roads;
 /** Map progress saved before there were 90 levels: the same spots, new numbers. */
@@ -1231,9 +1248,11 @@ export function drawDots(cv: HTMLCanvasElement, won: number[], inside: boolean) 
   const g = cv.getContext('2d')!;
   for (const id of visible(won)) {
     if (id === 0 || !!LEVELS[id - 1].inside !== inside) continue;
-    const p = node(id), done = isWon(won, id), boss = LEVELS[id - 1].bosses > 0;
-    const fill = boss ? (done ? '#ffe83a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff';
-    const dark = boss ? (done ? '#d6a800' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f';
+    const p = node(id), done = isWon(won, id), l = LEVELS[id - 1], boss = l.bosses > 0;
+    // purple levels turn pink once beaten, dark purple ones magenta
+    const [fill, dark] = l.kind === 'purple' ? (done ? ['#ff8ad8', '#c8509e'] : ['#a64dff', '#6a22b8'])
+      : l.kind === 'dark' ? (done ? ['#ff2aff', '#b000b8'] : ['#5a1a96', '#2e0858'])
+      : [boss ? (done ? '#ffe83a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff', boss ? (done ? '#d6a800' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f'];
     const cx = p.x * S, cy = p.y * S;
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
       const d = Math.hypot(dx + 0.5, dy + 0.5);

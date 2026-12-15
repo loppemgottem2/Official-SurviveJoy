@@ -76,7 +76,8 @@ const SONGS: Record<Track, Song> = {
 
 export type SfxName = 'prize' | 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error'
   | 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'shoot' | 'arrow' | 'crossbow' | 'bolt' | 'cast' | 'magic' | 'holy'
-  | 'miss' | 'crit' | 'block' | 'armor' | 'heal' | 'weaken' | 'rally' | 'ko' | 'bless' | 'stab' | 'pierce';
+  | 'miss' | 'crit' | 'block' | 'armor' | 'heal' | 'weaken' | 'rally' | 'ko' | 'bless' | 'stab' | 'pierce'
+  | 'arrr' | 'yoho' | 'harhar' | 'plunder';
 
 export class Audio {
   ctx: AudioContext | null = null;
@@ -348,6 +349,11 @@ export class Audio {
       case 'rally': [392, 523, 659, 784].forEach((f, i) => this.tone(d, 'square', f, t + i * 0.08, i === 3 ? 0.3 : 0.1, 0.07)); break;
       case 'bless': [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(d, 'sine', f, t + i * 0.04, 0.5, 0.07, { vib: true })); this.tone(d, 'triangle', 523, t, 0.5, 0.06); break;
       case 'stab': this.hit(d, t, 0.07, 0.4, 3500); this.thud(d, t + 0.02, 0.1, 0.45, 1300); this.tone(d, 'square', 700, t, 0.06, 0.06, { slideTo: 300 }); break;
+      // pirate battle cries: gruff growly voices made of a buzzy low note with a wobble and a breathy rasp
+      case 'arrr': this.tone(d, 'sawtooth', 150, t, 0.7, 0.16, { slideTo: 95, vib: true }); this.tone(d, 'square', 300, t, 0.6, 0.05, { slideTo: 190, vib: true }); this.thud(d, t, 0.65, 0.3, 700); break; // a long rolling "ARRRR!"
+      case 'yoho': this.tone(d, 'sawtooth', 220, t, 0.18, 0.15, { slideTo: 260 }); this.tone(d, 'sawtooth', 300, t + 0.22, 0.4, 0.16, { slideTo: 170, vib: true }); this.thud(d, t + 0.22, 0.3, 0.25, 900); break; // "yo-HOOO!"
+      case 'harhar': [0, 0.17, 0.34].forEach((k, i) => { this.tone(d, 'sawtooth', 190 - i * 15, t + k, 0.12, 0.15, { slideTo: 120 - i * 10 }); this.thud(d, t + k, 0.1, 0.3, 800); }); break; // "HAR! HAR! HAR!"
+      case 'plunder': this.tone(d, 'square', 120, t, 0.25, 0.12, { slideTo: 160 }); this.tone(d, 'sawtooth', 170, t + 0.25, 0.55, 0.17, { slideTo: 80, vib: true }); this.hit(d, t + 0.25, 0.4, 0.12, 1500); break; // a rising snarl into a roar
       case 'pierce': this.tone(d, 'square', 2200, t, 0.05, 0.06); this.tone(d, 'triangle', 1400, t + 0.03, 0.12, 0.06, { slideTo: 2800 }); this.hit(d, t, 0.05, 0.15, 6000); break;
       case 'ko': this.thud(d, t, 0.35, 0.6, 600); this.tone(d, 'square', 400, t, 0.4, 0.08, { slideTo: 80 }); break;
     }

@@ -1,7 +1,7 @@
 // Secret boss rewards: beating a boss level the first time can give the boss's own gear (hats, ears, the
 // weapon it holds) and its idle animation as an emote. Very hard boss levels also give one extra accessory.
 import { LEVELS, Level, LEVELS_V4 } from './rpgmap';
-import { BOSS_BONUS } from './items';
+import { BOSS_BONUS, DARK_ITEMS } from './items';
 
 /** Unit emotes you can win: the emote id ('idle_<stance>'), its name and the unit whose animation it is. */
 export const UNIT_EMOTES: Record<string, { name: string; unit: string }> = {
@@ -20,7 +20,7 @@ const emote = (id: string): Prize => ({ kind: 'emote', id });
 
 /** What each boss gives, by the boss's unit. The 1st boss level of that unit gives the 1st list, the 2nd the 2nd. */
 const BY_BOSS: Record<string, Prize[][]> = {
-  shellwarrior: [[acc('shell_band'), acc('w_claw_hammer'), emote('idle_dance')]],
+  shellwarrior: [[], [acc('shell_band'), acc('w_claw_hammer'), emote('idle_dance')]], // the 2nd one (level 352) gives them, not 340
   goblin: [[acc('goblin_ears'), acc('w_dagger')], [emote('idle_goblin')]],
   zombie: [[emote('idle_zombie')]],
   crossbowman: [[acc('guard_helm')], [acc('w_crossbow'), acc('quiver'), emote('idle_crossbow')]],
@@ -36,6 +36,7 @@ export const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? ''
 /** The boss's own gear and emotes for this level (empty for bosses with nothing to give, like the Peasant). */
 export function bossPrizes(l: Level): Prize[] {
   if (!l.bosses) return [];
+  if (l.kind === 'dark') { const i = LEVELS.filter((x) => x.kind === 'dark').indexOf(l); return DARK_ITEMS[i] ? [acc(DARK_ITEMS[i].id)] : []; } // each dark purple boss level: its own item
   const type = bossUnit(l);
   const k = LEVELS.filter((x) => x.bosses && (x.v4 ?? 1e5 + x.id) < (l.v4 ?? 1e5 + l.id) && bossUnit(x) === type).length;
   return BY_BOSS[type]?.[k] ?? [];
@@ -52,7 +53,7 @@ export function allBossItems(): Prize[] {
   const seen = new Set<string>(), out: Prize[] = [];
   const add = (p: Prize) => { const k = p.kind + ':' + p.id; if (!seen.has(k)) { seen.add(k); out.push(p); } };
   for (const lists of Object.values(BY_BOSS)) for (const ps of lists) ps.forEach(add);
-  BONUS_POOL.forEach((a) => add(acc(a.id))); add(NEMESIS_PRIZE);
+  BONUS_POOL.forEach((a) => add(acc(a.id))); DARK_ITEMS.forEach((a) => add(acc(a.id))); add(NEMESIS_PRIZE);
   return out;
 }
 /** One extra boss-only item you don't have yet, for a very hard boss level (always the same pick per level until you own it). */

@@ -3,7 +3,7 @@
 import { Rarity, RARITIES } from './items';
 import { Look, Skin, Legacy, makeLegacy as makeSkin, lidx as idx, lfillPart as fillPart, lfillFace as fillFace, LN as N, catalogSkin, rect, idx as hidx, rgbOf, customColor, faceDims } from './skin';
 
-export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing' | 'splash' | 'mysticshell' | 'spiritual' | 'ultrapiercing' | 'brokenbone' | 'revival' | 'forage';
+export type Ability = 'lifesteal' | 'rally' | 'weaken' | 'blessed' | 'piercing' | 'splash' | 'mysticshell' | 'spiritual' | 'ultrapiercing' | 'brokenbone' | 'revival' | 'forage' | 'doubleweaken' | 'flurry' | 'lastdefense';
 /** How a unit attacks: melee styles run up and hit; arrow/magic/holy shoot from where they stand. */
 export type AttackStyle = 'punch' | 'slash' | 'stab' | 'claw' | 'bite' | 'bone' | 'arrow' | 'bolt' | 'magic' | 'holy';
 export const RANGED_STYLES: AttackStyle[] = ['arrow', 'bolt', 'magic', 'holy'];
@@ -26,16 +26,16 @@ const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   archer:     { miss: 12, crit: 18, leth: 60, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
   crossbowman: { miss: 2, crit: 30, leth: 90, armor: 15, block: 8,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
   zombie:     { miss: 10, crit: 15,  leth: 68, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
-  apprentice: { miss: 25, crit: 5, leth: 50, armor: 0,  block: 10, abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
+  apprentice: { miss: 7, crit: 5, leth: 50, armor: 0,  block: 30, abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   forager:    { miss: 5, crit: 4, leth: 45, armor: 0,  block: 5,  dodge: 20, abilities: ['forage'], style: 'punch' }, // a little weaker than a Peasant
   shellwarrior: { miss: 3, crit: 15, leth: 70, armor: 5, block: 38, dodge: 40, abilities: ['mysticshell', 'weaken', 'spiritual'], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
   scarecrow:  { miss: 8, crit: 8, leth: 55, armor: 5, block: 0, dodge: 15, abilities: ['weaken'], style: 'slash' }, // scary: weakens whoever it hits
-  pirate:     { miss: 6, crit: 22, leth: 75, armor: 5, block: 10, abilities: ['piercing'], style: 'slash' },          // cutlass: quick, lucky hits
+  pirate:     { miss: 6, crit: 22, leth: 75, armor: 5, block: 10, abilities: ['piercing', 'flurry'], style: 'slash' },          // cutlass: quick, lucky hits
   frogman:    { miss: 6, crit: 12, leth: 65, armor: 5, block: 5, dodge: 25, abilities: ['lifesteal'], style: 'stab' },  // slippery, drains with its trident
   // ---- rare ----
   knight:     { miss: 5,  crit: 20, leth: 80, armor: 40, block: 40, abilities: ['piercing'], style: 'slash' },
   werewolf:   { miss: 6,  crit: 17, leth: 90, armor: 10, block: 10, abilities: [], style: 'claw' },
-  wizard:     { miss: 6,  crit: 20, leth: 70, armor: 5,  block: 15, abilities: ['weaken', 'splash'], style: 'magic' },
+  wizard:     { miss: 6,  crit: 20, leth: 70, armor: 5,  block: 15, dodge: 50, abilities: ['doubleweaken', 'splash'], style: 'magic' },
   // ---- legendary ----
   king:       { miss: 3,  crit: 15, leth: 70, armor: 17, block: 13, abilities: ['rally', 'piercing'], style: 'slash' },
   angel:      { miss: 3, crit: 20, leth: 65, armor: 20, block: 20, dodge: 30, abilities: ['blessed'], style: 'holy' },
@@ -163,11 +163,17 @@ const DETAIL: Record<string, (s: Skin) => void> = {
   },
   // a weathered sea dog: tanned stubble round the jaw, a big brown moustache over the smile, a gold hoop earring
   pirate: (s) => {
-    const f = clearMouth(s, 4, 16, 17, 21), stub = mixC(f, [60, 30, 15], 0.35), mus = col([90, 50, 25]), gold = col([255, 210, 60]);
-    for (let y = 18; y < 22; y++) for (let x = 2; x < 20; x++) if ((x + y) % 2 === 0 || y === 21) put(s, x, y, stub);
-    smile(s, f);
-    for (let x = 6; x <= 15; x++) put(s, x, 16, mus); put(s, 5, 17, mus); put(s, 16, 17, mus); put(s, 7, 15, mus); put(s, 14, 15, mus);
-    for (const fc of [0, 1]) { const p = (x: number, y: number) => { s[hidx(0, fc, x, y)] = gold; }; p(10, 15); p(10, 17); p(9, 16); p(11, 16); }
+    // an old, mean sea dog: weathered skin, deep wrinkles, a scar over one eye, angry brows, a scowl and a long
+    // grizzled beard that runs down over his chest (the chest part is drawn in its make())
+    const f = clearMouth(s, 3, 15, 18, 21), wr = mixC(f, [60, 25, 10], 0.35), scar = col([150, 60, 55]), brow = col([45, 38, 34]);
+    const bd = col([62, 56, 52]), bg = col([140, 134, 128]), mouth = col([35, 12, 12]), tooth = col([215, 200, 140]);
+    for (const [x, y] of [[5, 7], [6, 7], [7, 7], [14, 7], [15, 7], [16, 7], [9, 6], [10, 6], [11, 6], [12, 6], [4, 14], [17, 14]]) put(s, x, y, wr); // wrinkles
+    for (let k = 0; k < 7; k++) put(s, 4 + Math.round(k * 0.6), 8 + k, scar); // a scar down across the left eye
+    for (const [x, y] of [[2, 9], [3, 9], [4, 10], [5, 10], [6, 11], [19, 9], [18, 9], [17, 10], [16, 10], [15, 11]]) put(s, x, y, brow); // angry brows
+    for (let y = 15; y < 22; y++) for (let x = 2; x < 20; x++) { const edge = y < 17 && (x < 4 || x > 17); if (!edge) put(s, x, y, (x * 3 + y) % 5 === 0 ? bg : bd); } // beard
+    for (let x = 6; x <= 15; x++) put(s, x, 15, bd); // thick moustache
+    for (let x = 8; x <= 13; x++) put(s, x, 18, mouth); put(s, 7, 19, mouth); put(s, 14, 19, mouth); put(s, 10, 18, tooth); put(s, 12, 18, mouth); // a scowl, one gold-ish tooth
+    for (const fc of [0, 1]) for (let y = 14; y < 22; y++) for (let x = 0; x < 22; x++) if (y > 16 || x % 3 === 0) s[hidx(0, fc, x, y)] = (x + y) % 6 === 0 ? bg : bd; // beard round the sides
   },
   // a frog face: a wide happy smile, rosy cheeks, darker spots over the head
   frogman: (s) => {
@@ -286,7 +292,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'G'); rows(s, p, SIDES, 4, 7, 's'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 3, 'G'); rows(s, p, SIDES, 5, 7, 'B'); } // dress down to the knees
     return s; } },
-  { id: 'shellwarrior', name: 'Shell Warrior', rarity: 'common', crate: 'blue', hp: 78, atk: 13, acc: ['shell_band'], make() {
+  { id: 'shellwarrior', name: 'Shell Warrior', rarity: 'rare', crate: 'blue', hp: 78, atk: 13, acc: ['shell_band'], make() {
     // lives on the beach: mud-caked skin with white clay marks, a rock-and-mud chest piece and a shell necklace
     const s = base({ skin: 7, hair: 0, shirt: 6, pants: 6, shoes: 6, eyes: 0, accent: 4 });
     px(s, 0, FRONT, ['........', '........', '........', '........', '.w....w.', 'W......W', '.W.BB.W.', '........']);
@@ -294,7 +300,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 2, 2, 'W'); rows(s, p, SIDES, 5, 5, 'b'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 1, 'b'); rows(s, p, SIDES, 2, 5, 'B'); rows(s, p, SIDES, 3, 3, 'b'); }
     return s; } },
-  { id: 'scarecrow', name: 'Scarecrow', rarity: 'rare', crate: 'yellow', hp: 350, atk: 11, acc: ['straw_hat'], make() {
+  { id: 'scarecrow', name: 'Scarecrow', rarity: 'legendary', crate: 'yellow', hp: 350, atk: 11, acc: ['straw_hat'], make() {
     // a friendly scarecrow: straw hair poking out under the hat, a patched brown shirt, straw at the cuffs
     const s = base({ hair: 15, shirt: 7, pants: 23, shoes: 6, accent: 15 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yyyyyyyy', 'y.y..y.y', '........', '.w....w.', '.k....k.', '........', '........']);
@@ -304,10 +310,14 @@ export const UNITS: UnitDef[] = ([
     return s; } },
   { id: 'pirate', name: 'Pirate', rarity: 'uncommon', crate: 'yellow', hp: 82, atk: 19, acc: ['pirate_hat', 'parrot'], make() {
     // a cheerful sailor: dark hair, a red-and-white striped shirt, a wide belt with a gold buckle, navy trousers
-    const s = base({ hair: 6, shirt: 12, pants: 23, shoes: 0, accent: 15 });
+    const s = base({ skin: 8, hair: 2, shirt: 12, pants: 23, shoes: 0, accent: 15 });
     px(s, 0, FRONT, ['BBBBBBBB', 'BBBBBBBB', 'B......B', '........', '.w....w.', '.k....k.', '........', '........']);
     px(s, 1, FRONT, ['rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'kkkyykkk', 'NNNNNNNN', 'NNNNNNNN']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 0, 'r'); rows(s, p, SIDES, 1, 1, 'w'); rows(s, p, SIDES, 2, 2, 'r'); }
+    // the long grizzled beard hangs down over the chest, narrowing to two braids tied with gold beads
+    const bd = customColor(62, 56, 52), bg = customColor(140, 134, 128), bead = customColor(255, 200, 60);
+    for (let y = 0; y < 13; y++) { const half = y < 6 ? 6 : y < 9 ? 4 : 2; for (let x = 9 - half; x < 9 + half; x++) if (!(y >= 9 && x >= 8 && x <= 9)) s[hidx(1, 4, x, y)] = (x * 3 + y) % 5 === 0 ? bg : bd; }
+    for (const x of [6, 7, 10, 11]) s[hidx(1, 4, x, 13)] = bead;
     return s; } },
   { id: 'frogman', name: 'Frogman', rarity: 'rare', crate: 'blue', hp: 90, atk: 16, acc: ['lily_pad'], make() {
     // a river frog-person: smooth green skin, two big friendly eyes, a pale green belly
@@ -352,7 +362,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { px(s, p, FRONT, ['........', '........', '........', '........', '........', '........', '........', 'w.w.w...']); fillFace(s, p, 3, K.k); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 3, 'N'); rows(s, p, SIDES, 4, 5, 'B'); rows(s, p, SIDES, 6, 7, 'B'); px(s, p, FRONT, ['........', '........', '........', '........', 'N.N.N.N.', '........', '........', 'w.w.w...']); }
     return s; } },
-  { id: 'wizard', name: 'Wizard', rarity: 'rare', crate: 'blue', hp: 75, atk: 18, acc: ['wizard_hat'], make() {
+  { id: 'wizard', name: 'Wizard', rarity: 'rare', crate: 'blue', hp: 85, atk: 18, acc: ['wizard_hat'], make() {
     const s = base({ skin: 10, hair: 4, shirt: 23, pants: 23, shoes: 26, accent: 15 });
     px(s, 0, FRONT, ['WWWWWWWW', 'W......W', 'W......W', '.dd..dd.', '.w....w.', '.u....u.', 'WWWWWWWW', '.WWWWWW.']);
     px(s, 1, FRONT, ['.WWWWWW.', 'NWWWWWWN', 'NNWWWWNN', 'NyNWWNNN', 'NNNWWNyN', 'yyyyyyyy', 'NNyNNNNN', 'NNNNNyNN']);

@@ -68,7 +68,8 @@ export function makeSim(R: () => number) {
     const targets = [t];
     if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j] && !al[j].ab.includes('spiritual')) targets.push(al[j]); }
     let hits = 1;
-    if (a.ab.includes('ultrapiercing') && !t.ab.includes('blessed')) { const arm = armOf(t); hits = arm >= 16 && arm <= 50 ? 3 : arm >= 1 ? 2 : 1; }
+    if (a.ab.includes('flurry')) hits = 4;
+    else if (a.ab.includes('ultrapiercing') && !t.ab.includes('blessed')) { const arm = armOf(t); hits = arm >= 16 && arm <= 50 ? 3 : arm >= 1 ? 2 : 1; }
     for (let h = 1; h < hits; h++) targets.push(t);
     if (a.id === 'angel') { const b = other[other.indexOf(t) + 3]; if (b && b.hp > 0) targets.push(b); } // the Angel's shot goes on to the one behind
     targets.forEach((x, idx) => {
@@ -78,7 +79,7 @@ export function makeSim(R: () => number) {
       const before = x.hp; damage(x, dmg, other); const dealt = before - x.hp;
       const blessed = x.ab.includes('blessed');
       if (a.ab.includes('lifesteal') && dealt > 0 && a.hp > 0 && !blessed) a.hp = Math.min(a.max, a.hp + Math.max(1, Math.round(dealt)));
-      if (main && a.ab.includes('weaken') && x.hp > 0 && !blessed && !x.ab.includes('spiritual')) x.weak = Math.max(x.weak, 1 + Math.floor(R() * 50));
+      if (main && (a.ab.includes('weaken') || a.ab.includes('doubleweaken')) && x.hp > 0 && !blessed && !x.ab.includes('spiritual')) x.weak = Math.max(x.weak, a.ab.includes('doubleweaken') ? 40 + Math.floor(R() * 21) : 1 + Math.floor(R() * 50));
     });
   }
   /** a test team (played like Auto) against a team; x scales the test team's health and damage */

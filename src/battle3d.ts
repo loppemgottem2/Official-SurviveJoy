@@ -82,7 +82,7 @@ const CROPS: Record<Crop, { soil: string; soil2: string; path: string; plant: st
   cabbage: { soil: '#6a4a2a', soil2: '#5a3e22', path: '#7a5a3a', plant: '#5aa83a', top: '#a8e07a', h: 0.3, w: 0.3, tw: 0.65 },
   onion: { soil: '#7a5a3a', soil2: '#684a2e', path: '#8a6a4a', plant: '#5fb04a', top: '#f0ece0', h: 0.9, w: 0.12, tw: 0.36 },
 };
-export type Theme = 'bog' | 'stream' | 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship' | 'castlefield';
+export type Theme = 'boat' | 'bog' | 'stream' | 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship' | 'castlefield';
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
 const mat = (c: string, emissive?: string) => {
@@ -126,8 +126,11 @@ export class BattleStage {
   private rowCrop = '';
   /** a farm level named after its animals (Goat Pen, Cow Pasture...): an open grass pen instead of crop rows */
   private pasture = false;
+  /** the level's name (lower case), for scenery that goes with it */
+  private levelName = '';
   constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop, decorName?: string) {
     this.crop = crop;
+    this.levelName = (decorName ?? '').toLowerCase();
     this.pasture = /cow|goat|sheep|pig|chicken|coop|goose|duck|horse|\bpen\b|pasture|sty|stable|paddock/i.test(decorName ?? '');
     this.rowCrop = (decorName?.toLowerCase().match(/pumpkin|carrot|turnip|berr|cabbage|lettuce|corn|squash/) ?? [''])[0];
     this.variant = levelId % 3; // some themes look a little different from level to level
@@ -824,11 +827,26 @@ export class BattleStage {
   }
 
   private lastDraw = 0;
+  private warmed = false;
+  /** Compile every effect's shader and upload its texture up front, so the first hit / death doesn't stutter. */
+  private warm() {
+    this.warmed = true;
+    const kinds: FxTex[] = ['spike', 'arc', 'claw', 'teeth', 'star', 'ring', 'spark', 'orb', 'bone', 'streak', 'plus', 'shield'];
+    const tmp: THREE.Object3D[] = kinds.map((k) => { const sp = this.sprite(k, '#ffffff', 0.001); sp.position.set(0, -50, 0); return sp; });
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff' })); mesh.position.set(0, -50, 0); mesh.scale.setScalar(0.001);
+    tmp.push(mesh);
+    this.scene.add(...tmp);
+    try { this.renderer.compile(this.scene, this.camera); for (const k of kinds) this.renderer.initTexture(fxTex(k)); } catch { /* not critical */ }
+    for (const o of tmp) { o.removeFromParent(); ((o as THREE.Mesh).material as THREE.Material).dispose(); }
+  }
   private frame() {
     // while attacks are moving, draw only as many frames a second as the Settings say (fewer = less lag); the
     // moves still take the same time, they just jump in bigger steps
     const fps = getAtkFps(), now = performance.now();
-    if (fps < 60 && this.anims.length && now - this.lastDraw < 1000 / fps - 2) return;
+    if (!this.warmed) this.warm();
+    // only throttle while someone is actually lunging/shooting (not while a unit falls or sparks fade), so deaths
+    // and the idle units around them stay smooth
+    if (fps < 60 && this.units.some((u) => u.act) && now - this.lastDraw < 1000 / fps - 2) return;
     this.lastDraw = now;
     const dt = Math.min(this.clock.getDelta(), Math.max(0.05, 1.5 / fps)), t = this.clock.elapsedTime;
     // animations can start new ones (a hit starts the recoil/knockout), so keep those too
@@ -930,6 +948,21 @@ export class BattleStage {
     for (let i = 0; i < 3; i++) this.box(-18 + i * 16, 15 + rnd() * 3, -42, 6, 1.6, 3, '#ffffff'); // clouds
   }
 
+  /** Skull Rock: a huge skull-shaped crag rising out of the sea behind the fight, with dark eye sockets that glow faintly. */
+
+  private skullRock(x: number, z: number) {
+    const bone = '#c8c4b4', shade = '#a8a498', dark = '#141018', k = 0.55; // k: the skull's size (it must fit under the camera's view)
+    const bx = (dx: number, y: number, dz: number, w: number, h: number, d: number, c: string, e?: string) => this.box(x + dx * k, y * k, z + dz * k, w * k, h * k, d * k, c, e);
+    const mound = new THREE.Mesh(new THREE.CylinderGeometry(9 * k, 11 * k, 2, 10), mat('#6a6a78')); mound.position.set(x, -0.8, z); this.scene.add(mound); // the rock it rises from
+    bx(0, 7, 0, 12, 9, 9, bone); // the cranium
+    bx(0, 11.8, 0, 10, 1.2, 8, bone); bx(-6.2, 7.5, 0, 0.6, 6, 7, shade); bx(6.2, 7.5, 0, 0.6, 6, 7, shade); // its round top and temples
+    bx(0, 2.2, 0.6, 8, 2, 7, shade); // the jaw
+    for (const s of [-1, 1]) { bx(s * 2.7, 6.8, 4.51, 3.2, 3, 0.1, dark); const glow = bx(s * 2.7, 6.6, 4.6, 0.7, 0.7, 0.05, '#ff5a3a', '#ff3a1a'); this.updaters.push((t) => { (glow.material as THREE.MeshLambertMaterial).emissiveIntensity = 0.5 + Math.sin(t * 2 + s) * 0.4; }); } // eye sockets
+    bx(0, 4.6, 4.51, 1.4, 1.6, 0.1, dark); // nose
+    bx(0, 3.1, 4.15, 7, 0.6, 0.1, dark); for (let i = -3; i <= 3; i++) bx(i, 3.1, 4.25, 0.75, 1.1, 0.1, '#e8e4d4'); // teeth
+    for (const [cx, cy] of [[-3, 10], [3.5, 9], [-4.5, 5]]) bx(cx, cy, 4.53, 0.15, 1.6, 0.05, shade); // cracks
+  }
+
   /** A river bog: everyone stands ankle deep in murky water, with muddy soil patches, lily pads (some with flowers),
    *  mushrooms on the mud and clumps of cattails all around, willow-ish trees behind. */
   private bog() {
@@ -997,7 +1030,7 @@ export class BattleStage {
   }
 
   private build(theme: Theme) {
-    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171, bog: 181, stream: 191 }[theme];
+    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171, bog: 181, stream: 191, boat: 201 }[theme];
     const hemi = new THREE.HemisphereLight('#ffffff', '#6a7a50', theme === 'woods' ? 1.3 : 2.1);
     const sun = new THREE.DirectionalLight(theme === 'woods' ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.9 : 1.5); sun.position.set(-6, 12, 8);
     this.scene.add(hemi, sun);
@@ -1226,7 +1259,7 @@ export class BattleStage {
         for (const [x, z] of [[10, -9], [-6, -9.5]]) { this.box(x, 0.6, z, 0.25, 1.2, 0.25, '#efe8d8'); this.box(x, 1.4, z, 0.6, 0.5, 0.5, '#efe8d8'); this.box(x - 0.13, 1.45, z + 0.26, 0.12, 0.12, 0.02, '#1a1a1a'); this.box(x + 0.13, 1.45, z + 0.26, 0.12, 0.12, 0.02, '#1a1a1a'); } // skulls on poles
         for (const [x, z] of [[-17, 3], [17, 2], [12, -6]]) { this.box(x, 0.3, z, 2, 0.6, 1.4, '#6a7a3a'); this.box(x, 0.65, z - 0.4, 0.8, 0.3, 0.5, '#e8dcc0'); } // goblin beds
       }
-    } else if (theme === 'island' || theme === 'riverisle' || theme === 'rocks' || theme === 'ship') {
+    } else if (theme === 'island' || theme === 'riverisle' || theme === 'rocks' || theme === 'ship' || theme === 'boat') {
       const river = theme === 'riverisle';
       this.sky('#4ab0ff', river ? '#e0f4ff' : '#d8f4ff', river ? '#d8eef8' : '#cfeeff', 34, 100);
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: river ? '#3a8de0' : '#1f86d8', emissive: river ? '#103a70' : '#06306a', emissiveIntensity: 0.35 }));
@@ -1269,11 +1302,34 @@ export class BattleStage {
         // a rough grey rock in the sea: flat-ish top made of stone slabs, jagged rocks around the edge
         islet(14, 6, '#8c8c98', '#6a6a78', '#7a7a86');
         for (let i = 0; i < 50; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()); this.box(Math.cos(a) * r * 12.5, 0.03 + rnd() * 0.05, Math.sin(a) * r * 5, 0.8 + rnd() * 1.4, 0.08, 0.7 + rnd(), rnd() > 0.5 ? '#9a9aa6' : '#80808c'); }
-        for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + rnd() * 0.1, x = Math.cos(a) * 15.2, z = Math.sin(a) * 6.6; if (z > 3.5 && Math.abs(x) < 10) continue; const h = 0.6 + rnd() * (z < 0 ? 2.4 : 0.8); const r = this.box(x, h / 2 - 0.2, z, 1 + rnd(), h, 1 + rnd(), rnd() > 0.5 ? '#7a7a86' : '#6a6a78'); r.rotation.y = rnd() * 3; }
+        // low, wide rocks along the edge (no tall pillars)
+        for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2 + rnd() * 0.1, x = Math.cos(a) * 15, z = Math.sin(a) * 6.5; if (z > 3.5 && Math.abs(x) < 10) continue; const h = 0.35 + rnd() * 0.45; const r = this.box(x, h / 2 - 0.15, z, 1.6 + rnd() * 1.2, h, 1.3 + rnd(), rnd() > 0.5 ? '#7a7a86' : '#6a6a78'); r.rotation.y = rnd() * 3; }
         for (const [x, z, h] of [[-26, -14, 6], [22, -18, 8], [5, -30, 4]]) { const r = new THREE.Mesh(new THREE.ConeGeometry(h * 0.6, h, 6), mat('#7a7a86')); r.position.set(x, h / 2 - 0.4, z); this.scene.add(r); } // sea stacks
         for (let i = 0; i < 14; i++) this.box((rnd() - 0.5) * 24, 0.08, (rnd() - 0.5) * 9, 0.6, 0.06, 0.6, '#3a6a3a'); // seaweed
+        if (/skull/.test(this.levelName)) this.skullRock(0, -20);
         for (let i = 0; i < 8; i++) { const x = (rnd() - 0.5) * 22, z = (rnd() - 0.5) * 8; this.box(x, 0.12, z, 0.4, 0.15, 0.4, i % 2 ? '#2a2a3a' : '#e86a4a'); } // mussels and crabs
         const gull = this.box(0, 9, -10, 1.4, 0.12, 0.3, '#ffffff'); this.updaters.push((t) => { gull.position.set(Math.sin(t * 0.4) * 14, 9 + Math.sin(t * 2) * 0.3, -10 + Math.cos(t * 0.4) * 4); gull.rotation.y = -t * 0.4; });
+      } else if (theme === 'boat') {
+        // a small wooden sailing boat out on the open sea: just big enough for both teams, bow to the right
+        this.groundY = 0;
+        const hull = '#7a4a26', dark = '#5a3418', plank = ['#a8763e', '#966834'];
+        this.box(-1, -0.9, -0.5, 20, 1.8, 9.4, hull); this.box(-1, -1.9, -0.5, 18, 0.6, 7.6, dark); // the hull
+        const bow = new THREE.Mesh(new THREE.CylinderGeometry(4.7, 4.7, 1.8, 3), mat(hull)); bow.rotation.y = Math.PI / 6 + Math.PI / 2; bow.scale.set(1, 1, 1); bow.position.set(10.2, -0.9, -0.5); this.scene.add(bow);
+        for (let z = -4.6; z <= 3.8; z += 0.95) this.box(-1, 0.01, z, 20, 0.04, 0.88, plank[Math.round(z * 2) % 2 ? 0 : 1]); // deck planks
+        for (const z of [-5.1, 4.1]) this.box(-1, 0.35, z, 20, 0.5, 0.25, dark); // low gunwales
+        this.box(-11, 0.35, -0.5, 0.25, 0.5, 9.4, dark);
+        for (const [x, z] of [[-6, -5.4], [-1, -5.4], [4, -5.4], [-6, 4.4], [-1, 4.4], [4, 4.4]]) { const o = this.box(x, 0.3, z + (z < 0 ? -1.2 : 1.2), 0.18, 0.12, 3, '#c89a5a'); o.rotation.x = z < 0 ? -0.25 : 0.25; } // oars
+        this.box(-1, 4.5, -4.6, 0.4, 9, 0.4, dark); this.box(-1, 7.6, -4.6, 7, 0.2, 0.2, dark); // the mast and boom
+        const sail = this.box(-1, 5.2, -4.3, 6.4, 5, 0.08, '#f2ead6'); this.box(-1, 5.2, -4.25, 6.4, 0.5, 0.05, '#d84a3a');
+        this.updaters.push((t) => { sail.scale.z = 1 + Math.sin(t * 1.6) * 0.8; });
+        this.box(-1, 9.3, -4.6, 1.2, 0.6, 0.05, '#d84a3a'); // pennant
+        for (const [x, z] of [[-9.5, -3.6], [-8.6, -3.6]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.9, 10), mat('#8a5a2a')); b.position.set(x, 0.45, z); this.scene.add(b); } // barrels
+        const rope = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.15, 6, 12), mat('#c8a46a')); rope.rotation.x = Math.PI / 2; rope.position.set(7.5, 0.12, -3.6); this.scene.add(rope);
+        // the pirate ship far off, and waves
+        this.box(-22, 1.5, -44, 20, 3, 5, '#3a2210'); this.box(-22, 9, -44, 0.6, 14, 0.6, '#2a1a0a'); this.box(-22, 9, -43.6, 7, 6, 0.1, '#1a1a1a');
+        const waves: THREE.Mesh[] = [];
+        for (let i = 0; i < 18; i++) waves.push(this.box((rnd() - 0.5) * 60, -0.28, -9 - rnd() * 30, 2 + rnd() * 2, 0.06, 0.25, '#e8f4ff'));
+        this.updaters.push((t) => waves.forEach((w, i) => { w.position.x += 0.01; if (w.position.x > 30) w.position.x = -30; w.scale.x = 0.8 + Math.sin(t * 2 + i) * 0.2; }));
       } else {
         // pirate ship deck: planks, rails, two masts with sails, cannons, the wheel, barrels
         this.groundY = 0;

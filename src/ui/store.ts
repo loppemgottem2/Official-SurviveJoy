@@ -1,4 +1,4 @@
-import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS, VARIANT_CHANCE, VARIANT_NAME, VARIANT_ROLL_COST, variantId, AccVariant } from '../items';
+import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS, VARIANT_CHANCE, VARIANT_NAME, VARIANT_ROLL_COST, variantId, AccVariant, DARK_ITEMS } from '../items';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { valueLine, unitValue, accValue, skinValue, rarityLine, accRarity, skinRarity } from '../value';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
@@ -216,6 +216,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     const all = allBossItems(), have = (p: Prize) => (p.kind === 'acc' ? inv.acc.includes(p.id) : inv.emotes.includes(p.id));
     const hint = (p: Prize) => {
       if (p.id === 'portal_aura') return 'Beat the Portal Nemesis, the secret boss far behind the portal.';
+      if (DARK_ITEMS.some((a) => a.id === p.id)) return 'Beat one of the dark purple boss levels on the map.';
       const t = prizeBoss(p.kind, p.id), u = t ? UNIT_BY_ID.get(t) : undefined;
       return u ? `Beat a ${inv.seen.includes(u.id) ? u.name : '???'} boss on the map.` : 'A bonus item from beating a very hard boss level.';
     };
@@ -257,6 +258,9 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Ultra Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
     ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it. Bosses do 20% less damage to it.'],
     ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.10% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
+    ['doubleweaken', 'Double Weaken', 'A much stronger Weaken: reduces an attacked units damage by 40-60% (random) and its armor by 5% until the end of its next turn. Doesn\'t stack: a stronger weaken replaces a weaker one.'],
+    ['flurry', 'Flurry', 'Every attack is 4 quick hits in a row, each with its own miss, critical, block and armor rolls.'],
+    ['lastdefense', 'Last Defense', 'Enemies defending a special place (inside a barn, tent, church or castle, in a crop field, on a bridge, in the river, at sea, on a sea rock or a ship) get +25% dodge for their whole team. Doesn\'t stack.'],
     ['forage', 'Forage', 'Before it attacks, if it has lost any health, it always runs off to find a mushroom or some wood first and heals back to full health. With full health it just attacks.'],
     ['revival', 'Revival', 'Comes back from the dead with full health on the 3rd new round after being knocked out (a round is your turn plus the enemy turn; up to 3 times a battle), a little more light blue and glowing each time. Each revival gives it +20% Dodging (it stacks).'],
     ['mysticshell', 'Poisonous Mystic Shell', '0.001% chance to throw its poisonous mystic shell instead of attacking: it always hits and does 1-100 damage at random, through armor and blocking. A boss Shell Warrior throws it far more often (4% per x of its boost, up to 35%). The shell stays on the ground.'],
