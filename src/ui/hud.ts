@@ -1,7 +1,7 @@
 import { ICONS, IconName } from './icons';
 import { starSvg } from './star';
 /** Game version shown in the bottom-right corner. */
-export const VERSION = '1.5.9';
+export const VERSION = '1.6.0';
 
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 
