@@ -1071,7 +1071,8 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-withdraw { position: absolute; z-index: 6; top: max(10px, env(safe-area-inset-top)); height: 46px; padding: 0 10px; font-size: 14px; color: #fff; background: #2f8a4a; border: 3px solid #fff; border-radius: 0; box-sizing: border-box; animation: withdrawIn .3s ease-out; }
 @keyframes withdrawIn { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 /* "i" on: which level this is, along the top */
-.rpg-lvtop { display: none; position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 56px); width: max-content; max-width: calc(100% - 20px); box-sizing: border-box; padding: 6px 10px; text-align: center; font-size: 12px; line-height: 1.35; color: #ece8f8; background: rgba(30, 18, 60, .92); border: 2px solid #c8b8ff; pointer-events: none; }
+.rpg-lvtop { display: none; position: absolute; z-index: 7; left: max(8px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; padding: 4px 8px; text-align: left; font-size: 11px; line-height: 1.3; color: #ece8f8; background: rgba(30, 18, 60, .92); border: 2px solid #c8b8ff; pointer-events: none; }
+.rpg-lvtop.below { top: calc(max(10px, env(safe-area-inset-top)) + 54px); }
 .rpg-lvtop.on { display: block; }
 .rpg-lvtop b { color: #fff; } .rpg-lvtop .rpg-diff { padding: 0 4px; }
 /* levels the last win just opened: light blue until you open a level or leave the map */

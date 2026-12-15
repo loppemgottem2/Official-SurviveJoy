@@ -515,10 +515,19 @@ export function openRpg(ctx: RpgCtx) {
     const menu = el('div', 'rpg-speed-menu open');
     // the "i" button (top of the menu): question marks over every unit; tap one to see everything about that unit
     const infoBtn = el('button', 'hb rpg-fast rpg-info-btn', '<b>i</b>');
-    infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (!on) infoBox?.remove(); };
+    infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (on) placeTop(); if (!on) infoBox?.remove(); };
     // with "i" on, the top of the screen says which level this is: its number, where it is, how hard it is
     const lvTop = el('div', 'rpg-lvtop', `<b>${lvTitle(l)}</b> · ${l.name}, ${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
     ov.append(lvTop);
+    /** The level bar sits top left, beside the coins (and Withdraw); with too little room there, it goes just under them. */
+    const placeTop = () => {
+      if (!lvTop.classList.contains('on')) return;
+      const O = ov.getBoundingClientRect();
+      const right = Math.min(...[...ov.querySelectorAll('.rpg-money, .rpg-withdraw, .rpg-x')].map((e) => e.getBoundingClientRect().left).filter((x) => x > O.left), O.right);
+      const room = right - O.left - 18, below = room < 170;
+      lvTop.classList.toggle('below', below);
+      lvTop.style.maxWidth = below ? '' : `${Math.round(room)}px`;
+    };
     menu.append(infoBtn);
     const showCtl = () => {
       autoBtn.innerHTML = (auto ? ICONS.pause : ICONS.auto) + `<span>${auto ? 'Pause' : 'Auto'}</span>`;
@@ -897,6 +906,7 @@ export function openRpg(ctx: RpgCtx) {
       ov.append(withdraw);
       const O = ov.getBoundingClientRect(), M = money.getBoundingClientRect();
       withdraw.style.right = `${Math.round(O.right - M.left + 8)}px`;
+      placeTop();
     };
     /** coins (and gems) an enemy drops when it's knocked out: a Crazy Goblin 100 coins and 10 gems, an enemy at a
      *  higher level than normal more coins the higher it is (level 20: 14 coins) */
@@ -1080,12 +1090,13 @@ const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], SPEED_KEY = 'sj.speed';
 
 // ---- enemy levels ----
 // Every normal enemy is level 1. Now and then (LEVEL_CHANCE) one turns up at another level, from -1000 to 1000: the
-// further from 1, the rarer (each step away is rarer than the last, by the square of how far it is). A higher level
+// further from 1, the rarer, exponentially: each extra level away halves the odds (2 away is 2x rarer than 1, 36 away
+// is 2^35 times rarer, about 1 in 34 billion), so big multipliers almost never happen. A higher level
 // multiplies its health, its damage or both by the level (level 3: x3); a lower one divides them (level 0: x1/2,
 // level -1: x1/3...).
 const LEVEL_CHANCE = 0.15, LEVEL_RANGE = 1000;
 export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number; level: number; mult: number; stat: 'hp' | 'atk' | 'both'; }
-const LEVEL_W = Array.from({ length: LEVEL_RANGE }, (_, i) => 1 / (i + 2) ** 2); // how likely 1, 2, 3... levels away is
+const LEVEL_W = Array.from({ length: LEVEL_RANGE }, (_, i) => 2 ** -(i + 1)); // how likely 1, 2, 3... levels away is
 const LEVEL_SUM = LEVEL_W.reduce((a, b) => a + b, 0);
 export function rollLevel(rand = Math.random): LevelRoll | null {
   const chance = (() => { try { const v = Number(localStorage.getItem('sj.lvChance')); return v > 0 ? v : LEVEL_CHANCE; } catch { return LEVEL_CHANCE; } })(); // testing hook, like sj.crazy
