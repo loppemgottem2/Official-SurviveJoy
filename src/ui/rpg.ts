@@ -524,7 +524,7 @@ export function openRpg(ctx: RpgCtx) {
     /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its Unit Level (as in the level popup), once worked out */ ulv?: number; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
-  const lvSize = (f: Fighter) => (f.lvl ? Math.min(1.9, Math.max(0.7, 1 + 0.15 * Math.log2(f.lvl.mult))) : 1);
+  const lvSize = (f: Fighter) => (f.lvl ? (f.lvl.mult >= 1 ? Math.min(2.3, 1 + 0.2 * Math.log2(f.lvl.mult)) : Math.max(0.7, 1 + 0.15 * Math.log2(f.lvl.mult))) : 1); // higher levels grow more than lower ones shrink
   /** how big a unit stands in battle: its boss boost or buff, times its level multiplier; a unit buffed by a boss is
    *  never bigger than that boss (unless it's stronger itself: its own health x damage, without the buff) */
   const sizeOf = (f: Fighter, side: Fighter[]) => {
