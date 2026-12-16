@@ -745,10 +745,27 @@ export function openRpg(ctx: RpgCtx) {
       pop(g, `${ICONS.ultrapiercing}CRAZY GOBLIN! +${CRAZY_HP} HP`, 'crazy', -1.4, 900);
     }
     // name + health tags float above each unit
+    // each tag's size, with what sits above it (?, skull, rally/buff arrows), measured now and then (not every frame)
+    const tagBox = new Map<HTMLElement, [number, number, number]>(); let measureIn = 0;
     stage.onFrame = () => {
+      const W = tags.clientWidth, H = tags.clientHeight, PAD = 4;
+      if (--measureIn <= 0) {
+        measureIn = 5; tagBox.clear();
+        for (const f of [...mine, ...foes]) {
+          const c = f.card!, fx = c.querySelector('.rpg-fx') as HTMLElement | null, lv = c.querySelector('.rpg-lv') as HTMLElement | null;
+          tagBox.set(c, [c.offsetWidth, c.offsetHeight + Math.max(0, (fx?.offsetHeight ?? 0) - 8), Math.max(0, (lv?.offsetHeight ?? 0) - 3)]);
+        }
+      }
       for (const f of [...mine, ...foes]) {
-        const p = stage.screen(f.u3!);
-        f.card!.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
+        let { x, y } = stage.screen(f.u3!);
+        // never off the screen: a big unit's (or one at the edge) tag, ?, skull and arrows come down / in until they all fit
+        const b = tagBox.get(f.card!);
+        if (b && W > 0) {
+          const [w, above, below] = b;
+          x = Math.min(Math.max(x, PAD + w / 2), W - PAD - w / 2);
+          y = Math.min(Math.max(y, PAD + above), H - PAD - below);
+        }
+        f.card!.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
         f.card!.style.zIndex = String(100 + Math.round(f.u3!.home.z * 10)); // nearer units' tags on top
       }
     };
