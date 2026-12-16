@@ -1,7 +1,7 @@
 import './wipe';
 import { getAtkFps, setAtkFps } from './battle3d';
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness, DEF_BRIGHT, DEF_BLUE } from './brightness';
-import { openRpg, rpgOpen, setLevelEdit } from './ui/rpg';
+import { openRpg, rpgOpen, setLevelEdit, redrawMap } from './ui/rpg';
 import './customLevels';
 import { seeAll, setSeeAll } from './seeAll';
 import * as THREE from 'three';
@@ -702,7 +702,7 @@ function openAdmin() {
     <div class="ad-btns"><button class="hb pill-btn ad-kick">Kick</button><button class="hb pill-btn ad-ban">Ban</button><button class="hb pill-btn ad-unban">Unban</button></div>
     ${owner ? '<p class="ad-sec">Admins</p><div class="ad-btns"><button class="hb pill-btn ad-give">Give admin</button><button class="hb pill-btn ad-take">Remove admin</button></div>' : ''}
     <p class="ad-sec">Tools</p>
-    <label class="ad-perm"><input type="checkbox" class="ad-seeall"${seeAll() ? ' checked' : ''}> Reveal everything (no ??? anywhere)</label>
+    <label class="ad-perm"><input type="checkbox" class="ad-seeall"${seeAll() ? ' checked' : ''}> Reveal everything (no ??? anywhere, reveals all levels)</label>
     <div class="ad-give3">${(['Coins', 'Gems', 'XP'] as const).map((n) => `<label><span>${n}</span><input class="ad-amt" data-k="${n}" type="number" inputmode="numeric" min="0" placeholder="0"></label>`).join('')}</div>
     <button class="hb pill-btn ad-giveme">Give to me</button>
     <button class="hb pill-btn ad-leveled">Level Editor</button>
@@ -732,7 +732,7 @@ function openAdmin() {
     void command(k, id, d).then((r) => { msg.textContent = r.msg; audio.play(r.ok ? 'coin' : 'error'); });
   };
   const on = (sel: string, k: Exclude<ModKind, 'level'>) => { const e = b.querySelector(sel) as HTMLElement | null; if (e) e.onclick = () => run(k); };
-  (b.querySelector('.ad-seeall') as HTMLInputElement).onchange = (e) => { setSeeAll((e.target as HTMLInputElement).checked); audio.play('click'); msg.textContent = seeAll() ? 'Everything is revealed.' : 'Back to normal.'; };
+  (b.querySelector('.ad-seeall') as HTMLInputElement).onchange = (e) => { setSeeAll((e.target as HTMLInputElement).checked); audio.play('click'); msg.textContent = seeAll() ? 'Everything is revealed.' : 'Back to normal.'; redrawMap(); };
   (b.querySelector('.ad-giveme') as HTMLElement).onclick = () => {
     const amt = (k: string) => Math.min(1e12, Math.max(0, Math.round(Number(b.querySelector<HTMLInputElement>(`.ad-amt[data-k="${k}"]`)!.value) || 0)));
     const c = amt('Coins'), g = amt('Gems'), x = amt('XP');

@@ -161,20 +161,8 @@ const DETAIL: Record<string, (s: Skin) => void> = {
     smile(s, clearMouth(s, 6, 17, 15, 21));
     for (let x = 7; x <= 14; x += 2) put(s, x, 20, st); // stitches under the smile
   },
-  // a weathered sea dog: tanned stubble round the jaw, a big brown moustache over the smile, a gold hoop earring
-  pirate: (s) => {
-    // an old, mean sea dog: weathered skin, deep wrinkles, a scar over one eye, angry brows, a scowl and a long
-    // grizzled beard that runs down over his chest (the chest part is drawn in its make())
-    const f = clearMouth(s, 3, 15, 18, 21), wr = mixC(f, [60, 25, 10], 0.35), scar = col([150, 60, 55]), brow = col([45, 38, 34]);
-    const bd = col([62, 56, 52]), bg = col([140, 134, 128]), mouth = col([35, 12, 12]), tooth = col([215, 200, 140]);
-    for (const [x, y] of [[5, 7], [6, 7], [7, 7], [14, 7], [15, 7], [16, 7], [9, 6], [10, 6], [11, 6], [12, 6], [4, 14], [17, 14]]) put(s, x, y, wr); // wrinkles
-    for (let k = 0; k < 7; k++) put(s, 4 + Math.round(k * 0.6), 8 + k, scar); // a scar down across the left eye
-    for (const [x, y] of [[2, 9], [3, 9], [4, 10], [5, 10], [6, 11], [19, 9], [18, 9], [17, 10], [16, 10], [15, 11]]) put(s, x, y, brow); // angry brows
-    for (let y = 15; y < 22; y++) for (let x = 2; x < 20; x++) { const edge = y < 17 && (x < 4 || x > 17); if (!edge) put(s, x, y, (x * 3 + y) % 5 === 0 ? bg : bd); } // beard
-    for (let x = 6; x <= 15; x++) put(s, x, 15, bd); // thick moustache
-    for (let x = 8; x <= 13; x++) put(s, x, 18, mouth); put(s, 7, 19, mouth); put(s, 14, 19, mouth); put(s, 10, 18, tooth); put(s, 12, 18, mouth); // a scowl, one gold-ish tooth
-    for (const fc of [0, 1]) for (let y = 14; y < 22; y++) for (let x = 0; x < 22; x++) if (y > 16 || x % 3 === 0) s[hidx(0, fc, x, y)] = (x + y) % 6 === 0 ? bg : bd; // beard round the sides
-  },
+  // the classic face; his big black beard is an accessory (black_beard) he wears
+  pirate: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
   // a frog face: a wide happy smile, rosy cheeks, darker spots over the head
   frogman: (s) => {
     const f = clearMouth(s, 2, 16, 19, 21), dark = mixC(f, [20, 60, 20], 0.45), pink = col([255, 140, 160]);
@@ -308,16 +296,12 @@ export const UNITS: UnitDef[] = ([
     px(s, 1, FRONT, ['bbbbbbbb', 'bbRRbbbb', 'bbRRbbbb', 'bbbbbGGb', 'bbbbbGGb', 'kkkkkkkk', 'bbbbbbbb', 'bbbbbbbb']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'b'); rows(s, p, SIDES, 4, 4, 'y'); }
     return s; } },
-  { id: 'pirate', name: 'Pirate', rarity: 'uncommon', crate: 'yellow', hp: 82, atk: 19, acc: ['pirate_hat', 'parrot'], make() {
-    // a cheerful sailor: dark hair, a red-and-white striped shirt, a wide belt with a gold buckle, navy trousers
+  { id: 'pirate', name: 'Pirate', rarity: 'uncommon', crate: 'yellow', hp: 82, atk: 9, acc: ['pirate_hat', 'parrot', 'black_beard'], make() {
+    // a cheerful sailor: grey hair, a red-and-white striped shirt, a wide belt with a gold buckle, navy trousers
     const s = base({ skin: 8, hair: 2, shirt: 12, pants: 23, shoes: 0, accent: 15 });
-    px(s, 0, FRONT, ['BBBBBBBB', 'BBBBBBBB', 'B......B', '........', '.w....w.', '.k....k.', '........', '........']);
+    px(s, 0, FRONT, ['gggggggg', 'gggggggg', 'g......g', '........', '.w....w.', '.k....k.', '........', '........']);
     px(s, 1, FRONT, ['rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'kkkyykkk', 'NNNNNNNN', 'NNNNNNNN']);
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 0, 'r'); rows(s, p, SIDES, 1, 1, 'w'); rows(s, p, SIDES, 2, 2, 'r'); }
-    // the long grizzled beard hangs down over the chest, narrowing to two braids tied with gold beads
-    const bd = customColor(62, 56, 52), bg = customColor(140, 134, 128), bead = customColor(255, 200, 60);
-    for (let y = 0; y < 13; y++) { const half = y < 6 ? 6 : y < 9 ? 4 : 2; for (let x = 9 - half; x < 9 + half; x++) if (!(y >= 9 && x >= 8 && x <= 9)) s[hidx(1, 4, x, y)] = (x * 3 + y) % 5 === 0 ? bg : bd; }
-    for (const x of [6, 7, 10, 11]) s[hidx(1, 4, x, 13)] = bead;
     return s; } },
   { id: 'frogman', name: 'Frogman', rarity: 'rare', crate: 'blue', hp: 90, atk: 16, acc: ['lily_pad'], make() {
     // a river frog-person: smooth green skin, two big friendly eyes, a pale green belly

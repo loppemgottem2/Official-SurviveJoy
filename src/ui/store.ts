@@ -227,8 +227,8 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     // the ones you've found come first
     s.fill([...all.filter(have), ...all.filter((p) => !have(p))].map((p) => {
       const got = have(p), c = prizeCard(p);
-      return got
-        ? { key: 'b:' + p.id, img: c.img, name: c.name, badge: p.kind === 'emote' ? 'Emote' : 'Owned', select: () => {
+      return got || seeAll() // Reveal everything: items you haven't found show too (still marked Not found)
+        ? { key: 'b:' + p.id, img: c.img, name: c.name, badge: !got ? 'Not found' : p.kind === 'emote' ? 'Emote' : 'Owned', select: () => {
             if (p.kind === 'acc') s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== ACC_BY_ID.get(p.id)!.slot), p.id]); else s.showMystery();
             s.detailHtml(c.name, undefined, c.kind, p.kind === 'acc' ? accOrigin(p.id) + valueLine(accValue(p.id)) : '');
           } }

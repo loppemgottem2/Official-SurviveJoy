@@ -45,7 +45,10 @@ export function loadWon(): number[] {
 const SECRET_KEY = 'sj.secret';
 function loadSecret(): number[] { try { const v = JSON.parse(localStorage.getItem(SECRET_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => x === 1 || x === 2) : []; } catch { return []; } }
 function saveSecret(n: number) { const v = loadSecret(); if (!v.includes(n)) v.push(n); try { localStorage.setItem(SECRET_KEY, JSON.stringify(v)); } catch { /* storage unavailable */ } }
-const beaten = (l: Level) => (l.secret ? loadSecret().includes(l.secret) : loadWon().includes(l.id));
+const beaten = (l: Level) => seeAll() || (l.secret ? loadSecret().includes(l.secret) : loadWon().includes(l.id));
+/** Admin "Reveal everything": the map shows as if every level were beaten (your real progress is untouched, and
+ *  comes back as soon as it's switched off); fights there give no coins, gems, XP or items. */
+const mapWon = () => (seeAll() ? LEVELS.map((l) => l.id) : loadWon());
 const lvTitle = (l: Level) => (l.secret === 1 ? 'Secret Level' : l.secret === 2 ? 'Secret Boss Level' : `Level ${l.id}`);
 /** Levels that a win just opened on the map: they show light blue the next time you see the map (until you open
  *  a level or go to another screen), so you can tell which ones are new. */
@@ -82,6 +85,7 @@ const LEAVE_COST = 50;
 
 /** The Level Editor (owner and admins): every level shows on the map; tapping one edits it, tapping an empty spot makes a new one. */
 export function setLevelEdit(on: boolean) { editAll.on = on; refreshMap?.(); }
+export function redrawMap() { refreshMap?.(); }
 let refreshMap: (() => void) | null = null;
 export function openRpg(ctx: RpgCtx) {
   if (open) return;
@@ -164,7 +168,7 @@ export function openRpg(ctx: RpgCtx) {
     warmThumbs();
     ctx.audio.setTrack('map');
     const page = shell('rpg-map');
-    const won = loadWon();
+    const won = mapWon(), reveal = seeAll();
     const world = el('div', 'rpg-world');
     const cv = el('canvas'); drawMap(cv, won); world.append(cv);
     const vis = visible(won);
@@ -188,6 +192,11 @@ export function openRpg(ctx: RpgCtx) {
     const freshSvg = document.createElementNS(NS, 'svg'); freshSvg.setAttribute('class', 'rpg-nums rpg-fresh'); freshSvg.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
     freshSvg.innerHTML = fresh.map((id) => { const p = node(id), l = levelById(id), cls = [l.inside ? 'ghost' : '', l.bosses && !l.kind ? 'boss' : ''].filter(Boolean).join(' '); return `<circle${cls ? ` class="${cls}"` : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; }).join('');
     world.append(freshSvg);
+    if (reveal) { // the secret levels show as grey dots (a single tap opens them)
+      const sec = document.createElementNS(NS, 'svg'); sec.setAttribute('class', 'rpg-nums rpg-secretdots'); sec.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
+      sec.innerHTML = [SECRET1, SECRET2].map((id) => { const p = node(id); return `<circle cx="${p.x}" cy="${p.y}" r="1.9" fill="#1a1030"/><circle cx="${p.x}" cy="${p.y}" r="1.3" fill="#9a9aa4"/>`; }).join('');
+      world.append(sec);
+    }
     const unfresh = () => { if (!freshSvg.childElementCount) return; freshSvg.classList.add('off'); setTimeout(() => { freshSvg.innerHTML = ''; }, 400); };
     const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world.append(marks);
     // a tiny white level number in the middle of every dot you can see (smaller for longer numbers)
@@ -326,6 +335,7 @@ export function openRpg(ctx: RpgCtx) {
       const near = (id: number, r: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my) * s < Math.max(r, 9 * s); };
       // (the Portal Nemesis doesn't need the first one beaten; a tap between the two opens the closer one)
       const dist = (id: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my); };
+      if (reveal && !editAll.on && hit < 0 && (near(SECRET1, 30) || near(SECRET2, 30))) { lastTap.t = 0; openSecret(dist(SECRET2) < dist(SECRET1) ? SECRET2 : SECRET1); return; } // Reveal everything: the grey dots open with one tap
       if (double && near(SECRET2, 46) && dist(SECRET2) < dist(SECRET1)) { lastTap.t = 0; openSecret(SECRET2); return; }
       if (double && (near(SECRET1, 46) || hit === 0)) { lastTap.t = 0; openSecret(SECRET1); return; }
       if (editAll.on) { // Level Editor: change the level you tapped, or make a new one where you tapped
@@ -417,7 +427,7 @@ export function openRpg(ctx: RpgCtx) {
     requestAnimationFrame(fitAll); document.fonts?.ready.then(() => { if (back.isConnected) fitAll(); });
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
     const foot = el('div', 'rpg-foot');
-    foot.innerHTML = `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''} · <span class="rpg-xp">+${xpFor(l, !won).toLocaleString()} XP</span></p>`;
+    foot.innerHTML = seeAll() ? '<p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''} · <span class="rpg-xp">+${xpFor(l, !won).toLocaleString()} XP</span></p>`;
     const team = myTeam();
     const go = el('button', 'hb pill-btn', 'Fight!');
     const cancel = el('button', 'hb rpg-ghost', 'Back');
@@ -635,7 +645,7 @@ export function openRpg(ctx: RpgCtx) {
       const box = el('div', 'rpg-bshop-box'); box.append(sh, x); back.append(box); page.append(back);
     };
     // the battle shop only shows once you've beaten at least one boss level
-    const wonIds = new Set(loadWon());
+    const wonIds = new Set(mapWon());
     const beatBoss = LEVELS.some((x) => wonIds.has(x.id) && x.enemies.some(([, , b]) => b > 1));
     if (beatBoss) ctl.append(shopBtn); ctl.append(autoBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
@@ -980,7 +990,7 @@ export function openRpg(ctx: RpgCtx) {
     const withdraw = el('button', 'hb rpg-withdraw', 'Withdraw');
     withdraw.onclick = () => {
       if (turn === 'over' || downed.size < 2) return;
-      turn = 'over'; ctx.inv.earn(WITHDRAW_COINS); ctx.audio.play('coin'); showMap(l.id);
+      turn = 'over'; if (!seeAll()) ctx.inv.earn(WITHDRAW_COINS); ctx.audio.play('coin'); showMap(l.id);
     };
     const showWithdraw = () => {
       if (downed.size < 2 || turn === 'over' || withdraw.isConnected) return;
@@ -996,7 +1006,7 @@ export function openRpg(ctx: RpgCtx) {
       const coins = (t.crazy ? CRAZY_COINS : 0) + (t.lvl && t.lvl.d > 0 && !t.lvl.fixed ? levelCoins(t.lvl.level) : 0), gems = t.crazy ? CRAZY_GEMS : 0;
       if (!coins && !gems) return;
       // the coins are saved a moment later, not in the same frame the unit starts falling (saving is slow on phones)
-      t.dropped = true; setTimeout(() => { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }, 300);
+      t.dropped = true; if (!seeAll()) setTimeout(() => { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }, 300);
       sfx('coin', 200);
       pop(t, `<span class="mini-coin"></span>+${coins}${gems ? ` <span class="mini-gem"></span>+${gems}` : ''}`, 'drop', row + 1, 350);
     }
@@ -1124,22 +1134,23 @@ export function openRpg(ctx: RpgCtx) {
       // the Portal Nemesis: once you've fought it (won or lost) its name and info aren't ??? any more
       if (foes.some((f) => f.u.secret) && !ctx.inv.seen.includes('nemesis')) { ctx.inv.seen.push('nemesis'); ctx.inv.save(); }
       // losing still gives 3 coins, and a 2% chance of 1 gem
-      const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 3;
-      const gems = win ? (first ? l.gems : 0) : Math.random() < 0.02 ? 1 : 0;
+      const reveal = seeAll(); // Reveal everything: no coins, gems, XP or items, and your progress isn't changed
+      const coins = reveal ? 0 : win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 3;
+      const gems = reveal ? 0 : win ? (first ? l.gems : 0) : Math.random() < 0.02 ? 1 : 0;
       if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!)); else ctx.inv.encyYouWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
-      if (!win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }
-      if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first && l.secret) saveSecret(l.secret); else if (first) { freshLevels = newlyOpen(won, l.id); saveWon([...won, l.id]); } }
+      if (!win && !reveal) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }
+      if (win && !reveal) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first && l.secret) saveSecret(l.secret); else if (first) { freshLevels = newlyOpen(won, l.id); saveWon([...won, l.id]); } }
       // secret boss rewards: the boss's gear and emotes (plus one extra accessory on very hard boss levels), once per
       // boss level; anything you already own isn't given again
       let prizes: Prize[] = [];
-      if (win && l.bosses && !l.secret && !ctx.inv.bossPrizes.includes(l.id)) {
+      if (win && !reveal && l.bosses && !l.secret && !ctx.inv.bossPrizes.includes(l.id)) {
         const extra = extraPrize(l, ctx.inv.acc);
         prizes = [...bossPrizes(l), ...(extra ? [extra] : [])].filter((p) => (p.kind === 'acc' ? ctx.inv.grantAcc(p.id, l.id) : ctx.inv.grantEmote(p.id)));
         ctx.inv.bossPrizes.push(l.id); ctx.inv.save();
       }
       // the Portal Nemesis drops its Portal Aura the first time you beat it
-      if (win && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_PRIZE.id)) prizes.push(NEMESIS_PRIZE);
-      if (win && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_CROWN.id)) prizes.push(NEMESIS_CROWN); // and the Thorn Crown
+      if (win && !reveal && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_PRIZE.id)) prizes.push(NEMESIS_PRIZE);
+      if (win && !reveal && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_CROWN.id)) prizes.push(NEMESIS_CROWN); // and the Thorn Crown
       // very rarely a boss also drops a Jello (or rarer, Reflective) version of a random Shop accessory
       if (first && l.bosses && Math.random() < (Number(localStorage.getItem('sj.varDrop')) || VARIANT_BOSS_CHANCE)) {
         const v: AccVariant = Math.random() < 2 / 3 ? 'jello' : 'shiny';
@@ -1148,15 +1159,15 @@ export function openRpg(ctx: RpgCtx) {
         if (pick && ctx.inv.grantAcc(pick.id, l.secret ? undefined : l.id)) prizes.push({ kind: 'acc', id: pick.id });
       }
       // player XP: more for harder levels, less for replays, a little even for losing
-      const xp = win ? xpFor(l, first) : 2;
-      const ups = ctx.inv.addXp(xp);
+      const xp = reveal ? 0 : win ? xpFor(l, first) : 2;
+      const ups = xp ? ctx.inv.addXp(xp) : 0;
       setTimeout(() => {
         ctx.audio.jingle(win ? 'win' : 'lose');
         const back = el('div', 'rpg-sheet-back');
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
         sheet.innerHTML = win
-          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? (l.secret === 1 ? '<p>Something stirs just below, behind the portal…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
-          : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem` : ''} · +${xp} XP</p>`;
+          ? reveal ? '<h2>Victory!</h2><p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? (l.secret === 1 ? '<p>Something stirs just below, behind the portal…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
+          : reveal ? '<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>' : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem` : ''} · +${xp} XP</p>`;
         if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${2 * ups} gems</p>`);
         if (prizes.length) setTimeout(() => prizeReveal(ctx.audio, prizes), 900); // shows over the victory screen
         const row = el('div', 'rpg-row');

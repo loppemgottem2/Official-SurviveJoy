@@ -29,7 +29,7 @@ const BY_BOSS: Record<string, Prize[][]> = {
   knight: [[acc('knight_helm'), acc('w_sword'), acc('w_shield_knight'), emote('idle_knight')]],
 };
 /** Set prizes for one level, whatever its boss: level 510 (the Angel boss) gives the Angel's Holy Orb. */
-const BY_LEVEL: Record<number, Prize[]> = { 510: [acc('w_holy_orb')] };
+const BY_LEVEL: Record<number, Prize[]> = { 481: [acc('black_beard')], 510: [acc('w_holy_orb')] }; // 481 Gangplank: the last boss Pirate
 /** Boss levels estimated at least this hard are "very hard": they also give one extra accessory (140 on the old
  *  131-level trail; the same share of the way on the longer one). */
 export const VERY_HARD = Math.round((140 * LEVELS_V4) / 131);
