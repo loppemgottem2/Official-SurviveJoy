@@ -182,14 +182,22 @@ export const ACCESSORIES: Accessory[] = [
   { id: 'wolf_ears', name: 'Wolf Ears', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); for (const s of [-1, 1]) { bx(g, 0.22, 0.3, 0.14, s * 0.27, 1.0, -0.1, '#5a2e1c'); bx(g, 0.1, 0.16, 0.15, s * 0.27, 0.98, -0.09, '#c47a4a'); } return g; } },
   { id: 'black_beard', name: 'Black Beard', slot: 'face', price: 0, unitOnly: true, build() {
-    // a big bushy black beard round the jaw and chin with a thick moustache, hanging down onto the chest
+    // a short black beard close to the face: sideburns, along the jaw and round the chin with a short point, and a
+    // thin moustache over the mouth (the mouth still shows between). Thin blocks on the 0.04 pixel grid.
     const g = new THREE.Group(), c = '#050505';
-    bx(g, 0.34, 0.07, 0.05, 0, 0.24, 0.46, c);                                   // moustache
-    bx(g, 0.84, 0.16, 0.06, 0, 0.06, 0.45, c);                                   // jaw line
-    for (const sd of [-1, 1]) bx(g, 0.1, 0.3, 0.06, sd * 0.4, 0.2, 0.45, c);    // sideburns up the cheeks
-    bx(g, 0.62, 0.2, 0.08, 0, -0.08, 0.46, c);                                   // chin
-    bx(g, 0.42, 0.18, 0.08, 0, -0.26, 0.47, c);                                  // hanging down
-    bx(g, 0.2, 0.12, 0.08, 0, -0.4, 0.47, c);                                    // pointed tip
+    bx(g, 0.32, 0.04, 0.03, 0, 0.22, 0.455, c);                                  // moustache
+    for (const sd of [-1, 1]) {
+      bx(g, 0.04, 0.08, 0.03, sd * 0.18, 0.17, 0.455, c);                        // moustache ends beside the mouth
+      bx(g, 0.20, 0.16, 0.03, sd * 0.26, 0.08, 0.455, c);                        // jaw, front
+      bx(g, 0.08, 0.12, 0.03, sd * 0.32, 0.22, 0.455, c);                        // up the cheek
+      bx(g, 0.08, 0.28, 0.08, sd * 0.40, 0.14, 0.40, c);                         // round the corner of the jaw
+      bx(g, 0.03, 0.16, 0.32, sd * 0.455, 0.08, 0.20, c);                        // along the jaw on the side
+      bx(g, 0.03, 0.24, 0.12, sd * 0.455, 0.28, 0.10, c);                        // sideburn up to the ear
+    }
+    bx(g, 0.32, 0.12, 0.03, 0, 0.06, 0.455, c);                                  // chin under the mouth
+    bx(g, 0.88, 0.04, 0.40, 0, -0.02, 0.24, c);                                  // under the chin
+    bx(g, 0.56, 0.08, 0.06, 0, -0.04, 0.43, c);                                  // short point below the chin
+    bx(g, 0.32, 0.08, 0.06, 0, -0.12, 0.43, c);
     return g; } },
   { id: 'goblin_ears', name: 'Goblin Ears', slot: 'head', price: 0, unitOnly: true, build() {
     // long pointy ears at eye level on the sides of the head, tilted up and back

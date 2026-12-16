@@ -29,7 +29,7 @@ const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   apprentice: { miss: 7, crit: 5, leth: 50, armor: 0,  block: 30, abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   forager:    { miss: 5, crit: 4, leth: 45, armor: 0,  block: 5,  dodge: 20, abilities: ['forage'], style: 'punch' }, // a little weaker than a Peasant
   shellwarrior: { miss: 3, crit: 15, leth: 70, armor: 5, block: 38, dodge: 40, abilities: ['mysticshell', 'weaken', 'spiritual'], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
-  scarecrow:  { miss: 8, crit: 8, leth: 55, armor: 5, block: 0, dodge: 15, abilities: ['weaken'], style: 'slash' }, // scary: weakens whoever it hits
+  scarecrow:  { miss: 8, crit: 8, leth: 55, armor: 5, block: 0, dodge: 0, abilities: ['weaken'], style: 'slash' }, // scary: weakens whoever it hits
   pirate:     { miss: 6, crit: 22, leth: 75, armor: 5, block: 10, abilities: ['piercing', 'flurry'], style: 'slash' },          // cutlass: quick, lucky hits
   frogman:    { miss: 6, crit: 12, leth: 65, armor: 5, block: 5, dodge: 25, abilities: ['lifesteal'], style: 'stab' },  // slippery, drains with its trident
   // ---- rare ----
@@ -288,7 +288,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 2, 2, 'W'); rows(s, p, SIDES, 5, 5, 'b'); }
     for (const p of [4, 5]) { rows(s, p, SIDES, 0, 1, 'b'); rows(s, p, SIDES, 2, 5, 'B'); rows(s, p, SIDES, 3, 3, 'b'); }
     return s; } },
-  { id: 'scarecrow', name: 'Scarecrow', rarity: 'legendary', crate: 'yellow', hp: 350, atk: 11, acc: ['straw_hat'], make() {
+  { id: 'scarecrow', name: 'Scarecrow', rarity: 'legendary', crate: 'yellow', hp: 380, atk: 13, acc: ['straw_hat'], make() {
     // a friendly scarecrow: straw hair poking out under the hat, a patched brown shirt, straw at the cuffs
     const s = base({ hair: 15, shirt: 7, pants: 23, shoes: 6, accent: 15 });
     px(s, 0, FRONT, ['yyyyyyyy', 'yyyyyyyy', 'y.y..y.y', '........', '.w....w.', '.k....k.', '........', '........']);
