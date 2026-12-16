@@ -10,6 +10,7 @@ export const SAVED_TEAMS = 10; // how many team layouts you can save
 export interface OwnedSkin { uid: string; name: string; data: string; from?: string; price?: number; likes?: string[]; }
 export const TRADES_A_DAY = 3;
 const TRADE_KEY = 'sj.trades';
+const ADMIN_LENT = 'sj.adminLent'; // admin "All boss items": the ones it lent (taken back when it's switched off)
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local day
 export const SELL_FEE = 0.1; // 10% of every sale is removed as a market fee
 export const MIN_PRICE = 10, MAX_PRICE = 99999;
@@ -223,15 +224,34 @@ export class Inventory {
     if (!this.acc.includes(id)) return false;
     this.acc = this.acc.filter((x) => x !== id);
     for (const k of Object.keys(this.accOn) as Slot[]) if (this.accOn[k] === id) delete this.accOn[k];
-    delete this.accFrom[id]; this.save(); return true;
+    delete this.accFrom[id]; this.legit('acc:' + id); this.save(); return true;
   }
-  removeEmote(id: string) { if (!this.emotes.includes(id)) return false; this.emotes = this.emotes.filter((x) => x !== id); this.save(); return true; }
+  removeEmote(id: string) { if (!this.emotes.includes(id)) return false; this.legit('emote:' + id); this.emotes = this.emotes.filter((x) => x !== id); this.save(); return true; }
   /** Trading: you can make TRADES_A_DAY trades a day (counted per day on this device). */
   tradesLeft() {
     try { const d = JSON.parse(localStorage.getItem(TRADE_KEY) || 'null'); return d && d.day === today() ? Math.max(0, TRADES_A_DAY - d.n) : TRADES_A_DAY; } catch { return TRADES_A_DAY; }
   }
   useTrade() { const n = TRADES_A_DAY - this.tradesLeft() + 1; try { localStorage.setItem(TRADE_KEY, JSON.stringify({ day: today(), n })); } catch { /* */ } }
-  grantEmote(id: string) { if (this.emotes.includes(id)) return false; this.emotes.push(id); this.save(); return true; }
+  grantEmote(id: string) { if (this.emotes.includes(id)) return this.legit('emote:' + id); this.emotes.push(id); this.save(); return true; }
+  // ---- admin "All boss items": what it lent you (kept apart, so unchecking takes back only those) ----
+  adminLent(): string[] { try { const v = JSON.parse(localStorage.getItem(ADMIN_LENT) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+  private setLent(v: string[]) { try { localStorage.setItem(ADMIN_LENT, JSON.stringify(v)); } catch { /* storage unavailable */ } }
+  /** you just won (or traded for) something the admin tool had lent you: it's yours for real now */
+  private legit(key: string) { const v = this.adminLent(); if (!v.includes(key)) return false; this.setLent(v.filter((x) => x !== key)); return true; }
+  /** give every item in the list you don't have; remembers which ones it gave */
+  adminLend(items: { kind: string; id: string }[]) {
+    const lent = this.adminLent();
+    for (const p of items) {
+      if (p.kind === 'acc' && !this.acc.includes(p.id)) { this.acc.push(p.id); lent.push('acc:' + p.id); }
+      else if (p.kind === 'emote' && !this.emotes.includes(p.id)) { this.emotes.push(p.id); lent.push('emote:' + p.id); }
+    }
+    this.setLent(lent); this.save();
+  }
+  /** take back only what adminLend gave (not anything you got yourself) */
+  adminTakeBack() {
+    for (const k of this.adminLent()) { const [kind, id] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)]; if (kind === 'acc') this.removeAcc(id); else this.removeEmote(id); }
+    this.setLent([]); this.save();
+  }
   /** lv: the boss level that gave it */
   /** An enemy kind met in battle (shows up in the Encyclopedia). */
   meetType(type: string) { if (!this.ency.types[type]) { this.ency.types[type] = { kills: 0, wins: 0 }; this.save(); } }
@@ -251,7 +271,7 @@ export class Inventory {
   encyYouWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); const s = this.ency.types[t]; s.pw = (s.pw ?? 0) + 1; } for (const t of this.ency.top) if (keys.includes(t.key)) t.pw = (t.pw ?? 0) + 1; this.save(); }
   /** a Jello/Reflective roll in the Shop that hit (tries: how many rolls it took) */
   rollAcc(id: string, tries: number) { if (this.acc.includes(id)) return false; this.acc.push(id); this.accFrom[id] = { roll: tries, at: Date.now() }; this.save(); return true; }
-  grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) return false; this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }
+  grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) { if (!this.legit('acc:' + id)) return false; if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; } this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }
   toggleAcc(id: string) {
     const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;
     this.accOn[a.slot] = this.accOn[a.slot] === id ? undefined : id; this.save();

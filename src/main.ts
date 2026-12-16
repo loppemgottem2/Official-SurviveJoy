@@ -28,7 +28,7 @@ import { Inventory } from './inventory';
 import { decodeSkin, encodeSkin, randomSkin } from './skin';
 import { thumbs } from './thumbs';
 import { UNIT_BY_ID } from './units';
-import { UNIT_EMOTES } from './prizes';
+import { UNIT_EMOTES, allBossItems } from './prizes';
 import { emoteValue, toGems, notePlayer, emoteRarityInfo } from './value';
 import { myPlace } from './place';
 import { watchForUpdates } from './update';
@@ -703,6 +703,7 @@ function openAdmin() {
     ${owner ? '<p class="ad-sec">Admins</p><div class="ad-btns"><button class="hb pill-btn ad-give">Give admin</button><button class="hb pill-btn ad-take">Remove admin</button></div>' : ''}
     <p class="ad-sec">Tools</p>
     <label class="ad-perm"><input type="checkbox" class="ad-seeall"${seeAll() ? ' checked' : ''}> Reveal everything (no ??? anywhere, reveals all levels)</label>
+    <label class="ad-perm"><input type="checkbox" class="ad-allboss"${inv.adminLent().length ? ' checked' : ''}> All boss items (unchecking takes back only the ones you didn't win yourself)</label>
     <div class="ad-give3">${(['Coins', 'Gems', 'XP'] as const).map((n) => `<label><span>${n}</span><input class="ad-amt" data-k="${n}" type="number" inputmode="numeric" min="0" placeholder="0"></label>`).join('')}</div>
     <button class="hb pill-btn ad-giveme">Give to me</button>
     <button class="hb pill-btn ad-leveled">Level Editor</button>
@@ -733,6 +734,12 @@ function openAdmin() {
   };
   const on = (sel: string, k: Exclude<ModKind, 'level'>) => { const e = b.querySelector(sel) as HTMLElement | null; if (e) e.onclick = () => run(k); };
   (b.querySelector('.ad-seeall') as HTMLInputElement).onchange = (e) => { setSeeAll((e.target as HTMLInputElement).checked); audio.play('click'); msg.textContent = seeAll() ? 'Everything is revealed.' : 'Back to normal.'; redrawMap(); };
+  (b.querySelector('.ad-allboss') as HTMLInputElement).onchange = (e) => {
+    if (myRole() === 'player') return;
+    audio.play('click');
+    if ((e.target as HTMLInputElement).checked) { const n = inv.adminLent().length; inv.adminLend(allBossItems()); msg.textContent = `Gave you ${inv.adminLent().length - n} boss items.`; }
+    else { const n = inv.adminLent().length; inv.adminTakeBack(); msg.textContent = `Took back ${n} boss items (the ones you won yourself stay).`; }
+  };
   (b.querySelector('.ad-giveme') as HTMLElement).onclick = () => {
     const amt = (k: string) => Math.min(1e12, Math.max(0, Math.round(Number(b.querySelector<HTMLInputElement>(`.ad-amt[data-k="${k}"]`)!.value) || 0)));
     const c = amt('Coins'), g = amt('Gems'), x = amt('XP');
