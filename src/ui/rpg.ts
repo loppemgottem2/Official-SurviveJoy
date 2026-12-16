@@ -111,7 +111,7 @@ export function openRpg(ctx: RpgCtx) {
   ctx.inv.onChange = () => { prevChange?.(); showMoney(); };
   const close = () => { refreshMap = null; editAll.on = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
-  let lastLevel = 0;
+  let lastLevel = 0, lastLvl: Level | undefined; // (the level being fought, for Retry)
   // the map is drawn again when the shared Level Editor levels change, or the editor is turned on or off
   refreshMap = () => { if (ov.querySelector('.rpg-map') && !ov.querySelector('.rpg-sheet-back')) showMap(); };
   onCustomLevels(() => refreshMap?.());
@@ -130,12 +130,18 @@ export function openRpg(ctx: RpgCtx) {
       // leaving in the middle of a fight costs coins: ask first
       const { body, close: shut, card } = modal('LEAVE?', undefined, 'small leave-ask');
       (card.parentElement as HTMLElement).style.zIndex = '80'; // above the battle
-      body.innerHTML = `<p class="leave-q">Do you wanna leave?<br>You’ll lose <b>${LEAVE_COST}</b> coins.</p>`;
+      body.innerHTML = `<p class="leave-q">Do you wanna leave or retry?<br>You’ll lose <b>${LEAVE_COST}</b> coins either way.</p>`;
       const row = el('div', 'leave-row');
-      const stay = el('button', 'hb pill-btn leave-stay', 'Stay'), go = el('button', 'hb pill-btn leave-go', 'Leave');
+      const stay = el('button', 'hb pill-btn leave-stay', 'Stay'), again = el('button', 'hb pill-btn leave-retry', 'Retry'), go = el('button', 'hb pill-btn leave-go', 'Leave');
       stay.onclick = () => { ctx.audio.play('click'); shut(); };
       go.onclick = () => { shut(); if (!fighting?.()) { showMap(lastLevel); return; } ctx.inv.lose(LEAVE_COST); ctx.audio.play('error'); showMap(lastLevel); };
-      row.append(stay, go); body.append(row);
+      again.onclick = () => {
+        shut(); const l = lastLvl;
+        if (fighting?.()) ctx.inv.lose(LEAVE_COST);
+        if (!l || !myTeam().length) { showMap(lastLevel); return; }
+        ctx.audio.play('join'); battle(l);
+      };
+      row.append(stay, again, go); body.append(row);
     };
     const page = el('div', 'rpg-page ' + cls);
     money.classList.toggle('onmap', cls === 'rpg-map'); showMoney(); ov.append(page, money, x);
@@ -570,7 +576,7 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   function battle(l: Level, rolled?: Fighter[]) {
-    lastLevel = l.id;
+    lastLevel = l.id; lastLvl = l;
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));

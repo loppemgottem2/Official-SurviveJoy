@@ -863,6 +863,7 @@ button, input, textarea, select { font-family: inherit; }
 .leave-q b { color: #c98a00; }
 .leave-row { display: flex; gap: calc(var(--u) * .8); justify-content: center; }
 .leave-row .pill-btn { min-width: calc(var(--u) * 6); }
+.leave-retry { background: linear-gradient(#ffcf5a, #ff9e2c 60%, #e0700f) !important; border-color: #c56a00 !important; color: #fff !important; }
 .leave-go { background: linear-gradient(#ff6a6a, #d93a3a) !important; border-color: #a82424 !important; color: #fff !important; }
 .ic-dodging, .ua.ic-dodging svg, .st-v.ic-dodging, .stats-table .ic-dodging svg { color: #19b5a5; }
 .rpg-mini .ic-dodging, .rpg-mini .ua.ic-dodging svg { color: #5fe0d2; }
