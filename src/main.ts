@@ -588,6 +588,8 @@ let portalCooldown = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
+  // the map/battle or the Bag/Shop covers the lobby: nothing of it is drawn, so its looks (clouds, floating things, other players' limbs) can wait
+  const unseen = rpgOpen() || !!document.querySelector(".modal-back:not(.closing) .modal.store");
 
   // camera controls
   camYaw -= input.lookDX * 0.006;
@@ -621,7 +623,7 @@ function frame() {
     let d = r.ry - r.av.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     r.av.root.rotation.y += d * k;
     r.vy = (p.y - r.lastY) / Math.max(dt, 1e-3); r.lastY = p.y;
-    r.av.update(dt, r.spd, r.g, r.vy);
+    if (!unseen) r.av.update(dt, r.spd, r.g, r.vy);
   }
 
   // the Shell Dance plays boss music from the dancer: twice the old medium volume right next to them, fading out by ~32 steps away
@@ -643,7 +645,7 @@ function frame() {
     }
   }
 
-  world.update(t, dt);
+  if (!unseen) world.update(t, dt);
   world.sun.position.set(body.pos.x + 18, 30, body.pos.z + 12);
   world.sun.target.position.set(body.pos.x, 0, body.pos.z);
 
@@ -660,7 +662,7 @@ function frame() {
 
   // the Bag/Shop covers the whole screen: skip drawing the world behind it so its 3D previews stay smooth
   // skip drawing the world only while a full-screen menu is really open (not while one is closing)
-  if (!document.querySelector(".modal-back:not(.closing) .modal.store") && !rpgOpen()) renderer.render(scene, camera);
+  if (!unseen) renderer.render(scene, camera);
   input.endFrame();
   requestAnimationFrame(frame);
 }

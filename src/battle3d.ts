@@ -242,7 +242,8 @@ export class BattleStage {
   screen(u: Unit3D, h = 2.85) {
     const p = u.av.root.position.clone(); p.y += h * u.size;
     p.project(this.camera);
-    const r = this.renderer.domElement.getBoundingClientRect();
+    // measured once per drawn frame: measuring again after each tag moved made the phone re-lay-out the page for every unit
+    const r = this.rectCache ??= this.renderer.domElement.getBoundingClientRect();
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
   }
 
@@ -889,6 +890,7 @@ export class BattleStage {
   }
 
   private lastDraw = 0;
+  private rectCache?: DOMRect;
   private warmed = false;
   /** Compile every effect's shader and upload its texture up front, so the first hit / death doesn't stutter. */
   private warm() {
@@ -909,7 +911,7 @@ export class BattleStage {
     // only throttle while someone is actually lunging/shooting (not while a unit falls or sparks fade), so deaths
     // and the idle units around them stay smooth
     if (fps < 60 && this.units.some((u) => u.act) && now - this.lastDraw < 1000 / fps - 2) return;
-    this.lastDraw = now;
+    this.lastDraw = now; this.rectCache = undefined;
     const dt = Math.min(this.clock.getDelta(), Math.max(0.05, 1.5 / fps)), t = this.clock.elapsedTime;
     // animations can start new ones (a hit starts the recoil/knockout), so keep those too
     const running = this.anims; this.anims = [];

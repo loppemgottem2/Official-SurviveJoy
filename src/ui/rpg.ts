@@ -190,8 +190,10 @@ export function openRpg(ctx: RpgCtx) {
       const ra = (a === 0 ? 7.5 : 2.2) / d, rb = (b === 0 ? 7.5 : 2.2) / d; // each end stops at its own dot's edge (the portal is a bit bigger)
       if (ra + rb >= 1) return '';
       return `<line${ghostRoad(a, b) ? ' class="ghost"' : ''} x1="${A.x + (B.x - A.x) * ra}" y1="${A.y + (B.y - A.y) * ra}" x2="${B.x - (B.x - A.x) * rb}" y2="${B.y - (B.y - A.y) * rb}"/>`;
-    }).join('');
-    world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines}</svg>`);
+    });
+    // the blinking (see-through) trails get their own layer that blinks as a whole: cheap for the phone, no redrawing
+    world.insertAdjacentHTML('beforeend', `<svg class="rpg-links rpg-ghostl" viewBox="0 0 ${MW} ${MH}">${lines.filter((x) => x.includes('class="ghost"')).join('')}</svg>`);
+    world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines.filter((x) => !x.includes('class="ghost"')).join('')}</svg>`);
     const svg = world.lastElementChild as SVGElement;
     const dots = el('canvas', 'rpg-dots') as HTMLCanvasElement; drawDots(dots, won, false); world.append(dots);
     const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true); world.append(ghosts);
@@ -201,27 +203,36 @@ export function openRpg(ctx: RpgCtx) {
     // or come back to the map from another screen)
     const fresh = [...freshLevels].filter((id) => vis.has(id) && !won.includes(id)); freshLevels = new Set();
     const freshSvg = document.createElementNS(NS, 'svg'); freshSvg.setAttribute('class', 'rpg-nums rpg-fresh'); freshSvg.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
-    freshSvg.innerHTML = fresh.map((id) => { const p = node(id), l = levelById(id), cls = [l.inside ? 'ghost' : '', l.bosses && !l.kind ? 'boss' : ''].filter(Boolean).join(' '); return `<circle${cls ? ` class="${cls}"` : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; }).join('');
-    world.append(freshSvg);
+    const freshDot = (id: number) => { const p = node(id), l = levelById(id); return `<circle${l.bosses && !l.kind ? ' class="boss"' : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; };
+    freshSvg.innerHTML = fresh.filter((id) => !levelById(id).inside).map(freshDot).join('');
+    // (the blinking ones inside buildings: their own layer that blinks as a whole)
+    const freshGhost = freshSvg.cloneNode() as SVGElement; freshGhost.setAttribute('class', 'rpg-nums rpg-fresh rpg-ghostl');
+    freshGhost.innerHTML = fresh.filter((id) => levelById(id).inside).map(freshDot).join('');
+    world.append(freshSvg, freshGhost);
     if (reveal) { // the secret levels show as grey dots (a single tap opens them)
       const sec = document.createElementNS(NS, 'svg'); sec.setAttribute('class', 'rpg-nums rpg-secretdots'); sec.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
       sec.innerHTML = [SECRET1, SECRET2].map((id) => { const p = node(id); return `<circle cx="${p.x}" cy="${p.y}" r="1.9" fill="#1a1030"/><circle cx="${p.x}" cy="${p.y}" r="1.3" fill="#9a9aa4"/>`; }).join('');
       world.append(sec);
     }
-    const unfresh = () => { if (!freshSvg.childElementCount) return; freshSvg.classList.add('off'); setTimeout(() => { freshSvg.innerHTML = ''; }, 400); };
+    const unfresh = () => { for (const f of [freshSvg, freshGhost]) { if (!f.childElementCount) continue; f.classList.add('off'); setTimeout(() => { f.innerHTML = ''; }, 400); } };
     const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world.append(marks);
     // a tiny white level number in the middle of every dot you can see (smaller for longer numbers)
-    world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums rpg-lvnums" viewBox="0 0 ${MW} ${MH}">${[...vis].filter((id) => id > 0).map((id) => {
+    const numText = (id: number) => {
       const p = node(id), n = String(id), fs = n.length === 1 ? 0.85 : n.length === 2 ? 0.72 : 0.56;
       // the dot is drawn centred on the level's point; digits stand on the baseline and are ~0.72em tall, so drop the baseline by half that
-      return `<text${levelById(id).inside ? ' class="ghost"' : ''} x="${p.x.toFixed(2)}" y="${(p.y + fs * 0.36).toFixed(2)}" font-size="${fs}">${n}</text>`;
-    }).join('')}</svg>`);
+      return `<text x="${p.x.toFixed(2)}" y="${(p.y + fs * 0.36).toFixed(2)}" font-size="${fs}">${n}</text>`;
+    };
+    const numIds = [...vis].filter((id) => id > 0);
+    // (the blinking numbers of levels inside buildings: their own layer that blinks as a whole)
+    world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums rpg-lvnums" viewBox="0 0 ${MW} ${MH}">${numIds.filter((id) => !levelById(id).inside).map(numText).join('')}</svg>`);
+    world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums rpg-lvnums rpg-ghostl" viewBox="0 0 ${MW} ${MH}">${numIds.filter((id) => levelById(id).inside).map(numText).join('')}</svg>`);
     let markOff = 0;
     const markLevel = (id: number) => {
       clearTimeout(markOff); marks.innerHTML = '';
       const p = node(id), l = levelById(id), done = won.includes(id), boss = l.bosses > 0;
       const glow = l.kind === 'purple' ? (done ? '#d8a8ff' : '#a080ff') : l.kind === 'dark' ? (done ? '#c090ff' : '#7458d0') : boss ? (done ? '#f0e070' : '#f07070') : done ? '#80e070' : '#80aef0';
-      marks.innerHTML = `<g class="rpg-mark${l.inside ? ' ghost' : ''}" style="--glow:${glow}"><circle cx="${p.x}" cy="${p.y}" r="2.05" fill="${glow}" opacity=".32"/><circle cx="${p.x}" cy="${p.y}" r="2.7" fill="none" stroke="#fff" stroke-width=".38" opacity=".9"/></g>`;
+      marks.setAttribute('class', 'rpg-nums rpg-marks' + (l.inside ? ' rpg-ghostl' : ''));
+      marks.innerHTML = `<g class="rpg-mark" style="--glow:${glow}"><circle cx="${p.x}" cy="${p.y}" r="2.05" fill="${glow}" opacity=".32"/><circle cx="${p.x}" cy="${p.y}" r="2.7" fill="none" stroke="#fff" stroke-width=".38" opacity=".9"/></g>`;
       // stays while the level is open, then fades out one second after it's closed
       const sheetBack = ov.querySelector('.rpg-sheet-back');
       const watch = () => {
@@ -247,11 +258,13 @@ export function openRpg(ctx: RpgCtx) {
     const PW = 19, PH = 23;
     const portal = el('canvas', 'rpg-portal') as HTMLCanvasElement; portal.width = PW; portal.height = PH;
     portal.style.left = `${node(0).x}px`; portal.style.top = `${node(0).y}px`; world.append(portal);
-    const pg = portal.getContext('2d')!;
+    const portalHi = el('canvas', 'rpg-portal hi') as HTMLCanvasElement; portalHi.width = PW; portalHi.height = PH;
+    portalHi.style.left = portal.style.left; portalHi.style.top = portal.style.top; world.append(portalHi);
+    const pg = portal.getContext('2d')!, pgHi = portalHi.getContext('2d')!;
     let spin = 0, frame = 0, shown = false;
     const drawPortal = () => {
       if (portal.isConnected) shown = true; else if (shown) return; // stop once the map is closed
-      drawPortalPixels(pg, PW, PH, spin, frame);
+      drawPortalPixels(pg, PW, PH, spin, frame); pgHi.clearRect(0, 0, PW, PH); pgHi.drawImage(portal, 0, 0);
       spin += 0.45; frame++; setTimeout(drawPortal, 100);
     };
     drawPortal();
@@ -767,8 +780,9 @@ export function openRpg(ctx: RpgCtx) {
           x = Math.min(Math.max(x, PAD + w / 2), W - PAD - w / 2);
           y = Math.min(Math.max(y, PAD + above), H - PAD - below);
         }
-        f.card!.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-        f.card!.style.zIndex = String(100 + Math.round(f.u3!.home.z * 10)); // nearer units' tags on top
+        const tf = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`, zi = String(100 + Math.round(f.u3!.home.z * 10)); // nearer units' tags on top
+        if (f.card!.dataset.tf !== tf) { f.card!.dataset.tf = tf; f.card!.style.transform = tf; } // (only when it moved: less work for the phone)
+        if (f.card!.style.zIndex !== zi) f.card!.style.zIndex = zi;
       }
     };
     // tap a unit in the 3D view
