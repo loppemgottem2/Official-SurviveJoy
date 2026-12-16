@@ -1031,6 +1031,24 @@ for (const l of BUILT.levels) {
     BUILT.levels.push(l); BUILT.roads.push([sp.link, id]);
   });
 }
+// the levels around the old church are out in its fields (only the church's own rooms are inside): each gets an
+// outdoor name that fits the misty, firefly-lit church fields
+{
+  const NAMES = ['Church Fields', 'Firefly Meadow', 'Glowing Glade', 'Moonlit Field', 'Lantern Lane', 'Starlit Path', 'Misty Pasture', 'Whispering Field',
+    'Candlelight Meadow', 'Pilgrim Path', 'Old Stone Cross', 'Holy Spring Field', 'Nightbloom Field', 'Twilight Field', 'Gravestone Green', 'Abbey Fields',
+    'Bellsong Meadow', 'Wisp Field', 'Silver Dew Lawn', 'Moth Glade', 'Shimmer Field', 'Glowworm Bank', 'Psalm Meadow', 'Chapel Green',
+    'Sacred Grove', 'Monks\' Orchard', 'Lavender Field', 'Dusk Meadow', 'Stone Circle', 'Halo Hill', 'Quiet Pasture', 'Angel\'s Rest',
+    'Mossy Crosses', 'Prayer Field', 'Evensong Lawn', 'Cobbled Path', 'Glimmer Meadow', 'Hushed Field', 'Saint\'s Path', 'Owl Light Field',
+    'Dewdrop Meadow', 'Willowisp Hollow', 'Rosary Field', 'Bluebell Hollow', 'Lantern Rest', 'Silent Pasture', 'Weeping Stone', 'Star Moss Glade',
+    'Pale Moon Lawn', 'Thistle Field', 'Bramble Cross', 'Gloaming Field', 'Hallowed Path', 'Firefly Hollow', 'Sanctuary Meadow', 'Vesper Field',
+    'Elder Grove', 'Clover Prayer Lawn', 'Wishing Spring', 'Candle Moss Bank', 'Moonflower Field', 'Quiet Stones'];
+  let i = 0;
+  for (const l of BUILT.levels) {
+    if (l.area !== 'church' || l.theme !== 'church' || l.place || l.kind) continue;
+    const n = NAMES[i % NAMES.length], r = Math.floor(i / NAMES.length); i++;
+    l.name = r ? `${n} ${['', 'II', 'III'][r] ?? r + 1}` : n;
+  }
+}
 // the last level (600) sits inside the castle walls, in the middle just above the gate, not up on the wall top
 export const LAST_LEVEL = BUILT.levels.length - SPECIAL.length;
 { const l = BUILT.levels[LAST_LEVEL - 1]; if (l.name === 'Battlements') { l.x = 372; l.y = 118; } }

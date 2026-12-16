@@ -526,7 +526,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       const left = (['jello', 'shiny'] as AccVariant[]).filter((v) => !has(v));
       row.insertAdjacentHTML('beforebegin', `<p class="var-odds">Roll for a <b class="v-jello">Jello</b> (${VARIANT_CHANCE.jello * 100}%) or <b class="v-shiny">Reflective</b> (${VARIANT_CHANCE.shiny * 100}%) ${esc(a.name)}${left.length < 2 ? ` · you have the ${(['jello', 'shiny'] as AccVariant[]).filter(has).map((v) => VARIANT_NAME[v]).join(' and ')} one` : ''}</p>`);
       const roll = () => {
-        if (!left.length) return;
+        if (!left.length || !owned) return;
         if (!inv.spend(VARIANT_ROLL_COST)) { ctx.audio.play('error'); ctx.toast('Not enough coins'); return; }
         tries++;
         const x = Math.random(); let got: AccVariant | null = null, acc = 0;
@@ -538,7 +538,8 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
         btn.disabled = inv.coins < VARIANT_ROLL_COST;
       };
       let tries = 0;
-      const btn = s.action(row, left.length ? `Roll ${coin(VARIANT_ROLL_COST)}` : 'Got both!', 'roll', roll, !left.length || inv.coins < VARIANT_ROLL_COST) as unknown as HTMLButtonElement;
+      // you can only roll for an item's Jello or Reflective version once you own the item itself
+      const btn = s.action(row, !left.length ? 'Got both!' : owned ? `Roll ${coin(VARIANT_ROLL_COST)}` : 'Buy it first to roll', 'roll', roll, !left.length || !owned || inv.coins < VARIANT_ROLL_COST) as unknown as HTMLButtonElement;
     },
   })), '');
 

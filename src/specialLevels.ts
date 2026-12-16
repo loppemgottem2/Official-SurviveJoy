@@ -24,4 +24,10 @@ export const SPECIAL: Special[] = [
   { kind: 'dark', name: "Umbral Keep", x: 293.7, y: 51.7, link: 480, area: 'cemetery', theme: 'woods', est: 1079, enemies: [["zombie", 60.34, 1],["skeleton", 60.34, 1],["werewolf", 60.34, 1],["knight", 60.34, 1],["zombie", 60.34, 4],["skeleton", 60.34, 1]] },
   { kind: 'dark', name: "Eclipse Crypt", x: 384.4, y: 75.3, link: 584, area: 'cemetery', theme: 'woods', est: 1290, enemies: [["knight", 366.1, 1],["werewolf", 366.1, 1],["zombie", 366.1, 1],["crossbowman", 366.1, 1],["knight", 366.1, 5],["werewolf", 366.1, 1]] },
   { kind: 'boat', name: "Little Rowboat", x: 308, y: 206, link: 479, area: 'beach', theme: 'boat', est: 388, enemies: [["pirate", 1.21, 1],["pirate", 1.21, 1],["pirate", 1.21, 1],["frogman", 1.21, 1]] },
+  // one more purple level (the farm) and dark purple ones (meadow, forest, beach, castle fields): every area has both
+  { kind: 'purple', name: "Mulberry Furrow", x: 153.5, y: 171, link: 134, area: 'farm', theme: 'farm', est: 442, enemies: [["archer", 0.9, 1],["werewolf", 0.9, 1],["goblin", 0.9, 1],["farmer", 0.9, 1],["archer", 0.9, 1],["werewolf", 0.9, 1]] },
+  { kind: 'dark', name: "Blight Meadow", x: 42.5, y: 158, link: 35, area: 'meadow', theme: 'meadow', est: 362, enemies: [["peasant", 0.68, 1],["farmer", 0.68, 1],["forager", 0.68, 1],["goblin", 0.68, 1],["peasant", 0.68, 5],["farmer", 0.68, 1]] },
+  { kind: 'dark', name: "Hollow Heart Wood", x: 75.5, y: 85, link: 127, area: 'forest', theme: 'forest', est: 578, enemies: [["farmer", 0.67, 1],["archer", 0.67, 1],["goblin", 0.67, 1],["werewolf", 0.67, 1],["farmer", 0.67, 6],["archer", 0.67, 1]] },
+  { kind: 'dark', name: "Abyssal Shore", x: 272.5, y: 145, link: 401, area: 'beach', theme: 'beach', est: 1005, enemies: [["shellwarrior", 44.68, 1],["zombie", 44.68, 1],["skeleton", 44.68, 1],["pirate", 44.68, 1],["shellwarrior", 44.68, 4],["zombie", 44.68, 1]] },
+  { kind: 'dark', name: "Fallen Keep", x: 352, y: 181.5, link: 539, area: 'castle', theme: 'castlefield', est: 1363, enemies: [["knight", 667.74, 1],["crossbowman", 667.74, 1],["zombie", 667.74, 1],["guard", 667.74, 1],["knight", 667.74, 5],["crossbowman", 667.74, 1]] },
 ];

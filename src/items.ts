@@ -486,6 +486,42 @@ export const DARK_ITEMS: Accessory[] = [
     }
     return g; },
     animate(g, t) { const f = Math.sin(t * 3) * 0.25; g.children[0].rotation.y = f; g.children[1].rotation.y = -f; } },
+  // (the dark purple levels in the meadow, the forest, the beach and the castle fields)
+  { id: 'thorn_crown', name: 'Thorn Crown', slot: 'head', price: 0, unitOnly: true, build() {
+    // a ring of dark twisted vines with thorns and little glowing violet flowers
+    const g = new THREE.Group(), ring = new THREE.Group(); ring.position.y = 1.0; g.add(ring);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = 0.5; bx(ring, 0.14, 0.12, 0.14, Math.cos(a) * r, (i % 2) * 0.05, Math.sin(a) * r, '#2a1a24');
+      if (i % 2) bx(ring, 0.05, 0.16, 0.05, Math.cos(a) * (r + 0.08), 0.12, Math.sin(a) * (r + 0.08), '#1a0e16'); } // thorns
+    for (const a of [0.5, 2.2, 3.9, 5.4]) bx(ring, 0.1, 0.1, 0.1, Math.cos(a) * 0.52, 0.1, Math.sin(a) * 0.52, '#c86aff', 0.9); // flowers
+    return g; },
+    animate(g, t) { g.children[0].rotation.y = Math.sin(t) * 0.08; } },
+  { id: 'shadow_antlers', name: 'Shadow Antlers', slot: 'head', price: 0, unitOnly: true, build() {
+    // tall dark antlers with glowing violet tips
+    const g = new THREE.Group();
+    for (const sd of [-1, 1]) {
+      const a = new THREE.Group(); a.position.set(sd * 0.28, 1.0, 0); a.rotation.z = -sd * 0.35; g.add(a);
+      bx(a, 0.09, 0.6, 0.09, 0, 0.3, 0, '#24182e');
+      for (const [y, l] of [[0.25, 0.22], [0.45, 0.18]]) { const b = bx(a, l, 0.07, 0.07, sd * l / 2, y, 0, '#24182e'); b.rotation.z = sd * 0.5; }
+      bx(a, 0.1, 0.1, 0.1, 0, 0.64, 0, '#b84dff', 0.9);
+      for (const [y, l] of [[0.25, 0.22], [0.45, 0.18]]) bx(a, 0.07, 0.07, 0.07, sd * l, y + l * 0.45, 0, '#b84dff', 0.9);
+    }
+    return g; },
+    animate(g, t) { for (const c of g.children) c.position.y = 1.0 + Math.sin(t * 2) * 0.015; } },
+  { id: 'abyss_trident', name: 'Abyss Trident', slot: 'handR', price: 0, unitOnly: true, build() {
+    // a long black trident from the deep, its three prongs glowing violet
+    const g = held(-0.8);
+    bx(g, 0.08, 0.08, 1.5, 0, 0, 0.35, '#1a1426');
+    bx(g, 0.36, 0.08, 0.08, 0, 0, 1.06, '#2a1a3a');
+    for (const x of [-0.16, 0, 0.16]) { bx(g, 0.07, 0.07, x ? 0.3 : 0.38, x, 0, 1.24 + (x ? 0 : 0.04), '#2a1a3a'); bx(g, 0.08, 0.08, 0.1, x, 0, 1.42 + (x ? 0 : 0.06), '#c86aff', 0.95); }
+    bx(g, 0.12, 0.12, 0.12, 0, 0, -0.42, '#8a2ad0', 0.7); // a gem at the butt
+    return g; } },
+  { id: 'dusk_blade', name: 'Dusk Blade', slot: 'handR', price: 0, unitOnly: true, build() {
+    // a dark knight's sword with a glowing violet edge and a winged guard
+    const g = held(-0.8);
+    bx(g, 0.09, 0.09, 0.36, 0, 0, 0, '#2a1a2a'); bx(g, 0.14, 0.14, 0.1, 0, 0, -0.22, '#b84dff', 0.8);
+    for (const sd of [-1, 1]) { const w = bx(g, 0.07, 0.3, 0.1, 0, sd * 0.2, 0.23, '#1a1220'); w.rotation.x = sd * 0.4; }
+    bx(g, 0.05, 0.15, 0.85, 0, 0, 0.7, '#20182a'); bx(g, 0.055, 0.04, 0.85, 0, 0.07, 0.7, '#d08aff', 0.9); bx(g, 0.05, 0.08, 0.1, 0, 0, 1.17, '#20182a');
+    return g; } },
 ];
 ACCESSORIES.push(...DARK_ITEMS);
 
