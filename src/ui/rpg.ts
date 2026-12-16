@@ -691,7 +691,10 @@ export function openRpg(ctx: RpgCtx) {
       if (f.guard) { const g = GUARDS.find((x) => x.id === f.guard)!; h += line('t-guard', `${ICONS.blocking} ${g.name}`, ` until your next turn. ${g.desc.replace('One unit', 'This unit').replace(' for one turn', '')}`); }
       if (f.revivals) h += line('t-buff', `Revived ${f.revivals}x`, ` (+${20 * f.revivals}% dodge)`);
       if (f.crazy) h += line('t-weak', 'Crazy Goblin', ` +${CRAZY_HP} health · drops ${CRAZY_COINS} coins and ${CRAZY_GEMS} gems`);
-      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `Level ${shownLv(f) ?? f.lvl.level}`, `${f.ulv ? ` instead of ${f.ulv.toLocaleString()}` : ''} · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 && !f.lvl.fixed ? ` · drops ${levelCoins(f.lvl.level)} coins` : ''}`);
+      // its Unit Level, always (bosses too; worked out now if it isn't yet), and its level multiplier if it has one
+      if (!f.ulv) f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
+      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `Unit Level ${(shownLv(f) ?? f.lvl.level).toLocaleString()}`, ` instead of ${f.ulv.toLocaleString()} · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 && !f.lvl.fixed ? ` · drops ${levelCoins(f.lvl.level)} coins` : ''}`);
+      else h += line('t-ulv', `Unit Level ${f.ulv.toLocaleString()}`, '');
       if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
       return h;
     }
@@ -701,7 +704,8 @@ export function openRpg(ctx: RpgCtx) {
       return `<b class="t-boss">${SKULL} ${known(f) ? `BOSS · ${f.u.name}` : '??? BOSS'}</b>A bigger ${nameOf(f)} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: ${trait(kt, 'critical', ` crit ${f.u.crit}%`)}, ${trait(kt, 'lethality', ` lethality ${f.u.leth}%`)}, ${trait(kt, 'armor', ` armor ${f.u.armor}%`)}, ${trait(kt, 'blocking', ` block ${f.u.block}%`)}.`
         + (f.u.abilities.includes('mysticshell') && !kt.has('mysticshell') ? '<br><b class="t-shell">???</b>' : f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-100 damage.` : '')
         + (f.nb ? `<br><b class="t-buff">No buff</b>This boss fights alone: it doesn't buff the rest of its team.` : `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`)
-        + (f.weak > 0 ? `<br><b class="t-weak">${ICONS.weaken} Weakened ${f.weak}%</b>It does ${f.weak}% less damage until the end of its next turn.` : '');
+        + (f.weak > 0 ? `<br><b class="t-weak">${ICONS.weaken} Weakened ${f.weak}%</b>It does ${f.weak}% less damage until the end of its next turn.` : '')
+        + `<br><b class="t-ulv">Unit Level ${(f.ulv || (f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]))).toLocaleString()}</b>`;
     }
     place(mine, -1); place(foes, 1);
     // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health

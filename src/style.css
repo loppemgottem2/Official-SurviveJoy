@@ -1068,7 +1068,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-tag .rpg-lv { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: -3px; white-space: nowrap; font-size: 9px; line-height: 1; color: #fff; text-shadow: 0 1px 0 #000, 0 0 2px #000; pointer-events: none; }
 .rpg-tag .rpg-lv i { font-style: normal; font-size: 8px; opacity: .9; }
 .rpg-tag .rpg-lv.up i { color: #ff8a8a; } .rpg-tag .rpg-lv.down i { color: #8affb0; }
-.rpg-info .t-lvup { color: #ff8a8a; } .rpg-info .t-lvdown { color: #8affb0; }
+.rpg-info .t-ulv { color: #9ad0ff; } .rpg-info .t-lvup { color: #ff8a8a; } .rpg-info .t-lvdown { color: #8affb0; }
 /* the "i" info box sits above everything in a battle (coins and gems, the X, the buttons) */
 .rpg > .rpg-info.top { z-index: 10000; }
 /* coins (and gems) an enemy drops when knocked out */
