@@ -185,11 +185,13 @@ export class BattleStage {
   };
 
   /** side: -1 = your team (left), 1 = enemies (right); i = slot 0..5 */
-  addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number, rig: Rig = { weapons: [], idle: 'calm', move: 'jab' }, size = 1) {
+  addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number, rig: Rig = { weapons: [], idle: 'calm', move: 'jab' }, size = 1, rowSizes?: number[]) {
     const av = new Avatar(skin);
     av.setAccessories(acc);
-    // rows of 3 going back; a big Level Editor team (more than 2 rows) packs its rows closer so it still fits
-    const row = Math.floor(i / 3), col = i % 3, inRow = Math.min(3, n - row * 3), rows = Math.ceil(n / 3);
+    // rows of 3 going back (or the rows given, e.g. [4, 1]: 4 in front, 1 alone in the middle at the back);
+    // a big Level Editor team (more than 2 rows) packs its rows closer so it still fits
+    let row = Math.floor(i / 3), col = i % 3, inRow = Math.min(3, n - row * 3), rows = Math.ceil(n / 3);
+    if (rowSizes) { rows = rowSizes.length; row = 0; let k = i; while (row < rows - 1 && k >= rowSizes[row]) k -= rowSizes[row++]; col = k; inRow = rowSizes[row]; }
     const gap = rows <= 2 ? 3.4 : Math.max(1.5, 6.8 / (rows - 1)), zStep = rows <= 2 ? 1.6 : 0.5;
     const z = (col - (inRow - 1) / 2) * 2.5 - row * zStep + (n > 3 ? 0.4 : 0);
     const home = new THREE.Vector3(side * (2.8 + row * gap + Math.abs(col - (inRow - 1) / 2) * 0.3), this.groundY, z);

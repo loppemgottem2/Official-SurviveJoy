@@ -673,7 +673,7 @@ export function openRpg(ctx: RpgCtx) {
     let busy = false;
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
-      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, sizeOf(f, list));
+      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, sizeOf(f, list), side > 0 && l.id === SECRET2 && list.length === 5 ? [4, 1] : undefined); // the Portal Nemesis alone in the middle at the back
       if (f.u.shiny) stage.shiny(f.u3);
       const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.side === 'foe' ? `<span class="rpg-lv${f.lvl ? (f.lvl.d > 0 ? ' up' : ' down') : ''}"></span>` : ''}`);
       f.card = tag; tags.append(tag); showLv(f);
