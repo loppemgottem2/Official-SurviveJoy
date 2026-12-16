@@ -1304,11 +1304,11 @@ export function drawDots(cv: HTMLCanvasElement, won: number[], inside: boolean) 
   for (const id of visible(won)) {
     if (id === 0 || !!levelById(id).inside !== inside) continue;
     const p = node(id), done = isWon(won, id), l = levelById(id), boss = l.bosses > 0;
-    // purple levels turn pink once beaten, dark purple ones magenta
-    const [fill, dark] = l.kind === 'purple' ? (done ? ['#ff8ad8', '#c8509e'] : ['#a64dff', '#6a22b8'])
+    // purple levels turn a lighter purple once beaten, dark purple ones magenta
+    const [fill, dark] = l.kind === 'purple' ? (done ? ['#c77dff', '#8436d0'] : ['#a64dff', '#6a22b8'])
       : l.kind === 'dark' ? (done ? ['#ff2aff', '#b000b8'] : ['#5a1a96', '#2e0858'])
       : [boss ? (done ? '#ffe83a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff', boss ? (done ? '#d6a800' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f'];
-    const cx = p.x * S, cy = p.y * S;
+    const cx = Math.round(p.x * S), cy = Math.round(p.y * S); // on whole pixels, or the dot comes out blurred
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {
       const d = Math.hypot(dx + 0.5, dy + 0.5);
       if (d > 3.9) continue;
