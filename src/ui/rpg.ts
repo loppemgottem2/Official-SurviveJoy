@@ -971,7 +971,7 @@ export function openRpg(ctx: RpgCtx) {
     // Withdraw (top right, next to your coins): once you've knocked out at least 2 enemies you can leave the battle
     // without losing coins, and get +2 coins
     const downed = new Set<Fighter>();
-    const withdraw = el('button', 'hb rpg-withdraw', 'Withdraw +2');
+    const withdraw = el('button', 'hb rpg-withdraw', 'Withdraw');
     withdraw.onclick = () => {
       if (turn === 'over' || downed.size < 2) return;
       turn = 'over'; ctx.inv.earn(WITHDRAW_COINS); ctx.audio.play('coin'); showMap(l.id);

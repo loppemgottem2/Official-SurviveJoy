@@ -117,6 +117,9 @@ export function modal(title: string, onClose?: () => void, cls = '') {
   const body = el('div', 'modal-body');
   card.append(head, body); back.append(card);
   document.getElementById('ui')!.append(back);
+  // while the RPG map/battle is open (it covers the screen), every popup goes over it, including popups opened from
+  // other popups (like Saved Teams from the Bag)
+  if (document.querySelector('.rpg')) back.style.zIndex = String(70 + document.querySelectorAll('.modal-back').length);
   // Only the red X closes it (tapping outside does nothing), and closing twice is harmless.
   let closed = false;
   const close = () => {
