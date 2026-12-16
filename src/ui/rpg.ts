@@ -95,7 +95,18 @@ export function openRpg(ctx: RpgCtx) {
   // your coins and gems, next to the X on the map and in battles
   const money = el('div', 'store-coins rpg-money');
   // on the map it's small, see-through and in the corner, with your player level next to it
-  const showMoney = () => { money.innerHTML = `${money.classList.contains('onmap') ? `<span class="rpg-plv">Lv ${ctx.inv.level}</span>` : ''}<span class="mini-coin"></span>${ctx.inv.coins.toLocaleString()} &nbsp;<span class="mini-gem"></span>${ctx.inv.gems.toLocaleString()}`; };
+  const showMoney = () => { money.innerHTML = `${money.classList.contains('onmap') ? `<span class="rpg-plv">Lv ${ctx.inv.level}</span>` : ''}<span class="mini-coin"></span><b class="fitn">${ctx.inv.coins.toLocaleString()}</b> &nbsp;<span class="mini-gem"></span><b class="fitn">${ctx.inv.gems.toLocaleString()}</b>`; requestAnimationFrame(fitMoney); };
+  // in battle the box keeps the same size however many digits you have: the numbers shrink to fit instead
+  const fitMoney = () => {
+    const ns = [...money.querySelectorAll<HTMLElement>('.fitn')]; ns.forEach((n) => { n.style.fontSize = ''; });
+    if (money.classList.contains('onmap') || !money.isConnected) return;
+    const cs = getComputedStyle(money), room = money.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r = document.createRange();
+    for (let i = 0; i < 6; i++) {
+      r.selectNodeContents(money); const over = r.getBoundingClientRect().width - room; if (over <= 0.5) break;
+      const w = ns.reduce((a, n) => a + n.getBoundingClientRect().width, 0); if (!w) break;
+      const k = Math.max(0.3, (w - over - 1) / w); ns.forEach((n) => { n.style.fontSize = `${parseFloat(getComputedStyle(n).fontSize) * k}px`; });
+    }
+  };
   const prevChange = ctx.inv.onChange;
   ctx.inv.onChange = () => { prevChange?.(); showMoney(); };
   const close = () => { refreshMap = null; editAll.on = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };

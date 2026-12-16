@@ -1149,3 +1149,8 @@ button, input, textarea, select { font-family: inherit; }
 /* Encyclopedia: your own record against an enemy (same skull and star, lime green numbers), under its record against you */
 .sc-badge:has(.ency-youkw) { flex-direction: column; align-items: center; gap: 0; }
 .ency-kw.ency-youkw b { color: #32cd32; }
+
+/* in battle the coins/gems box is always the same size; the numbers shrink to fit (fitMoney in rpg.ts) */
+.rpg-money:not(.onmap) { width: 150px; justify-content: center; white-space: nowrap; overflow: hidden; }
+.rpg-money .fitn { font-weight: inherit; }
+.rpg-money:not(.onmap) .mini-coin, .rpg-money:not(.onmap) .mini-gem { flex: none; }
