@@ -73,11 +73,11 @@ export function bossRoll(u: number, unit: string, alone: boolean, from = 1.5) {
 export type Foe = [string, number, number, number?];
 /** the buff an enemy gives the rest of its team (0 for a boss that doesn't buff, or a normal unit) */
 export const foeBuff = (e: Foe) => (e[3] ? 0 : buffOf(e[2]));
-/** How big a unit stands: a boss grows with its boost, 1.2x at x1.5 up to 1.6x at x6 and above; a unit
- *  buffed by a boss grows a little with the buff (up to about 1.2x), and shrinks back when the buff ends. */
+/** How big a unit stands: a boss grows with its boost, 1.15x at x1.5 up to 1.5x at x6 and above; a unit
+ *  buffed by a boss grows a little with the buff (up to about 1.25x), and shrinks back when the buff ends. */
 export const unitSize = (boss: number, buff = 0) => boss > 1
-  ? Math.min(1.6, Math.max(1.2, 1.2 + 0.4 * Math.log(boss / 1.5) / Math.log(4))) // x1.5 boost = 1.2x size, x6 = 1.6x (the most)
-  : 1 + Math.max(0, buff) * 0.5;
+  ? Math.min(1.5, Math.max(1.15, 1.15 + 0.35 * Math.log(boss / 1.5) / Math.log(4))) // x1.5 boost = 1.15x size, x6 = 1.5x (the most)
+  : 1 + Math.max(0, buff) * 0.3;
 
 /** How strong an enemy team is: its total health (armor and block count as extra health) times its total
  *  damage per turn (misses, lethality and crits counted in). Bosses are boosted, and their buff (the biggest

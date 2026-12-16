@@ -524,7 +524,16 @@ export function openRpg(ctx: RpgCtx) {
     /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its Unit Level (as in the level popup), once worked out */ ulv?: number; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
-  const lvSize = (f: Fighter) => (f.lvl ? Math.min(2.2, Math.max(0.6, 1 + 0.18 * Math.log2(f.lvl.mult))) : 1);
+  const lvSize = (f: Fighter) => (f.lvl ? Math.min(1.9, Math.max(0.7, 1 + 0.15 * Math.log2(f.lvl.mult))) : 1);
+  /** how big a unit stands in battle: its boss boost or buff, times its level multiplier; a unit buffed by a boss is
+   *  never bigger than that boss (unless it's stronger itself: its own health x damage, without the buff) */
+  const sizeOf = (f: Fighter, side: Fighter[]) => {
+    let s = unitSize(f.boss, f.buff) * lvSize(f);
+    if (f.boss <= 1 && f.buff > 0) for (const b of side) {
+      if (b.boss > 1 && !b.nb && b.hp > 0 && f.base.max * f.base.atk <= b.base.max * b.base.atk) s = Math.min(s, 0.92 * unitSize(b.boss) * lvSize(b));
+    }
+    return s;
+  };
   /** The level shown above an enemy: its Unit Level, times its level multiplier if it rolled a different level. */
   const shownLv = (f: Fighter) => (f.ulv ? Math.max(1, Math.round(f.ulv * (f.lvl?.mult ?? 1))) : undefined);
   function showLv(f: Fighter) {
@@ -670,7 +679,7 @@ export function openRpg(ctx: RpgCtx) {
     let busy = false;
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
-      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, unitSize(f.boss, f.buff) * lvSize(f));
+      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, sizeOf(f, list));
       if (f.u.shiny) stage.shiny(f.u3);
       const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.side === 'foe' ? `<span class="rpg-lv${f.lvl ? (f.lvl.d > 0 ? ' up' : ' down') : ''}"></span>` : ''}`);
       f.card = tag; tags.append(tag); showLv(f);
@@ -1102,7 +1111,7 @@ export function openRpg(ctx: RpgCtx) {
         if (f.boss > 1 || f.hp <= 0 || f.buff === buff) continue;
         const max = Math.max(1, Math.round(f.base.max * (1 + buff)));
         f.hp = Math.max(1, Math.round((f.hp * max) / f.max)); f.max = max; f.atk = Math.round(f.base.atk * (1 + buff)); f.buff = buff; changed = true;
-        if (f.u3) stage.resizeUnit(f.u3, unitSize(1, buff) * lvSize(f)); // buffed units shrink back to normal when the buff ends
+        if (f.u3) stage.resizeUnit(f.u3, sizeOf(f, side)); // buffed units shrink back to normal when the buff ends
       }
       if (changed) pop(dead, buff ? `${ICONS.strong}BUFF +${Math.round(buff * 100)}%` : `${ICONS.strong}BUFF ENDS`, 'buff-end', 3, 380);
     }
