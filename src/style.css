@@ -1154,3 +1154,4 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-money:not(.onmap) { width: 150px; justify-content: center; white-space: nowrap; overflow: hidden; }
 .rpg-money .fitn { font-weight: inherit; }
 .rpg-money:not(.onmap) .mini-coin, .rpg-money:not(.onmap) .mini-gem { flex: none; }
+.bs-why { display: block; color: #ff8a8a; font-style: normal; font-weight: 900; font-size: .85em; }

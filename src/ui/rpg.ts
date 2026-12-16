@@ -647,6 +647,9 @@ export function openRpg(ctx: RpgCtx) {
         const buy = el('button', 'hb pill-btn bs-buy', `${g.price.toLocaleString()} coins`) as HTMLButtonElement;
         const can = left > 0 && ctx.inv.coins >= g.price && turn === 'me' && !busy && !!alive(mine).length;
         buy.disabled = !can;
+        // say why you can't buy it (all used this battle, or not enough coins)
+        const why = left <= 0 ? 'All used this battle (back to 2 next battle)' : ctx.inv.coins < g.price ? `Not enough coins (you have ${ctx.inv.coins.toLocaleString()})` : '';
+        if (why) row.querySelector('div')!.insertAdjacentHTML('beforeend', `<em class="bs-why">${why}</em>`);
         buy.onclick = () => { if (!can) return; ctx.audio.play('click'); guardPick = g.id; picked = null; shut(); paint(); };
         row.append(buy); sh.append(row);
       }
