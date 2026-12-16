@@ -5,7 +5,7 @@ import { UNIT_BY_ID, UnitDef, Ability, defOf } from '../units';
 import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
 import { nameUnits, enemyName } from '../unitNames';
-import { bossPrizes, extraPrize, Prize, NEMESIS_PRIZE, NEMESIS_CROWN } from '../prizes';
+import { bossPrizes, extraPrize, Prize, NEMESIS_PRIZE, NEMESIS_ITEMS } from '../prizes';
 import { VARIANT_ACCS, VARIANT_BOSS_CHANCE, AccVariant } from '../items';
 import { prizeReveal, prizeCard } from './store';
 import { thumbs } from '../thumbs';
@@ -1150,7 +1150,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       // the Portal Nemesis drops its Portal Aura the first time you beat it
       if (win && !reveal && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_PRIZE.id)) prizes.push(NEMESIS_PRIZE);
-      if (win && !reveal && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_CROWN.id)) prizes.push(NEMESIS_CROWN); // and the Thorn Crown
+      if (win && !reveal && l.secret === 2) for (const p of NEMESIS_ITEMS) if (ctx.inv.grantAcc(p.id)) prizes.push(p); // and every black and purple item
       // very rarely a boss also drops a Jello (or rarer, Reflective) version of a random Shop accessory
       if (first && l.bosses && Math.random() < (Number(localStorage.getItem('sj.varDrop')) || VARIANT_BOSS_CHANCE)) {
         const v: AccVariant = Math.random() < 2 / 3 ? 'jello' : 'shiny';

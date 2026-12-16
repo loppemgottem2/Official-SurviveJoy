@@ -218,8 +218,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const bossItems = () => {
     const all = allBossItems(), have = (p: Prize) => (p.kind === 'acc' ? inv.acc.includes(p.id) : inv.emotes.includes(p.id));
     const hint = (p: Prize) => {
-      if (p.id === 'portal_aura' || p.id === 'thorn_crown') return 'Beat the Portal Nemesis, the secret boss far behind the portal.';
-      if (DARK_ITEMS.some((a) => a.id === p.id)) return 'Beat one of the dark purple boss levels on the map.';
+      if (p.id === 'portal_aura' || DARK_ITEMS.some((a) => a.id === p.id)) return 'Beat the Portal Nemesis, the secret boss far behind the portal.';
       const t = prizeBoss(p.kind, p.id), u = t ? UNIT_BY_ID.get(t) : undefined;
       return u ? `Beat a ${seenOf(inv).includes(u.id) ? u.name : '???'} boss on the map.` : 'A bonus item from beating a very hard boss level.';
     };
@@ -305,7 +304,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const accOrigin = (id: string) => {
     const a = ACC_BY_ID.get(id)!, from = inv.accFrom[id];
     const when = from?.at ? ` on ${new Date(from.at).toLocaleDateString()}` : '';
-    if (id === 'portal_aura' || (id === 'thorn_crown' && !inv.accFrom[id]?.lv)) return `<div class="acc-from"><b>Dropped by the Portal Nemesis${when}</b><span>For beating the Hidden Tumor, the secret boss level far behind the portal</span></div>`;
+    if (id === 'portal_aura' || (DARK_ITEMS.some((a) => a.id === id) && !inv.accFrom[id]?.lv)) return `<div class="acc-from"><b>Dropped by the Portal Nemesis${when}</b><span>For beating the Hidden Tumor, the secret boss level far behind the portal</span></div>`;
     if (from?.roll) return `<div class="acc-from"><b>Rolled in the Shop${when}</b><span>Lucky roll! It took <b>${from.roll}</b> tr${from.roll === 1 ? 'y' : 'ies'} (${coin(from.roll * VARIANT_ROLL_COST)})</span></div>`;
     let lvId = from?.lv;
     if (!lvId && from?.price === undefined) {
