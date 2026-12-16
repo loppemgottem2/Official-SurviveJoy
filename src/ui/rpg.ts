@@ -209,7 +209,7 @@ export function openRpg(ctx: RpgCtx) {
     const markLevel = (id: number) => {
       clearTimeout(markOff); marks.innerHTML = '';
       const p = node(id), l = levelById(id), done = won.includes(id), boss = l.bosses > 0;
-      const glow = l.kind === 'purple' ? (done ? '#b49aff' : '#a080ff') : l.kind === 'dark' ? (done ? '#ff70ff' : '#9a5ad8') : boss ? (done ? '#f0e070' : '#f07070') : done ? '#80e070' : '#80aef0';
+      const glow = l.kind === 'purple' ? (done ? '#b49aff' : '#a080ff') : l.kind === 'dark' ? (done ? '#9a80f0' : '#7458d0') : boss ? (done ? '#f0e070' : '#f07070') : done ? '#80e070' : '#80aef0';
       marks.innerHTML = `<g class="rpg-mark${l.inside ? ' ghost' : ''}" style="--glow:${glow}"><circle cx="${p.x}" cy="${p.y}" r="2.05" fill="${glow}" opacity=".32"/><circle cx="${p.x}" cy="${p.y}" r="2.7" fill="none" stroke="#fff" stroke-width=".38" opacity=".9"/></g>`;
       // stays while the level is open, then fades out one second after it's closed
       const sheetBack = ov.querySelector('.rpg-sheet-back');
