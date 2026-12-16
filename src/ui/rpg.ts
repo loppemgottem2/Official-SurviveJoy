@@ -609,7 +609,7 @@ export function openRpg(ctx: RpgCtx) {
     const infoBtn = el('button', 'hb rpg-fast rpg-info-btn', '<b>i</b>');
     infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (on) placeTop(); if (!on) infoBox?.remove(); };
     // with "i" on, the top of the screen says which level this is: its number, where it is, how hard it is
-    const lvTop = el('div', 'rpg-lvtop', `<b>${lvTitle(l)}</b> · ${l.name}, ${areaName(l)} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
+    const lvTop = el('div', 'rpg-lvtop', `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
     ov.append(lvTop);
     /** The level bar sits top left, beside the coins (and Withdraw); with too little room there, it goes just under them. */
     const placeTop = () => {
