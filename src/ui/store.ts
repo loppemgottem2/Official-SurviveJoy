@@ -257,7 +257,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['piercing', 'Piercing', 'Reduces armor effectiveness by 50% and increases own damage by 50% if the attacked unit has 0-15% armor.'],
     ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Ultra Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
     ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it. Bosses do 20% less damage to it.'],
-    ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.10% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
+    ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.20% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
     ['doubleweaken', 'Double Weaken', 'A much stronger Weaken: reduces an attacked units damage by 40-60% (random) and its armor by 5% until the end of its next turn. Doesn\'t stack: a stronger weaken replaces a weaker one.'],
     ['flurry', 'Flurry', 'Every attack is 4 quick hits in a row, each with its own miss, critical, block and armor rolls.'],
     ['lastdefense', 'Last Defense', 'Enemies defending a special place (inside a barn, tent, church or castle, in a crop field, on a bridge, in the river, at sea, on a sea rock or a ship) get +25% dodge for their whole team. Doesn\'t stack.'],

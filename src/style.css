@@ -845,6 +845,9 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-pop.revive { color: #bfe8ff; --o: #0a2a4a; }
 .rpg-pop.bone-label { color: #e8e8f0; --o: #000000; font-size: clamp(16px, 4.8vmin, 28px); }
 .rpg-pop.dmg.bone { color: #ffffff; --o: #2a0040; }
+/* Broken Bone stays up 5 seconds, the Mystic Shell 3.3 seconds (rpg.ts removes them then) */
+.rpg-tags .rpg-pop.bone-label, .rpg-tags .rpg-pop.dmg.bone { animation-duration: 5s; animation-timing-function: steps(50); }
+.rpg-tags .rpg-pop.shell-label, .rpg-tags .rpg-pop.dmg.shell { animation-duration: 3.3s; animation-timing-function: steps(33); }
 
 /* Shop/Bag details: buttons keep their full size; the 3D view shrinks first, then the text (zoom --fs, set in store.ts) */
 .sd-info { flex: none; }

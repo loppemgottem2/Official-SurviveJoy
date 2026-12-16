@@ -342,7 +342,7 @@ export function openRpg(ctx: RpgCtx) {
     if (ov.querySelector('.rpg-sheet-back')) return;
     const back = el('div', 'rpg-sheet-back'), sheet = el('div', 'rpg-sheet rpg-prizes');
     sheet.innerHTML = `<h2>Level ${l.id} rewards</h2><p class="rpg-area">${l.name} · what you got for beating it</p>
-      <p class="rpg-reward"><span class="mini-coin"></span>+${l.reward.toLocaleString()} coins${l.gems ? ` · <span class="mini-gem"></span>+${l.gems} gems` : ''} · +${(40 + 10 * l.id).toLocaleString()} XP</p>
+      <p class="rpg-reward"><span class="mini-coin"></span>+${l.reward.toLocaleString()} coins${l.gems ? ` · <span class="mini-gem"></span>+${l.gems} gems` : ''} · +${xpFor(l, true).toLocaleString()} XP</p>
       ${got.length ? `<div class="rp-list">${got.map(prizeCard).map((c) => `<div class="rp-item"><img alt="" src="${c.img}"><b>${c.name}</b><small>${c.kind}</small></div>`).join('')}</div>` : '<p class="rpg-area">No boss items from this one.</p>'}`;
     const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); }; sheet.append(x);
     back.append(sheet); ov.append(back);
@@ -395,7 +395,7 @@ export function openRpg(ctx: RpgCtx) {
     requestAnimationFrame(fitAll); document.fonts?.ready.then(() => { if (back.isConnected) fitAll(); });
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
     const foot = el('div', 'rpg-foot');
-    foot.innerHTML = `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''}</p>`;
+    foot.innerHTML = `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''} · <span class="rpg-xp">+${xpFor(l, !won).toLocaleString()} XP</span></p>`;
     const team = myTeam();
     const go = el('button', 'hb pill-btn', 'Fight!');
     const cancel = el('button', 'hb rpg-ghost', 'Back');
@@ -521,7 +521,10 @@ export function openRpg(ctx: RpgCtx) {
       ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl, nick: f.nick, lv: l.id });
     }, 150 + i * 40));
     /** an enemy knocked out one of your units */
-    const ko = (a: Fighter, t: Fighter) => { if (a.side === 'foe' && t.side === 'me' && a.key) ctx.inv.encyKill(a.u.id, a.key); };
+    const ko = (a: Fighter, t: Fighter) => {
+      if (a.side === 'foe' && t.side === 'me' && a.key) ctx.inv.encyKill(a.u.id, a.key);
+      if (a.side === 'me' && t.side === 'foe' && t.key) { const k = t.key; setTimeout(() => ctx.inv.encyYouKill(t.u.id, k), 450); } // (saved a moment later: not in the frame it falls)
+    };
     const view = el('div', 'rpg-3d');
     const tags = el('div', 'rpg-tags');
     const banner = el('div', 'rpg-banner');
@@ -671,7 +674,8 @@ export function openRpg(ctx: RpgCtx) {
       const kt = knownTraits(ctx.inv.seen);
       return `<b class="t-boss">${SKULL} ${known(f) ? `BOSS · ${f.u.name}` : '??? BOSS'}</b>A bigger ${nameOf(f)} with <b>x${f.boss}</b> health and damage (❤ ${f.max} · ⚔ ${f.atk}) and slightly better good stats: ${trait(kt, 'critical', ` crit ${f.u.crit}%`)}, ${trait(kt, 'lethality', ` lethality ${f.u.leth}%`)}, ${trait(kt, 'armor', ` armor ${f.u.armor}%`)}, ${trait(kt, 'blocking', ` block ${f.u.block}%`)}.`
         + (f.u.abilities.includes('mysticshell') && !kt.has('mysticshell') ? '<br><b class="t-shell">???</b>' : f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-100 damage.` : '')
-        + (f.nb ? `<br><b class="t-buff">No buff</b>This boss fights alone: it doesn't buff the rest of its team.` : `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`);
+        + (f.nb ? `<br><b class="t-buff">No buff</b>This boss fights alone: it doesn't buff the rest of its team.` : `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`)
+        + (f.weak > 0 ? `<br><b class="t-weak">${ICONS.weaken} Weakened ${f.weak}%</b>It does ${f.weak}% less damage until the end of its next turn.` : '');
     }
     place(mine, -1); place(foes, 1);
     // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
@@ -823,7 +827,8 @@ export function openRpg(ctx: RpgCtx) {
         const y = Math.min(Math.max(p.y + row * 22, hh * 1.9 + pad), H - hh / 2 - pad);
         d.style.left = `${half * 2 + pad * 2 > W ? W / 2 : x}px`; d.style.top = `${y}px`;
         if (onTap) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); onTap(); }; }
-        setTimeout(() => d.remove(), onTap ? 2600 : 1300); // tappable ones stay up longer
+        // tappable ones stay up longer; Broken Bone stays 5 seconds, the Poisonous Mystic Shell 3.3 seconds
+        setTimeout(() => d.remove(), /\bbone\b|bone-label/.test(cls) ? 5000 : /\bshell\b|shell-label/.test(cls) ? 3300 : onTap ? 2600 : 1300);
       }, delay / speed);
     }
     const sfx = (n: SfxName, delay = 0) => { if (delay) setTimeout(() => ctx.audio.play(n), delay / speed); else ctx.audio.play(n); };
@@ -1091,7 +1096,7 @@ export function openRpg(ctx: RpgCtx) {
       // losing still gives 3 coins, and a 2% chance of 1 gem
       const coins = win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 3;
       const gems = win ? (first ? l.gems : 0) : Math.random() < 0.02 ? 1 : 0;
-      if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
+      if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!)); else ctx.inv.encyYouWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
       if (!win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }
       if (win) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first && l.secret) saveSecret(l.secret); else if (first) { freshLevels = newlyOpen(won, l.id); saveWon([...won, l.id]); } }
       // secret boss rewards: the boss's gear and emotes (plus one extra accessory on very hard boss levels), once per
@@ -1112,8 +1117,7 @@ export function openRpg(ctx: RpgCtx) {
         if (pick && ctx.inv.grantAcc(pick.id, l.secret ? undefined : l.id)) prizes.push({ kind: 'acc', id: pick.id });
       }
       // player XP: more for harder levels, less for replays, a little even for losing
-      const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.id; // the secret levels count as far past the last level
-      const xp = win ? (first ? 40 + 10 * xid : 10 + 2 * xid) : 5;
+      const xp = win ? xpFor(l, first) : 2;
       const ups = ctx.inv.addXp(xp);
       setTimeout(() => {
         ctx.audio.jingle(win ? 'win' : 'lose');
@@ -1143,6 +1147,11 @@ export function openRpg(ctx: RpgCtx) {
 }
 
 export const rpgOpen = () => !!open;
+/** Player XP for winning a level: more for later levels, much less for a replay (the secret levels count as far past the last level). */
+export function xpFor(l: Level, first: boolean) {
+  const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.id;
+  return first ? 20 + 4 * xid : 4 + Math.round(0.8 * xid);
+}
 
 /** Battle speeds, and the one you picked last (kept between battles). */
 const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], SPEED_KEY = 'sj.speed';

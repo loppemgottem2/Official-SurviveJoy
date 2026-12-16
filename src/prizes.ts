@@ -28,6 +28,8 @@ const BY_BOSS: Record<string, Prize[][]> = {
   apprentice: [[acc('apprentice_hat'), acc('w_wand'), emote('idle_apprentice')]],
   knight: [[acc('knight_helm'), acc('w_sword'), acc('w_shield_knight'), emote('idle_knight')]],
 };
+/** Set prizes for one level, whatever its boss: level 510 (the Angel boss) gives the Angel's Holy Orb. */
+const BY_LEVEL: Record<number, Prize[]> = { 510: [acc('w_holy_orb')] };
 /** Boss levels estimated at least this hard are "very hard": they also give one extra accessory (140 on the old
  *  131-level trail; the same share of the way on the longer one). */
 export const VERY_HARD = Math.round((140 * LEVELS_V4) / 131);
@@ -37,13 +39,15 @@ export const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? ''
 export function bossPrizes(l: Level): Prize[] {
   if (!l.bosses) return [];
   if (l.kind === 'dark') { const i = LEVELS.filter((x) => x.kind === 'dark').indexOf(l); return DARK_ITEMS[i] ? [acc(DARK_ITEMS[i].id)] : []; } // each dark purple boss level: its own item
+  if (BY_LEVEL[l.id] && !l.kind) return BY_LEVEL[l.id];
   const type = bossUnit(l);
   const k = LEVELS.filter((x) => x.bosses && (x.v4 ?? 1e5 + x.id) < (l.v4 ?? 1e5 + l.id) && bossUnit(x) === type).length;
   return BY_BOSS[type]?.[k] ?? [];
 }
 
 /** The boss unit kind whose boss levels give this prize. */
-export const prizeBoss = (kind: Prize['kind'], id: string) => Object.keys(BY_BOSS).find((t) => BY_BOSS[t].some((ps) => ps.some((p) => p.kind === kind && p.id === id)));
+export const prizeBoss = (kind: Prize['kind'], id: string) => Object.keys(BY_BOSS).find((t) => BY_BOSS[t].some((ps) => ps.some((p) => p.kind === kind && p.id === id)))
+  ?? Object.entries(BY_LEVEL).map(([lv, ps]) => (ps.some((p) => p.kind === kind && p.id === id) ? bossUnit(LEVELS[+lv - 1]) : '')).find((t) => t);
 /** The odd boss-only items (a rubber duck, a rusty crown...) very hard boss levels give one of: never Shop items. */
 const BONUS_POOL = BOSS_BONUS.filter((a) => a.id !== 'portal_aura');
 /** What the Portal Nemesis drops the first time you beat it. */
@@ -53,6 +57,7 @@ export function allBossItems(): Prize[] {
   const seen = new Set<string>(), out: Prize[] = [];
   const add = (p: Prize) => { const k = p.kind + ':' + p.id; if (!seen.has(k)) { seen.add(k); out.push(p); } };
   for (const lists of Object.values(BY_BOSS)) for (const ps of lists) ps.forEach(add);
+  for (const ps of Object.values(BY_LEVEL)) ps.forEach(add);
   BONUS_POOL.forEach((a) => add(acc(a.id))); DARK_ITEMS.forEach((a) => add(acc(a.id))); add(NEMESIS_PRIZE);
   return out;
 }

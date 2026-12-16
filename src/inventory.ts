@@ -22,8 +22,8 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
 
-export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; }
-export interface Ency { types: Record<string, { kills: number; wins: number }>; top: EncyTop[]; seeded?: number; }
+export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; /** times you knocked it out / beat its team */ pk?: number; pw?: number; }
+export interface Ency { types: Record<string, { kills: number; wins: number; pk?: number; pw?: number }>; top: EncyTop[]; seeded?: number; }
 export const TOP_N = 50;
 
 export class Inventory {
@@ -245,6 +245,10 @@ export class Inventory {
   encyKill(type: string, key: string) { this.meetType(type); this.ency.types[type].kills++; const t = this.ency.top.find((x) => x.key === key); if (t) t.kills++; this.save(); }
   /** The enemy team beat you: every kind (once) and every top enemy in it gets a win. */
   encyWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); this.ency.types[t].wins++; } for (const t of this.ency.top) if (keys.includes(t.key)) t.wins++; this.save(); }
+  /** You knocked out an enemy of this kind (and this top enemy, if it's one). */
+  encyYouKill(type: string, key: string) { this.meetType(type); const s = this.ency.types[type]; s.pk = (s.pk ?? 0) + 1; const t = this.ency.top.find((x) => x.key === key); if (t) t.pk = (t.pk ?? 0) + 1; this.save(); }
+  /** You beat a team: every kind (once) and every top enemy in it counts a win for you. */
+  encyYouWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); const s = this.ency.types[t]; s.pw = (s.pw ?? 0) + 1; } for (const t of this.ency.top) if (keys.includes(t.key)) t.pw = (t.pw ?? 0) + 1; this.save(); }
   /** a Jello/Reflective roll in the Shop that hit (tries: how many rolls it took) */
   rollAcc(id: string, tries: number) { if (this.acc.includes(id)) return false; this.acc.push(id); this.accFrom[id] = { roll: tries, at: Date.now() }; this.save(); return true; }
   grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) return false; this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }

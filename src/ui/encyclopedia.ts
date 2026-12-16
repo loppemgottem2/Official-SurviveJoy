@@ -49,6 +49,9 @@ const head = (u: UnitDef) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true)
 export const skinOf = (u: UnitDef) => encodeSkin(u.make());
 export const kw = (kills: number, wins: number) => `<span class="ency-kw"><span title="Your units knocked out">${ICONS.skull}${kills}</span><span title="Fights won against you">${ICONS.star}${wins}</span></span>`;
 
+/** How often you knocked it out and beat its team. */
+const youLine = (pk = 0, pw = 0, one = false) => `<span class="ency-you">You knocked ${one ? 'it' : 'them'} out <b>${pk}</b> time${pk === 1 ? '' : 's'} · you won <b>${pw}</b> fight${pw === 1 ? '' : 's'} against ${one ? 'it' : 'them'}</span>`;
+
 /** Fills the Top 50 from levels you beat before the Encyclopedia existed (once; a bit at a time). */
 let seeding: Promise<void> | null = null;
 /** bumped when the list grew (15 → 30 → 50), so it fills in again (kills and wins already counted are kept) */
@@ -99,7 +102,7 @@ export function enemyCards(inv: Inventory, v: EncyView): EncyCard[] {
     const where = LEVELS.filter((l) => l.enemies.some(([t]) => t === u.id)).length;
     return { key: 'e:' + u.id, img: () => head(u), name: u.name, badge: kw(st.kills, st.wins), select: () => {
       v.show3d(u);
-      v.detail(u.name, undefined, kw(st.kills, st.wins), `${rarLine(estRarity(u.id))}<p class="ency-note"><b>${st.kills}</b> of your units knocked out · won <b>${st.wins}</b> fight${st.wins === 1 ? '' : 's'} against you<br>Found in ${where} level${where === 1 ? '' : 's'}</p>`);
+      v.detail(u.name, undefined, kw(st.kills, st.wins), `${rarLine(estRarity(u.id))}<p class="ency-note"><b>${st.kills}</b> of your units knocked out · won <b>${st.wins}</b> fight${st.wins === 1 ? '' : 's'} against you<br>${youLine(st.pk, st.pw)}<br>Found in ${where} level${where === 1 ? '' : 's'}</p>`);
     } };
   });
 }
@@ -113,7 +116,7 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
     const show = () => {
       v.show3d(u, unitSize(t.boss));
       v.detail(`#${i + 1} ${name}`, undefined, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
-        `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>${l?.secret ? 'Secret level' : `Level ${t.lv}`}${l ? ` · ${l.name}` : ''}</p>`);
+        `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>${youLine(t.pk, t.pw, true)}<br>${l?.secret ? 'Secret level' : `Level ${t.lv}`}${l ? ` · ${l.name}` : ''}</p>`);
     };
     return { key: 't:' + i, cls: (open ? 'flipped' : 'face-down') + (i < 3 ? ' medal-' + MEDAL[i] : ''),
       html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div></div><span class="ency-flip" title="Flip"></span>`,

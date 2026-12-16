@@ -51,7 +51,7 @@ export const LAST_DEFENSE = 25;
 export const FLURRY_HITS = 4;
 /** Broken Bone: % chance EACH bone a Skeleton's hit throws out is a black bone (1000 damage to whoever it touches,
  *  either team). A hit throws out BONES_PER_HIT bones. */
-export const BONE_CHANCE = 0.1;
+export const BONE_CHANCE = 0.2;
 export const BONES_PER_HIT = 7;
 /** Revival: a knocked-out Skeleton comes back on this many-th new full round (your turn + the enemy's) after it falls. */
 export const REVIVE_ROUNDS = 3;
@@ -1031,6 +1031,28 @@ for (const l of BUILT.levels) {
     BUILT.levels.push(l); BUILT.roads.push([sp.link, id]);
   });
 }
+// the last level (600) sits inside the castle walls, in the middle just above the gate, not up on the wall top
+export const LAST_LEVEL = BUILT.levels.length - SPECIAL.length;
+{ const l = BUILT.levels[LAST_LEVEL - 1]; if (l.name === 'Battlements') { l.x = 372; l.y = 118; } }
+// the pirate ship's three levels, made harder and more cunning (worked out with the battle simulator): the Gangplank
+// has a boss Pirate Captain with its crew, the Main Deck a Shell Warrior and a Wizard weakening your team while Pirates
+// hit 4 times and a Skeleton keeps coming back, the Cannon Deck tough Zombies in front and two Crossbowmen behind
+{
+  const SHIP_TEAMS: Record<string, { est: number; enemies: Foe[] }> = {
+  'Gangplank': { est: 688, enemies: [["zombie", 0.95, 1], ["pirate", 0.95, 1], ["zombie", 0.95, 1], ["skeleton", 0.95, 1], ["pirate", 0.95, 5, 1], ["pirate", 0.95, 1]] as Foe[] },
+  'Main Deck': { est: 543, enemies: [["shellwarrior", 1.21, 1], ["pirate", 1.21, 1], ["skeleton", 1.21, 1], ["pirate", 1.21, 1], ["wizard", 1.21, 1], ["pirate", 1.21, 1]] as Foe[] },
+  'Cannon Deck': { est: 577, enemies: [["zombie", 1.32, 1], ["skeleton", 1.32, 1], ["pirate", 1.32, 1], ["crossbowman", 1.32, 1], ["pirate", 1.32, 1], ["crossbowman", 1.32, 1]] as Foe[] },
+  };
+  const N = LAST_LEVEL;
+  for (const l of BUILT.levels) {
+    const t = l.place === 'ship' && !l.kind ? SHIP_TEAMS[l.name] : undefined; if (!t) continue;
+    l.enemies = t.enemies.map((e) => [...e] as Foe); l.est = t.est; l.bosses = l.enemies.filter((e) => e[2] > 1).length;
+    l.difficulty = l.bosses ? 'Extreme' : 'Hard';
+    l.reward = coinsFor(l.est * EST_TO_OLD(N), l.difficulty); l.gems = gemsFor(l.est * EST_TO_OLD(N), l.difficulty, true);
+  }
+}
+// boss levels give more coins
+for (const l of BUILT.levels) if (l.bosses) l.reward = Math.round((l.reward * 1.6) / 5) * 5;
 export const LEVELS: Level[] = BUILT.levels;
 export const ROADS: [number, number][] = BUILT.roads;
 /** Map progress saved before there were 90 levels: the same spots, new numbers. */
@@ -1113,6 +1135,8 @@ export function visible(won: number[]) {
   // never get stuck: the next level along the trail (the lowest number you haven't beaten) is always open,
   // even if none of its trails touch a level you've beaten
   const next = LEVELS.find((l) => !won.includes(l.id)); if (next) v.add(next.id);
+  // the last level only opens once every level next to it is beaten
+  if (!won.includes(LAST_LEVEL) && neighbours(LAST_LEVEL).some((n) => n > 0 && !won.includes(n))) v.delete(LAST_LEVEL);
   return v;
 }
 export const isWon = (won: number[], id: number) => id === 0 || won.includes(id);

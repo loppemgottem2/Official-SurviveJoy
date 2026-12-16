@@ -378,7 +378,7 @@ export class BattleStage {
         this.swipe('arc', at, 1.6 * s, flip * 0.4, flip * -1.8, op * 0.8);
         if (!miss) for (let i = 0; i < BONES_PER_HIT; i++) { // bones burst out far, bounce and tumble on the ground, and lie there a while before fading
           const ang = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 6;
-          this.spark(at, '#f1ecdc', 1, 2.6, 'bone', 14, new THREE.Vector3(Math.cos(ang) * sp, 4 + Math.random() * 5, Math.sin(ang) * sp * 0.7), t.home.y + 0.15);
+          this.bone3d(at, new THREE.Vector3(Math.cos(ang) * sp, 2.5 + Math.random() * 3, Math.sin(ang) * sp * 0.7), t.home.y);
         }
         break;
       case 'arrow':
@@ -652,6 +652,63 @@ export class BattleStage {
       if (v.lengthSq() > 0) m.rotation += spin * dt;
       m.opacity = L > 1 ? Math.min(1, Math.max(0, (1 - time / life) / 0.55)) : Math.max(0, 1 - time / life); // attack sparks stay solid, then fade
       if (time >= life) { sp.removeFromParent(); m.dispose(); return false; }
+      return true;
+    });
+  }
+
+  /** The bones a Skeleton's hit throws out: real little 3D bones (a shaft with knobbly ends) that fall, bounce off
+   *  the ground, knock against the units and each other, slide to a stop lying flat, then fade. Worked out in small
+   *  steps, so they behave the same at any game speed (no endless spinning when sped up). */
+  private bones: { g: THREE.Group; v: THREE.Vector3; rest: boolean }[] = [];
+  private bone3d(at: THREE.Vector3, vel: THREE.Vector3, ground: number) {
+    const m = new THREE.MeshLambertMaterial({ color: '#c9c1a8', transparent: true }); // a dull, old-bone colour (not glowing white)
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(geo, m); shaft.scale.set(0.09, 0.09, 0.5); g.add(shaft);
+    for (const z of [-0.25, 0.25]) for (const x of [-0.055, 0.055]) { const k = new THREE.Mesh(geo, m); k.scale.set(0.1, 0.11, 0.11); k.position.set(x, 0, z); g.add(k); }
+    g.position.copy(at); g.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    this.scene.add(g);
+    const b = { g, v: vel.clone(), rest: false }; this.bones.push(b);
+    const spin = new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12);
+    const floor = ground + 0.06, G = 16, R = this.fx.rate, life = 2.6 * this.fx.life;
+    let time = 0;
+    const step = (dt: number) => {
+      const p = g.position, v = b.v;
+      if (!b.rest) {
+        v.y -= G * dt; p.addScaledVector(v, dt);
+        g.rotation.x += spin.x * dt; g.rotation.y += spin.y * dt; g.rotation.z += spin.z * dt;
+        if (p.y < floor) {
+          p.y = floor;
+          if (v.y < -2.5) { v.y = -v.y * 0.35; v.x *= 0.6; v.z *= 0.6; spin.multiplyScalar(0.5); } // a bounce: loses most of its speed
+          else { v.y = 0; v.x *= Math.max(0, 1 - 6 * dt); v.z *= Math.max(0, 1 - 6 * dt); spin.multiplyScalar(Math.max(0, 1 - 8 * dt)); } // sliding on the ground
+        }
+        // knock against the units (their bodies are upright posts): pushed out and bounced off
+        for (const u of this.units) {
+          if (u.dead) continue;
+          const q = u.av.root.position, r = 0.45 * u.size + 0.15, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+          if (d < r && d > 1e-4 && p.y < q.y + 2.3 * u.size) {
+            const nx = dx / d, nz = dz / d; p.x = q.x + nx * r; p.z = q.z + nz * r;
+            const vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= 1.5 * vn * nx; v.z -= 1.5 * vn * nz; spin.y += vn * 3; }
+          }
+        }
+        // and against each other
+        for (const o of this.bones) {
+          if (o === b) continue;
+          const q = o.g.position, dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, d = Math.hypot(dx, dy, dz), r = 0.3;
+          if (d < r && d > 1e-4) { const k = (r - d) / d / 2; p.x += dx * k; p.z += dz * k; if (!o.rest) { q.x -= dx * k; q.z -= dz * k; } v.x += dx * 2; v.z += dz * 2; }
+        }
+        if (p.y <= floor + 0.001 && v.lengthSq() < 0.04) b.rest = true; // stopped
+      } else { // lying still: settle flat on the ground (its long side down)
+        const e = Math.min(1, 10 * dt);
+        g.rotation.x += (Math.round(g.rotation.x / Math.PI) * Math.PI - g.rotation.x) * e;
+        g.rotation.z += (Math.round(g.rotation.z / Math.PI) * Math.PI - g.rotation.z) * e;
+        g.position.y += (floor - g.position.y) * e;
+      }
+    };
+    this.anims.push((d) => {
+      const dt = d * R; time += dt;
+      for (let n = Math.max(1, Math.ceil(dt / 0.016)), i = 0; i < n; i++) step(dt / n); // small steps, whatever the speed
+      m.opacity = Math.min(1, Math.max(0, (1 - time / life) / 0.35));
+      if (time >= life) { g.removeFromParent(); m.dispose(); this.bones.splice(this.bones.indexOf(b), 1); return false; }
       return true;
     });
   }
