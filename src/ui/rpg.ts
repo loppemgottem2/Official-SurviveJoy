@@ -186,7 +186,7 @@ export function openRpg(ctx: RpgCtx) {
     // or come back to the map from another screen)
     const fresh = [...freshLevels].filter((id) => vis.has(id) && !won.includes(id)); freshLevels = new Set();
     const freshSvg = document.createElementNS(NS, 'svg'); freshSvg.setAttribute('class', 'rpg-nums rpg-fresh'); freshSvg.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
-    freshSvg.innerHTML = fresh.map((id) => { const p = node(id); return `<circle${levelById(id).inside ? ' class="ghost"' : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; }).join('');
+    freshSvg.innerHTML = fresh.map((id) => { const p = node(id), l = levelById(id), cls = [l.inside ? 'ghost' : '', l.bosses && !l.kind ? 'boss' : ''].filter(Boolean).join(' '); return `<circle${cls ? ` class="${cls}"` : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; }).join('');
     world.append(freshSvg);
     const unfresh = () => { if (!freshSvg.childElementCount) return; freshSvg.classList.add('off'); setTimeout(() => { freshSvg.innerHTML = ''; }, 400); };
     const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world.append(marks);

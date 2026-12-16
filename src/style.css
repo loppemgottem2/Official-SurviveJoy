@@ -1084,6 +1084,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-lvtop b { color: #fff; } .rpg-lvtop .rpg-diff { padding: 0 4px; }
 /* levels the last win just opened: light blue until you open a level or leave the map */
 .rpg-world svg.rpg-fresh circle { fill: #00ffff; filter: drop-shadow(0 0 .6px #8fffff); }
+.rpg-world svg.rpg-fresh circle.boss { fill: #ff9a9a; filter: drop-shadow(0 0 .6px #ffd0d0); } /* a boss level just opened: a much lighter red */
 .rpg-world svg.rpg-fresh circle.ghost { animation: rpg-ghost 1.4s ease-in-out infinite; }
 .rpg-world svg.rpg-fresh { transition: opacity .4s; } .rpg-world svg.rpg-fresh.off { opacity: 0; }
 
