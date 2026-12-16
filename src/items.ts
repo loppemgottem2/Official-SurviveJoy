@@ -183,12 +183,12 @@ export const ACCESSORIES: Accessory[] = [
     const g = new THREE.Group(); for (const s of [-1, 1]) { bx(g, 0.22, 0.3, 0.14, s * 0.27, 1.0, -0.1, '#5a2e1c'); bx(g, 0.1, 0.16, 0.15, s * 0.27, 0.98, -0.09, '#c47a4a'); } return g; } },
   { id: 'black_beard', name: 'Black Beard', slot: 'face', price: 0, unitOnly: true, build() {
     // a big bushy black beard round the jaw and chin with a thick moustache, hanging down onto the chest
-    const g = new THREE.Group(), c = '#141414', d = '#262626';
+    const g = new THREE.Group(), c = '#050505';
     bx(g, 0.34, 0.07, 0.05, 0, 0.24, 0.46, c);                                   // moustache
     bx(g, 0.84, 0.16, 0.06, 0, 0.06, 0.45, c);                                   // jaw line
     for (const sd of [-1, 1]) bx(g, 0.1, 0.3, 0.06, sd * 0.4, 0.2, 0.45, c);    // sideburns up the cheeks
     bx(g, 0.62, 0.2, 0.08, 0, -0.08, 0.46, c);                                   // chin
-    bx(g, 0.42, 0.18, 0.08, 0, -0.26, 0.47, d);                                  // hanging down
+    bx(g, 0.42, 0.18, 0.08, 0, -0.26, 0.47, c);                                  // hanging down
     bx(g, 0.2, 0.12, 0.08, 0, -0.4, 0.47, c);                                    // pointed tip
     return g; } },
   { id: 'goblin_ears', name: 'Goblin Ears', slot: 'head', price: 0, unitOnly: true, build() {
