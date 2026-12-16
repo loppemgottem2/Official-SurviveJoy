@@ -78,13 +78,15 @@ export const foeBuff = (e: Foe) => (e[3] ? 0 : buffOf(e[2]));
  *  doubling of that adds the same amount of size: +15% per doubling up, -18% per halving down, from 0.6x to 2.6x.
  *  So x2 = 1.15x, x6 = 1.39x, x31 = 1.74x, x80 = 1.95x, the Portal Nemesis's x10,000 = 2.6x; x1/2 = 0.82x.
  *  A boss is always at least 1.15x so it stands out. A boss buff only adds a little on top (at most +15%). */
-export const SIZE_MIN = 0.6, SIZE_MAX = 2.6, SIZE_UP = 0.15, SIZE_DOWN = 0.18;
+export const SIZE_MIN = 0.6, SIZE_MAX = 3.5, SIZE_UP = 0.15, SIZE_DOWN = 0.18;
 /** How big a unit stands in battle: its Unit Level decides it, and its level multiplier bumps it a little.
  *  Up to Unit Level 10 everyone is normal size; then +40% for every 10x more levels (Lv 100 = 1.4x,
- *  Lv 1,000 = 1.8x, Lv 10,000 = 2.2x). A level multiplier adds +6% per doubling (x31 = +30%) or takes
- *  8% off per halving (x1/13 = -30%). Always between 0.6x and 2.6x. */
+ *  Lv 1,000 = 1.8x); past Lv 1,000 it grows much faster, +100% per 10x (Lv 4,500 = 2.7x, Lv 10,000 = 3.2x).
+ *  A level multiplier adds +6% per doubling (x31 = +30%) or takes 8% off per halving (x1/13 = -30%).
+ *  Always between 0.6x and 3.5x. */
 export function levelSize(level: number, mult = 1) {
-  let s = level > 10 ? 1 + 0.4 * Math.log10(level / 10) : 1;
+  const x = level > 10 ? Math.log10(level / 10) : 0;
+  let s = 1 + 0.4 * x + 1.0 * Math.max(0, x - 2); // much faster past Lv 1,000
   s *= mult >= 1 ? 1 + 0.06 * Math.log2(mult) : 1 + 0.08 * Math.log2(mult);
   return Math.min(SIZE_MAX, Math.max(SIZE_MIN, s));
 }

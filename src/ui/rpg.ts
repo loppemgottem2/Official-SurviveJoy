@@ -526,7 +526,7 @@ export function openRpg(ctx: RpgCtx) {
   /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
   /** a unit's size: its Unit Level decides it, its level multiplier bumps it a little (levelSize in rpgmap). Until its
    *  Unit Level is worked out it stands at what the multiplier alone gives, then grows to its size. */
-  const sizeOf = (f: Fighter, _side?: Fighter[]) => levelSize(f.ulv ?? 1, f.lvl?.mult ?? 1) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)); // a boss buff: at most +10%
+  const sizeOf = (f: Fighter, _side?: Fighter[]) => levelSize((f.ulv ?? 1) * (f.lvl?.mult ?? 1), f.lvl?.mult ?? 1) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)); // a boss buff: at most +10%
   /** The level shown above an enemy: its Unit Level, times its level multiplier if it rolled a different level. */
   const shownLv = (f: Fighter) => (f.ulv ? Math.max(1, Math.round(f.ulv * (f.lvl?.mult ?? 1))) : undefined);
   function showLv(f: Fighter) {
