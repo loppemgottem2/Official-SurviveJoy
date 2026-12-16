@@ -564,10 +564,10 @@ export function openRpg(ctx: RpgCtx) {
     // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
     foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
+    // every unit's level is known before it's placed, so it starts the battle at its final size (the camera fits them)
+    for (const f of [...mine, ...foes]) if (!f.ulv) f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
     foes.forEach((f, i) => setTimeout(() => {
-      const lvl = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
-      const had = f.ulv; f.ulv = lvl; showLv(f); // its level, above its health bar
-      if (had !== lvl && f.u3) stage.resizeUnit(f.u3, sizeOf(f)); // and its size, now its level is known
+      const lvl = f.ulv!; showLv(f); // its level, above its health bar
       ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl, nick: f.nick, lv: l.id });
     }, 150 + i * 40));
     /** an enemy knocked out one of your units */
