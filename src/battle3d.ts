@@ -82,6 +82,8 @@ const CROPS: Record<Crop, { soil: string; soil2: string; path: string; plant: st
   cabbage: { soil: '#6a4a2a', soil2: '#5a3e22', path: '#7a5a3a', plant: '#5aa83a', top: '#a8e07a', h: 0.3, w: 0.3, tw: 0.65 },
   onion: { soil: '#7a5a3a', soil2: '#684a2e', path: '#8a6a4a', plant: '#5fb04a', top: '#f0ece0', h: 0.9, w: 0.12, tw: 0.36 },
 };
+/** A weaker phone (few CPU cores or little memory): battles draw fewer pixels and idle frames. */
+const LOW_END = ((navigator.hardwareConcurrency || 8) <= 4) || (((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3);
 export type Theme = 'boat' | 'bog' | 'stream' | 'meadow' | 'farm' | 'goblin' | 'bridge' | 'woods' | 'forest' | 'church' | 'beach' | 'castle' | 'barn' | 'chapel' | 'tent' | 'rocks' | 'island' | 'riverisle' | 'ship' | 'castlefield';
 
 const mats = new Map<string, THREE.MeshLambertMaterial>();
@@ -134,7 +136,7 @@ export class BattleStage {
     this.rowCrop = (decorName?.toLowerCase().match(/pumpkin|carrot|turnip|berr|cabbage|lettuce|corn|squash/) ?? [''])[0];
     this.variant = levelId % 3; // some themes look a little different from level to level
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW_END ? 1 : 1.5)); // fewer pixels to draw (weaker phones heat up less)
     host.append(this.renderer.domElement);
     this.build(theme);
     // the level's name brings its own props (Cow Pasture: cows, Windmill Rise: a windmill...)
@@ -904,7 +906,9 @@ export class BattleStage {
     if (!this.warmed) this.warm();
     // only throttle while someone is actually lunging/shooting (not while a unit falls or sparks fade), so deaths
     // and the idle units around them stay smooth
-    if (fps < 60 && this.units.some((u) => u.act) && now - this.lastDraw < 1000 / fps - 2) return;
+    const acting = this.units.some((u) => u.act);
+    if (fps < 60 && acting && now - this.lastDraw < 1000 / fps - 2) return;
+    if (LOW_END && !acting && now - this.lastDraw < 1000 / 30 - 2) return; // weaker phones: idle moments drawn at 30 frames a second
     this.lastDraw = now;
     const dt = Math.min(this.clock.getDelta(), Math.max(0.05, 1.5 / fps)), t = this.clock.elapsedTime;
     // animations can start new ones (a hit starts the recoil/knockout), so keep those too

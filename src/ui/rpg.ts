@@ -156,7 +156,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       const free = !document.querySelector('.rpg-sheet-back') && performance.now() > warm.quietAt;
       if (free) warm.jobs.shift()!();
-      setTimeout(step, free ? 200 : 400);
+      setTimeout(step, free ? 600 : 500); // spaced out: each job can be a lot of work for a weaker phone
     };
     setTimeout(step, 400);
   }
@@ -479,7 +479,9 @@ export function openRpg(ctx: RpgCtx) {
       const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb;
       const lx = l.lvx?.[i] ?? 1;
       if (lx !== 1) levelUp(f, { d: lx > 1 ? 1 : -1, level: lx, mult: lx, stat: 'both', fixed: true }); // set in the Level Editor
-      else if (roll && !l.secret && !l.custom && b <= 1) levelUp(f, rollLevel(l.id / LEVELS.length)); // (Level Editor levels stay exactly as made) // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
+      // a normal enemy's different level is worked out once per spot (the same every time you open the level, and the
+      // same for everyone); the secret levels' enemies roll a new one every time. (Level Editor levels stay exactly as made.)
+      else if (roll && !l.custom && b <= 1) levelUp(f, l.secret ? rollLevel(1) : rollLevel(l.id / LEVELS.length, seeded(l.id * 131 + i * 7919 + 17))); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
       if (lastStand(l)) f.u = { ...f.u, abilities: [...f.u.abilities, 'lastdefense'] }; // they defend their own place
       return f;
     });
@@ -1190,6 +1192,11 @@ export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number
 /** the chance an enemy rolls, and how much each extra level away keeps of the odds, at map progress t (0-1) */
 // rises very slowly at first, faster near the end of the map
 export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.15 + 0.25 * x ** 2, keep: 0.5 + 0.42 * x ** 2.5 }; };
+/** A random number maker that always gives the same numbers for the same seed. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
 export function rollLevel(t = 0, rand = Math.random): LevelRoll | null {
   const o = levelOdds(t);
   const chance = (() => { try { const v = Number(localStorage.getItem('sj.lvChance')); return v > 0 ? v : o.chance; } catch { return o.chance; } })(); // testing hook, like sj.crazy
