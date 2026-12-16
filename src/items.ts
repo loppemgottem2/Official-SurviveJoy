@@ -190,10 +190,10 @@ export const ACCESSORIES: Accessory[] = [
     for (const sd of [-1, 1]) {
       bx(g, 0.08, 0.08, 0.03, sd * 0.16, 0.16, 0.455, c);                        // moustache ends right beside the mouth (no skin gap)
       bx(g, 0.20, 0.16, 0.03, sd * 0.26, 0.08, 0.455, c);                        // jaw, front
-      bx(g, 0.08, 0.12, 0.03, sd * 0.32, 0.22, 0.455, c);                        // up the cheek
-      bx(g, 0.08, 0.28, 0.08, sd * 0.40, 0.14, 0.40, c);                         // round the corner of the jaw
-      bx(g, 0.03, 0.28, 0.36, sd * 0.455, 0.14, 0.22, c);                        // along the jaw on the side, up to the corner
-      bx(g, 0.03, 0.12, 0.12, sd * 0.455, 0.34, 0.10, c);                        // sideburn up to the ear
+      bx(g, 0.08, 0.08, 0.03, sd * 0.32, 0.20, 0.455, c);                        // up the cheek (stops a pixel below the eye)
+      bx(g, 0.08, 0.24, 0.08, sd * 0.40, 0.12, 0.40, c);                         // round the corner of the jaw
+      bx(g, 0.03, 0.24, 0.36, sd * 0.455, 0.12, 0.22, c);                        // along the jaw on the side, up to the corner
+      bx(g, 0.03, 0.16, 0.12, sd * 0.455, 0.32, 0.10, c);                        // sideburn up to the ear
     }
     bx(g, 0.32, 0.12, 0.03, 0, 0.06, 0.455, c);                                  // chin under the mouth
     bx(g, 0.88, 0.04, 0.40, 0, -0.02, 0.24, c);                                  // under the chin
