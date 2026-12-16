@@ -49,6 +49,8 @@ const rarLine = (n: number) => `<div class="ency-rar">Estimated Rarity: <b>${n}<
 
 const head = (u: UnitDef) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true);
 export const skinOf = (u: UnitDef) => encodeSkin(u.make());
+/** your record against it, on its card under its record against you (lime green) */
+const youKw = (pk = 0, pw = 0) => `<span class="ency-youkw" title="You knocked it out / you won against it">You: ${pk} KO · ${pw} won</span>`;
 export const kw = (kills: number, wins: number) => `<span class="ency-kw"><span title="Your units knocked out">${ICONS.skull}${kills}</span><span title="Fights won against you">${ICONS.star}${wins}</span></span>`;
 
 /** How often you knocked it out and beat its team. */
@@ -102,7 +104,7 @@ export function enemyCards(inv: Inventory, v: EncyView): EncyCard[] {
     if (!found.has(u.id)) return { key: 'e:' + u.id, html: '<div class="ency-q">?</div>', name: '???', badge: '', select: () => { v.mystery(); v.detail('???', undefined, 'Not discovered yet', '<p class="ency-note">Fight it in a level to add it here.</p>'); } };
     const st = inv.ency.types[u.id] ?? { kills: 0, wins: 0 };
     const where = LEVELS.filter((l) => l.enemies.some(([t]) => t === u.id)).length;
-    return { key: 'e:' + u.id, img: () => head(u), name: u.name, badge: kw(st.kills, st.wins), select: () => {
+    return { key: 'e:' + u.id, img: () => head(u), name: u.name, badge: kw(st.kills, st.wins) + youKw(st.pk, st.pw), select: () => {
       v.show3d(u);
       v.detail(u.name, undefined, kw(st.kills, st.wins), `${rarLine(estRarity(u.id))}<p class="ency-note"><b>${st.kills}</b> of your units knocked out · won <b>${st.wins}</b> fight${st.wins === 1 ? '' : 's'} against you<br>${youLine(st.pk, st.pw)}<br>Found in ${where} level${where === 1 ? '' : 's'}</p>`);
     } };
@@ -122,7 +124,7 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
     };
     return { key: 't:' + i, cls: (open ? 'flipped' : 'face-down') + (i < 3 ? ' medal-' + MEDAL[i] : ''),
       html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div></div><span class="ency-flip" title="Flip"></span>`,
-      name: open ? name : '???', badge: open ? kw(t.kills, t.wins) : '',
+      name: open ? name : '???', badge: open ? kw(t.kills, t.wins) + youKw(t.pk, t.pw) : '',
       select: () => { if (revealed.has(t.key)) show(); else { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the triangle in the card’s bottom right corner to flip it over and see this enemy.</p>'); } },
       flip: () => {
         const box = document.querySelector<HTMLElement>(`.ency-3d[data-top="${CSS.escape(t.key)}"]`), card = box?.closest('.scard');
@@ -138,7 +140,7 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
         revealed.add(t.key);
         if (card) {
           card.classList.remove('face-down'); card.classList.add('flipped', 'flipping'); setTimeout(() => card.classList.remove('flipping'), 500);
-          card.querySelector('.sc-name')!.textContent = name; card.querySelector('.sc-badge')!.innerHTML = kw(t.kills, t.wins);
+          card.querySelector('.sc-name')!.textContent = name; card.querySelector('.sc-badge')!.innerHTML = kw(t.kills, t.wins) + youKw(t.pk, t.pw);
           card.querySelector('.ency-lv')!.textContent = `Unit Lv ${t.lvl}`;
         }
         show();
