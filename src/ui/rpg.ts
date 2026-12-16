@@ -342,20 +342,22 @@ export function openRpg(ctx: RpgCtx) {
       // a double tap just below that one opens the Portal Nemesis
       const now = performance.now(), dt = now - lastTap.t, same = Math.hypot(x - lastTap.x, y - lastTap.y) < 40;
       if (dt < 80 && same) return; // the same tap again (the finger lifting and the phone's own click both call this)
-      const double = dt < 450 && same; lastTap = { t: now, x, y };
-      const near = (id: number, r: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my) * s < Math.max(r, 9 * s); };
+      lastTap = { t: now, x, y };
+      const near = (id: number, r: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my) * s < Math.max(r, 3 * s); };
       // (the Portal Nemesis doesn't need the first one beaten; a tap between the two opens the closer one)
       const dist = (id: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my); };
       if (reveal && !editAll.on && hit < 0 && (near(SECRET1, 30) || near(SECRET2, 30))) { lastTap.t = 0; openSecret(dist(SECRET2) < dist(SECRET1) ? SECRET2 : SECRET1); return; } // Reveal everything: the grey dots open with one tap
-      if (double && near(SECRET2, 46) && dist(SECRET2) < dist(SECRET1)) { lastTap.t = 0; openSecret(SECRET2); return; }
-      if (double && (near(SECRET1, 46) || hit === 0)) { lastTap.t = 0; openSecret(SECRET1); return; }
+      // one tap right on a hidden dot opens it (not the portal, and not a tap closer to the portal)
+      const onDot = (id: number) => near(id, 16) && dist(id) < dist(0) && dist(id) <= dist(id === SECRET1 ? SECRET2 : SECRET1);
+      if (!editAll.on && hit <= 0 && onDot(SECRET2)) { lastTap.t = 0; openSecret(SECRET2); return; }
+      if (!editAll.on && hit <= 0 && onDot(SECRET1)) { lastTap.t = 0; openSecret(SECRET1); return; }
       if (editAll.on) { // Level Editor: change the level you tapped, or make a new one where you tapped
         if (dt < 80 && same) return;
         ctx.audio.play('click'); if (hit > 0) markLevel(hit);
         openLevelEditor(ctx.audio, hit > 0 ? levelById(hit) : null, hit > 0 ? undefined : { x: mx, y: my });
         return;
       }
-      if (hit > 0) { ctx.audio.play('click'); unfresh(); showLevel(levelById(hit)); markLevel(hit); } else if (hit === 0) ctx.audio.play('pop');
+      if (hit > 0) { ctx.audio.play('click'); unfresh(); showLevel(levelById(hit)); markLevel(hit); } // (tapping the portal does nothing)
     };
     let lastTap = { t: 0, x: 0, y: 0 };
     const openSecret = (id: number) => {
