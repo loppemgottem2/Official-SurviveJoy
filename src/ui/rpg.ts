@@ -319,7 +319,7 @@ export function openRpg(ctx: RpgCtx) {
         if (d < (editAll.on ? Math.max(18, 2.6 * s) : Math.max(40, 6 * s)) && d < best) { best = d; hit = id; } // the Level Editor needs a closer tap (an empty spot makes a new level)
       }
       // the secret levels: nothing to see, but a double tap just behind the portal opens the first, and
-      // a double tap in the far bottom left corner (below it) opens the Portal Nemesis
+      // a double tap just below that one opens the Portal Nemesis
       const now = performance.now(), dt = now - lastTap.t, same = Math.hypot(x - lastTap.x, y - lastTap.y) < 40;
       if (dt < 80 && same) return; // the same tap again (the finger lifting and the phone's own click both call this)
       const double = dt < 450 && same; lastTap = { t: now, x, y };
@@ -1151,7 +1151,7 @@ export function openRpg(ctx: RpgCtx) {
         const back = el('div', 'rpg-sheet-back');
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
         sheet.innerHTML = win
-          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? (l.secret === 1 ? '<p>Something stirs in the far bottom left corner of the map…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
+          ? `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? (l.secret === 1 ? '<p>Something stirs just below, behind the portal…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
           : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem` : ''} · +${xp} XP</p>`;
         if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${2 * ups} gems</p>`);
         if (prizes.length) setTimeout(() => prizeReveal(ctx.audio, prizes), 900); // shows over the victory screen
