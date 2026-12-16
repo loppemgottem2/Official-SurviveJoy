@@ -5,7 +5,7 @@ import { UNIT_BY_ID, UnitDef, Ability, defOf } from '../units';
 import { encodeSkin } from '../skin';
 import { teamPower } from '../teamSim';
 import { nameUnits, enemyName } from '../unitNames';
-import { bossPrizes, extraPrize, Prize, NEMESIS_PRIZE } from '../prizes';
+import { bossPrizes, extraPrize, Prize, NEMESIS_PRIZE, NEMESIS_CROWN } from '../prizes';
 import { VARIANT_ACCS, VARIANT_BOSS_CHANCE, AccVariant } from '../items';
 import { prizeReveal, prizeCard } from './store';
 import { thumbs } from '../thumbs';
@@ -318,13 +318,15 @@ export function openRpg(ctx: RpgCtx) {
         const p = node(id), d = Math.hypot(p.x - mx, p.y - my) * s; // distance on screen
         if (d < (editAll.on ? Math.max(18, 2.6 * s) : Math.max(40, 6 * s)) && d < best) { best = d; hit = id; } // the Level Editor needs a closer tap (an empty spot makes a new level)
       }
-      // the secret levels: nothing to see, but a double tap just behind the portal opens the first, and once that's
-      // beaten, a double tap in the far bottom left corner opens the Portal Nemesis
+      // the secret levels: nothing to see, but a double tap just behind the portal opens the first, and
+      // a double tap in the far bottom left corner (below it) opens the Portal Nemesis
       const now = performance.now(), dt = now - lastTap.t, same = Math.hypot(x - lastTap.x, y - lastTap.y) < 40;
       if (dt < 80 && same) return; // the same tap again (the finger lifting and the phone's own click both call this)
       const double = dt < 450 && same; lastTap = { t: now, x, y };
       const near = (id: number, r: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my) * s < Math.max(r, 9 * s); };
-      if (double && near(SECRET2, 46) && loadSecret().includes(1)) { lastTap.t = 0; openSecret(SECRET2); return; }
+      // (the Portal Nemesis doesn't need the first one beaten; a tap between the two opens the closer one)
+      const dist = (id: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my); };
+      if (double && near(SECRET2, 46) && dist(SECRET2) < dist(SECRET1)) { lastTap.t = 0; openSecret(SECRET2); return; }
       if (double && (near(SECRET1, 46) || hit === 0)) { lastTap.t = 0; openSecret(SECRET1); return; }
       if (editAll.on) { // Level Editor: change the level you tapped, or make a new one where you tapped
         if (dt < 80 && same) return;
@@ -1133,6 +1135,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       // the Portal Nemesis drops its Portal Aura the first time you beat it
       if (win && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_PRIZE.id)) prizes.push(NEMESIS_PRIZE);
+      if (win && l.secret === 2 && ctx.inv.grantAcc(NEMESIS_CROWN.id)) prizes.push(NEMESIS_CROWN); // and the Thorn Crown
       // very rarely a boss also drops a Jello (or rarer, Reflective) version of a random Shop accessory
       if (first && l.bosses && Math.random() < (Number(localStorage.getItem('sj.varDrop')) || VARIANT_BOSS_CHANCE)) {
         const v: AccVariant = Math.random() < 2 / 3 ? 'jello' : 'shiny';

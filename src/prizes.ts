@@ -38,7 +38,7 @@ export const bossUnit = (l: Level) => l.enemies.find((e) => e[2] > 1)?.[0] ?? ''
 /** The boss's own gear and emotes for this level (empty for bosses with nothing to give, like the Peasant). */
 export function bossPrizes(l: Level): Prize[] {
   if (!l.bosses) return [];
-  if (l.kind === 'dark') { const i = LEVELS.filter((x) => x.kind === 'dark').indexOf(l); return DARK_ITEMS[i] ? [acc(DARK_ITEMS[i].id)] : []; } // each dark purple boss level: its own item
+  if (l.kind === 'dark') { const i = LEVELS.filter((x) => x.kind === 'dark').indexOf(l); return DARK_ITEMS[i] && DARK_ITEMS[i].id !== NEMESIS_CROWN.id ? [acc(DARK_ITEMS[i].id)] : []; } // each dark purple boss level: its own item (the Thorn Crown is the Portal Nemesis's now)
   if (BY_LEVEL[l.id] && !l.kind) return BY_LEVEL[l.id];
   const type = bossUnit(l);
   const k = LEVELS.filter((x) => x.bosses && (x.v4 ?? 1e5 + x.id) < (l.v4 ?? 1e5 + l.id) && bossUnit(x) === type).length;
@@ -52,6 +52,8 @@ export const prizeBoss = (kind: Prize['kind'], id: string) => Object.keys(BY_BOS
 const BONUS_POOL = BOSS_BONUS.filter((a) => a.id !== 'portal_aura');
 /** What the Portal Nemesis drops the first time you beat it. */
 export const NEMESIS_PRIZE: Prize = { kind: 'acc', id: 'portal_aura' };
+/** the Portal Nemesis also drops the Thorn Crown (no other boss gives it) */
+export const NEMESIS_CROWN: Prize = { kind: 'acc', id: 'thorn_crown' };
 /** Every boss item there is (each boss's gear and emotes, the bonus items, the Portal Aura), for the Bag's Boss items page. */
 export function allBossItems(): Prize[] {
   const seen = new Set<string>(), out: Prize[] = [];
