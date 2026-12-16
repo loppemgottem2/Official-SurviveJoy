@@ -156,7 +156,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       const free = !document.querySelector('.rpg-sheet-back') && performance.now() > warm.quietAt;
       if (free) warm.jobs.shift()!();
-      setTimeout(step, free ? 600 : 500); // spaced out: each job can be a lot of work for a weaker phone
+      setTimeout(step, free ? 200 : 400);
     };
     setTimeout(step, 400);
   }

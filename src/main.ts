@@ -643,7 +643,7 @@ function frame() {
     }
   }
 
-  if (!rpgOpen()) world.update(t, dt); // the lobby's animations are hidden behind the RPG map and battles
+  world.update(t, dt);
   world.sun.position.set(body.pos.x + 18, 30, body.pos.z + 12);
   world.sun.target.position.set(body.pos.x, 0, body.pos.z);
 
