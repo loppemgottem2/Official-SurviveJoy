@@ -15,7 +15,7 @@ import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, powerSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
 import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
@@ -524,13 +524,17 @@ export function openRpg(ctx: RpgCtx) {
     /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its Unit Level (as in the level popup), once worked out */ ulv?: number; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
-  const lvSize = (f: Fighter) => (f.lvl ? (f.lvl.mult >= 1 ? Math.min(2.3, 1 + 0.2 * Math.log2(f.lvl.mult)) : Math.max(0.6, 1 + 0.18 * Math.log2(f.lvl.mult))) : 1); // higher levels grow more than lower ones shrink
+  /** a unit's size: its boss boost and level roll together, one growth rule (powerSize in rpgmap) */
+  const baseSize = (f: Fighter, buff = f.buff) => {
+    const lm = f.lvl?.mult ?? 1, hp = f.boss * (f.lvl && f.lvl.stat !== 'atk' ? lm : 1), atk = f.boss * (f.lvl && f.lvl.stat !== 'hp' ? lm : 1);
+    return powerSize(hp, atk, f.boss > 1, buff);
+  };
   /** how big a unit stands in battle: its boss boost or buff, times its level multiplier; a unit buffed by a boss is
    *  never bigger than that boss (unless it's stronger itself: its own health x damage, without the buff) */
   const sizeOf = (f: Fighter, side: Fighter[]) => {
-    let s = unitSize(f.boss, f.buff) * lvSize(f);
+    let s = baseSize(f);
     if (f.boss <= 1 && f.buff > 0) for (const b of side) {
-      if (b.boss > 1 && !b.nb && b.hp > 0 && f.base.max * f.base.atk <= b.base.max * b.base.atk) s = Math.min(s, 0.92 * unitSize(b.boss) * lvSize(b));
+      if (b.boss > 1 && !b.nb && b.hp > 0 && f.base.max * f.base.atk <= b.base.max * b.base.atk) s = Math.min(s, 0.92 * baseSize(b));
     }
     return s;
   };
