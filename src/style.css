@@ -439,7 +439,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .rpg-map { overflow: hidden; cursor: grab; }
 .rpg-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .rpg-world canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
-.rpg-sheet-back { position: absolute; inset: 0; background: rgba(10,5,25,.6); display: grid; place-items: center; z-index: 6; animation: fadein .15s; }
+.rpg-sheet-back { position: absolute; inset: 0; background: rgba(10,5,25,.6); display: grid; place-items: center; z-index: 9; animation: fadein .15s; }
 .rpg-sheet { background: #2b1d55; border: 4px solid #fff; border-radius: 0; box-shadow: 0 8px 0 #120a28; padding: 14px 20px; max-width: min(92vw, 560px); max-height: 92vh; overflow: auto; text-align: center; }
 .rpg-sheet h2 { margin: 0 0 8px; font-size: clamp(20px, 6vmin, 34px); }
 .rpg-sheet p { margin: 8px 0; font-size: clamp(14px, 4vmin, 20px); }
@@ -946,6 +946,7 @@ button, input, textarea, select { font-family: inherit; }
 .trade-invite .pill-btn { margin: 0; }
 /* the battle "i" button: a question mark over each unit, tap it for everything about that unit */
 .rpg-tag .rpg-q { display: none; width: 22px; height: 22px; border-radius: 50%; background: #2b1d55; border: 2px solid #fff; color: #fff; font-size: 0; padding: 0; box-sizing: border-box; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; box-shadow: 0 2px 0 #120a28; margin-bottom: 2px; }
+.rpg-tags.info { z-index: 8; } /* with info on, the ? above units sit over the Withdraw button and the level info */
 .rpg-tags.info .rpg-q { display: flex; }
 .rpg-tag.dead .rpg-q { pointer-events: none; }
 .rpg-ctl .rpg-info-btn b { font-size: 22px; font-weight: inherit; transform: translate(1.5px, 0.5px); } /* the pixel font sits a little left and high in its box */
