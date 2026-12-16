@@ -15,7 +15,7 @@ import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, levelById, editAll, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
 import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
@@ -565,7 +565,7 @@ export function openRpg(ctx: RpgCtx) {
     };
     window.addEventListener('resize', () => requestAnimationFrame(fitBanner));
     page.append(view, tags, banner);
-    const stage = new BattleStage(view, l.theme, l.id, cropOf(l), l.inside || l.place === 'ship' || l.secret ? undefined : l.name); // indoors, on the ship and in secret levels: no outdoor props
+    const stage = new BattleStage(view, l.theme, l.id, cropOf(l), l.inside || l.place === 'ship' || l.secret ? undefined : l.name, l.theme === 'church' && !l.secret ? churchZone(l) : undefined); // indoors, on the ship and in secret levels: no outdoor props
     let autoTimer = 0;
     stopBattle = () => { clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; };
     fighting = () => turn !== 'over';

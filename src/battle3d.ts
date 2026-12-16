@@ -128,7 +128,10 @@ export class BattleStage {
   private pasture = false;
   /** the level's name (lower case), for scenery that goes with it */
   private lname = '';
-  constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop, decorName?: string) {
+  /** church fields: how close to the cemetery or the church (sets the time of day and the layout) */
+  private zone: 'dusk' | 'near' | 'mid' | 'far' = 'dusk';
+  constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop, decorName?: string, zone?: 'dusk' | 'near' | 'mid' | 'far') {
+    if (zone) this.zone = zone;
     this.crop = crop; this.lname = (decorName ?? '').toLowerCase();
     this.pasture = /cow|goat|sheep|pig|chicken|coop|goose|duck|horse|\bpen\b|pasture|sty|stable|paddock/i.test(decorName ?? '');
     this.rowCrop = (decorName?.toLowerCase().match(/pumpkin|carrot|turnip|berr|cabbage|lettuce|corn|squash/) ?? [''])[0];
@@ -1076,7 +1079,7 @@ export class BattleStage {
 
   private build(theme: Theme) {
     seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171, bog: 181, stream: 191, boat: 201 }[theme];
-    const dusk = theme === 'church'; // the church fields are at dusk (the fireflies' glow shows)
+    const dusk = theme === 'church' && this.zone === 'dusk'; // the church fields next to the cemetery are at dusk (the fireflies' glow shows); the rest are in daytime
     const hemi = new THREE.HemisphereLight(dusk ? '#d8c8ff' : '#ffffff', dusk ? '#4a3a6a' : '#6a7a50', theme === 'woods' ? 1.3 : dusk ? 1.75 : 2.1);
     const sun = new THREE.DirectionalLight(theme === 'woods' || dusk ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.9 : dusk ? 1.0 : 1.5); sun.position.set(-6, 12, 8);
     this.scene.add(hemi, sun);
@@ -1164,11 +1167,40 @@ export class BattleStage {
       // else is there comes from the level's name, so no two look alike: a paved stone path only on "... Path"
       // levels, the church behind only on the one that names the chapel, standing stones, crosses, lanterns, a
       // spring, an orchard, mist, glowing flowers... and many are just an open field.
-      const n = this.lname, v = this.variant, has = (re: RegExp) => re.test(n);
-      const grass = [['#4e8a5a', '#447e50'], ['#5a8a4e', '#4e7e44'], ['#4a7e66', '#40725a']][v];
-      this.sky(['#3a2a6a', '#2a2a5a', '#4a2a5a'][v], ['#c89ad8', '#a8b0e0', '#e0a0c0'][v], ['#8a78b0', '#7a80aa', '#a07898'][v], 24, 70);
-      this.ground(grass[0], grass[1]);
-      for (let i = 0; i < 60; i++) this.box((rnd() - 0.5) * 50, 0.02, (rnd() - 0.5) * 26, 0.8 + rnd() * 1.4, 0.02, 0.6 + rnd(), rnd() > 0.5 ? '#5a9a64' : '#3e7448'); // patchy grass
+      const n = this.lname, v = this.variant, has = (re: RegExp) => re.test(n), zone = this.zone, night = zone === 'dusk';
+      if (night) { // next to the cemetery: dim, at dusk
+        const grass = [['#4e8a5a', '#447e50'], ['#5a8a4e', '#4e7e44'], ['#4a7e66', '#40725a']][v];
+        this.sky(['#3a2a6a', '#2a2a5a', '#4a2a5a'][v], ['#c89ad8', '#a8b0e0', '#e0a0c0'][v], ['#8a78b0', '#7a80aa', '#a07898'][v], 24, 70);
+        this.ground(grass[0], grass[1]);
+        for (let i = 0; i < 60; i++) this.box((rnd() - 0.5) * 50, 0.02, (rnd() - 0.5) * 26, 0.8 + rnd() * 1.4, 0.02, 0.6 + rnd(), rnd() > 0.5 ? '#5a9a64' : '#3e7448'); // patchy grass
+        // the edge of the cemetery: a few bare dead trees and old graves at the back
+        for (const x of [-15, 11, 19]) { const h = 2.6 + rnd(); this.box(x, h / 2, -10 - rnd() * 3, 0.35, h, 0.35, '#4a3a34'); const b = this.box(x + 0.6, h * 0.8, -10.5, 1.4, 0.18, 0.18, '#4a3a34'); b.rotation.z = 0.6; }
+        for (let i = 0; i < 5; i++) { const g = this.box(-10 + i * 5 + rnd() * 2, 0.45, -12 - rnd() * 2, 0.8, 0.9, 0.22, '#7a7884'); g.rotation.z = (rnd() - 0.5) * 0.3; }
+      } else { // daytime: bright sky, fresh green grass
+        const grass = zone === 'near' ? ['#6cbc58', '#62b04e'] : zone === 'far' ? ['#70c456', '#64b84a'] : ['#66b652', '#5caa48'];
+        this.sky(['#5fb6ff', '#6ac0ff', '#58aef8'][v], '#d8f0ff', '#d0ecff', 30, 85);
+        this.ground(grass[0], grass[1]);
+        for (let i = 0; i < 60; i++) this.box((rnd() - 0.5) * 50, 0.02, (rnd() - 0.5) * 26, 0.8 + rnd() * 1.4, 0.02, 0.6 + rnd(), rnd() > 0.5 ? '#78c862' : '#5aa848'); // patchy grass
+        if (zone === 'near') { // right by the old church: its tidy gardens, low stone walls, trimmed hedges, flower beds and a bench
+          for (const sd of [-1, 1]) for (let x = 4; x < 22; x += 1.2) this.box(sd * x, 0.35, -8.5 + (rnd() - 0.5) * 0.1, 1.15, 0.7, 0.7, rnd() > 0.5 ? '#a8a49a' : '#98948a');
+          for (const x of [-18, -12, 12, 18]) { this.box(x, 0.6, 6.5, 2.4, 1.2, 1.2, '#3e8a3a'); this.box(x, 1.25, 6.5, 2.2, 0.1, 1, '#4a9a44'); }
+          for (const [x, z] of [[-9, -6], [9, -6]]) { this.box(x, 0.12, z, 4, 0.24, 1.4, '#6a4a2a'); for (let k = 0; k < 10; k++) this.box(x - 1.7 + (k % 5) * 0.85, 0.34, z - 0.35 + Math.floor(k / 5) * 0.7, 0.3, 0.3, 0.3, ['#ff6fb5', '#ffd84a', '#ffffff', '#ff8a4a', '#b98cff'][k % 5]); }
+          this.box(0, 0.45, -7.4, 2.6, 0.12, 0.7, '#8a5a30'); this.box(0, 0.8, -7.75, 2.6, 0.6, 0.1, '#8a5a30'); for (const x of [-1.1, 1.1]) this.box(x, 0.2, -7.4, 0.12, 0.4, 0.6, '#5a3a1c');
+        } else if (zone === 'mid') { // out in the fields between: a wooden fence along the back, wildflowers, bushes and a haystack or two
+          for (let x = -24; x <= 24; x += 2.2) { this.box(x, 0.55, -8.2, 0.16, 1.1, 0.16, '#8a6236'); }
+          for (const y of [0.4, 0.85]) this.box(0, y, -8.2, 48, 0.1, 0.08, '#9a7040');
+          for (let i = 0; i < 70; i++) { const x = (rnd() - 0.5) * 42, z = (rnd() - 0.5) * 20; if (Math.abs(z) < 3.5 && Math.abs(x) < 9) continue; this.box(x, 0.16, z, 0.2, 0.2, 0.2, ['#ffffff', '#ffd84a', '#ff9ad0', '#9ac8ff'][i % 4]); this.box(x, 0.05, z, 0.06, 0.16, 0.06, '#3a8a32'); }
+          for (const [x, z] of [[-16, -4], [15, -5], [-19, 5], [18, 6]]) this.box(x, 0.55, z, 1.6, 1.1, 1.4, '#3f8a3a');
+          for (const x of v ? [-12, 13] : [12]) { const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.4, 12), mat('#e0c060')); hay.rotation.z = Math.PI / 2; hay.position.set(x, 0.9, -11); this.scene.add(hay); }
+        } else { // very far from the church: rolling green hills, a pond and more trees
+          for (let i = 0; i < 5; i++) { const hill = new THREE.Mesh(new THREE.SphereGeometry(9 + rnd() * 5, 16, 10), mat(i % 2 ? '#5aaa46' : '#64b44e')); hill.scale.y = 0.35; hill.position.set(-30 + i * 15 + rnd() * 4, -1.5, -26 - rnd() * 6); this.scene.add(hill); }
+          const pond = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.04, 20), new THREE.MeshLambertMaterial({ color: '#4aa0e0', emissive: '#1a4a80', emissiveIntensity: 0.25 }));
+          pond.scale.set(3.6, 1, 1.8); pond.position.set(v === 1 ? 12 : -12, 0.04, -6.5); this.scene.add(pond);
+          for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; this.box(pond.position.x + Math.cos(a) * 3.7, 0.25, -6.5 + Math.sin(a) * 1.9, 0.12, 0.5, 0.12, '#4a8a2a'); } // reeds
+          this.around(12, 12, 20, (x, z) => this.tree(x, z, '#3f9a3a', '#2f7d2b', 1.1));
+          for (let i = 0; i < 40; i++) { const x = (rnd() - 0.5) * 40, z = (rnd() - 0.5) * 20; if (Math.abs(z) < 3.5 && Math.abs(x) < 9) continue; this.box(x, 0.14, z, 0.18, 0.18, 0.18, ['#ffd84a', '#ffffff'][i % 2]); }
+        }
+      }
       for (let i = 0; i < 40; i++) { const x = (rnd() - 0.5) * 36, z = (rnd() - 0.5) * 18; this.box(x, 0.15, z, 0.08, 0.3, 0.08, '#3a6a40'); } // tufts
       if (has(/path/)) { // a paved path: worn grey cobbles across the field
         for (let x = -24; x < 24; x += 0.9) for (let z = -1.3; z < 1.3; z += 0.9) if (rnd() > 0.08) this.box(x + rnd() * 0.08, 0.025, z + rnd() * 0.08, 0.8, 0.05, 0.8, ['#9a96a4', '#8a8696', '#a8a4b0'][Math.floor(rnd() * 3)]);
@@ -1217,8 +1249,9 @@ export class BattleStage {
         this.box(9, 0.4, -7, 1.4, 0.8, 1.4, '#8a8a96'); this.box(9, 1.5, -7, 0.7, 1.4, 0.5, '#b8b4c0'); this.box(9, 2.45, -7, 0.5, 0.5, 0.5, '#b8b4c0');
         for (const sd of [-1, 1]) { const w = this.box(9 + sd * 0.6, 1.8, -7.2, 0.8, 1.1, 0.12, '#c8c4d0'); w.rotation.y = sd * 0.5; }
       }
-      this.around(18, 16, 28, (x, z) => this.tree(x, z, '#3a6e5a', '#2a5446', 1));
-      // fireflies: bright little glows that drift and blink; a few carry a real light that lights the ground under them
+      this.around(18, 16, 28, (x, z) => (night ? this.tree(x, z, '#3a6e5a', '#2a5446', 1) : this.tree(x, z)));
+      // fireflies (only at dusk, next to the cemetery): bright little glows that drift and blink; a few carry a real light that lights the ground under them
+      if (night) {
       const flies: { sp: THREE.Sprite; x: number; y: number; z: number; ph: number; light?: THREE.PointLight }[] = [];
       for (let i = 0; i < 34; i++) {
         const sp = this.sprite('orb', i % 3 ? '#fff27a' : '#c8ff8a', 0.42); (sp.material as THREE.SpriteMaterial).depthTest = true; sp.renderOrder = 2;
@@ -1235,6 +1268,7 @@ export class BattleStage {
           if (f.light) { f.light.position.set(x, y, z); f.light.intensity = 2.2 * glow; }
         }
       });
+      }
     } else if (theme === 'beach') {
       this.sky('#4ab0ff', '#d8f4ff', '#d8f4ff', 30, 90);
       const sand = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#ecd79a')); sand.rotation.x = -Math.PI / 2; this.scene.add(sand);

@@ -1146,6 +1146,14 @@ export const cropOf = (l: Level): Crop | undefined => {
   const n = l.name.toLowerCase();
   return n.includes('wheat') ? 'wheat' : n.includes('beet') ? 'beet' : n.includes('potato') ? 'potato' : n.includes('bean') ? 'bean' : n.includes('cabbage') ? 'cabbage' : n.includes('onion') ? 'onion' : 'mud';
 };
+/** A church-fields level's spot: next to the Dark Cemetery (dim, at dusk), right by the old church, out in the
+ *  middle fields, or very far from both (the last three in daytime). */
+export type ChurchZone = 'dusk' | 'near' | 'mid' | 'far';
+export function churchZone(l: { x: number; y: number }): ChurchZone {
+  const d = (ls: Level[]) => Math.min(Infinity, ...ls.map((o) => Math.hypot(o.x - l.x, o.y - l.y)));
+  const toCem = d(LEVELS.filter((o) => o.area === 'cemetery')), toChurch = d(LEVELS.filter((o) => o.place === 'church'));
+  return toCem < 40 ? 'dusk' : toChurch < 30 ? 'near' : toCem >= 110 ? 'far' : 'mid';
+}
 export const areaName = (l: Level) => l.loc ?? (l.place ? PLACE_AREA[l.place] : l.theme === 'castlefield' ? 'Castle Fields' : AREAS[l.area].name);
 const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
 /** Level dots you can see: Home, beaten levels, and the levels right next to them. */
