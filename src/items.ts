@@ -197,12 +197,12 @@ export const ACCESSORIES: Accessory[] = [
     }
     bx(g, 0.32, 0.12, 0.03, 0, 0.06, 0.455, c);                                  // chin under the mouth
     bx(g, 0.88, 0.04, 0.40, 0, -0.02, 0.24, c);                                  // under the chin
-    bx(g, 0.80, 0.08, 0.06, 0, -0.04, 0.43, c);                                  // below the chin
-    bx(g, 0.72, 0.08, 0.06, 0, -0.12, 0.43, c);                                  // tapering down
-    for (const sd of [-1, 1]) {                                                  // splits into two forked ends far apart, each tip tied with red
-      bx(g, 0.12, 0.08, 0.06, sd * 0.30, -0.20, 0.43, c);                        // fork
-      bx(g, 0.20, 0.04, 0.08, sd * 0.30, -0.26, 0.43, band);                     // red tie
-      bx(g, 0.12, 0.08, 0.06, sd * 0.30, -0.32, 0.43, c);                        // tip below the tie
+    bx(g, 0.72, 0.08, 0.06, 0, -0.04, 0.43, c);                                  // below the chin
+    for (const sd of [-1, 1]) {                                                  // splits in the middle into two forked ends, each tip tied with red
+      bx(g, 0.24, 0.08, 0.06, sd * 0.24, -0.12, 0.43, c);                        // each side of the split (the middle stays up)
+      bx(g, 0.12, 0.08, 0.06, sd * 0.26, -0.20, 0.43, c);                        // fork
+      bx(g, 0.20, 0.04, 0.08, sd * 0.26, -0.26, 0.43, band);                     // red tie
+      bx(g, 0.12, 0.08, 0.06, sd * 0.26, -0.32, 0.43, c);                        // tip below the tie
     }
     return g; } },
   { id: 'goblin_ears', name: 'Goblin Ears', slot: 'head', price: 0, unitOnly: true, build() {
