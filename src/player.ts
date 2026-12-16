@@ -43,7 +43,7 @@ export class PlayerBody {
 
     // face the way you're pushing (not the way a wall slides you), so walking into a wall keeps you facing it
     const wl = wish.length(), hs = Math.hypot(this.vel.x, this.vel.z);
-    if (wl > 0.1 || hs > 0.3) {
+    if (wl > 0.1 || (this.target && hs > 0.3)) { // letting go: no turning (a slide along a wall doesn't twist you)
       const want = wl > 0.1 ? Math.atan2(wish.x, wish.y) : Math.atan2(this.vel.x, this.vel.z);
       let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       this.yaw += d * Math.min(1, dt * 14); this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
