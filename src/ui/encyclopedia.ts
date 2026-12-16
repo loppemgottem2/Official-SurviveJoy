@@ -10,7 +10,7 @@ import { encodeSkin } from '../skin';
 import { thumbs } from '../thumbs';
 import { Avatar, bodyFrame, fitBody } from '../avatar';
 import * as THREE from 'three';
-import { LEVELS, unitSize, secretLevel } from '../rpgmap';
+import { LEVELS, levelSize, secretLevel } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { enemyName } from '../unitNames';
 import { ICONS } from './icons';
@@ -118,7 +118,7 @@ export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
     if (!t || !u) return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span></div><div class="ency-3d"><div class="ency-q">?</div></div>`, name: '???', badge: '', select: () => { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Not met yet', '<p class="ency-note">Meet stronger enemies in levels to fill this spot.</p>'); } };
     const l = LEVELS.find((x) => x.id === t.lv) ?? secretLevel(t.lv), open = revealed.has(t.key) || seeAll(), name = `${u.name} ${t.nick}`;
     const show = () => {
-      v.show3d(u, unitSize(t.boss));
+      v.show3d(u, levelSize(t.lvl));
       v.detail(`#${i + 1} ${name}`, undefined, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
         `${rarLine(estRarity(t.type, t.boss, t.k))}<p class="ency-note">${kw(t.kills, t.wins)} ${youKw(t.pk, t.pw)}<br><b>${t.kills}</b> of your units knocked out · won <b>${t.wins}</b> fight${t.wins === 1 ? '' : 's'} against you<br>${youLine(t.pk, t.pw, true)}<br>${l?.secret ? 'Secret level' : `Level ${t.lv}`}${l ? ` · ${l.name}` : ''}</p>`);
     };
@@ -167,7 +167,7 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
   const groups = new Map<string, Group>();
   // a model is only made the first time its card is turned over and on screen (cards that look the same share one)
   const groupOf = (t: EncyTop) => {
-    const u = UNIT_BY_ID.get(t.type)!, size = unitSize(t.boss), gk = `${t.type}|${size.toFixed(3)}`;
+    const u = UNIT_BY_ID.get(t.type)!, size = levelSize(t.lvl), gk = `${t.type}|${size.toFixed(3)}`;
     let g = groups.get(gk);
     if (!g) {
       const av = new Avatar(u.make()); av.shadow.visible = false; av.setAccessories(u.acc);

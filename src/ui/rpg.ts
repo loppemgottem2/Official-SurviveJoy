@@ -15,7 +15,7 @@ import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, powerSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
 import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
@@ -524,20 +524,9 @@ export function openRpg(ctx: RpgCtx) {
     /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its Unit Level (as in the level popup), once worked out */ ulv?: number; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
-  /** a unit's size: its boss boost and level roll together, one growth rule (powerSize in rpgmap) */
-  const baseSize = (f: Fighter, buff = f.buff) => {
-    const lm = f.lvl?.mult ?? 1, hp = f.boss * (f.lvl && f.lvl.stat !== 'atk' ? lm : 1), atk = f.boss * (f.lvl && f.lvl.stat !== 'hp' ? lm : 1);
-    return powerSize(hp, atk, f.boss > 1, buff);
-  };
-  /** how big a unit stands in battle: its boss boost or buff, times its level multiplier; a unit buffed by a boss is
-   *  never bigger than that boss (unless it's stronger itself: its own health x damage, without the buff) */
-  const sizeOf = (f: Fighter, side: Fighter[]) => {
-    let s = baseSize(f);
-    if (f.boss <= 1 && f.buff > 0) for (const b of side) {
-      if (b.boss > 1 && !b.nb && b.hp > 0 && f.base.max * f.base.atk <= b.base.max * b.base.atk) s = Math.min(s, 0.92 * baseSize(b));
-    }
-    return s;
-  };
+  /** a unit's size: its Unit Level decides it, its level multiplier bumps it a little (levelSize in rpgmap). Until its
+   *  Unit Level is worked out it stands at what the multiplier alone gives, then grows to its size. */
+  const sizeOf = (f: Fighter, _side?: Fighter[]) => levelSize(f.ulv ?? 1, f.lvl?.mult ?? 1) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)); // a boss buff: at most +10%
   /** The level shown above an enemy: its Unit Level, times its level multiplier if it rolled a different level. */
   const shownLv = (f: Fighter) => (f.ulv ? Math.max(1, Math.round(f.ulv * (f.lvl?.mult ?? 1))) : undefined);
   function showLv(f: Fighter) {
@@ -577,7 +566,8 @@ export function openRpg(ctx: RpgCtx) {
     foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
     foes.forEach((f, i) => setTimeout(() => {
       const lvl = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
-      f.ulv = lvl; showLv(f); // its level, above its health bar
+      const had = f.ulv; f.ulv = lvl; showLv(f); // its level, above its health bar
+      if (had !== lvl && f.u3) stage.resizeUnit(f.u3, sizeOf(f)); // and its size, now its level is known
       ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl, nick: f.nick, lv: l.id });
     }, 150 + i * 40));
     /** an enemy knocked out one of your units */
