@@ -738,7 +738,7 @@ function openAdmin() {
     if (myRole() === 'player') return;
     audio.play('click');
     if ((e.target as HTMLInputElement).checked) { const n = inv.adminLent().length; inv.adminLend(allBossItems()); msg.textContent = `Gave you ${inv.adminLent().length - n} boss items.`; }
-    else { const n = inv.adminLent().length; inv.adminTakeBack(); msg.textContent = `Took back ${n} boss items (the ones you won yourself stay).`; }
+    else { const n = inv.adminLent().length; inv.adminTakeBack(); applyLook(); msg.textContent = `Took back ${n} boss items (the ones you won yourself stay).`; }
   };
   (b.querySelector('.ad-giveme') as HTMLElement).onclick = () => {
     const amt = (k: string) => Math.min(1e12, Math.max(0, Math.round(Number(b.querySelector<HTMLInputElement>(`.ad-amt[data-k="${k}"]`)!.value) || 0)));
