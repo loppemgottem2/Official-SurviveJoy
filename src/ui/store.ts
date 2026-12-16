@@ -1,4 +1,5 @@
 import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS, VARIANT_CHANCE, VARIANT_NAME, VARIANT_ROLL_COST, variantId, AccVariant, DARK_ITEMS } from '../items';
+import { seeAll } from '../seeAll';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { valueLine, unitValue, accValue, skinValue, rarityLine, accRarity, skinRarity } from '../value';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
@@ -181,6 +182,8 @@ function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, af
 
 /** Secret boss rewards: a shiny reveal (bright yellow-white rays) with every prize won, over the victory screen. */
 /** A boss prize's picture, name and kind (accessory and its slot, or emote). */
+/** The unit kinds you've had (every kind with the admin panel's Reveal everything). */
+const seenOf = (inv: { seen: string[] }) => (seeAll() ? [...UNIT_BY_ID.keys()] : inv.seen);
 export function prizeCard(p: Prize) {
   const SLOT: Record<string, string> = { head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' };
   if (p.kind === 'acc') { const a = ACC_BY_ID.get(p.id)!; return { img: thumbs.accessory(p.id), name: a.name, kind: `Accessory · ${SLOT[a.slot] ?? a.slot}` }; }
@@ -207,7 +210,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.tabs(s.top, ['Skins', 'Accessories', 'Boss items', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs(); else if (tab === 'Boss items') bossItems();
-    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Stats' ? (UNITS.every((u) => inv.seen.includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
+    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Stats' ? (UNITS.every((u) => seenOf(inv).includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
   };
 
   // Boss items: everything bosses can give (their gear and emotes, the odd bonus items, the Portal Aura); the ones
@@ -218,7 +221,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       if (p.id === 'portal_aura') return 'Beat the Portal Nemesis, the secret boss far behind the portal.';
       if (DARK_ITEMS.some((a) => a.id === p.id)) return 'Beat one of the dark purple boss levels on the map.';
       const t = prizeBoss(p.kind, p.id), u = t ? UNIT_BY_ID.get(t) : undefined;
-      return u ? `Beat a ${inv.seen.includes(u.id) ? u.name : '???'} boss on the map.` : 'A bonus item from beating a very hard boss level.';
+      return u ? `Beat a ${seenOf(inv).includes(u.id) ? u.name : '???'} boss on the map.` : 'A bonus item from beating a very hard boss level.';
     };
     s.extra.innerHTML = `<div class="ro-head">Boss items <span>${all.filter(have).length}/${all.length} found</span></div>`;
     // the ones you've found come first
@@ -253,9 +256,9 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     ['rally', 'Rally', 'Increases every team units damage by 25% until the rallying unit dies they stop rallying. Doesn\'t stack: more rallying units still give 25%.'],
     ['weaken', 'Weaken', 'Reduces an attacked units damage by 1-50% (random) and its armor by 5% until the end of its next turn. Doesn\'t stack: a stronger weaken replaces a weaker one.'],
     ['splash', 'Splash', 'Attacks also hit the units around the attacked unit for half damage. Each splash hit can still miss, be blocked or soaked by armor. Only the attacked unit is weakened.'],
-    ['ultrapiercing', 'Ultra Piercing', 'Reduces armor effectiveness by 70% and increases own damage by 70% if the attacked unit has 16-50% armor. Hits twice if it has 1-15% armor and three times if it has 16-50% armor. Doesn\'t stack with Piercing.'],
+    ['ultrapiercing', 'Armor Piercing', 'Reduces armor effectiveness by 70% and increases own damage by 70% if the attacked unit has 0-50% armor. Doesn\'t stack with Piercing. (Goblins also hit twice if the attacked unit has 0-15% armor and three times if it has 16-50% armor.)'],
     ['piercing', 'Piercing', 'Reduces armor effectiveness by 50% and increases own damage by 50% if the attacked unit has 0-15% armor.'],
-    ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Ultra Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
+    ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Armor Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
     ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it. Bosses do 20% less damage to it.'],
     ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.20% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
     ['doubleweaken', 'Double Weaken', 'A much stronger Weaken: reduces an attacked units damage by 40-60% (random) and its armor by 5% until the end of its next turn. Doesn\'t stack: a stronger weaken replaces a weaker one.'],
@@ -550,10 +553,10 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('')
         + `<li class="odds-shiny"><b>Shiny (reflective) card</b> ${+(shinyChance() * 100).toFixed(3)}% Chance, any unit</li>`;
       const row = s.detailHtml(c.name, undefined, `${cost} · one random team unit`, `<ul class="odds">${odds}</ul>`);
-      const all = crateUnits(c), known = all.filter((u) => inv.seen.includes(u.id)).length;
+      const all = crateUnits(c), known = all.filter((u) => seenOf(inv).includes(u.id)).length;
       // get the crate reveal's picture maker ready while you look, so the first crate you open doesn't freeze
       if (!warmed) { warmed = true; setTimeout(() => { if (!document.querySelector('.crate-open')) thumbs.skinCanvas(encodeSkin(all[0].make()), all[0].acc, 640); }, 300); }
-      s.extra.innerHTML = `<div class="roster"><div class="ro-head">Units in this crate <span>${known}/${all.length} found</span></div><div class="ro-row">${all.map((u) => inv.seen.includes(u.id)
+      s.extra.innerHTML = `<div class="roster"><div class="ro-head">Units in this crate <span>${known}/${all.length} found</span></div><div class="ro-row">${all.map((u) => seenOf(inv).includes(u.id)
         ? `<div class="ro-u" style="--rar:${RARITY_COLOR[u.rarity]}" title="${esc(u.name)}"><img alt="" src="${unitImg(u)}"><span>${esc(u.name)}</span></div>`
         : `<div class="ro-u locked" style="--rar:${RARITY_COLOR[u.rarity]}" title="???"><i>?</i><span>???</span></div>`).join('')}</div></div>`;
       s.action(row, `Open ${cost}`, 'go', () => {

@@ -15,8 +15,11 @@ import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { MW, MH, LEVELS, levelById, editAll, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, unitSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
+import { openLevelEditor } from './levelEditor';
+import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
+import { seeAll } from '../seeAll';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; /** opens the Shop on top */ openShop(): void; }
 
@@ -77,6 +80,9 @@ let stopBattle: (() => void) | null = null;
 let fighting: (() => boolean) | null = null;
 const LEAVE_COST = 50;
 
+/** The Level Editor (owner and admins): every level shows on the map; tapping one edits it, tapping an empty spot makes a new one. */
+export function setLevelEdit(on: boolean) { editAll.on = on; refreshMap?.(); }
+let refreshMap: (() => void) | null = null;
 export function openRpg(ctx: RpgCtx) {
   if (open) return;
   const ov = el('div', 'rpg');
@@ -88,9 +94,12 @@ export function openRpg(ctx: RpgCtx) {
   const showMoney = () => { money.innerHTML = `${money.classList.contains('onmap') ? `<span class="rpg-plv">Lv ${ctx.inv.level}</span>` : ''}<span class="mini-coin"></span>${ctx.inv.coins.toLocaleString()} &nbsp;<span class="mini-gem"></span>${ctx.inv.gems.toLocaleString()}`; };
   const prevChange = ctx.inv.onChange;
   ctx.inv.onChange = () => { prevChange?.(); showMoney(); };
-  const close = () => { stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
+  const close = () => { refreshMap = null; editAll.on = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
   let lastLevel = 0;
+  // the map is drawn again when the shared Level Editor levels change, or the editor is turned on or off
+  refreshMap = () => { if (ov.querySelector('.rpg-map') && !ov.querySelector('.rpg-sheet-back')) showMap(); };
+  onCustomLevels(() => refreshMap?.());
   showMap();
 
   function shell(cls: string) {
@@ -177,7 +186,7 @@ export function openRpg(ctx: RpgCtx) {
     // or come back to the map from another screen)
     const fresh = [...freshLevels].filter((id) => vis.has(id) && !won.includes(id)); freshLevels = new Set();
     const freshSvg = document.createElementNS(NS, 'svg'); freshSvg.setAttribute('class', 'rpg-nums rpg-fresh'); freshSvg.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
-    freshSvg.innerHTML = fresh.map((id) => { const p = node(id); return `<circle${LEVELS[id - 1].inside ? ' class="ghost"' : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; }).join('');
+    freshSvg.innerHTML = fresh.map((id) => { const p = node(id); return `<circle${levelById(id).inside ? ' class="ghost"' : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; }).join('');
     world.append(freshSvg);
     const unfresh = () => { if (!freshSvg.childElementCount) return; freshSvg.classList.add('off'); setTimeout(() => { freshSvg.innerHTML = ''; }, 400); };
     const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world.append(marks);
@@ -185,12 +194,12 @@ export function openRpg(ctx: RpgCtx) {
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums rpg-lvnums" viewBox="0 0 ${MW} ${MH}">${[...vis].filter((id) => id > 0).map((id) => {
       const p = node(id), n = String(id), fs = n.length === 1 ? 0.85 : n.length === 2 ? 0.72 : 0.56;
       // the dot is drawn centred on the level's point; digits stand on the baseline and are ~0.72em tall, so drop the baseline by half that
-      return `<text${LEVELS[id - 1].inside ? ' class="ghost"' : ''} x="${p.x.toFixed(2)}" y="${(p.y + fs * 0.36).toFixed(2)}" font-size="${fs}">${n}</text>`;
+      return `<text${levelById(id).inside ? ' class="ghost"' : ''} x="${p.x.toFixed(2)}" y="${(p.y + fs * 0.36).toFixed(2)}" font-size="${fs}">${n}</text>`;
     }).join('')}</svg>`);
     let markOff = 0;
     const markLevel = (id: number) => {
       clearTimeout(markOff); marks.innerHTML = '';
-      const p = node(id), l = LEVELS[id - 1], done = won.includes(id), boss = l.bosses > 0;
+      const p = node(id), l = levelById(id), done = won.includes(id), boss = l.bosses > 0;
       const glow = l.kind === 'purple' ? (done ? '#ffa8e0' : '#c890ff') : l.kind === 'dark' ? (done ? '#ff70ff' : '#9a5ad8') : boss ? (done ? '#f0e070' : '#f07070') : done ? '#80e070' : '#80aef0';
       marks.innerHTML = `<g class="rpg-mark${l.inside ? ' ghost' : ''}" style="--glow:${glow}"><circle cx="${p.x}" cy="${p.y}" r="2.05" fill="${glow}" opacity=".32"/><circle cx="${p.x}" cy="${p.y}" r="2.7" fill="none" stroke="#fff" stroke-width=".38" opacity=".9"/></g>`;
       // stays while the level is open, then fades out one second after it's closed
@@ -234,6 +243,11 @@ export function openRpg(ctx: RpgCtx) {
     eye.onclick = () => { ctx.audio.play('click'); clean(!ov.classList.contains('rpg-clean')); };
     try { clean(localStorage.getItem('sj.mapClean') === '1'); } catch { clean(false); }
     ov.append(eye);
+    if (editAll.on) {
+      const bar = el('div', 'rpg-editbar', '<b>LEVEL EDITOR</b><span>Tap a level to change it, or an empty spot to make a new level there</span>');
+      const done = el('button', 'hb pill-btn', 'Done'); done.onclick = () => { ctx.audio.play('click'); setLevelEdit(false); };
+      bar.append(done); ov.append(bar);
+    }
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
     // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
@@ -302,7 +316,7 @@ export function openRpg(ctx: RpgCtx) {
       let hit = -1, best = Infinity;
       for (const id of vis) {
         const p = node(id), d = Math.hypot(p.x - mx, p.y - my) * s; // distance on screen
-        if (d < Math.max(40, 6 * s) && d < best) { best = d; hit = id; }
+        if (d < (editAll.on ? Math.max(18, 2.6 * s) : Math.max(40, 6 * s)) && d < best) { best = d; hit = id; } // the Level Editor needs a closer tap (an empty spot makes a new level)
       }
       // the secret levels: nothing to see, but a double tap just behind the portal opens the first, and once that's
       // beaten, a double tap in the far bottom left corner opens the Portal Nemesis
@@ -312,7 +326,13 @@ export function openRpg(ctx: RpgCtx) {
       const near = (id: number, r: number) => { const p = node(id); return Math.hypot(p.x - mx, p.y - my) * s < Math.max(r, 9 * s); };
       if (double && near(SECRET2, 46) && loadSecret().includes(1)) { lastTap.t = 0; openSecret(SECRET2); return; }
       if (double && (near(SECRET1, 46) || hit === 0)) { lastTap.t = 0; openSecret(SECRET1); return; }
-      if (hit > 0) { ctx.audio.play('click'); unfresh(); showLevel(LEVELS[hit - 1]); markLevel(hit); } else if (hit === 0) ctx.audio.play('pop');
+      if (editAll.on) { // Level Editor: change the level you tapped, or make a new one where you tapped
+        if (dt < 80 && same) return;
+        ctx.audio.play('click'); if (hit > 0) markLevel(hit);
+        openLevelEditor(ctx.audio, hit > 0 ? levelById(hit) : null, hit > 0 ? undefined : { x: mx, y: my });
+        return;
+      }
+      if (hit > 0) { ctx.audio.play('click'); unfresh(); showLevel(levelById(hit)); markLevel(hit); } else if (hit === 0) ctx.audio.play('pop');
     };
     let lastTap = { t: 0, x: 0, y: 0 };
     const openSecret = (id: number) => {
@@ -455,9 +475,11 @@ export function openRpg(ctx: RpgCtx) {
   const lastStand = (l: Level) => !l.secret && (!!l.place || l.theme === 'bridge');
   function foesOf(l: Level, roll = false) {
     const buff = Math.max(0, ...l.enemies.map(foeBuff));
-    return l.enemies.map(([t, k, b, nb]) => {
+    return l.enemies.map(([t, k, b, nb], i) => {
       const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb;
-      if (roll && !l.secret && b <= 1) levelUp(f, rollLevel(l.id / LEVELS.length)); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
+      const lx = l.lvx?.[i] ?? 1;
+      if (lx !== 1) levelUp(f, { d: lx > 1 ? 1 : -1, level: lx, mult: lx, stat: 'both', fixed: true }); // set in the Level Editor
+      else if (roll && !l.secret && !l.custom && b <= 1) levelUp(f, rollLevel(l.id / LEVELS.length)); // (Level Editor levels stay exactly as made) // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
       if (lastStand(l)) f.u = { ...f.u, abilities: [...f.u.abilities, 'lastdefense'] }; // they defend their own place
       return f;
     });
@@ -484,7 +506,7 @@ export function openRpg(ctx: RpgCtx) {
     const e = f.card?.querySelector('.rpg-lv'), n = shownLv(f); if (!e || !n) return;
     e.innerHTML = `Lv ${n.toLocaleString()}${f.lvl ? ` <i>x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}`;
   }
-  const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id);
+  const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id) || seeAll();
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
   /** you've had this kind, or met it in a level: its picture shows (not a black ? silhouette) */
   const looks = (f: Fighter) => known(f) || !!ctx.inv.ency.types[f.u.id];
@@ -493,7 +515,7 @@ export function openRpg(ctx: RpgCtx) {
   const nameAll = (mine: Fighter[], foes: Fighter[], l: Level) => {
     const names = nameUnits(mine.map((f, i) => ({ type: f.u.id, seed: i * 3 })));
     mine.forEach((f, i) => { f.nick = names[i]; });
-    foes.forEach((f, i) => { f.nick = enemyName(LEVELS, l.id, i, f.u.id); }); // no two enemies in the game share a name
+    foes.forEach((f, i) => { f.nick = l.names?.[i] || enemyName(LEVELS, l.id, i, f.u.id); }); // no two enemies in the game share a name
   };
   function fighter(u0: UnitDef, k: number, side: 'me' | 'foe', boss = 1, buff = 0): Fighter {
     const u: UnitDef = boss > 1 ? { ...u0, ...bossStats(u0, boss), abilities: bossAbilities(u0.abilities) } : u0; // a boss's good stats go up too; no lifesteal
@@ -665,7 +687,7 @@ export function openRpg(ctx: RpgCtx) {
       if (f.guard) { const g = GUARDS.find((x) => x.id === f.guard)!; h += line('t-guard', `${ICONS.blocking} ${g.name}`, ` until your next turn. ${g.desc.replace('One unit', 'This unit').replace(' for one turn', '')}`); }
       if (f.revivals) h += line('t-buff', `Revived ${f.revivals}x`, ` (+${20 * f.revivals}% dodge)`);
       if (f.crazy) h += line('t-weak', 'Crazy Goblin', ` +${CRAZY_HP} health · drops ${CRAZY_COINS} coins and ${CRAZY_GEMS} gems`);
-      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `Level ${shownLv(f) ?? f.lvl.level}`, `${f.ulv ? ` instead of ${f.ulv.toLocaleString()}` : ''} · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 ? ` · drops ${levelCoins(f.lvl.level)} coins` : ''}`);
+      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `Level ${shownLv(f) ?? f.lvl.level}`, `${f.ulv ? ` instead of ${f.ulv.toLocaleString()}` : ''} · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 && !f.lvl.fixed ? ` · drops ${levelCoins(f.lvl.level)} coins` : ''}`);
       if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
       return h;
     }
@@ -775,14 +797,14 @@ export function openRpg(ctx: RpgCtx) {
     const has = (f: Fighter, ab: Ability) => f.u.abilities.includes(ab);
     /** armor right now: weakened units have 5% less */
     const armOf = (t: Fighter) => Math.max(0, t.u.armor - (t.weak > 0 ? 5 : 0));
-    /** Ultra Piercing hits a lightly armored unit twice (1-15% armor) and a medium armored one three times (16-50%). */
+    /** The Goblin (its own, not an ability) hits a lightly armored unit twice (0-15% armor) and a medium armored one three times (16-50%). */
     const hitsOf = (a: Fighter, t: Fighter) => {
       if (has(a, 'flurry')) return FLURRY_HITS; // Flurry: always 4 quick hits
-      if (!has(a, 'ultrapiercing') || has(t, 'blessed')) return 1;
-      const arm = armOf(t); return arm >= 16 && arm <= 50 ? 3 : arm >= 1 && arm <= 15 ? 2 : 1;
+      if (a.u.id !== 'goblin') return 1;
+      const arm = armOf(t); return arm >= 16 && arm <= 50 ? 3 : arm <= 15 ? 2 : 1;
     };
     function roll(a: Fighter, t: Fighter, scale = 1) {
-      // piercing (weapons and arrows) cuts through armor, unless the target is Blessed; Ultra Piercing cuts through more
+      // piercing (weapons and arrows) cuts through armor, unless the target is Blessed; Armor Piercing cuts through more
       const blessed = has(t, 'blessed'), pOn = has(a, 'piercing'), uOn = has(a, 'ultrapiercing');
       const pierce = pOn && !blessed, ultra = uOn && !blessed;
       const resist = (pOn || uOn) && blessed;
@@ -797,15 +819,15 @@ export function openRpg(ctx: RpgCtx) {
       let d = a.atk * (1 + rallyBonus(a.side)) * (1 - a.weak / 100) * scale; // rally boost (stacks on a boss buff, already in atk), weaken: 1-50% less (splash: half)
       const arm = armOf(t);
       if (!chance(a.u.leth)) d *= 1 - (1 + Math.random() * 69) / 100;  // not lethal: 1-70% weaker hit
-      const soft = (pierce && arm <= 15) || (ultra && arm >= 16 && arm <= 50);
-      if (soft) d *= ultra ? 1.7 : 1.5;                                 // piercing vs light armor: +50%; ultra piercing vs 16-50% armor: +70%
+      const soft = (pierce && arm <= 15) || (ultra && arm <= 50);
+      if (soft) d *= ultra ? 1.7 : 1.5;                                 // piercing vs 0-15% armor: +50%; armor piercing vs 0-50% armor: +70%
       const spirit = has(t, 'spiritual') && (a.u.id === 'knight' || a.u.id === 'crossbowman');
       if (spirit) d *= 0.5;                                             // Spiritual: knights and crossbowmen only do half damage
       const spiritBoss = has(t, 'spiritual') && a.boss > 1;
       if (spiritBoss) d *= 0.8;                                         // Spiritual: bosses do 20% less damage to it
       if (blessed && a.boss > 1) d *= 0.85;                             // Blessed: bosses do 15% less damage to it
       if (crit) d *= 1.35 + Math.random() * 0.65;                       // critical: 35-100% more
-      const armor = d * arm * (ultra ? 0.3 : pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing, 30% vs ultra piercing)
+      const armor = d * arm * (ultra ? 0.3 : pierce ? 0.5 : 1) / 100; d -= armor; // armor soaks a share (half as much vs piercing, 30% vs armor piercing)
       const block = chance(t.u.block); let blocked = 0;
       if (block) { blocked = d / 2; d -= blocked; }                     // block: half doesn't hurt
       const kind: HitKind = crit ? 'crit' : block ? 'block' : 'hit';
@@ -862,7 +884,7 @@ export function openRpg(ctx: RpgCtx) {
         const [snd, cry] = PIRATE_CRIES[Math.floor(Math.random() * PIRATE_CRIES.length)];
         sfx(snd); pop(a, cry, 'pirate-cry', -2.6, 0);
       }
-      const hits = hitsOf(a, t);                       // Ultra Piercing: 1-3 hits
+      const hits = hitsOf(a, t);                       // Goblin: 1-3 hits
       const r = roll(a, t);
       const near = has(a, 'splash') ? around(t) : [];  // picked before the hit lands
       const behind = a.u.style === 'holy' ? behindOf(a, t) : undefined; // the Angel's shot goes on to the unit behind
@@ -879,13 +901,13 @@ export function openRpg(ctx: RpgCtx) {
           if (rn.kind !== 'miss') pop(n, 'SPLASH', 'splash', -1.4, 0);
           land(a, n, rn, true);
         }
-        for (let k = 1; k < hits; k++) {                // Ultra Piercing: the extra hits, each with its own roll
+        for (let k = 1; k < hits; k++) {                // Goblin/Flurry: the extra hits, each with its own roll
           pending++;
           wait(() => {
             if (t.hp > 0 && turn !== 'over' && stage.units.length) {
               const rk = roll(a, t);
               stage.splashHit(a.u3!, t.u3!, a.u.style, rk.kind);
-              pop(t, has(a, 'flurry') ? `${ICONS.flurry}FLURRY x${k + 1}` : `${ICONS.ultrapiercing}HIT x${k + 1}`, 'pierce', -1.4, 0);
+              pop(t, has(a, 'flurry') ? `${ICONS.flurry}FLURRY x${k + 1}` : `GOBLIN HIT x${k + 1}`, 'pierce', -1.4, 0);
               land(a, t, rk, true);
               paint();
             }
@@ -963,7 +985,7 @@ export function openRpg(ctx: RpgCtx) {
      *  higher level than normal more coins the higher it is (level 20: 14 coins) */
     function drop(t: Fighter, row: number) {
       if (t.dropped) return;
-      const coins = (t.crazy ? CRAZY_COINS : 0) + (t.lvl && t.lvl.d > 0 ? levelCoins(t.lvl.level) : 0), gems = t.crazy ? CRAZY_GEMS : 0;
+      const coins = (t.crazy ? CRAZY_COINS : 0) + (t.lvl && t.lvl.d > 0 && !t.lvl.fixed ? levelCoins(t.lvl.level) : 0), gems = t.crazy ? CRAZY_GEMS : 0;
       if (!coins && !gems) return;
       // the coins are saved a moment later, not in the same frame the unit starts falling (saving is slow on phones)
       t.dropped = true; setTimeout(() => { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }, 300);
@@ -1032,7 +1054,7 @@ export function openRpg(ctx: RpgCtx) {
         }
       }
       if (r.resist) shielded = true;
-      if (r.pierced) { sfx('pierce', 40); pop(t, r.ultra ? `${ICONS.ultrapiercing}ULTRA PIERCE${r.soft ? ' +70%' : ''}` : `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
+      if (r.pierced) { sfx('pierce', 40); pop(t, r.ultra ? `${ICONS.ultrapiercing}ARMOR PIERCE${r.soft ? ' +70%' : ''}` : `${ICONS.piercing}PIERCE${r.soft ? ' +50%' : ''}`, 'pierce', row++, 60); }
       if (shielded) { stage.blessFx(t.u3!); sfx('bless', 200); pop(t, `${ICONS.blessed}BLESSED`, 'blessed', row++, 220); }
       if (spirit) { stage.blessFx(t.u3!); pop(t, `${ICONS.spiritual}SPIRITUAL${r.spirit ? ' ½' : r.spiritBoss ? ' -20%' : ''}`, 'spirit', row++, 240); }
       if (t.hp <= 0) kill(a, t, row++);
@@ -1149,7 +1171,7 @@ export function openRpg(ctx: RpgCtx) {
 export const rpgOpen = () => !!open;
 /** Player XP for winning a level: more for later levels, much less for a replay (the secret levels count as far past the last level). */
 export function xpFor(l: Level, first: boolean) {
-  const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.id;
+  const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.id >= CUSTOM_BASE ? Math.min(3000, Math.max(1, l.est)) : l.id; // a Level Editor level: by its estimated level
   return first ? 20 + 4 * xid : 4 + Math.round(0.8 * xid);
 }
 
@@ -1164,7 +1186,7 @@ const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], SPEED_KEY = 'sj.speed';
 // odds, so 10, 20, even 50+ levels away turn up now and then. A higher level multiplies its health, its damage or both
 // (3 levels up: x4); a lower one divides them (1 down: x1/2, 2 down: x1/3...).
 const LEVEL_RANGE = 1000;
-export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number; level: number; mult: number; stat: 'hp' | 'atk' | 'both'; }
+export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number; level: number; mult: number; stat: 'hp' | 'atk' | 'both'; /** set in the Level Editor: no coin drop */ fixed?: boolean; }
 /** the chance an enemy rolls, and how much each extra level away keeps of the odds, at map progress t (0-1) */
 // rises very slowly at first, faster near the end of the map
 export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.15 + 0.25 * x ** 2, keep: 0.5 + 0.42 * x ** 2.5 }; };

@@ -19,11 +19,11 @@ const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   // the secret boss behind the portal (can't be had as a unit)
   nemesis:    { miss: 4, crit: 18, leth: 75, armor: 15, block: 15, dodge: 10, abilities: ['weaken', 'splash'], style: 'punch' },
   farmer:     { miss: 5, crit: 10, leth: 60, armor: 0,  block: 10,  abilities: ['piercing'], style: 'stab' },   // pitchfork
-  goblin:     { miss: 5, crit: 14, leth: 75, armor: 15,  block: 0,  abilities: ['ultrapiercing'], style: 'slash' }, // sneaky dagger: wild but lucky
+  goblin:     { miss: 5, crit: 14, leth: 75, armor: 15,  block: 0,  abilities: ['ultrapiercing'], style: 'slash' }, // sneaky dagger: wild but lucky; hits 2x vs 0-15% armor, 3x vs 16-50% (its own, not the ability)
   skeleton:   { miss: 0, crit: 8,  leth: 69, armor: 25, block: 0,  dodge: 10, abilities: ['brokenbone', 'revival'], style: 'bone' },        // bony, hard to hurt
   // ---- uncommon ----
   guard:      { miss: 2,  crit: 20,  leth: 75, armor: 15, block: 15, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
-  archer:     { miss: 12, crit: 18, leth: 60, armor: 0,  block: 0,  abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
+  archer:     { miss: 10, crit: 23, leth: 60, armor: 0,  block: 0,  dodge: 12, abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
   crossbowman: { miss: 2, crit: 30, leth: 90, armor: 15, block: 8,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
   zombie:     { miss: 10, crit: 15,  leth: 68, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 7, crit: 5, leth: 50, armor: 0,  block: 30, abilities: ['weaken', 'splash'], style: 'magic' }, // hexes

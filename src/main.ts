@@ -1,7 +1,9 @@
 import './wipe';
 import { getAtkFps, setAtkFps } from './battle3d';
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness, DEF_BRIGHT, DEF_BLUE } from './brightness';
-import { openRpg, rpgOpen } from './ui/rpg';
+import { openRpg, rpgOpen, setLevelEdit } from './ui/rpg';
+import './customLevels';
+import { seeAll, setSeeAll } from './seeAll';
 import * as THREE from 'three';
 import { findPath } from './path';
 import './style.css';
@@ -637,18 +639,7 @@ function frame() {
     portalCooldown = 4;
     if (!inv.team.length) { hud.toast('Add at least one unit to your team (Bag → Team) to enter'); audio.play('error'); }
     else {
-    audio.play('join'); path = []; body.target = null;
-    me.root.visible = false; // you vanish into the portal while the RPG is open
-    openRpg({ inv, audio, openTeam: () => {
-      openBag(storeCtx, 'Team');
-      const m = [...document.querySelectorAll<HTMLElement>('.modal-back')].pop(); if (m) m.style.zIndex = '70'; // over the RPG
-    }, openShop: () => {
-      openShop(storeCtx);
-      const m = [...document.querySelectorAll<HTMLElement>('.modal-back')].pop(); if (m) m.style.zIndex = '70'; // over the RPG
-    }, onClose: () => {
-      body.pos.set(world.portalPos.x, 0, world.portalPos.z + 4); body.vel.set(0, 0, 0); body.yaw = 0;
-      me.root.visible = true; portalCooldown = 1.5;
-    } });
+    enterRpg();
     }
   }
 
@@ -684,10 +675,25 @@ void identityReady().then(refreshAdmin);
 onRecords(() => refreshAdmin());
 /** the time boxes in the admin panel (a month is 30 days, a year 365) */
 const AD_UNITS: [string, number][] = [['years', 365 * 86_400_000], ['months', 30 * 86_400_000], ['weeks', 7 * 86_400_000], ['days', 86_400_000], ['hours', 3_600_000], ['minutes', 60_000], ['seconds', 1000]];
+/** Into the RPG map (through the portal, or the admin panel's Level Editor). */
+function enterRpg() {
+    audio.play('join'); path = []; body.target = null;
+    me.root.visible = false; // you vanish into the portal while the RPG is open
+    openRpg({ inv, audio, openTeam: () => {
+      openBag(storeCtx, 'Team');
+      const m = [...document.querySelectorAll<HTMLElement>('.modal-back')].pop(); if (m) m.style.zIndex = '70'; // over the RPG
+    }, openShop: () => {
+      openShop(storeCtx);
+      const m = [...document.querySelectorAll<HTMLElement>('.modal-back')].pop(); if (m) m.style.zIndex = '70'; // over the RPG
+    }, onClose: () => {
+      body.pos.set(world.portalPos.x, 0, world.portalPos.z + 4); body.vel.set(0, 0, 0); body.yaw = 0;
+      me.root.visible = true; portalCooldown = 1.5;
+    } });
+}
 function openAdmin() {
   if (myRole() === 'player') { refreshAdmin(); return; }
   const owner = myRole() === 'owner';
-  const { body: b } = modal('ADMIN PANEL', undefined, 'small admin-modal');
+  const { body: b, close } = modal('ADMIN PANEL', undefined, 'small admin-modal');
   b.innerHTML = `<p class="ad-me">You: <b>${myId()}</b> · ${owner ? 'Owner' : 'Admin'}</p>
     <div class="ad-row"><input class="ad-id" placeholder="Player ID" maxlength="8" autocomplete="off" spellcheck="false"></div>
     <p class="ad-sec">Time (optional - only works for Kick and Ban)</p>
@@ -695,12 +701,17 @@ function openAdmin() {
     <label class="ad-perm"><input type="checkbox" class="ad-permbox"> Permanent ban</label>
     <div class="ad-btns"><button class="hb pill-btn ad-kick">Kick</button><button class="hb pill-btn ad-ban">Ban</button><button class="hb pill-btn ad-unban">Unban</button></div>
     ${owner ? '<p class="ad-sec">Admins</p><div class="ad-btns"><button class="hb pill-btn ad-give">Give admin</button><button class="hb pill-btn ad-take">Remove admin</button></div>' : ''}
+    <p class="ad-sec">Tools</p>
+    <label class="ad-perm"><input type="checkbox" class="ad-seeall"${seeAll() ? ' checked' : ''}> Reveal everything (no ??? anywhere)</label>
+    <div class="ad-give3">${(['Coins', 'Gems', 'XP'] as const).map((n) => `<label><span>${n}</span><input class="ad-amt" data-k="${n}" type="number" inputmode="numeric" min="0" placeholder="0"></label>`).join('')}</div>
+    <button class="hb pill-btn ad-giveme">Give to me</button>
+    <button class="hb pill-btn ad-leveled">Level Editor</button>
     <p class="ad-msg"></p>
     <p class="ad-note">Tap a player to see their Player ID. No time: a kick just sends them out of the server (they can rejoin right away) and a ban is permanent. Permanent bans can still be unbanned. Nobody can kick or ban the owner${owner ? '' : ', and banning another admin only kicks them'}.</p>`;
   const input = b.querySelector('.ad-id') as HTMLInputElement, msg = b.querySelector('.ad-msg') as HTMLElement;
   const tIns = [...b.querySelectorAll<HTMLInputElement>('.ad-t')], perm = b.querySelector('.ad-permbox') as HTMLInputElement;
   perm.onchange = () => tIns.forEach((i) => { i.disabled = perm.checked; });
-  const run = (k: ModKind) => {
+  const run = (k: Exclude<ModKind, 'level'>) => {
     const id = input.value.trim().toUpperCase();
     if (!id) { msg.textContent = 'Type a Player ID first.'; audio.play('error'); return; }
     // optional time: empty = a plain kick / a permanent ban
@@ -720,6 +731,21 @@ function openAdmin() {
     }
     void command(k, id, d).then((r) => { msg.textContent = r.msg; audio.play(r.ok ? 'coin' : 'error'); });
   };
-  const on = (sel: string, k: ModKind) => { const e = b.querySelector(sel) as HTMLElement | null; if (e) e.onclick = () => run(k); };
+  const on = (sel: string, k: Exclude<ModKind, 'level'>) => { const e = b.querySelector(sel) as HTMLElement | null; if (e) e.onclick = () => run(k); };
+  (b.querySelector('.ad-seeall') as HTMLInputElement).onchange = (e) => { setSeeAll((e.target as HTMLInputElement).checked); audio.play('click'); msg.textContent = seeAll() ? 'Everything is revealed.' : 'Back to normal.'; };
+  (b.querySelector('.ad-giveme') as HTMLElement).onclick = () => {
+    const amt = (k: string) => Math.min(1e12, Math.max(0, Math.round(Number(b.querySelector<HTMLInputElement>(`.ad-amt[data-k="${k}"]`)!.value) || 0)));
+    const c = amt('Coins'), g = amt('Gems'), x = amt('XP');
+    if (!c && !g && !x) { msg.textContent = 'Type an amount first.'; audio.play('error'); return; }
+    if (myRole() === 'player') return;
+    if (c) inv.earn(c); if (g) inv.earnGems(g); if (x) inv.addXp(x);
+    msg.textContent = `Given: ${[c && `${c.toLocaleString()} coins`, g && `${g.toLocaleString()} gems`, x && `${x.toLocaleString()} XP`].filter(Boolean).join(', ')}.`; audio.play('coin');
+    b.querySelectorAll<HTMLInputElement>('.ad-amt').forEach((i) => { i.value = ''; });
+  };
+  (b.querySelector('.ad-leveled') as HTMLElement).onclick = () => {
+    if (myRole() === 'player') return;
+    close(); setLevelEdit(true);
+    if (!rpgOpen()) enterRpg();
+  };
   on('.ad-kick', 'kick'); on('.ad-ban', 'ban'); on('.ad-unban', 'unban'); on('.ad-give', 'admin'); on('.ad-take', 'unadmin');
 }

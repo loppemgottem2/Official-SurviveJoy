@@ -184,9 +184,11 @@ export class BattleStage {
   addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number, rig: Rig = { weapons: [], idle: 'calm', move: 'jab' }, size = 1) {
     const av = new Avatar(skin);
     av.setAccessories(acc);
-    const front = Math.min(3, n), row = Math.floor(i / 3), col = i % 3, inRow = row === 0 ? front : n - 3;
-    const z = (col - (inRow - 1) / 2) * 2.5 - row * 1.6 + (n > 3 ? 0.4 : 0);
-    const home = new THREE.Vector3(side * (2.8 + row * 3.4 + Math.abs(col - (inRow - 1) / 2) * 0.3), this.groundY, z);
+    // rows of 3 going back; a big Level Editor team (more than 2 rows) packs its rows closer so it still fits
+    const row = Math.floor(i / 3), col = i % 3, inRow = Math.min(3, n - row * 3), rows = Math.ceil(n / 3);
+    const gap = rows <= 2 ? 3.4 : Math.max(1.5, 6.8 / (rows - 1)), zStep = rows <= 2 ? 1.6 : 0.5;
+    const z = (col - (inRow - 1) / 2) * 2.5 - row * zStep + (n > 3 ? 0.4 : 0);
+    const home = new THREE.Vector3(side * (2.8 + row * gap + Math.abs(col - (inRow - 1) / 2) * 0.3), this.groundY, z);
     av.root.position.copy(home); av.root.scale.setScalar(size); // bosses (1.4x-2.4x) and buffed units are bigger, circle included
     const face = side < 0 ? Math.PI / 2 : -Math.PI / 2;
     av.root.rotation.y = face;

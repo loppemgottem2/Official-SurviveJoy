@@ -32,7 +32,7 @@ export function makeSim(R: () => number) {
     const arm = armOf(t);
     if (!ch(a.st.leth)) d *= 1 - (1 + R() * 69) / 100;
     if (pierce && arm <= 15) d *= 1.5;
-    if (ultra && arm >= 16 && arm <= 50) d *= 1.7;
+    if (ultra && arm <= 50) d *= 1.7;
     if (t.ab.includes('spiritual') && (a.id === 'knight' || a.id === 'crossbowman')) d *= 0.5;
     if (t.ab.includes('spiritual') && a.boss > 1) d *= 0.8;
     if (blessed && a.boss > 1) d *= 0.85;
@@ -69,7 +69,7 @@ export function makeSim(R: () => number) {
     if (a.ab.includes('splash')) { const al = alive(other), i = al.indexOf(t); for (const j of [i - 1, i + 1]) if (al[j] && !al[j].ab.includes('spiritual')) targets.push(al[j]); }
     let hits = 1;
     if (a.ab.includes('flurry')) hits = 4;
-    else if (a.ab.includes('ultrapiercing') && !t.ab.includes('blessed')) { const arm = armOf(t); hits = arm >= 16 && arm <= 50 ? 3 : arm >= 1 ? 2 : 1; }
+    else if (a.id === 'goblin') { const arm = armOf(t); hits = arm >= 16 && arm <= 50 ? 3 : arm <= 15 ? 2 : 1; } // the Goblin's own quick stabs
     for (let h = 1; h < hits; h++) targets.push(t);
     if (a.id === 'angel') { const b = other[other.indexOf(t) + 3]; if (b && b.hp > 0) targets.push(b); } // the Angel's shot goes on to the one behind
     targets.forEach((x, idx) => {

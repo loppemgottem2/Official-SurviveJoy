@@ -836,7 +836,7 @@ button, input, textarea, select { font-family: inherit; }
 .store-grid:has(.ency-3d[data-top]) { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 7.2), 1fr)); }
 .scard .ency-3d .ency-q { margin: 0; width: 70%; }
 
-/* Spiritual, Ultra Piercing, Broken Bone, Revival */
+/* Spiritual, Armor Piercing, Broken Bone, Revival */
 .ic-spiritual { color: #3aa8a0; } .ua.ic-spiritual svg { color: #3aa8a0; } .rpg-mini .ua.ic-spiritual svg { color: #8ff0e6; } .stats-table .ic-spiritual { color: #8ff0e6; }
 .ic-ultrapiercing { color: #2e7a3a; } .ua.ic-ultrapiercing svg { color: #2e7a3a; } .rpg-mini .ua.ic-ultrapiercing svg { color: #9af08a; } .stats-table .ic-ultrapiercing { color: #9af08a; }
 .ic-brokenbone { color: #2a2a33; } .ua.ic-brokenbone svg { color: #2a2a33; } .rpg-mini .ua.ic-brokenbone svg { color: #d8d8e8; } .stats-table .ic-brokenbone { color: #d8d8e8; }
@@ -1118,3 +1118,30 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-eye.on svg { opacity: .55; }
 .rpg-clean .rpg-links, .rpg-clean .rpg-lvnums, .rpg-clean .rpg-pins, .rpg-clean .rpg-money { visibility: hidden; }
 .rpg-kind { font-size: .55em; padding: 2px 6px; vertical-align: middle; color: #fff; } .rpg-kind.purple { background: #a64dff; } .rpg-kind.dark { background: #4a1080; box-shadow: 0 0 6px #b84dff; }
+/* admin panel tools */
+.admin-modal .ad-give3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.admin-modal .ad-give3 label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #1f6a32; }
+.admin-modal .ad-give3 input { width: 100%; padding: 6px 4px; font-size: 15px; text-align: center; }
+.admin-modal .ad-giveme, .admin-modal .ad-leveled { display: block; width: 100%; margin: 6px 0 0; font-size: 14px; padding: 8px; }
+.admin-modal .ad-giveme { background: #c89a1c; } .admin-modal .ad-leveled { background: #6a3ad0; }
+/* Level Editor */
+.level-ed input, .level-ed select { text-transform: none; letter-spacing: 0; }
+.level-ed select { font: inherit; font-size: 15px; padding: 7px; background: #071a0c; color: #b8ffc8; border: 2px solid #22e05a; border-radius: 0; min-width: 0; }
+.level-ed .le-f { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; font-size: 12px; color: #1f6a32; }
+.level-ed .le-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.level-ed .le-foes { display: flex; flex-direction: column; gap: 8px; }
+.level-ed .le-foe { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 5px; align-items: end; padding: 6px; background: #e8f4e0; border: 2px solid #9ad0a0; }
+.level-ed .le-foe .le-t { grid-column: 1 / -1; }
+.level-ed .le-foe label { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: #1f6a32; }
+.level-ed .le-foe label input { width: 100%; padding: 6px 4px; font-size: 14px; text-align: center; }
+.level-ed .le-foe .le-n { grid-column: 1 / 4; font-size: 14px; padding: 6px; }
+.level-ed .le-del { background: #c8202e; padding: 6px 10px; font-size: 14px; }
+.level-ed .le-add { display: block; width: 100%; margin: 8px 0 0; background: #2f8a4a; font-size: 14px; padding: 8px; }
+.level-ed .le-add:disabled { opacity: .45; }
+.level-ed .le-est { margin: 8px 0 0; font-size: 13px; color: #6a3ad0; }
+.level-ed .le-btns { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+.level-ed .le-save { background: #1f7a3a; } .level-ed .le-reset { background: #c8202e; }
+.rpg-editbar { position: absolute; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; gap: 10px;
+  padding: 6px 10px; background: rgba(106, 58, 208, .92); color: #fff; border: 3px solid #fff; font-size: 12px; }
+.rpg-editbar b { font-size: 14px; white-space: nowrap; } .rpg-editbar span { opacity: .9; }
+.rpg-editbar button { flex: none; font-size: 13px; padding: 6px 12px; background: #2f8a4a; }

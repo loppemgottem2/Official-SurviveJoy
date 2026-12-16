@@ -28,7 +28,7 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Extreme';
 /** Where a level from the newest batch sits when it isn't on plain ground (inside a building, on the water...). */
 export type Place = 'church' | 'castle' | 'barn' | 'field' | 'river' | 'sea' | 'rock' | 'ship' | 'tent';
 export interface Level extends MapNode { /** a secret level (1: behind the portal, 2: the Portal Nemesis) and its place's name */ secret?: 1 | 2; loc?: string; name: string; area: AreaId; theme: Theme; enemies: Foe[]; reward: number; gems: number; difficulty: Difficulty; est: number; bosses: number; /** an extra level off the trail: purple (no bosses, harder than boss levels), dark purple (a boss, harder still) or the little boat */ kind?: SpecialKind;
-  /** its number before the newest batch of levels (keeps each boss's prizes the same) */ v4?: number; place?: Place; /** inside a building: drawn see-through and blinking */ inside?: boolean; }
+  /** its number before the newest batch of levels (keeps each boss's prizes the same) */ v4?: number; /** made or changed in the Level Editor; its enemies' own names */ custom?: boolean; names?: string[]; /** Level Editor: each enemy's level multiplier (health and damage) */ lvx?: number[]; place?: Place; /** inside a building: drawn see-through and blinking */ inside?: boolean; }
 
 /** A boss's good stats go up only a little (never its miss chance): critical, lethality, armor and blocking get
  *  at most +10 (percentage points), more for a bigger boss (x6, the biggest boost, gets the full +10; x3 about +6). */
@@ -1097,7 +1097,7 @@ export const LEVELS_V4 = BUILT.fin5.length - 1 - BUILT.levels.filter((l) => !l.v
 /** Trails that go into a building, or pass over one: drawn see-through and blinking. */
 export const ghostRoad = (a: number, b: number) => {
   const A = node(a), B = node(b);
-  return (a > 0 && !!LEVELS[a - 1].inside) || (b > 0 && !!LEVELS[b - 1].inside) || blocked(A, B, SOLID2);
+  return (a > 0 && !!levelById(a).inside) || (b > 0 && !!levelById(b).inside) || blocked(A, B, SOLID2);
 };
 /** Map progress saved with 131 levels: the same spots, new numbers. */
 export const v4Won = (old: number[]) => old.map(levelV4).filter((id) => id > 0);
@@ -1134,7 +1134,9 @@ export const SECRET_LEVELS: Level[] = [
 export function rollSecret1() { const l = SECRET_LEVELS[0]; l.enemies = SECRET1_TEAMS[Math.floor(Math.random() * SECRET1_TEAMS.length)].map((e) => [...e] as Foe); l.bosses = l.enemies.filter((e) => e[2] > 1).length; return l; }
 export const secretLevel = (id: number) => SECRET_LEVELS.find((l) => l.id === id);
 
-export const node = (id: number): MapNode => (id === 0 ? HOME : secretLevel(id) ?? LEVELS[id - 1]);
+/** The level with this number (map levels sit at their number; Level Editor ones are at the end). */
+export const levelById = (id: number): Level => (LEVELS[id - 1]?.id === id ? LEVELS[id - 1] : LEVELS.find((l) => l.id === id)!);
+export const node = (id: number): MapNode => (id === 0 ? HOME : secretLevel(id) ?? levelById(id));
 /** What the level popup says the level is in: the building or spot for special levels, else the map area
  *  (the castle's area outside its walls is the Castle Fields). */
 const PLACE_AREA: Record<Place, string> = { church: 'Old Church', castle: 'Royal Castle', barn: 'Farm Barn', field: 'Farm Fields', river: 'River Island', sea: 'Ocean Island', rock: 'Sea Rocks', ship: 'Pirate Ship', tent: 'Goblin Camp' };
@@ -1147,7 +1149,10 @@ export const cropOf = (l: Level): Crop | undefined => {
 export const areaName = (l: Level) => l.loc ?? (l.place ? PLACE_AREA[l.place] : l.theme === 'castlefield' ? 'Castle Fields' : AREAS[l.area].name);
 const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
 /** Level dots you can see: Home, beaten levels, and the levels right next to them. */
+/** The Level Editor shows every level on the map. */
+export const editAll = { on: false };
 export function visible(won: number[]) {
+  if (editAll.on) return new Set<number>([0, ...LEVELS.map((l) => l.id)]);
   const v = new Set<number>([0]);
   for (const id of [0, ...won]) { v.add(id); for (const n of neighbours(id)) v.add(n); } // beaten levels always show
   // never get stuck: the next level along the trail (the lowest number you haven't beaten) is always open,
@@ -1289,8 +1294,8 @@ export function drawDots(cv: HTMLCanvasElement, won: number[], inside: boolean) 
   const S = 2; cv.width = MW * S; cv.height = MH * S;
   const g = cv.getContext('2d')!;
   for (const id of visible(won)) {
-    if (id === 0 || !!LEVELS[id - 1].inside !== inside) continue;
-    const p = node(id), done = isWon(won, id), l = LEVELS[id - 1], boss = l.bosses > 0;
+    if (id === 0 || !!levelById(id).inside !== inside) continue;
+    const p = node(id), done = isWon(won, id), l = levelById(id), boss = l.bosses > 0;
     // purple levels turn pink once beaten, dark purple ones magenta
     const [fill, dark] = l.kind === 'purple' ? (done ? ['#ff8ad8', '#c8509e'] : ['#a64dff', '#6a22b8'])
       : l.kind === 'dark' ? (done ? ['#ff2aff', '#b000b8'] : ['#5a1a96', '#2e0858'])

@@ -3,6 +3,7 @@
 // "Top 50" lists the strongest single enemies you've met by their unit level, bosses included. Picking one shows
 // it in 3D (drag to spin it).
 import type { Inventory, EncyTop } from '../inventory';
+import { seeAll } from '../seeAll';
 import { TOP_N } from '../inventory';
 import { UNITS, UNIT_BY_ID, UnitDef } from '../units';
 import { encodeSkin } from '../skin';
@@ -22,6 +23,7 @@ export const ENEMY_KINDS: UnitDef[] = (() => { const s = new Set(LEVELS.flatMap(
 export function discovered(inv: Inventory) {
   const won = new Set(loadWon()), d = new Set(Object.keys(inv.ency.types));
   for (const l of LEVELS) if (won.has(l.id)) for (const [t] of l.enemies) d.add(t);
+  if (seeAll()) for (const k of UNIT_BY_ID.keys()) d.add(k); // admin panel: reveal everything
   return d;
 }
 

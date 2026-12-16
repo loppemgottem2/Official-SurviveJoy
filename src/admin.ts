@@ -25,14 +25,14 @@ const FRESH_KICK_MS = 30_000;
 /** the longest time a kick or ban can be given for (100 years) */
 const MAX_D = 100 * 365 * 86_400_000;
 
-export type ModKind = 'ban' | 'unban' | 'kick' | 'admin' | 'unadmin';
+export type ModKind = 'ban' | 'unban' | 'kick' | 'admin' | 'unadmin' | 'level';
 /** `d`: how long a kick or ban lasts in ms (none: a kick only sends you out, a ban is permanent) */
-export interface ModRec { k: ModKind; to: string; t: number; by: string; s: string; d?: number; }
+export interface ModRec { k: ModKind; to: string; t: number; by: string; s: string; d?: number; /** a 'level' record: the level's data (JSON; '' puts the level back as it was / removes it) */ L?: string; }
 /** Why you can't play online: `left` is how many ms are left (Infinity: a permanent ban; 0: a kick you can come straight back from). */
 export interface Block { kind: 'banned' | 'kicked'; left: number; }
 export type Role = 'owner' | 'admin' | 'player';
 
-const KEY = 'sj.key', RECS = 'sj.mods', MAX_RECS = 600;
+const KEY = 'sj.key', RECS = 'sj.mods', MAX_RECS = 600, MAX_LEVEL_JSON = 12_000;
 const subtle = () => globalThis.crypto?.subtle;
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' } as const, SIG = { name: 'ECDSA', hash: 'SHA-256' } as const;
 const enc = new TextEncoder();
@@ -114,11 +114,13 @@ export async function checkHello(m: Record<string, unknown>, code: string): Prom
 // ---------- the records ----------
 const recs = new Map<string, ModRec & { byId: string }>();
 const recKey = (r: ModRec) => `${r.k}|${r.to}|${r.t}|${r.s.slice(0, 16)}`;
-const sigText = (r: ModRec) => `sjmod|${r.k}|${r.to}|${r.t}` + (r.d ? `|${r.d}` : '');
-const pick = ({ k, to, t, by, s, d }: ModRec): ModRec => (d ? { k, to, t, by, s, d } : { k, to, t, by, s });
+const sigText = (r: ModRec) => `sjmod|${r.k}|${r.to}|${r.t}` + (r.d ? `|${r.d}` : '') + (r.k === 'level' ? `|${r.L ?? ''}` : '');
+const pick = ({ k, to, t, by, s, d, L }: ModRec): ModRec => (k === 'level' ? { k, to, t, by, s, L: L ?? '' } : d ? { k, to, t, by, s, d } : { k, to, t, by, s });
 const okRec = (r: unknown): r is ModRec => {
   const x = r as ModRec;
   if (x && x.d !== undefined && !(Number.isInteger(x.d) && x.d > 0 && x.d <= MAX_D)) return false;
+  if (x && x.k === 'level') return typeof x.to === 'string' && /^L\d{1,6}$/.test(x.to) && typeof x.L === 'string' && x.L.length <= MAX_LEVEL_JSON
+    && Number.isFinite(x.t) && typeof x.by === 'string' && x.by.length < 120 && typeof x.s === 'string' && x.s.length < 120;
   return !!x && ['ban', 'unban', 'kick', 'admin', 'unadmin'].includes(x.k) && typeof x.to === 'string' && /^(1|[A-Z2-9]{8})$/.test(x.to)
     && Number.isFinite(x.t) && typeof x.by === 'string' && x.by.length < 120 && typeof x.s === 'string' && x.s.length < 120;
 };
@@ -129,7 +131,9 @@ function save() {
   // old kicks don't matter any more; keep the newest records if there are too many
   const now = Date.now();
   for (const [k, r] of recs) if (r.k === 'kick' && now > r.t + (r.d ?? 0) + 600_000) recs.delete(k);
-  const all = [...recs.values()].sort((a, b) => a.t - b.t);
+  // a level only needs its newest record (from someone allowed to make levels)
+  for (const [k, r] of recs) if (r.k === 'level' && (roleOf(r.byId) === 'player' || newerLevel(r))) recs.delete(k);
+  const all = [...recs.values()].filter((r) => r.k !== 'level').sort((a, b) => a.t - b.t); // levels are never trimmed
   while (all.length > MAX_RECS) recs.delete(recKey(all.shift()!));
   set(RECS, JSON.stringify([...recs.values()].map(pick)));
 }
@@ -138,7 +142,7 @@ export async function addRecords(list: unknown, mine = false): Promise<ModRec[]>
   if (!Array.isArray(list) || !subtle()) return [];
   const fresh: ModRec[] = [];
   for (const r of list.slice(0, MAX_RECS)) {
-    if (!okRec(r) || recs.has(recKey(r)) || r.t > Date.now() + 120_000) continue;
+    if (!okRec(r) || recs.has(recKey(r)) || r.t > Date.now() + 120_000 || (r.k === 'level' && newerLevel(r))) continue;
     const rec = pick(r);
     if (!(await verify(rec.by, sigText(rec), rec.s))) continue;
     recs.set(recKey(rec), { ...rec, byId: await idOf(r.by) }); fresh.push(rec);
@@ -152,6 +156,29 @@ export function allRecords(): ModRec[] { return [...recs.values()].map(pick); }
 export function recordsHash() { let h = recs.size; for (const k of recs.keys()) for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return String(h); }
 // records saved on this device
 void ready.then(async () => { try { await addRecords(JSON.parse(get(RECS) || '[]')); } catch { /* none */ } });
+
+/** A newer record for the same level exists (from the owner or an admin). */
+function newerLevel(r: ModRec) { for (const x of recs.values()) if (x.k === 'level' && x.to === r.to && x.t > r.t && roleOf(x.byId) !== 'player') return true; return false; }
+/** The shared levels the owner and admins made or changed: level number → its data ('' = put back / removed). */
+export function levelRecords(): Map<number, string> {
+  const m = new Map<number, { t: number; L: string }>();
+  for (const r of recs.values()) {
+    if (r.k !== 'level' || roleOf(r.byId) === 'player') continue;
+    const id = +r.to.slice(1), o = m.get(id);
+    if (!o || r.t > o.t) m.set(id, { t: r.t, L: r.L ?? '' });
+  }
+  return new Map([...m].map(([id, v]) => [id, v.L]));
+}
+/** Saves a level for everyone (owner and admins): its data as JSON, or '' to put it back as it was / remove it. */
+export async function publishLevel(id: number, json: string): Promise<{ ok: boolean; msg: string }> {
+  await ready;
+  if (myRole() === 'player' || !priv) return { ok: false, msg: 'Only the owner and admins can do that.' };
+  if (json.length > MAX_LEVEL_JSON) return { ok: false, msg: 'That level is too big.' };
+  const rec: ModRec = { k: 'level', to: 'L' + id, t: Date.now(), by: myPub, s: '', L: json };
+  rec.s = await sign(sigText(rec));
+  await addRecords([rec], true);
+  return { ok: true, msg: json ? 'Saved for everyone!' : 'Put back for everyone.' };
+}
 
 const forId = (id: string, kinds: ModKind[]) => [...recs.values()].filter((r) => r.to === id && kinds.includes(r.k)).sort((a, b) => a.t - b.t);
 export function roleOf(id: string): Role {
@@ -215,7 +242,7 @@ export function fmtTime(ms: number): string {
 }
 
 /** The panel's buttons: what you're allowed to do, and the signed record for it. Returns a message to show. */
-export async function command(k: ModKind, to: string, d?: number): Promise<{ ok: boolean; msg: string }> {
+export async function command(k: Exclude<ModKind, 'level'>, to: string, d?: number): Promise<{ ok: boolean; msg: string }> {
   await ready;
   to = to.trim().toUpperCase();
   const me = myRole();
