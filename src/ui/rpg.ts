@@ -589,7 +589,7 @@ export function openRpg(ctx: RpgCtx) {
     const e = f.card?.querySelector('.rpg-lv'), n = shownLv(f); if (!e || !n) return;
     e.innerHTML = `Lv ${n.toLocaleString()}${f.lvl ? ` <i>x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}`;
   }
-  const known = (f: Fighter) => f.side === 'me' || ctx.inv.seen.includes(f.u.id) || seeAll();
+  const known = (f: Fighter) => f.side === 'me' || !!f.u.secret || ctx.inv.seen.includes(f.u.id) || seeAll();
   const nameOf = (f: Fighter) => (known(f) ? f.u.name : '???');
   /** you've had this kind, or met it in a level: its picture shows (not a black ? silhouette) */
   const looks = (f: Fighter) => known(f) || !!ctx.inv.ency.types[f.u.id];
