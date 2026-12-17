@@ -752,14 +752,14 @@ function openAdmin() {
     msg.textContent = `Given: ${[c && `${c.toLocaleString()} coins`, g && `${g.toLocaleString()} gems`, x && `${x.toLocaleString()} XP`].filter(Boolean).join(', ')}.`; audio.play('coin');
     b.querySelectorAll<HTMLInputElement>('.ad-amt').forEach((i) => { i.value = ''; });
   };
-  // Set: your coins/gems become exactly what's typed (an empty box leaves that one as it is; XP only adds)
+  // Set: your coins/gems/XP become exactly what's typed (an empty box leaves that one as it is; XP 0 = level 1)
   (b.querySelector('.ad-setme') as HTMLElement).onclick = () => {
     const val = (k: string) => { const v = b.querySelector<HTMLInputElement>(`.ad-amt[data-k="${k}"]`)!.value.trim(); return v === '' ? undefined : Math.min(1e12, Math.max(0, Math.round(Number(v) || 0))); };
-    const c = val('Coins'), g = val('Gems');
-    if (c === undefined && g === undefined) { msg.textContent = 'Type coins or gems first.'; audio.play('error'); return; }
+    const c = val('Coins'), g = val('Gems'), x = val('XP');
+    if (c === undefined && g === undefined && x === undefined) { msg.textContent = 'Type coins, gems or XP first.'; audio.play('error'); return; }
     if (myRole() === 'player') return;
-    if (c !== undefined) inv.coins = c; if (g !== undefined) inv.gems = g; inv.save();
-    msg.textContent = `Set: ${[c !== undefined && `${c.toLocaleString()} coins`, g !== undefined && `${g.toLocaleString()} gems`].filter(Boolean).join(', ')}.`; audio.play('coin');
+    if (c !== undefined) inv.coins = c; if (g !== undefined) inv.gems = g; if (x !== undefined) inv.xp = x; inv.save();
+    msg.textContent = `Set: ${[c !== undefined && `${c.toLocaleString()} coins`, g !== undefined && `${g.toLocaleString()} gems`, x !== undefined && `${x.toLocaleString()} XP (level ${inv.level})`].filter(Boolean).join(', ')}.`; audio.play('coin');
     b.querySelectorAll<HTMLInputElement>('.ad-amt').forEach((i) => { i.value = ''; });
   };
   (b.querySelector('.ad-update') as HTMLElement).onclick = () => { audio.play('click'); updateNow((m) => { msg.textContent = m; }); };
