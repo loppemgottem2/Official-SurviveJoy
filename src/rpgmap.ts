@@ -1029,6 +1029,12 @@ for (const l of BUILT.levels) if (l.place === 'river') l.theme = 'stream';
 // the swamp (standing in murky water among lily pads, mushrooms and cattails): now some of the levels in the
 // top-left forest, about one in three, always the same ones
 for (const l of BUILT.levels) if (!l.place && !l.kind && l.area === 'forest' && l.theme === 'forest' && l.x < 110 && l.y < 140 && (l.id * 7) % 3 === 0) l.theme = 'bog';
+{ // and they're named like swamps
+  const SWAMP_NAMES = ['Murky Swamp', 'Cattail Marsh', 'Bog Hollow', 'Frog Mire', 'Toadstool Bog', 'Lily Swamp', 'Mossy Marsh', 'Sunken Hollow',
+    'Willow Swamp', 'Muddy Fen', 'Gloomwater Bog', 'Reed Marsh', 'Mire Path', 'Fogwater Swamp', 'Leech Bog', 'Bogroot Hollow',
+    'Stillwater Fen', 'Swampy Glade', 'Mushroom Mire', 'Slime Marsh', 'Croaking Bog', 'Deep Swamp'];
+  BUILT.levels.filter((l) => l.theme === 'bog' && !l.place && l.area === 'forest').forEach((l, i) => { l.name = SWAMP_NAMES[i % SWAMP_NAMES.length] + (i >= SWAMP_NAMES.length ? ' II' : ''); });
+}
 // The enemies in a level aren't all the same level: each normal enemy's health scale is spread out at random (fixed
 // for that level and spot, about 0.6x-1.65x), keeping the team's total health the same, so its Estimated Level holds.
 for (const l of BUILT.levels) {
