@@ -1092,6 +1092,14 @@ export const LAST_LEVEL = BUILT.levels.length - SPECIAL.length;
 }
 // boss levels give more coins
 for (const l of BUILT.levels) if (l.bosses) l.reward = Math.round((l.reward * 1.6) / 5) * 5;
+// level 2 stood next to the portal and level 1 behind it: swap their spots (and trails) so 1 comes first
+{
+  const a = BUILT.levels.find((l) => l.id === 1), b = BUILT.levels.find((l) => l.id === 2);
+  if (a && b) {
+    [a.x, b.x] = [b.x, a.x]; [a.y, b.y] = [b.y, a.y]; [a.name, b.name] = [b.name, a.name];
+    BUILT.roads = BUILT.roads.map(([p, q]) => [p === 1 ? 2 : p === 2 ? 1 : p, q === 1 ? 2 : q === 2 ? 1 : q] as [number, number]);
+  }
+}
 export const LEVELS: Level[] = BUILT.levels;
 export const ROADS: [number, number][] = BUILT.roads;
 /** Map progress saved before there were 90 levels: the same spots, new numbers. */
