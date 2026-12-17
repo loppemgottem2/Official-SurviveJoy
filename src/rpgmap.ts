@@ -1099,6 +1099,9 @@ for (const l of BUILT.levels) if (l.bosses) l.reward = Math.round((l.reward * 1.
     [a.x, b.x] = [b.x, a.x]; [a.y, b.y] = [b.y, a.y]; [a.name, b.name] = [b.name, a.name];
     BUILT.roads = BUILT.roads.map(([p, q]) => [p === 1 ? 2 : p === 2 ? 1 : p, q === 1 ? 2 : q === 2 ? 1 : q] as [number, number]);
   }
+  // the first dots sat on (or inside) the portal: move them a little further out around it
+  const moveTo: Record<number, [number, number]> = { 1: [34, 209], 2: [40, 216], 3: [5, 197], 4: [36, 196], 7: [23, 184] };
+  for (const l of BUILT.levels) { const m = moveTo[l.id]; if (m) [l.x, l.y] = m; }
 }
 export const LEVELS: Level[] = BUILT.levels;
 export const ROADS: [number, number][] = BUILT.roads;
