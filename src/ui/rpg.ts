@@ -195,14 +195,19 @@ export function openRpg(ctx: RpgCtx) {
       const A = node(a), B = node(b), d = Math.hypot(B.x - A.x, B.y - A.y);
       const ra = (a === 0 ? 7.5 : 2.2) / d, rb = (b === 0 ? 7.5 : 2.2) / d; // each end stops at its own dot's edge (the portal is a bit bigger)
       if (ra + rb >= 1) return '';
-      return `<line${ghostRoad(a, b) ? ' class="ghost"' : ''} x1="${A.x + (B.x - A.x) * ra}" y1="${A.y + (B.y - A.y) * ra}" x2="${B.x - (B.x - A.x) * rb}" y2="${B.y - (B.y - A.y) * rb}"/>`;
-    });
-    // the blinking (see-through) trails get their own layer that blinks as a whole: cheap for the phone, no redrawing
-    world.insertAdjacentHTML('beforeend', `<svg class="rpg-links rpg-ghostl" viewBox="0 0 ${MW} ${MH}">${lines.filter((x) => x.includes('class="ghost"')).join('')}</svg>`);
-    world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines.filter((x) => !x.includes('class="ghost"')).join('')}</svg>`);
+      return { ghost: ghostRoad(a, b), seg: [A.x + (B.x - A.x) * ra, A.y + (B.y - A.y) * ra, B.x - (B.x - A.x) * rb, B.y - (B.y - A.y) * rb] };
+    }).filter((x) => !!x) as { ghost: boolean; seg: number[] }[];
+    // The trails and level numbers are drawn on screen-sized canvases over the map, redrawn (only what's on screen)
+    // whenever the map moves or zooms. They used to be map-sized pictures that got re-made at every zoom, which was
+    // slow and made them flicker off and on while zooming fast. The blinking ones have their own canvas that blinks
+    // as a whole. (Under the dots: the trails; over them: the numbers.)
+    const linesCv = el('canvas', 'rpg-links rpg-scv') as HTMLCanvasElement, linesGhostCv = el('canvas', 'rpg-links rpg-scv rpg-ghostc') as HTMLCanvasElement;
+    const numsCv = el('canvas', 'rpg-lvnums rpg-scv') as HTMLCanvasElement, numsGhostCv = el('canvas', 'rpg-lvnums rpg-scv rpg-ghostc') as HTMLCanvasElement;
+    const segs = lines.filter((x) => !x.ghost).map((x) => x.seg), ghostSegs = lines.filter((x) => x.ghost).map((x) => x.seg);
+    const world2 = el('div', 'rpg-world'); // the dots and everything over them (the map picture stays under the trails)
 
-    const dots = el('canvas', 'rpg-dots') as HTMLCanvasElement; drawDots(dots, won, false); world.append(dots);
-    const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true); world.append(ghosts);
+    const dots = el('canvas', 'rpg-dots') as HTMLCanvasElement; drawDots(dots, won, false); world2.append(dots);
+    const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true); world2.append(ghosts);
     // the level you tapped glows with a white ring (under the numbers); it fades a second after you close the level
     const NS = 'http://www.w3.org/2000/svg';
     // levels the last win just opened are light blue (this time only: they're back to normal once you open a level
@@ -214,24 +219,20 @@ export function openRpg(ctx: RpgCtx) {
     // (the blinking ones inside buildings: their own layer that blinks as a whole)
     const freshGhost = freshSvg.cloneNode() as SVGElement; freshGhost.setAttribute('class', 'rpg-nums rpg-fresh rpg-ghostl');
     freshGhost.innerHTML = fresh.filter((id) => levelById(id).inside).map(freshDot).join('');
-    world.append(freshSvg, freshGhost);
+    world2.append(freshSvg, freshGhost);
     if (reveal) { // the secret levels show as grey dots (a single tap opens them)
       const sec = document.createElementNS(NS, 'svg'); sec.setAttribute('class', 'rpg-nums rpg-secretdots'); sec.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
       sec.innerHTML = [SECRET1, SECRET2].map((id) => { const p = node(id); return `<circle cx="${p.x}" cy="${p.y}" r="1.9" fill="#1a1030"/><circle cx="${p.x}" cy="${p.y}" r="1.3" fill="#9a9aa4"/>`; }).join('');
-      world.append(sec);
+      world2.append(sec);
     }
     const unfresh = () => { for (const f of [freshSvg, freshGhost]) { if (!f.childElementCount) continue; f.classList.add('off'); setTimeout(() => { f.innerHTML = ''; }, 400); } };
-    const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world.append(marks);
+    const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world2.append(marks);
     // a tiny white level number in the middle of every dot you can see (smaller for longer numbers)
-    const numText = (id: number) => {
-      const p = node(id), n = String(id), fs = n.length === 1 ? 0.85 : n.length === 2 ? 0.72 : 0.56;
-      // the dot is drawn centred on the level's point; digits stand on the baseline and are ~0.72em tall, so drop the baseline by half that
-      return `<text x="${p.x.toFixed(2)}" y="${(p.y + fs * 0.36).toFixed(2)}" font-size="${fs}">${n}</text>`;
-    };
+    // the dot is drawn centred on the level's point; digits stand on the baseline and are ~0.72em tall, so drop the baseline by half that
+    type Num = { n: string; x: number; y: number; fs: number };
+    const numOf = (id: number): Num => { const p = node(id), n = String(id), fs = n.length === 1 ? 0.85 : n.length === 2 ? 0.72 : 0.56; return { n, x: p.x, y: p.y + fs * 0.36, fs }; };
     const numIds = [...vis].filter((id) => id > 0);
-    // (the blinking numbers of levels inside buildings: their own layer that blinks as a whole)
-    world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums rpg-lvnums" viewBox="0 0 ${MW} ${MH}">${numIds.filter((id) => !levelById(id).inside).map(numText).join('')}</svg>`);
-    world.insertAdjacentHTML('beforeend', `<svg class="rpg-nums rpg-lvnums rpg-ghostl" viewBox="0 0 ${MW} ${MH}">${numIds.filter((id) => levelById(id).inside).map(numText).join('')}</svg>`);
+    const nums = numIds.filter((id) => !levelById(id).inside).map(numOf), ghostNums = numIds.filter((id) => levelById(id).inside).map(numOf);
     let markOff = 0;
     const markLevel = (id: number) => {
       clearTimeout(markOff); marks.innerHTML = '';
@@ -263,9 +264,9 @@ export function openRpg(ctx: RpgCtx) {
     // A bright core, two swirling arms shaded through a purple ramp, a lit rim and twinkling sparkles.
     const PW = 19, PH = 23;
     const portal = el('canvas', 'rpg-portal') as HTMLCanvasElement; portal.width = PW; portal.height = PH;
-    portal.style.left = `${node(0).x}px`; portal.style.top = `${node(0).y}px`; world.append(portal);
+    portal.style.left = `${node(0).x}px`; portal.style.top = `${node(0).y}px`; world2.append(portal);
     const portalHi = el('canvas', 'rpg-portal hi') as HTMLCanvasElement; portalHi.width = PW; portalHi.height = PH;
-    portalHi.style.left = portal.style.left; portalHi.style.top = portal.style.top; world.append(portalHi);
+    portalHi.style.left = portal.style.left; portalHi.style.top = portal.style.top; world2.append(portalHi);
     const pg = portal.getContext('2d')!, pgHi = portalHi.getContext('2d')!;
     let spin = 0, frame = 0, shown = false;
     const drawPortal = () => {
@@ -274,7 +275,7 @@ export function openRpg(ctx: RpgCtx) {
       spin += 0.45; frame++; setTimeout(drawPortal, 100);
     };
     drawPortal();
-    page.append(world, pins);
+    page.append(world, linesCv, linesGhostCv, world2, numsCv, numsGhostCv, pins);
     // the eye button under the X: hides the trail lines, level numbers, the info buttons, your coins, gems and level
     // (just the map's picture and its dots), tap again to bring them back. Remembered.
     const eye = el('button', 'hb rpg-eye', '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 3h4v1H4zM2 4h2v1H2zM8 4h2v1H8zM1 5h1v2H1zM10 5h1v2h-1zM2 7h2v1H2zM8 7h2v1H8zM4 8h4v1H4zM5 5h2v2H5z"/></svg>');
@@ -290,27 +291,57 @@ export function openRpg(ctx: RpgCtx) {
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
     // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
-    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8, lastS = 0, sharpT = 0, lineS = 0;
-    world.style.width = `${MW}px`; world.style.height = `${MH}px`;
+    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8, lastS = 0, sharpT = 0;
+    for (const w of [world, world2]) { w.style.width = `${MW}px`; w.style.height = `${MH}px`; }
+    // draw the trails and numbers that are on screen, at most once a frame, at the screen's own sharpness
+    let drawQ = 0, cvW = 0, cvH = 0, dpr = 1;
+    const drawOver = () => {
+      drawQ = 0;
+      const W = page.clientWidth, H = page.clientHeight; dpr = window.devicePixelRatio || 1;
+      if (W !== cvW || H !== cvH || linesCv.width !== Math.round(W * dpr)) {
+        cvW = W; cvH = H;
+        for (const c of [linesCv, linesGhostCv, numsCv, numsGhostCv]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+      }
+      const x0 = -px / s - 3, y0 = -py / s - 3, x1 = (W - px) / s + 3, y1 = (H - py) / s + 3; // what part of the map is on screen
+      const trails = (c: HTMLCanvasElement, list: number[][]) => {
+        const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+        g.setTransform(dpr, 0, 0, dpr, 0, 0); g.beginPath();
+        for (const [ax, ay, bx, by] of list) {
+          if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(ay, by) < y0 || Math.min(ay, by) > y1) continue;
+          g.moveTo(px + ax * s, py + ay * s); g.lineTo(px + bx * s, py + by * s);
+        }
+        g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5; g.stroke(); // 1.5px wide at any zoom
+      };
+      trails(linesCv, segs); trails(linesGhostCv, ghostSegs);
+      const numbers = (c: HTMLCanvasElement, list: Num[]) => {
+        const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+        g.setTransform(dpr, 0, 0, dpr, 0, 0); g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(20,10,40,.55)'; g.lineJoin = 'round';
+        let fsNow = -1;
+        for (const t of list) {
+          if (t.x < x0 || t.x > x1 || t.y < y0 || t.y > y1) continue;
+          if (t.fs !== fsNow) { fsNow = t.fs; g.font = `700 ${t.fs * s}px Arial, Helvetica, sans-serif`; g.lineWidth = 0.14 * s; }
+          const X = px + t.x * s, Y = py + t.y * s;
+          g.strokeText(t.n, X, Y); g.fillText(t.n, X, Y); // outline under the white, like before
+        }
+      };
+      numbers(numsCv, nums); numbers(numsGhostCv, ghostNums);
+    };
+    const redraw = () => { if (!drawQ) drawQ = requestAnimationFrame(drawOver); };
     const apply = () => {
       const W = page.clientWidth, H = page.clientHeight;
       s = Math.min(sMax, Math.max(sMin, s));
       px = Math.min(0, Math.max(W - MW * s, px)); py = Math.min(0, Math.max(H - MH * s, py));
       if (MW * s < W) px = (W - MW * s) / 2; if (MH * s < H) py = (H - MH * s) / 2;
-      world.style.transform = `translate(${px}px, ${py}px) scale(${s})`; // one cheap GPU move, no re-layout
+      world.style.transform = world2.style.transform = `translate(${px}px, ${py}px) scale(${s})`; // one cheap GPU move, no re-layout
+      redraw();
       for (const [b, x, y] of pinList) b.style.transform = `translate(${(px + x * s).toFixed(1)}px, ${(py + y * s).toFixed(1)}px)`;
       if (s !== lastS) {
         // while zooming the map just scales as one picture (smooth, nothing redrawn); once the zoom settles the
         // trail lines get their thin width back and the map is redrawn sharp at the new size. Changing the line
         // width on every step made the trails redraw (flicker in) all through a pinch.
         const first = !lastS; lastS = s;
-        // zooming out shrinks the lines with the picture; before they'd get thinner than a pixel and flicker, thicken
-        // them in a few steps (each 25% further out), not on every step (that's what made them redraw all the time)
-        const lines = (at: number) => { lineS = at; world.style.setProperty('--sw', `${1.5 / at}`); }; // (on the whole map: the blinking trails' layer too)
-        if (lineS && s < lineS / 1.25) lines(s);
         const settle = () => {
-          lines(s); world.style.setProperty('--inv', `${1 / s}`); // lines stay thin at any zoom
-          world.style.willChange = 'auto'; requestAnimationFrame(() => requestAnimationFrame(() => { world.style.willChange = ''; }));
+          world2.style.willChange = 'auto'; requestAnimationFrame(() => requestAnimationFrame(() => { world2.style.willChange = ''; }));
         };
         clearTimeout(sharpT); if (first) settle(); else sharpT = window.setTimeout(settle, 220);
       }

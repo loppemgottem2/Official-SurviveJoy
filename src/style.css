@@ -1167,3 +1167,6 @@ button, input, textarea, select { font-family: inherit; }
 /* the map or a battle covers the lobby: its animated buttons (Play ring, wiggling button, admin code rain) wait, so the
    phone doesn't keep redrawing things nobody can see */
 body.rpg-on #hud *, body.rpg-on #hud *::before, body.rpg-on #hud *::after { animation-play-state: paused !important; }
+/* RPG map: the trails and level numbers, drawn screen-sized over the map (redrawn as it moves; the blinking ones blink as a whole) */
+.rpg-map canvas.rpg-scv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.rpg-map canvas.rpg-ghostc { animation: rpg-ghost 1.4s ease-in-out infinite; will-change: opacity; }
