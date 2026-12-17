@@ -735,7 +735,8 @@ export function openRpg(ctx: RpgCtx) {
       let h = `<b class="t-unit">${nameOf(f)}${known(f) && f.nick ? ` <i class="nick">${f.nick}</i>` : ''}</b>${side}${f.u.shiny ? ' · <b>Shiny</b>' : ''}${known(f) ? ` · ${f.u.rarity[0].toUpperCase() + f.u.rarity.slice(1)}` : ''}`
         + `<br>${trait(kt, 'heart', ` <b>${Math.max(0, f.hp)}</b> / ${f.max} health`)} · ${trait(kt, 'sword', ` <b>${Math.round(f.atk * (1 + rally) * (1 - f.weak / 100))}</b> damage`)}`
         + `<br>${([['miss', 'Miss', f.u.miss], ['critical', 'Crit', f.u.crit], ['lethality', 'Lethality', f.u.leth], ['armor', 'Armor', f.u.armor], ['blocking', 'Block', f.u.block], ['dodging', 'Dodge', dodge]] as const).map(([k, n, v]) => trait(kt, k, ` ${n} ${v}%`)).join(' · ')}`
-        + (f.u.abilities.length ? `<br>Abilities: ${f.u.abilities.map((a) => trait(kt, a, ' ' + ABILITY_NAME[a])).join(', ')}` : '');
+        + (f.u.abilities.length ? `<br>Abilities: ${f.u.abilities.map((a) => trait(kt, a, ' ' + ABILITY_NAME[a])).join(', ')}` : '')
+        + `<br>Size <b>${sizeOf(f).toFixed(2)}x</b>`;
       if (f.boss > 1) h += line('t-boss', `${SKULL} Boss x${f.boss}`, ` health and damage${f.nb ? ' · fights alone (no buff)' : ` · buffs its team +${Math.round(buffOf(f.boss) * 100)}%`}`);
       if (f.buff > 0) h += line('t-buff', `${ICONS.strong} Buffed +${Math.round(f.buff * 100)}%`, ' health and damage from its boss');
       if (rally) h += line('t-rally', `${ICONS.strong} Rallied +${Math.round(rally * 100)}%`, ' damage while its King lives');
