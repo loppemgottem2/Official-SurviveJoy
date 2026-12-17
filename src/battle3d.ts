@@ -204,8 +204,31 @@ export class BattleStage {
     this.scene.add(av.root, ring);
     const u: Unit3D = { av, home, face, ring, hit, dead: false, rig, seed: Math.random() * 10, size };
     this.units.push(u);
+    this.spread();
     this.resize();
     return u;
+  }
+
+  /** Moves units apart so no two circles overlap: the smaller unit makes room for the bigger one (equal sizes share it). */
+  private spread() {
+    const R = 0.9, GAP = 0.15;
+    for (let pass = 0; pass < 30; pass++) {
+      let moved = false;
+      for (let a = 0; a < this.units.length; a++) for (let b = a + 1; b < this.units.length; b++) {
+        const A = this.units[a], B = this.units[b];
+        let dx = B.home.x - A.home.x, dz = B.home.z - A.home.z, d = Math.hypot(dx, dz);
+        const need = R * (A.size + B.size) + GAP;
+        if (d >= need - 1e-3) continue;
+        if (d < 1e-4) { dx = 0; dz = 1; d = 1; }
+        const push = need - d, nx = dx / d, nz = dz / d;
+        const big = Math.abs(A.size - B.size) < 0.05 ? 0.5 : A.size > B.size ? 1 : 0; // share of the push the other one takes
+        B.home.x += nx * push * big; B.home.z += nz * push * big;
+        A.home.x -= nx * push * (1 - big); A.home.z -= nz * push * (1 - big);
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    for (const u of this.units) { u.av.root.position.x = u.home.x; u.av.root.position.z = u.home.z; u.ring.position.x = u.home.x; u.ring.position.z = u.home.z; }
   }
 
   /** Grows or shrinks a unit (model, circle and tap area) smoothly to a new size, e.g. when a boss's buff starts or ends. */

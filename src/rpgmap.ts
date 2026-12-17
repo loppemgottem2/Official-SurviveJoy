@@ -78,7 +78,7 @@ export const foeBuff = (e: Foe) => (e[3] ? 0 : buffOf(e[2]));
  *  doubling of that adds the same amount of size: +15% per doubling up, -18% per halving down, from 0.6x to 2.6x.
  *  So x2 = 1.15x, x6 = 1.39x, x31 = 1.74x, x80 = 1.95x, the Portal Nemesis's x10,000 = 2.6x; x1/2 = 0.82x.
  *  A boss is always at least 1.15x so it stands out. A boss buff only adds a little on top (at most +15%). */
-export const SIZE_MIN = 0.6, SIZE_MAX = 3.5, SIZE_UP = 0.15, SIZE_DOWN = 0.18;
+export const SIZE_MIN = 0.6, SIZE_UP = 0.15, SIZE_DOWN = 0.18;
 /** How big a unit stands in battle: its Unit Level decides it, and its level multiplier bumps it a little.
  *  Up to Unit Level 10 everyone is normal size; then +40% for every 10x more levels (Lv 100 = 1.4x,
  *  Lv 1,000 = 1.8x); past Lv 1,000 it grows much faster, +100% per 10x (Lv 4,500 = 2.7x, Lv 10,000 = 3.2x).
@@ -88,14 +88,14 @@ export function levelSize(level: number, mult = 1) {
   const x = level > 10 ? Math.log10(level / 10) : 0;
   let s = 1 + 0.4 * x + 1.0 * Math.max(0, x - 2); // much faster past Lv 1,000
   s *= mult >= 1 ? 1 + 0.06 * Math.log2(mult) : 1 + 0.08 * Math.log2(mult);
-  return Math.min(SIZE_MAX, Math.max(SIZE_MIN, s));
+  return Math.max(SIZE_MIN, s); // no top size: higher levels keep growing
 }
 export function powerSize(hpMult: number, atkMult: number, boss = false, buff = 0) {
   const m = Math.sqrt(Math.max(1e-9, hpMult * atkMult)), d = Math.log2(m);
   let s = d >= 0 ? 1 + SIZE_UP * d : 1 + SIZE_DOWN * d;
   if (boss) s = Math.max(1.15, s);
   s *= 1 + Math.min(0.15, Math.max(0, buff) * 0.2);
-  return Math.min(SIZE_MAX, Math.max(SIZE_MIN, s));
+  return Math.max(SIZE_MIN, s); // no top size
 }
 /** a unit's size from its boss boost alone (no level roll), e.g. for the Encyclopedia */
 export const unitSize = (boss: number, buff = 0) => powerSize(boss, boss, boss > 1, buff);

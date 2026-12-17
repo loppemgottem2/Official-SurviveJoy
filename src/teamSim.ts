@@ -106,6 +106,8 @@ export function makeSim(R: () => number) {
   /** log of how much stronger (health and damage x k) the test team must be to win half the time */
   function yardstick(team: string[], enemies: SimTeam, n: number, steps = 15) {
     let lo = -6, hi = 14;
+    // no top: a team so strong it still wins at the old ceiling keeps being tested higher (its level isn't capped)
+    for (let k = 0; k < 20 && winRate(team, enemies, n, Math.exp(hi)) < 0.5; k++) { lo = hi; hi += 10; }
     for (let i = 0; i < steps; i++) { const mid = (lo + hi) / 2; if (winRate(team, enemies, n, Math.exp(mid)) >= 0.5) hi = mid; else lo = mid; }
     return (lo + hi) / 2;
   }
