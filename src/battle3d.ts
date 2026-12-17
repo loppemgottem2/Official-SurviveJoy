@@ -174,15 +174,45 @@ export class BattleStage {
       return pts.every((p) => { const q = p.clone().project(this.camera); return Math.abs(q.x) < 0.92 && q.y < 0.7 && q.y > low; })
         && bars.every((p) => p.clone().project(this.camera).y < barTop) && lift >= 0;
     };
+    let L = 0;
     search: for (let d = 3; d < 40; d += 0.2) {
       for (let lift = 0; lift <= (bars.length ? 3 : 0); lift += 0.1) {
         this.camera.position.set(xMid, 1 + d * 0.78 + lift, zMid + d * 0.8);
         this.camera.lookAt(xMid, 0.9 + lift, zMid - 0.4);
+        L = lift;
         if (fits(lift, bars.length ? -0.9 : -0.86)) break search;
       }
     }
+    // the usual view, as a spot on a half sphere around the middle of the fight (for the player's own camera)
+    this.camTarget.set(xMid, 0.9 + L, zMid - 0.4);
+    const sp = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.camTarget));
+    this.camDef = { theta: sp.theta, phi: sp.phi, r: sp.radius };
+    this.placeCam();
     this.camera.updateProjectionMatrix();
   };
+
+  /** The player's own camera (the camera button in a battle): where it sits on a half sphere around the middle of
+   *  the fight. null = the usual view, the same one every battle starts with. */
+  userCam: { theta: number; phi: number; r: number } | null = null;
+  private camTarget = new THREE.Vector3();
+  private camDef = { theta: 0, phi: 1, r: 10 };
+  private placeCam() {
+    const c = this.userCam; if (!c) return;
+    this.camera.position.setFromSpherical(new THREE.Spherical(c.r, c.phi, c.theta)).add(this.camTarget);
+    this.camera.lookAt(this.camTarget); this.camera.updateMatrixWorld(); this.rectCache = undefined;
+  }
+  /** turn the camera around the fight (all the way round), up and down (never under the floor), and zoom in/out */
+  orbit(dTheta: number, dPhi: number, zoom = 1) {
+    const c = this.userCam ?? { ...this.camDef };
+    c.theta += dTheta;
+    c.r = Math.min(60, Math.max(3, c.r * zoom));
+    const minY = this.groundY + 0.4; // stays above the floor: half a sphere
+    const maxPhi = Math.acos(Math.min(1, Math.max(-1, (minY - this.camTarget.y) / c.r)));
+    c.phi = Math.min(maxPhi, Math.max(0.05, c.phi + dPhi));
+    this.userCam = c; this.placeCam();
+  }
+  /** back to the usual view */
+  resetCam() { this.userCam = null; this.resize(); }
 
   /** side: -1 = your team (left), 1 = enemies (right); i = slot 0..5 */
   addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number, rig: Rig = { weapons: [], idle: 'calm', move: 'jab' }, size = 1) {

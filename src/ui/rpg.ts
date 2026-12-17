@@ -582,7 +582,7 @@ export function openRpg(ctx: RpgCtx) {
   /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
   /** a unit's size: its Unit Level decides it, its level multiplier bumps it a little (levelSize in rpgmap). Until its
    *  Unit Level is worked out it stands at what the multiplier alone gives, then grows to its size. */
-  const sizeOf = (f: Fighter, _side?: Fighter[]) => levelSize((f.ulv ?? 1) * (f.lvl?.mult ?? 1), f.lvl?.mult ?? 1) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)); // a boss buff: at most +10%
+  const sizeOf = (f: Fighter, _side?: Fighter[]) => f.side === 'me' ? 1 : levelSize((f.ulv ?? 1) * (f.lvl?.mult ?? 1), f.lvl?.mult ?? 1) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)); // a boss buff: at most +10%
   /** The level shown above an enemy: its Unit Level, times its level multiplier if it rolled a different level. */
   const shownLv = (f: Fighter) => (f.ulv ? Math.max(1, Math.round(f.ulv * (f.lvl?.mult ?? 1))) : undefined);
   function showLv(f: Fighter) {
@@ -676,7 +676,15 @@ export function openRpg(ctx: RpgCtx) {
       lvTop.classList.toggle('below', below);
       lvTop.style.maxWidth = below ? '' : `${Math.round(room)}px`;
     };
-    menu.append(infoBtn);
+    // your own camera: the camera button lets you turn it all the way around the fight (drag), up and down (never
+    // under the floor) and zoom (pinch or mouse wheel); press it again to lock the camera where it is. The other
+    // button puts it back to the usual view every battle starts with.
+    let camOn = false;
+    const camBtn = el('button', 'hb rpg-fast rpg-cam-btn', '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 2h4v1h3v7H1V3h3zM2 4v5h8V4zM5 5h2v1h1v2H7v1H5V8H4V6h1z"/></svg>');
+    const camReset = el('button', 'hb rpg-fast rpg-cam-reset', ICONS.undo);
+    camBtn.onclick = () => { ctx.audio.play('click'); camOn = !camOn; camBtn.classList.toggle('on', camOn); view.classList.toggle('cam', camOn); };
+    camReset.onclick = () => { ctx.audio.play('click'); stage.resetCam(); };
+    menu.append(camReset, camBtn, infoBtn);
     const showCtl = () => {
       autoBtn.innerHTML = (auto ? ICONS.pause : ICONS.auto) + `<span>${auto ? 'Pause' : 'Auto'}</span>`;
       autoBtn.classList.toggle('on', auto);
@@ -829,8 +837,24 @@ export function openRpg(ctx: RpgCtx) {
     };
     // tap a unit in the 3D view
     let down = { x: 0, y: 0 };
-    view.onpointerdown = (e) => { down = { x: e.clientX, y: e.clientY }; };
+    const fingers = new Map<number, { x: number; y: number }>();
+    view.onpointerdown = (e) => {
+      down = { x: e.clientX, y: e.clientY };
+      if (camOn) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } }
+    };
+    view.onpointermove = (e) => {
+      const was = fingers.get(e.pointerId); if (!camOn || !was) return;
+      const pts = [...fingers.values()], d0 = pts.length === 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 1) stage.orbit(-(e.clientX - was.x) * 0.008, -(e.clientY - was.y) * 0.008);
+      else if (fingers.size === 2 && d0 > 0) { const q = [...fingers.values()]; stage.orbit(0, 0, d0 / Math.max(1, Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y))); }
+    };
+    const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); };
+    view.onpointercancel = lift;
+    view.onwheel = (e) => { if (!camOn) return; e.preventDefault(); stage.orbit(0, 0, Math.exp(e.deltaY * 0.0012)); };
     view.onpointerup = (e) => {
+      lift(e);
+      if (camOn) return; // while moving the camera, taps don't pick units
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
       const u = stage.pick(e.clientX, e.clientY);
       const f = [...mine, ...foes].find((x) => x.u3 === u);
