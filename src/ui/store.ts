@@ -218,7 +218,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const bossItems = () => {
     const all = allBossItems(), have = (p: Prize) => (p.kind === 'acc' ? inv.acc.includes(p.id) : inv.emotes.includes(p.id));
     const hint = (p: Prize) => {
-      if (p.id === 'portal_aura' || DARK_ITEMS.some((a) => a.id === p.id)) return 'Beat the Portal Nemesis, the secret boss far behind the portal.';
+      if (p.id === 'portal_aura' || DARK_ITEMS.some((a) => a.id === p.id)) return seenOf(inv).includes('nemesis') ? 'Beat the Portal Nemesis, the secret boss far behind the portal.' : 'Beat a ??? boss.'; // its name and where it is: only once you've found it
       const t = prizeBoss(p.kind, p.id), u = t ? UNIT_BY_ID.get(t) : undefined;
       return u ? `Beat a ${seenOf(inv).includes(u.id) ? u.name : '???'} boss on the map.` : 'A bonus item from beating a very hard boss level.';
     };
