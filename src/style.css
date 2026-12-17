@@ -504,7 +504,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .rpg-battle .rpg-title { top: 8px; }
 .rpg-battle .rpg-banner { top: calc(10px + clamp(14px, 3.6vmin, 20px) * 1.3); }
 .rpg-tags { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.rpg-tag { position: absolute; left: 0; top: 0; pointer-events: auto; width: clamp(54px, 13vmin, 96px); padding: 6px 0; background: none; border: 0; }
+.rpg-tag { position: absolute; left: 0; top: 0; pointer-events: auto; width: clamp(54px, 13vmin, 96px); padding: 6px 0; background: none; border: 0; will-change: transform; } /* each label its own layer: moving it every frame no longer repaints all the labels */
 .rpg-tag .rpg-hp { height: clamp(8px, 2.2vmin, 12px); margin: 0; border-radius: 0; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
 .rpg-tag.foe .rpg-hp i { background: #ff5a6a; }
 .rpg-tag.ready .rpg-hp { outline: 2px solid #ffd84a; }
@@ -602,7 +602,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-tag .rpg-strong { color: #ffd84a; filter: drop-shadow(0 0 1px #4a3200) drop-shadow(0 0 1px #4a3200); animation-direction: alternate-reverse; }
 .rpg-tag.weak .rpg-weak, .rpg-tag.strong .rpg-strong { display: block; }
 .rpg-tag .rpg-weak svg, .rpg-tag .rpg-strong svg { width: 100%; height: 100%; }
-@keyframes weakBob { from { margin-top: -2px } to { margin-top: 2px } }
+@keyframes weakBob { from { translate: 0 -2px } to { translate: 0 2px } } /* (moved, not re-laid-out: the same bob, no page layout every step) */
 .rpg-tag { position: absolute; }
 .unit-attrs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin: 4px 0; }
 .ua { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; line-height: 1; }
@@ -1163,3 +1163,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-money .fitn { font-weight: inherit; }
 .rpg-money:not(.onmap) .mini-coin, .rpg-money:not(.onmap) .mini-gem { flex: none; }
 .bs-why { display: block; color: #ff8a8a; font-style: normal; font-weight: 900; font-size: .85em; }
+
+/* the map or a battle covers the lobby: its animated buttons (Play ring, wiggling button, admin code rain) wait, so the
+   phone doesn't keep redrawing things nobody can see */
+body.rpg-on #hud *, body.rpg-on #hud *::before, body.rpg-on #hud *::after { animation-play-state: paused !important; }

@@ -90,7 +90,7 @@ let refreshMap: (() => void) | null = null;
 export function openRpg(ctx: RpgCtx) {
   if (open) return;
   const ov = el('div', 'rpg');
-  open = ov;
+  open = ov; document.body.classList.add('rpg-on');
   document.getElementById('ui')!.append(ov);
   // your coins and gems, next to the X on the map and in battles
   const money = el('div', 'store-coins rpg-money');
@@ -109,7 +109,7 @@ export function openRpg(ctx: RpgCtx) {
   };
   const prevChange = ctx.inv.onChange;
   ctx.inv.onChange = () => { prevChange?.(); showMoney(); };
-  const close = () => { refreshMap = null; editAll.on = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; window.removeEventListener('resize', fit); ctx.onClose(); };
+  const close = () => { refreshMap = null; editAll.on = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; document.body.classList.remove('rpg-on'); window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
   let lastLevel = 0, lastLvl: Level | undefined; // (the level being fought, for Retry)
   // the map is drawn again when the shared Level Editor levels change, or the editor is turned on or off
@@ -177,7 +177,7 @@ export function openRpg(ctx: RpgCtx) {
       }
       const free = !document.querySelector('.rpg-sheet-back') && performance.now() > warm.quietAt;
       if (free) warm.jobs.shift()!();
-      setTimeout(step, free ? 200 : 400);
+      setTimeout(step, free ? 700 : 400); // gaps so the phone idles between jobs
     };
     setTimeout(step, 400);
   }
@@ -790,7 +790,7 @@ export function openRpg(ctx: RpgCtx) {
           x = Math.min(Math.max(x, PAD + w / 2), W - PAD - w / 2);
           y = Math.min(Math.max(y, PAD + above), H - PAD - below);
         }
-        const tf = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`, zi = String(100 + Math.round(f.u3!.home.z * 10)); // nearer units' tags on top
+        const tf = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`, zi = String(100 + Math.round(f.u3!.home.z * 10)); // nearer units' tags on top
         if (f.card!.dataset.tf !== tf) { f.card!.dataset.tf = tf; f.card!.style.transform = tf; } // (only when it moved: less work for the phone)
         if (f.card!.style.zIndex !== zi) f.card!.style.zIndex = zi;
       }
