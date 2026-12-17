@@ -86,8 +86,8 @@ export const SIZE_MIN = 0.6, SIZE_UP = 0.15, SIZE_DOWN = 0.18;
  *  Always between 0.6x and 3.5x. */
 export function levelSize(level: number, mult = 1) {
   const x = level > 10 ? Math.log10(level / 10) : 0;
-  let s = 1 + 0.4 * x + 1.0 * Math.max(0, x - 2); // much faster past Lv 1,000
-  s *= mult >= 1 ? 1 + 0.06 * Math.log2(mult) : 1 + 0.08 * Math.log2(mult);
+  let s = 1 + 0.46 * x + 1.14 * Math.max(0, x - 2); // much faster past Lv 1,000 (the earlier "a bit smaller overall" cut undone)
+  s *= mult >= 1 ? 1 + 0.07 * Math.log2(mult) : 1 + 0.08 * Math.log2(mult);
   return Math.max(SIZE_MIN, s); // no top size: higher levels keep growing
 }
 export function powerSize(hpMult: number, atkMult: number, boss = false, buff = 0) {
