@@ -1043,24 +1043,24 @@ export class BattleStage {
     this.sky('#8ac8d8', '#dcecd0', '#c8dcc0', 26, 80);
     const mud = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#5a4a30')); mud.rotation.x = -Math.PI / 2; mud.position.y = -0.25; this.scene.add(mud);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: '#4a8a7a', emissive: '#103a30', emissiveIntensity: 0.3, transparent: true, opacity: 0.62, depthWrite: false }));
-    water.rotation.x = -Math.PI / 2; water.position.y = 0.14; water.renderOrder = 1; this.scene.add(water); // the units' feet are under it
-    this.updaters.push((t) => { water.position.y = 0.14 + Math.sin(t * 1.2) * 0.015; });
+    water.rotation.x = -Math.PI / 2; water.position.y = 0.4; water.renderOrder = 1; this.scene.add(water); // the units' feet are under it
+    this.updaters.push((t) => { water.position.y = 0.4 + Math.sin(t * 1.2) * 0.015; });
     // soil patches sticking out of the water, mushrooms on some
     for (let i = 0; i < 26; i++) {
       const x = (rnd() - 0.5) * 50, z = -4 - rnd() * 24 + (i % 4 === 0 ? 14 : 0); if (Math.abs(x) < 12 && z > -6 && z < 5) continue;
-      const w = 1.2 + rnd() * 2.2, d = 0.9 + rnd() * 1.6; this.box(x, 0.12, z, w, 0.3, d, rnd() > 0.5 ? '#6a5030' : '#7a5a36'); this.box(x, 0.28, z, w * 0.8, 0.04, d * 0.7, '#4f8a3a');
+      const w = 1.2 + rnd() * 2.2, d = 0.9 + rnd() * 1.6; this.box(x, 0.25, z, w, 0.56, d, rnd() > 0.5 ? '#6a5030' : '#7a5a36'); this.box(x, 0.54, z, w * 0.8, 0.04, d * 0.7, '#4f8a3a');
       if (rnd() < 0.55) for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) {
         const mx = x + (rnd() - 0.5) * w * 0.6, mz = z + (rnd() - 0.5) * d * 0.5, sc = 0.6 + rnd() * 0.7, cap = ['#c8323e', '#a8703a', '#e8d8b0'][Math.floor(rnd() * 3)];
-        this.box(mx, 0.42 * sc + 0.2, mz, 0.12 * sc, 0.4 * sc, 0.12 * sc, '#f0e8d8'); this.box(mx, 0.66 * sc + 0.2, mz, 0.42 * sc, 0.14 * sc, 0.42 * sc, cap);
-        if (cap === '#c8323e') this.box(mx + 0.08 * sc, 0.74 * sc + 0.2, mz, 0.08 * sc, 0.03, 0.08 * sc, '#ffffff');
+        this.box(mx, 0.42 * sc + 0.46, mz, 0.12 * sc, 0.4 * sc, 0.12 * sc, '#f0e8d8'); this.box(mx, 0.66 * sc + 0.46, mz, 0.42 * sc, 0.14 * sc, 0.42 * sc, cap);
+        if (cap === '#c8323e') this.box(mx + 0.08 * sc, 0.74 * sc + 0.46, mz, 0.08 * sc, 0.03, 0.08 * sc, '#ffffff');
       }
     }
     // lily pads floating on the water (a notch cut out), some with a pink flower
     for (let i = 0; i < 34; i++) {
       const x = (rnd() - 0.5) * 44, z = (rnd() - 0.5) * 30; if (Math.abs(x) < 12 && Math.abs(z) < 5) continue;
       const r = 0.4 + rnd() * 0.5, pad = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 14, 1, false, 0.5, Math.PI * 2 - 0.6), mat(rnd() > 0.5 ? '#3a9a3a' : '#4aac44'));
-      pad.position.set(x, 0.17, z); pad.rotation.y = rnd() * 6; this.scene.add(pad);
-      if (rnd() < 0.3) { this.box(x, 0.26, z, 0.26, 0.14, 0.26, '#ff8ac8'); this.box(x, 0.32, z, 0.1, 0.06, 0.1, '#ffe27a'); }
+      pad.position.set(x, 0.43, z); pad.rotation.y = rnd() * 6; this.scene.add(pad);
+      if (rnd() < 0.3) { this.box(x, 0.52, z, 0.26, 0.14, 0.26, '#ff8ac8'); this.box(x, 0.58, z, 0.1, 0.06, 0.1, '#ffe27a'); }
     }
     // cattails: tall stalks with a brown top, in clumps
     for (let c = 0; c < 16; c++) {
