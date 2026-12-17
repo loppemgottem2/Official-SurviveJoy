@@ -707,7 +707,7 @@ function openAdmin() {
     <label class="ad-perm"><input type="checkbox" class="ad-seeall"${seeAll() ? ' checked' : ''}> Reveal everything (no ??? anywhere, reveals all levels)</label>
     <label class="ad-perm"><input type="checkbox" class="ad-allboss"${inv.adminLent().length ? ' checked' : ''}> All boss items (unchecking takes back only the ones you didn't win yourself)</label>
     <div class="ad-give3">${(['Coins', 'Gems', 'XP'] as const).map((n) => `<label><span>${n}</span><input class="ad-amt" data-k="${n}" type="number" inputmode="numeric" min="0" placeholder="0"></label>`).join('')}</div>
-    <button class="hb pill-btn ad-giveme">Give to me</button>
+    <div class="ad-give2"><button class="hb pill-btn ad-giveme">Give to me</button><button class="hb pill-btn ad-setme">Set mine to this</button></div>
     <button class="hb pill-btn ad-leveled">Level Editor</button>
     <p class="ad-msg"></p>
     <p class="ad-note">Tap a player to see their Player ID. No time: a kick just sends them out of the server (they can rejoin right away) and a ban is permanent. Permanent bans can still be unbanned. Nobody can kick or ban the owner${owner ? '' : ', and banning another admin only kicks them'}.</p>`;
@@ -749,6 +749,16 @@ function openAdmin() {
     if (myRole() === 'player') return;
     if (c) inv.earn(c); if (g) inv.earnGems(g); if (x) inv.addXp(x);
     msg.textContent = `Given: ${[c && `${c.toLocaleString()} coins`, g && `${g.toLocaleString()} gems`, x && `${x.toLocaleString()} XP`].filter(Boolean).join(', ')}.`; audio.play('coin');
+    b.querySelectorAll<HTMLInputElement>('.ad-amt').forEach((i) => { i.value = ''; });
+  };
+  // Set: your coins/gems become exactly what's typed (an empty box leaves that one as it is; XP only adds)
+  (b.querySelector('.ad-setme') as HTMLElement).onclick = () => {
+    const val = (k: string) => { const v = b.querySelector<HTMLInputElement>(`.ad-amt[data-k="${k}"]`)!.value.trim(); return v === '' ? undefined : Math.min(1e12, Math.max(0, Math.round(Number(v) || 0))); };
+    const c = val('Coins'), g = val('Gems');
+    if (c === undefined && g === undefined) { msg.textContent = 'Type coins or gems first.'; audio.play('error'); return; }
+    if (myRole() === 'player') return;
+    if (c !== undefined) inv.coins = c; if (g !== undefined) inv.gems = g; inv.save();
+    msg.textContent = `Set: ${[c !== undefined && `${c.toLocaleString()} coins`, g !== undefined && `${g.toLocaleString()} gems`].filter(Boolean).join(', ')}.`; audio.play('coin');
     b.querySelectorAll<HTMLInputElement>('.ad-amt').forEach((i) => { i.value = ''; });
   };
   (b.querySelector('.ad-leveled') as HTMLElement).onclick = () => {

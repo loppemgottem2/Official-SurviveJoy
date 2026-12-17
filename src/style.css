@@ -1128,6 +1128,8 @@ button, input, textarea, select { font-family: inherit; }
 .admin-modal .ad-give3 label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #1f6a32; }
 .admin-modal .ad-give3 input { width: 100%; padding: 6px 4px; font-size: 15px; text-align: center; }
 .admin-modal .ad-giveme, .admin-modal .ad-leveled { display: block; width: 100%; margin: 6px 0 0; font-size: 14px; padding: 8px; }
+.admin-modal .ad-give2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.admin-modal .ad-setme { display: block; width: 100%; margin: 6px 0 0; font-size: 14px; padding: 8px; background: #2a7ab8; }
 .admin-modal .ad-giveme { background: #c89a1c; } .admin-modal .ad-leveled { background: #6a3ad0; }
 /* Level Editor */
 .level-ed input, .level-ed select { text-transform: none; letter-spacing: 0; }
