@@ -1104,6 +1104,7 @@ export class BattleStage {
   }
 
   private build(theme: Theme) {
+    theme = (theme === 'riverisle' ? 'stream' : theme) as Theme; // every river level is fought standing in the flowing river (Level Editor ones too)
     seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171, bog: 181, stream: 191, boat: 201 }[theme];
     const dusk = theme === 'church' && this.zone === 'dusk'; // the church fields next to the cemetery are at dusk (the fireflies' glow shows); the rest are in daytime
     const hemi = new THREE.HemisphereLight(dusk ? '#d8c8ff' : '#ffffff', dusk ? '#4a3a6a' : '#6a7a50', theme === 'woods' ? 1.3 : dusk ? 1.75 : 2.1);
