@@ -200,7 +200,7 @@ export function openRpg(ctx: RpgCtx) {
     // the blinking (see-through) trails get their own layer that blinks as a whole: cheap for the phone, no redrawing
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-links rpg-ghostl" viewBox="0 0 ${MW} ${MH}">${lines.filter((x) => x.includes('class="ghost"')).join('')}</svg>`);
     world.insertAdjacentHTML('beforeend', `<svg class="rpg-links" viewBox="0 0 ${MW} ${MH}">${lines.filter((x) => !x.includes('class="ghost"')).join('')}</svg>`);
-    const svg = world.lastElementChild as SVGElement;
+
     const dots = el('canvas', 'rpg-dots') as HTMLCanvasElement; drawDots(dots, won, false); world.append(dots);
     const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true); world.append(ghosts);
     // the level you tapped glows with a white ring (under the numbers); it fades a second after you close the level
@@ -290,7 +290,7 @@ export function openRpg(ctx: RpgCtx) {
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
     // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
-    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8, lastS = 0, sharpT = 0;
+    let s = 1, px = 0, py = 0, sMin = 1, sMax = 8, lastS = 0, sharpT = 0, lineS = 0;
     world.style.width = `${MW}px`; world.style.height = `${MH}px`;
     const apply = () => {
       const W = page.clientWidth, H = page.clientHeight;
@@ -304,8 +304,12 @@ export function openRpg(ctx: RpgCtx) {
         // trail lines get their thin width back and the map is redrawn sharp at the new size. Changing the line
         // width on every step made the trails redraw (flicker in) all through a pinch.
         const first = !lastS; lastS = s;
+        // zooming out shrinks the lines with the picture; before they'd get thinner than a pixel and flicker, thicken
+        // them in a few steps (each 25% further out), not on every step (that's what made them redraw all the time)
+        const lines = (at: number) => { lineS = at; world.style.setProperty('--sw', `${1.5 / at}`); }; // (on the whole map: the blinking trails' layer too)
+        if (lineS && s < lineS / 1.25) lines(s);
         const settle = () => {
-          svg.style.setProperty('--sw', `${1.5 / s}`); world.style.setProperty('--inv', `${1 / s}`); // lines stay thin at any zoom
+          lines(s); world.style.setProperty('--inv', `${1 / s}`); // lines stay thin at any zoom
           world.style.willChange = 'auto'; requestAnimationFrame(() => requestAnimationFrame(() => { world.style.willChange = ''; }));
         };
         clearTimeout(sharpT); if (first) settle(); else sharpT = window.setTimeout(settle, 220);
@@ -1232,7 +1236,10 @@ export function openRpg(ctx: RpgCtx) {
         const team = () => { const b = el('button', 'hb pill-btn rpg-team', 'Team'); b.onclick = () => { ctx.audio.play('open'); ctx.openTeam(); }; return b; };
         const shop = () => { const b = el('button', 'hb pill-btn rpg-shopb', 'Shop'); b.onclick = () => { ctx.audio.play('open'); ctx.openShop(); }; return b; };
         // a win: Team on the left of Map, Shop on its right; a loss: Map, Try again, Team, Shop
-        if (win) row.append(team(), map, shop()); else row.append(map);
+        if (win) {
+          const again = el('button', 'hb pill-btn rpg-retry', 'Retry'); again.onclick = () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); };
+          row.append(team(), map, shop(), again); // Retry: right of Shop
+        } else row.append(map);
         if (!win) {
           const again = el('button', 'hb pill-btn', 'Try again'); again.onclick = () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); }; row.append(again);
           // change your team, then come back here to try again

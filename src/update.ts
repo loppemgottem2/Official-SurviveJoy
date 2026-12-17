@@ -26,3 +26,16 @@ export function watchForUpdates() {
     else if (Date.now() - hiddenAt > 5000) check(false);
   });
 }
+
+/** Admin "Update": looks for a newer version right away, then reloads (skipping the phone's cache) so you rejoin on it. */
+export async function updateNow(say: (m: string) => void) {
+  say('Looking for a new version…');
+  let found = false;
+  try {
+    const html = await (await fetch(`./?v=${Date.now()}`, { cache: 'no-store' })).text();
+    const live = html.match(/assets\/index-[\w-]+\.js/)?.[0];
+    found = !!live && live !== current();
+  } catch { /* offline: just reload */ }
+  say(found ? 'New version found! Updating…' : 'You have the newest version. Rejoining…');
+  setTimeout(() => location.replace(`${location.pathname}?v=${Date.now()}`), 700);
+}

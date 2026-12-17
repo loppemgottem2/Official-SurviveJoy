@@ -1024,12 +1024,11 @@ function placeBosses(levels: Level[], roads: [number, number][]) {
 }
 
 const BUILT = build();
-// the river levels: a boggy one (standing in murky water among lily pads, mushrooms and cattails), a fast stream
-// (fighting on a gravel bar with the water rushing past), or an islet, picked by the level's name
-for (const l of BUILT.levels) if (l.place === 'river') {
-  const n = l.name.toLowerCase();
-  l.theme = /cattail|lily|frog|reed|moss|beaver/.test(n) ? 'bog' : /heron|minnow|kingfisher|otter|duck/.test(n) ? 'stream' : 'riverisle';
-}
+// the river levels: every one is fought standing in the flowing river itself (no islands)
+for (const l of BUILT.levels) if (l.place === 'river') l.theme = 'stream';
+// the swamp (standing in murky water among lily pads, mushrooms and cattails): now some of the levels in the
+// top-left forest, about one in three, always the same ones
+for (const l of BUILT.levels) if (!l.place && !l.kind && l.area === 'forest' && l.theme === 'forest' && l.x < 110 && l.y < 140 && (l.id * 7) % 3 === 0) l.theme = 'bog';
 // The enemies in a level aren't all the same level: each normal enemy's health scale is spread out at random (fixed
 // for that level and spot, about 0.6x-1.65x), keeping the team's total health the same, so its Estimated Level holds.
 for (const l of BUILT.levels) {

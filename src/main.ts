@@ -31,7 +31,7 @@ import { UNIT_BY_ID } from './units';
 import { UNIT_EMOTES, allBossItems } from './prizes';
 import { emoteValue, toGems, notePlayer, emoteRarityInfo } from './value';
 import { myPlace } from './place';
-import { watchForUpdates } from './update';
+import { watchForUpdates, updateNow } from './update';
 import { myId, myRole, roleOf, command, claimOwner, identityReady, onRecords, fmtTime, ModKind } from './admin';
 
 // ---------- persistent profile ----------
@@ -187,8 +187,8 @@ function openMenu(id: string) {
         const ready = dailyLeft() <= 0;
         b.innerHTML = `<div class="soon"><div class="big">🎁</div><p>${ready ? 'Your daily gift is ready!' : `Next gift in ${fmtLeft(dailyLeft())}`}</p></div>`;
         if (ready) {
-          const c = el('button', 'hb pill-btn', 'Claim 200 coins + 3 gems');
-          c.onclick = () => { if (dailyLeft() > 0) return; store.set('sj.dailyAt', String(Date.now())); addCoins(200); inv.earnGems(3); c.remove(); $('p', b).textContent = 'Claimed! Your next gift is in 24 hours.'; refreshDaily(); };
+          const c = el('button', 'hb pill-btn', 'Claim 350 coins + 15 gems');
+          c.onclick = () => { if (dailyLeft() > 0) return; store.set('sj.dailyAt', String(Date.now())); addCoins(350); inv.earnGems(15); c.remove(); $('p', b).textContent = 'Claimed! Your next gift is in 24 hours.'; refreshDaily(); };
           b.append(c);
         }
       }
@@ -286,9 +286,9 @@ function openSettings() {
     <label class="field bright"><span>Music</span><input type="range" class="f-mvol" id="f-mvol" min="0" max="200" step="5"><b class="f-mvol-v"></b></label>
     <label class="field bright"><span>SFX</span><input type="range" class="f-svol" id="f-svol" min="0" max="200" step="5"><b class="f-svol-v"></b></label>
     <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
+    <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
     <label class="field bright"><span>Attack frames</span><input type="range" class="f-afps" id="f-afps" min="10" max="60" step="5"><b class="f-afps-v"></b></label>
     <p class="muted">Attack frames: how smoothly units move when they attack in RPG battles. Lower it if battles lag.</p>
-    <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
     <button class="hb pill-btn purple f-reset">Reset to default</button>
     <div class="srv-card save-card"><div class="srv-head"><b>Save data</b></div>
       <p class="muted">Save makes a backup file and code of everything: coins, gems, level, skins, items, units, team, map progress and name. If your data is ever cleared, Load save brings it all back.</p>
@@ -709,6 +709,7 @@ function openAdmin() {
     <div class="ad-give3">${(['Coins', 'Gems', 'XP'] as const).map((n) => `<label><span>${n}</span><input class="ad-amt" data-k="${n}" type="number" inputmode="numeric" min="0" placeholder="0"></label>`).join('')}</div>
     <div class="ad-give2"><button class="hb pill-btn ad-giveme">Give to me</button><button class="hb pill-btn ad-setme">Set mine to this</button></div>
     <button class="hb pill-btn ad-leveled">Level Editor</button>
+    <div class="ad-give2"><button class="hb pill-btn ad-update">Update</button><button class="hb pill-btn ad-reset">Reset my data</button></div>
     <p class="ad-msg"></p>
     <p class="ad-note">Tap a player to see their Player ID. No time: a kick just sends them out of the server (they can rejoin right away) and a ban is permanent. Permanent bans can still be unbanned. Nobody can kick or ban the owner${owner ? '' : ', and banning another admin only kicks them'}.</p>`;
   const input = b.querySelector('.ad-id') as HTMLInputElement, msg = b.querySelector('.ad-msg') as HTMLElement;
@@ -760,6 +761,20 @@ function openAdmin() {
     if (c !== undefined) inv.coins = c; if (g !== undefined) inv.gems = g; inv.save();
     msg.textContent = `Set: ${[c !== undefined && `${c.toLocaleString()} coins`, g !== undefined && `${g.toLocaleString()} gems`].filter(Boolean).join(', ')}.`; audio.play('coin');
     b.querySelectorAll<HTMLInputElement>('.ad-amt').forEach((i) => { i.value = ''; });
+  };
+  (b.querySelector('.ad-update') as HTMLElement).onclick = () => { audio.play('click'); updateNow((m) => { msg.textContent = m; }); };
+  // Reset my data: coins, gems, XP, units, items, skins, map progress… back to a new player's. Your account stays:
+  // your Player ID, admin key, name, friends and settings are kept.
+  (b.querySelector('.ad-reset') as HTMLElement).onclick = () => {
+    if (myRole() === 'player') return;
+    if (!confirm('Reset all your data (coins, gems, level, units, items, skins, map progress)? Your account (Player ID, name, friends, settings) stays. This can\'t be undone.')) return;
+    const KEEP = new Set(['sj.uid', 'sj.key', 'sj.name', 'sj.wipe', 'sj.offline', 'sj.social', 'sj.mods', 'sj.seeAll', 'sj.sfxVol', 'sj.musicVol', 'sj.sfx', 'sj.music', 'sj.bright', 'sj.blue', 'sj.atkFps', 'sj.shadows', 'sj.speed', 'sj.volReset', 'sj.screenReset', 'sj.mapClean']);
+    inv.save = () => {}; // nothing may write the old data back before the reload
+    const gone: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.startsWith('sj.') && !KEEP.has(k)) gone.push(k); }
+    for (const k of gone) localStorage.removeItem(k);
+    msg.textContent = 'Your data was reset. Rejoining…';
+    setTimeout(() => location.replace(`${location.pathname}?v=${Date.now()}`), 600);
   };
   (b.querySelector('.ad-leveled') as HTMLElement).onclick = () => {
     if (myRole() === 'player') return;

@@ -1,10 +1,11 @@
 // The player's level star (top left of the lobby). It looks a little better every level, and changes a lot every
 // 10 levels: each group of 10 has its own colours (bronze, silver, gold, emerald, sapphire, amethyst, ruby, diamond,
-// rainbow, cosmic, then obsidian, inferno, frost, toxic, solar, nebula, void, celestial, mythic, eternal), and inside a group it gains, in order: a shine, a second outline, rays, sparkles, a glowing ring.
+// rainbow, cosmic, then obsidian, inferno, frost, toxic, solar, nebula, void, celestial, mythic, eternal, then 80 more up to Lv 1000), and inside a group it gains, in order: a shine, a second outline, rays, sparkles, a glowing ring.
 
 interface Tier { name: string; bg: [string, string]; star: [string, string]; edge: string; ring: string;
   /** star points (5 by default) */ n?: number; /** a rainbow star */ rainbow?: boolean; /** little stars in the background */ dots?: string;
-  /** flames around the edge */ flames?: string; /** a crown on top */ crown?: boolean; /** rays always shown */ sun?: boolean; /** a rainbow background */ rbg?: boolean; }
+  /** flames around the edge */ flames?: string; /** a crown on top */ crown?: boolean; /** rays always shown */ sun?: boolean; /** a rainbow background */ rbg?: boolean;
+  /** little dots circling the star */ orbit?: boolean; /** a second, turned star behind */ twin?: boolean; /** a cut-gem rim */ gem?: boolean; }
 export const STAR_TIERS: Tier[] = [
   { name: 'Bronze', bg: ['#f0b070', '#a8602a'], star: ['#ffe3b8', '#d08a48'], edge: '#7a4418', ring: '#ffcf96' },
   { name: 'Silver', bg: ['#e8edf4', '#8a97a8'], star: ['#ffffff', '#c3ccd8'], edge: '#5b6676', ring: '#ffffff' },
@@ -27,7 +28,42 @@ export const STAR_TIERS: Tier[] = [
   { name: 'Celestial', bg: ['#ffffff', '#c8b0ff'], star: ['#fffbe0', '#ffd84a'], edge: '#8a6a00', ring: '#ffffff', n: 8, sun: true, crown: true },
   { name: 'Mythic', bg: ['#ff4a5a', '#3a0010'], star: ['#fff4c0', '#ffc02a'], edge: '#5a2a00', ring: '#ffd84a', n: 7, crown: true, flames: '#ffd84a' },
   { name: 'Eternal', bg: ['#ff7ad9', '#5a7cff'], star: ['#ffffff', '#ffe066'], edge: '#ffffff', ring: '#ffffff', n: 8, rainbow: true, rbg: true, dots: '#ffffff', crown: true, sun: true },
+  ...moreTiers(),
 ];
+
+/** Levels 201-1000: 80 more groups of 10, each its own colour and look; the further up, the more they wear
+ *  (more points, flames, orbiting dots, a twin star behind, a gem rim, crowns, then rainbows). */
+function moreTiers(): Tier[] {
+  // [name, hue, dark?] : dark ones have a dark star with a glowing edge
+  const L: [string, number, boolean?][] = [
+    ['Coral', 8], ['Jade', 150], ['Amber', 38], ['Topaz', 48], ['Onyx', 260, true], ['Pearl', 300], ['Garnet', 345], ['Opal', 190], ['Quartz', 330], ['Aurora', 165],
+    ['Thunder', 55], ['Tidal', 200], ['Volcanic', 12, true], ['Glacier', 195], ['Storm', 230, true], ['Blossom', 320], ['Shadow', 270, true], ['Radiant', 45], ['Phantom', 250, true], ['Prism', 280],
+    ['Lunar', 220], ['Stellar', 50], ['Comet', 185], ['Meteor', 20], ['Galaxy', 265, true], ['Quasar', 175], ['Pulsar', 300], ['Supernova', 30], ['Starforge', 15], ['Astral', 240],
+    ['Dragon', 0], ['Phoenix', 25], ['Griffin', 40], ['Kraken', 205, true], ['Hydra', 130], ['Titan', 35], ['Leviathan', 215, true], ['Chimera', 290], ['Wyvern', 110], ['Behemoth', 5, true],
+    ['Crystal', 185], ['Royal', 255], ['Imperial', 350], ['Sovereign', 45], ['Monarch', 280], ['Regal', 210], ['Majestic', 320], ['Exalted', 55], ['Glorious', 35], ['Supreme', 0],
+    ['Arcane', 275], ['Mystic', 300], ['Runic', 190], ['Enchanted', 160], ['Ethereal', 210], ['Spectral', 180, true], ['Starfire', 20], ['Sorcerer', 260, true], ['Oracle', 50], ['Sage', 120],
+    ['Primal', 90], ['Ancient', 35, true], ['Elder', 140], ['Timeless', 200], ['Infinite', 285], ['Boundless', 170], ['Omega', 350, true], ['Alpha', 210], ['Zenith', 45], ['Apex', 10],
+    ['Heavenly', 205], ['Divine', 50], ['Seraphic', 320], ['Holy', 55], ['Sacred', 30], ['Godlike', 45], ['Ascendant', 270], ['Transcendent', 190], ['Legendary', 40], ['Ultimate', 300],
+  ];
+  const h = (hue: number, sat: number, l: number) => `hsl(${hue} ${sat}% ${l}%)`;
+  return L.map(([name, hue, dark], i): Tier => {
+    const g = Math.floor(i / 10), k = i % 10; // g 0-7: which hundred (201-300 ... 901-1000)
+    const t: Tier = dark
+      ? { name, bg: [h(hue, 45, 22), h(hue, 60, 5)], star: [h(hue, 35, 30), h(hue, 50, 8)], edge: h(hue, 100, 65), ring: h(hue, 100, 70) }
+      : { name, bg: [h(hue, 85, 72), h(hue, 75, 30)], star: [h(hue, 100, 97), h(hue, 95, 70)], edge: h(hue, 80, 20), ring: h(hue, 100, 86) };
+    t.n = [5, 6, 7, 8, 6, 9, 7, 10, 8, 12][(k + g) % 10];
+    if ((i + g) % 3 === 0) t.dots = dark ? t.ring : '#ffffff';
+    if (g >= 1 && i % 4 === 1) t.flames = h((hue + 25) % 360, 100, 60);
+    if (g >= 2 && i % 2 === 0) t.orbit = true;
+    if (g >= 3 && i % 3 === 1) t.twin = true;
+    if (g >= 4 && k >= 5) t.gem = true;
+    if (g >= 5 || k === 9) t.crown = true;
+    if (g >= 4 && k % 4 === 2) t.sun = true;
+    if (k === 9) t.rainbow = true; // the last group of every hundred: a rainbow star
+    if (i === L.length - 1) { t.rbg = true; t.sun = true; t.orbit = true; t.twin = true; t.gem = true; t.dots = '#ffffff'; }
+    return t;
+  });
+}
 
 /** Which group of 10 a level is in (0 = levels 1-10), and how far into it (0-9). */
 export const starTier = (level: number) => Math.min(STAR_TIERS.length - 1, Math.floor((Math.max(1, level) - 1) / 10));
@@ -52,8 +88,11 @@ export function starSvg(level: number) {
   if (T.dots) for (let i = 0; i < 14; i++) out += `<circle cx="${(6 + ((i * 37) % 28)).toFixed(1)}" cy="${(6 + ((i * 53) % 28)).toFixed(1)}" r="${i % 3 ? 0.5 : 0.9}" fill="${T.dots}" opacity=".8"/>`; // stars in space
   if (T.flames) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, c = Math.cos(a), si = Math.sin(a), px = -si, py = c; // little flames licking in from the edge
     out += `<polygon points="${(20 + c * 19 + px * 2.2).toFixed(2)},${(20 + si * 19 + py * 2.2).toFixed(2)} ${(20 + c * 19 - px * 2.2).toFixed(2)},${(20 + si * 19 - py * 2.2).toFixed(2)} ${(20 + c * (i % 2 ? 13 : 14.5)).toFixed(2)},${(20 + si * (i % 2 ? 13 : 14.5)).toFixed(2)}" fill="${T.flames}" opacity=".85"/>`; }
+  if (T.gem) out += `<polygon points="${Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; return `${(20 + Math.cos(a) * 18.6).toFixed(2)},${(20 + Math.sin(a) * 18.6).toFixed(2)}`; }).join(' ')}" fill="none" stroke="${T.ring}" stroke-width="1.2" opacity=".8"/>`; // cut-gem rim
+  if (T.orbit) for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; out += `<circle cx="${(20 + Math.cos(a) * 15.8).toFixed(2)}" cy="${(20 + Math.sin(a) * 15.8).toFixed(2)}" r="${i % 2 ? 0.9 : 1.4}" fill="${T.ring}"/>`; } // dots circling it
   if (s >= 9) out += `<circle cx="20" cy="20" r="17.5" fill="none" stroke="${T.ring}" stroke-width="1.4" opacity=".9"/>`; // glowing ring
   if (s >= 5 || T.sun) out += `<polygon points="${pts(20, 20.5, big + 3.5, big * 0.62, n * 2)}" fill="${T.ring}" opacity="${s >= 7 || T.sun ? 0.55 : 0.35}"/>`; // rays behind
+  if (T.twin) out += `<polygon points="${pts(20, 21, big * 0.95, big * 0.5, n)}" transform="rotate(${180 / n} 20 21)" fill="${T.edge}" opacity=".55"/>`; // a turned star behind
   out += `<polygon points="${pts(20, 21, big, big * (n > 5 ? 0.55 : 0.45), n)}" fill="${T.rainbow ? `url(#${id}r)` : `url(#${id}s)`}" stroke="${T.edge}" stroke-width="1.6" stroke-linejoin="round"/>`;
   if (s >= 3) out += `<polygon points="${pts(20, 21, big - 3, (big - 3) * (n > 5 ? 0.55 : 0.45), n)}" fill="none" stroke="${T.ring}" stroke-width=".8" stroke-linejoin="round" opacity=".9"/>`; // second outline
   if (s >= 1) out += `<polygon points="${pts(18.6, 18.5, big * 0.32, big * 0.14)}" fill="#fff" opacity=".7"/>`; // shine

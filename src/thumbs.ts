@@ -100,12 +100,28 @@ export class Preview {
     // with the zoom buttons on (Encyclopedia), dragging up and down also moves the view up and down
     let dragX: number | null = null, dragY = 0, held = 0;
     this.canvas.style.touchAction = 'pan-y';
-    this.canvas.addEventListener('pointerdown', (e) => { dragX = e.clientX; dragY = e.clientY; held = 1; this.canvas.setPointerCapture?.(e.pointerId); });
+    // (Encyclopedia) two fingers pinch to zoom in and out
+    const fingers = new Map<number, { x: number; y: number }>(); let pinchD = 0;
+    const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    this.canvas.addEventListener('pointerdown', (e) => {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      dragX = e.clientX; dragY = e.clientY; held = 1; this.canvas.setPointerCapture?.(e.pointerId);
+      if (fingers.size === 2) pinchD = spread();
+    });
     this.canvas.addEventListener('pointermove', (e) => {
+      const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
+      if (this.ctl && fingers.size >= 2) {
+        const d = spread(); if (pinchD > 0 && d > 0) { this.zoom = Math.max(0.5, Math.min(3.5, this.zoom * (pinchD / d))); this.frame(); } pinchD = d; return;
+      }
       if (dragX === null) return; this.spin += (e.clientX - dragX) * 0.015; dragX = e.clientX;
       if (this.ctl) { this.pan = Math.max(-2, Math.min(8, this.pan + ((e.clientY - dragY) * 0.012 * this.zoom))); dragY = e.clientY; this.frame(); }
     });
-    const up = () => { dragX = null; held = 0; };
+    this.canvas.addEventListener('wheel', (e) => { if (!this.ctl) return; e.preventDefault(); this.zoom = Math.max(0.5, Math.min(3.5, this.zoom * Math.exp(e.deltaY * 0.0015))); this.frame(); }, { passive: false });
+    const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId); pinchD = 0;
+      const rest = [...fingers.values()][0];
+      if (rest) { dragX = rest.x; dragY = rest.y; } else { dragX = null; held = 0; } // lifting one of two fingers: keep going with the other, no jump
+    };
     this.canvas.addEventListener('pointerup', up); this.canvas.addEventListener('pointercancel', up);
     const loop = () => {
       if (!this.alive) return;
@@ -135,18 +151,12 @@ export class Preview {
   }
   /** Zoom (camera distance: more = further out) and how far the view is moved up, from the zoom buttons. */
   private zoom = 1; private pan = 0; private ctl = false; private ctlBox: HTMLElement | null = null;
-  /** Zoom buttons (+ / − / reset) over the view, and drag up/down to move the view: for big units whose heads go
-   *  off the top. Off again with false (the view goes back to normal). */
+  /** Pinch to zoom and drag up/down to move the view: for big units whose heads go off the top. Off again with
+   *  false (the view goes back to normal). */
   viewControls(on: boolean) {
     this.ctl = on; this.canvas.style.touchAction = on ? 'none' : 'pan-y';
     if (!on) { this.ctlBox?.remove(); this.ctlBox = null; this.zoom = 1; this.pan = 0; this.frame(); return; }
-    if (this.ctlBox?.isConnected) return;
-    const box = document.createElement('div'); box.className = 'pv-zoom';
-    const b = (t: string, fn: () => void) => { const x = document.createElement('button'); x.className = 'hb'; x.textContent = t; x.onclick = (e) => { e.stopPropagation(); fn(); this.frame(); }; box.append(x); };
-    b('+', () => { this.zoom = Math.max(0.5, this.zoom / 1.2); });
-    b('−', () => { this.zoom = Math.min(3.5, this.zoom * 1.2); });
-    b('⟲', () => { this.zoom = 1; this.pan = 0; });
-    this.canvas.parentElement?.append(box); this.ctlBox = box;
+    // (no buttons any more: pinch with two fingers to zoom, drag up and down to move the view)
   }
   /** set: the camera stays put for every unit, framed on a normal-size unit, so a boss really looks bigger (its head can go past the top) */
   private size: number | undefined;

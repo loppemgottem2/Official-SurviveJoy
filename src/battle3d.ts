@@ -1073,32 +1073,32 @@ export class BattleStage {
     }
     const fly = this.box(4, 1.6, -3, 0.08, 0.08, 0.08, '#ffffa0', '#ffff60'); this.updaters.push((t) => { fly.position.set(4 + Math.sin(t * 0.7) * 6, 1.4 + Math.sin(t * 2.3) * 0.4, -4 + Math.cos(t * 0.9) * 2); }); // a firefly
   }
-  /** A flowing river: the fight is on a gravel bar in the middle of the stream, the water rushing past behind and in
-   *  front (streaks of foam sliding along), rocks with splashes, grassy banks and trees far behind. */
+  /** A flowing river: everyone stands knee deep in the stream itself, the water rushing past them (streaks of foam
+   *  sliding along the surface), rocks with white water around them, a pebbly riverbed, grassy banks and trees behind. */
   private stream() {
     this.sky('#5ab4ff', '#e0f4ff', '#d8eef8', 30, 90);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: '#3a8de0', emissive: '#103a70', emissiveIntensity: 0.35 }));
-    water.rotation.x = -Math.PI / 2; water.position.y = -0.3; this.scene.add(water);
-    // the gravel bar
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.06, 0.4, 36), mat('#b8b0a0')); bar.scale.set(15, 1, 6); bar.position.y = -0.2; this.scene.add(bar);
-    for (let i = 0; i < 70; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()); this.box(Math.cos(a) * r * 14, 0.02, Math.sin(a) * r * 5.4, 0.2 + rnd() * 0.4, 0.06, 0.2 + rnd() * 0.3, ['#9a948a', '#c8c0b0', '#8a8478'][i % 3]); }
+    // the riverbed under the water (pebbles), then clear moving water over the units' feet
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat('#6a7a6a')); bed.rotation.x = -Math.PI / 2; bed.position.y = -0.35; this.scene.add(bed);
+    for (let i = 0; i < 90; i++) this.box((rnd() - 0.5) * 60, -0.3, (rnd() - 0.5) * 40, 0.2 + rnd() * 0.5, 0.08, 0.2 + rnd() * 0.4, ['#8a8a7a', '#a8a090', '#5a6a5a', '#7a7466'][i % 4]);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: '#3a8de0', emissive: '#103a70', emissiveIntensity: 0.35, transparent: true, opacity: 0.6, depthWrite: false }));
+    water.rotation.x = -Math.PI / 2; water.position.y = 0.16; water.renderOrder = 1; this.scene.add(water);
     // foam streaks flowing left to right, faster in the middle of the current
     const streaks: { m: THREE.Mesh; v: number }[] = [];
     for (let i = 0; i < 70; i++) {
-      const z = rnd() > 0.3 ? -7 - rnd() * 18 : 7 + rnd() * 8, m = this.box((rnd() - 0.5) * 80, -0.26, z, 1 + rnd() * 2.5, 0.03, 0.12, rnd() > 0.5 ? '#e8f6ff' : '#9ad0ff');
+      const z = -26 + rnd() * 40, m = this.box((rnd() - 0.5) * 80, 0.18, z, 1 + rnd() * 2.5, 0.02, 0.12, rnd() > 0.5 ? '#e8f6ff' : '#9ad0ff'); m.renderOrder = 2;
       streaks.push({ m, v: 3 + rnd() * 3 });
     }
     let last = 0;
-    this.updaters.push((t) => { const dt = Math.min(0.1, t - last); last = t; for (const s of streaks) { s.m.position.x += s.v * dt; if (s.m.position.x > 40) s.m.position.x -= 80; } water.position.y = -0.3 + Math.sin(t * 2) * 0.02; });
+    this.updaters.push((t) => { const dt = Math.min(0.1, t - last); last = t; for (const s of streaks) { s.m.position.x += s.v * dt; if (s.m.position.x > 40) s.m.position.x -= 80; } water.position.y = 0.16 + Math.sin(t * 2) * 0.015; });
     // rocks in the current with white water around them
     for (let i = 0; i < 12; i++) {
       const x = (rnd() - 0.5) * 50, z = rnd() > 0.35 ? -8 - rnd() * 14 : 8 + rnd() * 5, h = 0.5 + rnd() * 1.2;
       const r = this.box(x, h / 2 - 0.3, z, 1 + rnd() * 1.4, h, 0.9 + rnd(), rnd() > 0.5 ? '#7a7a86' : '#8c8c98'); r.rotation.y = rnd() * 3;
-      const foam = this.box(x - 0.9, -0.25, z, 0.6, 0.05, 1.4, '#ffffff'); this.updaters.push((t) => { foam.scale.x = 0.6 + Math.sin(t * 6 + i) * 0.25; });
+      const foam = this.box(x - 0.9, 0.19, z, 0.6, 0.05, 1.4, '#ffffff'); this.updaters.push((t) => { foam.scale.x = 0.6 + Math.sin(t * 6 + i) * 0.25; });
     }
     // banks and trees far behind
-    const bank = new THREE.Mesh(new THREE.PlaneGeometry(400, 60), mat('#5fb048')); bank.rotation.x = -Math.PI / 2; bank.position.set(0, -0.1, -58); this.scene.add(bank);
-    this.box(0, -0.2, -28.5, 400, 0.3, 0.8, '#c9b07a');
+    const bank = new THREE.Mesh(new THREE.PlaneGeometry(400, 60), mat('#5fb048')); bank.rotation.x = -Math.PI / 2; bank.position.set(0, 0.3, -58); this.scene.add(bank);
+    this.box(0, 0.1, -28.5, 400, 0.4, 0.8, '#c9b07a');
     this.around(30, 30, 44, (x, z) => { if (z < -30) this.tree(x, z); });
     for (const [x, z] of [[-13, -2.5], [13.5, -1.8]]) for (let k = 0; k < 4; k++) { const xx = x + (rnd() - 0.5) * 1.5, h = 1 + rnd(); this.box(xx, h / 2, z + (rnd() - 0.5), 0.08, h, 0.08, '#5a8a2a'); this.box(xx, h + 0.15, z, 0.14, 0.34, 0.14, '#6a4020'); } // a few reeds on the bar
   }
