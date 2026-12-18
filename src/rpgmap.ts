@@ -1335,7 +1335,8 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
 /** The level dots, drawn at twice the map's resolution so they can be smaller: green = beaten, blue = playable; boss
  *  levels bright red, bright yellow once beaten. `inside`: only the dots inside buildings (shown see-through and
  *  blinking), otherwise all the others. Dots further away stay hidden. */
-export function drawDots(cv: HTMLCanvasElement, won: number[], inside: boolean) {
+/** `fresh`: levels the last win just opened, drawn light blue (a boss level: light red) instead of their usual colour */
+export function drawDots(cv: HTMLCanvasElement, won: number[], inside: boolean, fresh?: Set<number>) {
   const S = 2; cv.width = MW * S; cv.height = MH * S;
   const g = cv.getContext('2d')!;
   for (const id of visible(won)) {
@@ -1344,6 +1345,7 @@ export function drawDots(cv: HTMLCanvasElement, won: number[], inside: boolean) 
     // purple levels turn a lighter purple once beaten, dark purple ones too (the same purple, darker)
     const [fill, dark] = l.kind === 'purple' ? (done ? ['#c47aff', '#8a40d8'] : ['#7a3cf0', '#4418a8'])
       : l.kind === 'dark' ? (done ? ['#a050ff', '#6a22c4'] : ['#3e1a9a', '#1e0a5a'])
+      : fresh?.has(id) ? (boss && !l.kind ? ['#ff9a9a', '#c85a5a'] : ['#00f0ff', '#0096b4'])
       : [boss ? (done ? '#ffe83a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff', boss ? (done ? '#d6a800' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f'];
     const cx = Math.round(p.x * S), cy = Math.round(p.y * S); // on whole pixels, or the dot comes out blurred
     for (let dy = -4; dy <= 3; dy++) for (let dx = -4; dx <= 3; dx++) {

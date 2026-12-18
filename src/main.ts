@@ -428,7 +428,7 @@ async function refreshServerPlace() {
 // ---------- networking ----------
 const nameOf = (id: string) => remotes.get(id)?.info.name ?? 'Player';
 const net = new Net({
-  welcome() { clearRemotes(); audio.play('join'); hud.toast(`Joined server ${net.code}`); refreshServerPlace(); },
+  welcome() { clearRemotes(); audio.play('join'); hud.toast(`Joined server ${net.code}`, 5200); refreshServerPlace(); },
   join(p) { notePlayer(p.pid, p.own); addRemote(p); social.met({ id: p.id, pid: p.pid, name: p.name }); addChat('★', `${p.name} joined`); audio.play('pop'); },
   leave(id) { if (remotes.has(id)) addChat('★', `${nameOf(id)} left`); removeRemote(id); },
   snap(s: Snap[]) {
@@ -500,7 +500,7 @@ function start() {
   hud.setVisible(true);
   if (store.get('sj.offline', '') !== '1') net.start();
   played = true;
-  setTimeout(() => hud.toast('Welcome to the plaza!'), 700);
+  setTimeout(() => hud.toast('Welcome to the plaza!', 5200), 700);
 }
 
 // ---------- rejoining: never stuck on "Connecting…", never alone while others play in another server ----------

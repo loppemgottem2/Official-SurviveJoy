@@ -1,7 +1,9 @@
 import { ICONS, IconName } from './icons';
 import { starSvg } from './star';
 /** Game version shown in the bottom-right corner. */
-export const VERSION = '1.6.8';
+export const VERSION = '1.6.11';
+/** the day work on SurviveJoy began */
+export const STARTED = 'December 2, 2026';
 
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 
@@ -73,7 +75,7 @@ export class Hud {
     const release = () => jump.classList.remove('down');
     jump.addEventListener('pointerup', release); jump.addEventListener('pointerleave', release);
     r.append(jump);
-    r.append(el('div', 'ver', 'v' + VERSION));
+    r.append(el('div', 'ver', `v${VERSION} · since ${STARTED}`));
 
     this.toastEl = el('div', 'toast'); r.append(this.toastEl);
   }
@@ -96,12 +98,12 @@ export class Hud {
   }
 
   private toastTimer = 0;
-  toast(msg: string) {
+  toast(msg: string, ms = 2200) {
     document.getElementById('ui')!.append(this.toastEl); // above any open window
     this.toastEl.textContent = msg;
     this.toastEl.classList.add('show');
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 2200);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), ms);
   }
 
   setVisible(v: boolean) { this.root.classList.toggle('hidden', !v); }

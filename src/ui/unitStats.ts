@@ -9,9 +9,14 @@ const STYLE_NAME = { punch: 'Punch', slash: 'Slash', stab: 'Stab', claw: 'Claw',
 /** Attributes and abilities you know: those of a unit kind you've had yourself (with a value above 0 for an attribute).
  *  The rest show as ??? with no explanation. Health and damage are always known. */
 export const ATTR_FIELD = { miss: 'miss', critical: 'crit', lethality: 'leth', armor: 'armor', blocking: 'block', dodging: 'dodge' } as const;
+/** set once you've met an enemy team with Last Defense */
+export const LD_SEEN = 'sj.ldSeen';
 export function knownTraits(seen: string[]): Set<string> {
   if (seeAll()) seen = [...UNIT_BY_ID.keys()];
-  const k = new Set<string>(['heart', 'sword', 'lastdefense']); // Last Defense only enemies have: always explained
+  const k = new Set<string>(['heart', 'sword']);
+  // Last Defense (only enemies have it): explained once you've fought a team that had it
+  try { if (localStorage.getItem(LD_SEEN) === '1') k.add('lastdefense'); } catch { /* fine */ }
+  if (seeAll()) k.add('lastdefense');
   for (const id of seen) {
     const u = UNIT_BY_ID.get(id); if (!u) continue;
     for (const [ic, f] of Object.entries(ATTR_FIELD)) if (u[f] > 0) k.add(ic);

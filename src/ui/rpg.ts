@@ -11,7 +11,7 @@ import { prizeReveal, prizeCard } from './store';
 import { thumbs } from '../thumbs';
 import type { Audio, SfxName } from '../audio';
 import { ICONS } from './icons';
-import { unitAttrs, ABILITY_NAME, knownTraits } from './unitStats';
+import { unitAttrs, ABILITY_NAME, knownTraits, LD_SEEN } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
@@ -206,26 +206,19 @@ export function openRpg(ctx: RpgCtx) {
     const segs = lines.filter((x) => !x.ghost).map((x) => x.seg), ghostSegs = lines.filter((x) => x.ghost).map((x) => x.seg);
     const world2 = el('div', 'rpg-world'); // the dots and everything over them (the map picture stays under the trails)
 
-    const dots = el('canvas', 'rpg-dots') as HTMLCanvasElement; drawDots(dots, won, false); world2.append(dots);
-    const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true); world2.append(ghosts);
+    // levels the last win just opened are light blue (this time only: they're back to normal once you open a level
+    // or come back to the map from another screen): the dot itself turns light blue (a boss level: light red)
+    const fresh = new Set([...freshLevels].filter((id) => vis.has(id) && !won.includes(id))); freshLevels = new Set();
+    const dots = el('canvas', 'rpg-dots') as HTMLCanvasElement; drawDots(dots, won, false, fresh); world2.append(dots);
+    const ghosts = el('canvas', 'rpg-dots ghost') as HTMLCanvasElement; drawDots(ghosts, won, true, fresh); world2.append(ghosts);
     // the level you tapped glows with a white ring (under the numbers); it fades a second after you close the level
     const NS = 'http://www.w3.org/2000/svg';
-    // levels the last win just opened are light blue (this time only: they're back to normal once you open a level
-    // or come back to the map from another screen)
-    const fresh = [...freshLevels].filter((id) => vis.has(id) && !won.includes(id)); freshLevels = new Set();
-    const freshSvg = document.createElementNS(NS, 'svg'); freshSvg.setAttribute('class', 'rpg-nums rpg-fresh'); freshSvg.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
-    const freshDot = (id: number) => { const p = node(id), l = levelById(id); return `<circle${l.bosses && !l.kind ? ' class="boss"' : ''} cx="${p.x}" cy="${p.y}" r="1.35"/>`; };
-    freshSvg.innerHTML = fresh.filter((id) => !levelById(id).inside).map(freshDot).join('');
-    // (the blinking ones inside buildings: their own layer that blinks as a whole)
-    const freshGhost = freshSvg.cloneNode() as SVGElement; freshGhost.setAttribute('class', 'rpg-nums rpg-fresh rpg-ghostl');
-    freshGhost.innerHTML = fresh.filter((id) => levelById(id).inside).map(freshDot).join('');
-    world2.append(freshSvg, freshGhost);
     if (reveal) { // the secret levels show as grey dots (a single tap opens them)
       const sec = document.createElementNS(NS, 'svg'); sec.setAttribute('class', 'rpg-nums rpg-secretdots'); sec.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
       sec.innerHTML = [SECRET1, SECRET2].map((id) => { const p = node(id); return `<circle cx="${p.x}" cy="${p.y}" r="1.9" fill="#1a1030"/><circle cx="${p.x}" cy="${p.y}" r="1.3" fill="#9a9aa4"/>`; }).join('');
       world2.append(sec);
     }
-    const unfresh = () => { for (const f of [freshSvg, freshGhost]) { if (!f.childElementCount) continue; f.classList.add('off'); setTimeout(() => { f.innerHTML = ''; }, 400); } };
+    const unfresh = () => { if (!fresh.size) return; fresh.clear(); drawDots(dots, won, false); drawDots(ghosts, won, true); };
     const marks = document.createElementNS(NS, 'svg'); marks.setAttribute('class', 'rpg-nums'); marks.setAttribute('viewBox', `0 0 ${MW} ${MH}`); world2.append(marks);
     // a tiny white level number in the middle of every dot you can see (smaller for longer numbers)
     // the dot is drawn centred on the level's point; digits stand on the baseline and are ~0.72em tall, so drop the baseline by half that
@@ -465,7 +458,7 @@ export function openRpg(ctx: RpgCtx) {
     // and attributes and abilities none of your units have ever had show as ???
     const kt = knownTraits(ctx.inv.seen);
     const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${looks(f) ? '' : ' unknown'}">${looks(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b>${f.lvl ? ` <i class="rpg-lvx ${f.lvl.d > 0 ? 'up' : 'down'}">x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}</small>${looks(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
-    body.innerHTML = `<h2>${lvTitle(l)}${l.kind === 'purple' ? ' <span class="rpg-kind purple">Purple Level</span>' : l.kind === 'dark' ? ' <span class="rpg-kind dark">Dark Purple Boss Level</span>' : ''}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
+    body.innerHTML = `<h2>${lvTitle(l)}${l.kind === 'purple' ? ' <span class="rpg-kind purple">Purple Level</span>' : l.kind === 'dark' ? ' <span class="rpg-kind dark">Dark Purple Boss Level</span>' : ''}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · ${diffTag(l)} · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
           <div class="rpg-grid">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Essentials.</p>'}</div></section>
@@ -611,6 +604,7 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   function battle(l: Level, rolled?: Fighter[]) {
+    if (lastStand(l)) try { localStorage.setItem(LD_SEEN, '1'); } catch { /* fine */ } // Last Defense: explained in Info from now on
     lastLevel = l.id; lastLvl = l;
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
@@ -665,7 +659,7 @@ export function openRpg(ctx: RpgCtx) {
     const infoBtn = el('button', 'hb rpg-fast rpg-info-btn', '<b>i</b>');
     infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (on) placeTop(); if (!on) infoBox?.remove(); };
     // with "i" on, the top of the screen says which level this is: its number, where it is, how hard it is
-    const lvTop = el('div', 'rpg-lvtop', `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
+    const lvTop = el('div', 'rpg-lvtop', `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)} · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
     ov.append(lvTop);
     /** The level bar sits top left, beside the coins (and Withdraw); with too little room there, it goes just under them. */
     const placeTop = () => {
@@ -692,6 +686,9 @@ export function openRpg(ctx: RpgCtx) {
     };
     autoBtn.onclick = () => { auto = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
     speedBtn.onclick = () => setSpeed(speed >= SPEEDS[SPEEDS.length - 1] ? SPEEDS[0] : speed + 1);
+    // the small minus between Auto and the speed: one speed slower (from 1x it goes round to the fastest)
+    const slowBtn = el('button', 'hb rpg-slower', '−');
+    slowBtn.onclick = () => setSpeed(speed <= SPEEDS[0] ? SPEEDS[SPEEDS.length - 1] : speed - 1);
     const setSpeed = (n: number) => {
       speed = n; stage.speed = speed; ctx.audio.play('click'); showCtl();
       try { localStorage.setItem(SPEED_KEY, String(n)); } catch { /* */ }
@@ -728,7 +725,7 @@ export function openRpg(ctx: RpgCtx) {
     // the battle shop only shows once you've beaten at least one boss level
     const wonIds = new Set(mapWon());
     const beatBoss = LEVELS.some((x) => wonIds.has(x.id) && x.enemies.some(([, , b]) => b > 1));
-    if (beatBoss) ctl.append(shopBtn); ctl.append(autoBtn, speeds); page.append(ctl); showCtl();
+    if (beatBoss) ctl.append(shopBtn); ctl.append(autoBtn, slowBtn, speeds); page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
     const nm = (f: Fighter) => `<b class="${f.side}">${nameOf(f)}${known(f) ? ` <i class="nick">${f.nick}</i>` : ''}</b>`;
@@ -1301,13 +1298,19 @@ export function openRpg(ctx: RpgCtx) {
           // change your team, then come back here to try again
           row.append(team(), shop());
         }
-        sheet.append(row); back.append(sheet); ov.append(back);
+        // a plain green square in the top right corner: the same as Retry / Try again
+        const quick = el('button', 'hb rpg-quickretry'); quick.setAttribute('aria-label', 'Try again');
+        quick.onclick = () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); };
+        sheet.append(row, quick); back.append(sheet); ov.append(back);
       }, 700);
     }
   }
 }
 
 export const rpgOpen = () => !!open;
+/** A level's difficulty name: very high Estimated Level Difficulties get their own (1,001-5,000 Insane, purple; over 5,000 Godlike). */
+const diffName = (l: Level) => (l.est > 5000 ? 'Godlike' : l.est > 1000 ? 'Insane' : l.difficulty);
+const diffTag = (l: Level) => `<b class="rpg-diff ${diffName(l).toLowerCase()}">${diffName(l)}</b>`;
 /** Player XP for winning a level: more for later levels, much less for a replay (the secret levels count as far past the last level). */
 export function xpFor(l: Level, first: boolean) {
   const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.id >= CUSTOM_BASE ? Math.min(3000, Math.max(1, l.est)) : l.id; // a Level Editor level: by its estimated level
@@ -1315,7 +1318,7 @@ export function xpFor(l: Level, first: boolean) {
 }
 
 /** Battle speeds, and the one you picked last (kept between battles). */
-const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], SPEED_KEY = 'sj.speed';
+const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], SPEED_KEY = 'sj.speed';
 
 // ---- enemy levels ----
 // Every normal enemy has its usual level. Now and then one turns up at another level, up to 1000 levels away: the

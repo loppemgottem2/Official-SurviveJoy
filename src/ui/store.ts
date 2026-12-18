@@ -109,6 +109,8 @@ function shell(title: string, ctx: StoreCtx) {
   const tabs = (row: HTMLElement, names: string[], cur: string, on: (n: string) => void) => {
     row.innerHTML = '';
     for (const n of names) { const b = el('button', 'stab' + (n === cur ? ' on' : ''), n); b.onclick = () => { ctx.audio.play('click'); on(n); }; row.append(b); }
+    // on a narrow screen the row scrolls: keep the open tab in view
+    requestAnimationFrame(() => { const on = row.querySelector<HTMLElement>('.stab.on'); if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2); });
   };
   /** A plain scrollable page in place of the cards and details (e.g. Team → Info). */
   const page = (html: string) => { body.classList.add('page-mode'); grid.innerHTML = `<div class="info-page">${html}</div>`; };
@@ -202,6 +204,8 @@ export function prizeReveal(audio: Audio, prizes: Prize[], after: () => void = (
 }
 
 // ======================= BAG =======================
+/** Bag → Essentials → Tips */
+const TIPS = `<h3 class="info-h">Tips</h3><div class="tip">The higher the level number/how far away a level is due to level numbering, the more chance of health/damage multiplied units, multiplied units are already supposed to be exponentially rarer the higher the multiplication in general.</div>`;
 export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const inv = ctx.inv;
   const s = shell('BAG', ctx);
@@ -210,7 +214,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.tabs(s.top, ['Skins', 'Accessories', 'Boss items', 'Essentials'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs(); else if (tab === 'Boss items') bossItems();
-    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Stats' ? (UNITS.every((u) => seenOf(inv).includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
+    else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia', 'Tips'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Tips' ? s.page(TIPS) : teamTab === 'Stats' ? (UNITS.every((u) => seenOf(inv).includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
   };
 
   // Boss items: everything bosses can give (their gear and emotes, the odd bonus items, the Portal Aura); the ones
