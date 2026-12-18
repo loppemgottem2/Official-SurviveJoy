@@ -468,7 +468,7 @@ export function openRpg(ctx: RpgCtx) {
     body.innerHTML = `<h2>${lvTitle(l)}${l.kind === 'purple' ? ' <span class="rpg-kind purple">Purple Level</span>' : l.kind === 'dark' ? ' <span class="rpg-kind dark">Dark Purple Boss Level</span>' : ''}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · <b class="rpg-diff ${l.difficulty.toLowerCase()}">${l.difficulty}</b> · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
-          <div class="rpg-grid">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Team.</p>'}</div></section>
+          <div class="rpg-grid">${mine.length ? mine.map(card).join('') : '<p class="rpg-warn">Your team is empty. Add units in Bag → Essentials.</p>'}</div></section>
         <section class="rpg-lvside foe"><h3 class="rpg-sec foe">Enemy Team <span class="rpg-power foe">· Team Level <b>${l.est}</b></span></h3>
           <div class="rpg-grid">${foes.map(card).join('')}</div></section>
       </div>`;

@@ -157,7 +157,7 @@ function openMenu(id: string) {
       break;
     case 'settings': openSettings(); break;
     case 'play':
-      if (!inv.team.length) { hud.toast('Add at least one unit to your team (Bag → Team) to play'); audio.play('error'); break; }
+      if (!inv.team.length) { hud.toast('Add at least one unit to your team (Bag → Essentials) to play'); audio.play('error'); break; }
       // walk on our own to the middle of the portal, around the fountain and anything else in the way
     {
       const goal = new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z);
@@ -639,7 +639,7 @@ function frame() {
   portalCooldown -= dt;
   if (portalCooldown <= 0 && !rpgOpen() && Math.hypot(body.pos.x - world.portalPos.x, body.pos.z - world.portalPos.z) < 2.2) {
     portalCooldown = 4;
-    if (!inv.team.length) { hud.toast('Add at least one unit to your team (Bag → Team) to enter'); audio.play('error'); }
+    if (!inv.team.length) { hud.toast('Add at least one unit to your team (Bag → Essentials) to enter'); audio.play('error'); }
     else {
     enterRpg();
     }
@@ -682,7 +682,7 @@ function enterRpg() {
     audio.play('join'); path = []; body.target = null;
     me.root.visible = false; // you vanish into the portal while the RPG is open
     openRpg({ inv, audio, openTeam: () => {
-      openBag(storeCtx, 'Team');
+      openBag(storeCtx, 'Essentials');
       const m = [...document.querySelectorAll<HTMLElement>('.modal-back')].pop(); if (m) m.style.zIndex = '70'; // over the RPG
     }, openShop: () => {
       openShop(storeCtx);

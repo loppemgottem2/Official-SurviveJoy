@@ -207,7 +207,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const s = shell('BAG', ctx);
   let tab = startTab, teamTab = 'Team';
   const render = () => {
-    s.tabs(s.top, ['Skins', 'Accessories', 'Boss items', 'Team'], tab, (t) => { tab = t; s.setSel(''); render(); });
+    s.tabs(s.top, ['Skins', 'Accessories', 'Boss items', 'Essentials'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false);
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs(); else if (tab === 'Boss items') bossItems();
     else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Stats' ? (UNITS.every((u) => seenOf(inv).includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
@@ -451,7 +451,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       if (go.disabled || !rar) return;
       const u = rollCombine(rar); if (!u) return;
       inv.removeUnits(picks); const got = inv.addUnit(u.id); picks = [];
-      reveal(ctx, u, null, got ? 'Crafted! Find it in Bag → Team.' : full(u), () => combiner());
+      reveal(ctx, u, null, got ? 'Crafted! Find it in Bag → Essentials.' : full(u), () => combiner());
     };
     // one card per kind of unit: the number is how many of it you can still pick (units in your team and your
     // starting Peasant and Archer can't be used)
@@ -561,7 +561,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       s.action(row, `Open ${cost}`, 'go', () => {
         if (!(c.gems ? inv.spendGems(c.price) : inv.spend(c.price))) { ctx.audio.play('error'); return; }
         const base = rollCrate(c), shiny = Math.random() < shinyChance(); const got = inv.addUnit(base.id, shiny); const u = shiny ? shinyOf(base) : base;
-        reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Team.' : full(u), () => { s.setSel(c.id); crates(); });
+        reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), () => { s.setSel(c.id); crates(); });
       }, have < c.price, have < c.price ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '');
     },
   }; }), '');
