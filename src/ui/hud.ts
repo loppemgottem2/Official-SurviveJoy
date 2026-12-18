@@ -57,6 +57,8 @@ export class Hud {
     cur.innerHTML = `<div class="pill"><span class="coin"></span><b class="coins">1,200</b></div><div class="pill"><span class="gem"></span><b class="gems">15</b></div>`;
     const plus = btn('buy', 'plus', 'plus'); cur.append(plus);
     this.coinsEl = $('.coins', cur);
+    // tap your coins or gems to see what one is worth in the other
+    cur.querySelectorAll('.pill').forEach((p) => { p.addEventListener('pointerdown', (e) => e.stopPropagation()); p.addEventListener('click', () => { this.h.click(); this.h.menu('rate'); }); });
     r.append(cur);
 
     const right = el('div', 'col right');

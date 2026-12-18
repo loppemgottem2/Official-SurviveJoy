@@ -44,7 +44,7 @@ export class Inventory {
   /** boss levels whose secret rewards you already got */
   bossPrizes: number[] = [];
   /** where each accessory came from: the boss level that gave it (lv) or the Shop price paid (price), and when */
-  accFrom: Record<string, { lv?: number; price?: number; at: number; /** a Jello/Reflective item: rolled in the Shop (tries = rolls it took) */ roll?: number }> = {};
+  accFrom: Record<string, { lv?: number; price?: number; at: number; /** a Jello/Reflective item: rolled in the Shop (tries = rolls it took, spent = coins those rolls cost) */ roll?: number; spent?: number }> = {};
   /** Encyclopedia: enemy unit kinds you've fought (kills = your units they knocked out, wins = fights their team won)
    *  and the strongest single enemies you've met (each one is a spot in a level: "lv:slot"). */
   ency: Ency = { types: {}, top: [] };
@@ -280,7 +280,7 @@ export class Inventory {
   /** You beat a team: every kind (once) and every top enemy in it counts a win for you. */
   encyYouWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); const s = this.ency.types[t]; s.pw = (s.pw ?? 0) + 1; } for (const t of this.allTop()) if (keys.includes(t.key)) t.pw = (t.pw ?? 0) + 1; this.save(); }
   /** a Jello/Reflective roll in the Shop that hit (tries: how many rolls it took) */
-  rollAcc(id: string, tries: number) { if (this.acc.includes(id)) return false; this.acc.push(id); this.accFrom[id] = { roll: tries, at: Date.now() }; this.save(); return true; }
+  rollAcc(id: string, tries: number, spent?: number) { if (this.acc.includes(id)) return false; this.acc.push(id); this.accFrom[id] = { roll: tries, spent, at: Date.now() }; this.save(); return true; }
   grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) { if (!this.legit('acc:' + id)) return false; if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; } this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }
   toggleAcc(id: string) {
     const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;

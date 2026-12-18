@@ -1295,7 +1295,7 @@ export function openRpg(ctx: RpgCtx) {
       // very rarely a boss also drops a Jello (or rarer, Reflective) version of a random Shop accessory
       if (first && l.bosses && Math.random() < (Number(localStorage.getItem('sj.varDrop')) || VARIANT_BOSS_CHANCE)) {
         const v: AccVariant = Math.random() < 2 / 3 ? 'jello' : 'shiny';
-        const pool = VARIANT_ACCS.filter((a) => a.variant === v && !ctx.inv.acc.includes(a.id));
+        const pool = VARIANT_ACCS.filter((a) => a.variant === v && (a.copy ?? 1) === 1 && !ctx.inv.acc.includes(a.id));
         const pick = pool[Math.floor(Math.random() * pool.length)];
         if (pick && ctx.inv.grantAcc(pick.id, l.secret ? undefined : l.id)) prizes.push({ kind: 'acc', id: pick.id });
       }

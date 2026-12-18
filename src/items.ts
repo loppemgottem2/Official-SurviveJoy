@@ -10,7 +10,7 @@ export const RARITY_COLOR: Record<Rarity, string> = { common: '#3fb43a', uncommo
 // ---------------- accessories ----------------
 export interface Accessory {
   id: string; name: string; slot: Slot; price: number; unitOnly?: boolean;
-  /** a Jello (see-through) or Reflective version of a Shop accessory (base) */ variant?: AccVariant; base?: string;
+  /** a Jello (see-through) or Reflective version of a Shop accessory (base) */ variant?: AccVariant; base?: string; /** which copy (1-10) of a Jello/Reflective item */ copy?: number;
   build(): THREE.Group; animate?(g: THREE.Group, t: number): void;
 }
 const mat = (c: string, e = 0) => new THREE.MeshLambertMaterial({ color: c, emissive: e ? c : '#000000', emissiveIntensity: e });
@@ -554,11 +554,19 @@ ACCESSORIES.push(...DARK_ITEMS);
 // (mirror-shiny). They're their own items: a rare boss drop, or a lucky roll in the Shop (100 coins a try).
 export type AccVariant = 'jello' | 'shiny';
 export const VARIANT_NAME: Record<AccVariant, string> = { jello: 'Jello', shiny: 'Reflective' };
-/** a Shop roll (100 coins): the chance of each version */
-export const VARIANT_ROLL_COST = 100, VARIANT_CHANCE: Record<AccVariant, number> = { jello: 0.01, shiny: 0.005 };
+/** a Shop roll (250 coins and a bit more for pricier accessories): the chance of each version */
+export const VARIANT_ROLL_COST = 250, VARIANT_CHANCE: Record<AccVariant, number> = { jello: 0.01, shiny: 0.005 };
+/** you can have up to this many Jello and this many Reflective copies of each accessory (each Jello one a slightly different color) */
+export const VARIANT_MAX = 10;
+/** what one roll for this accessory's Jello/Reflective versions costs: 250, plus 2% of the accessory's price (rounded to 5) */
+export const rollCost = (price: number) => VARIANT_ROLL_COST + Math.round((price * 0.02) / 5) * 5;
 /** beating a boss level for the first time: the chance it also drops a Jello or Reflective accessory */
 export const VARIANT_BOSS_CHANCE = 0.01;
-export const variantId = (id: string, v: AccVariant) => `${id}__${v}`;
+/** copy 1 keeps the old id (saves stay valid); copies 2-10 get a number on the end */
+export const variantId = (id: string, v: AccVariant, n = 1) => `${id}__${v}${n > 1 ? n : ''}`;
+/** a Jello copy's color: the same color, its hue nudged a little (and a touch lighter or darker) for each copy */
+const JELLO_SHIFT = [0, 0.035, -0.035, 0.07, -0.07, 0.05, -0.05, 0.09, -0.09, 0.02];
+const JELLO_LIGHT = [0, 0.05, -0.05, -0.03, 0.04, 0.08, -0.07, 0.02, -0.02, 0.1];
 let envTex: THREE.Texture | null = null;
 /** a little painted sky (bright top, blue middle, a light band at the horizon, dark ground) that Reflective items mirror */
 function reflectEnv() {
@@ -572,15 +580,17 @@ function reflectEnv() {
   envTex = new THREE.CanvasTexture(c); envTex.mapping = THREE.EquirectangularReflectionMapping; envTex.colorSpace = THREE.SRGBColorSpace;
   return envTex;
 }
-function variantMat(m: THREE.Material, v: AccVariant) {
+function variantMat(m: THREE.Material, v: AccVariant, n = 1) {
   const c = ((m as THREE.MeshLambertMaterial).color ?? new THREE.Color('#cccccc')).clone();
+  if (v === 'jello' && n > 1) c.offsetHSL(JELLO_SHIFT[(n - 1) % 10], 0, JELLO_LIGHT[(n - 1) % 10]);
   if (v === 'shiny') return new THREE.MeshPhongMaterial({ color: c.clone().multiplyScalar(1.6), specular: '#ffffff', shininess: 200, envMap: reflectEnv(), combine: THREE.MultiplyOperation, reflectivity: 1, emissive: c.clone().multiplyScalar(0.18) });
   return new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: 0.45, depthWrite: false, specular: '#ffffff', shininess: 120, emissive: c.clone().multiplyScalar(0.3) });
 }
-export const VARIANT_ACCS: Accessory[] = ACCESSORIES.filter((a) => !a.unitOnly && a.price > 0).flatMap((a) => (['jello', 'shiny'] as AccVariant[]).map((v) => ({
-  id: variantId(a.id, v), name: `${VARIANT_NAME[v]} ${a.name}`, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, animate: a.animate,
-  build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { const old = me.material as THREE.Material; me.material = variantMat(old, v); old.dispose(); } }); return g; },
-})));
+export const VARIANT_ACCS: Accessory[] = ACCESSORIES.filter((a) => !a.unitOnly && a.price > 0).flatMap((a) => (['jello', 'shiny'] as AccVariant[]).flatMap((v) =>
+  Array.from({ length: VARIANT_MAX }, (_, i) => i + 1).map((n) => ({
+    id: variantId(a.id, v, n), name: `${VARIANT_NAME[v]} ${a.name}${n > 1 ? ' #' + n : ''}`, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, copy: n, animate: a.animate,
+    build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); } }); return g; },
+  }))));
 ACCESSORIES.push(...VARIANT_ACCS);
 
 export const ACC_BY_ID = new Map(ACCESSORIES.map((a) => [a.id, a]));

@@ -34,7 +34,7 @@ export interface NetEvents {
 }
 export interface Hello { pid: string; name: string; skin: string; x: number; y: number; z: number; ry: number; acc: string[]; market: Listing[]; own?: Own; }
 /** A player's collection: accessory ids, emote ids and Shop skin ids. */
-export interface Own { acc: string[]; emotes: string[]; skins: string[]; }
+export interface Own { acc: string[]; emotes: string[]; skins: string[]; /** unit kinds (shiny_ in front for Shiny) */ units?: string[]; coins?: number; gems?: number; }
 
 const PREFIX = 'survivejoy-v1-';
 const DIR_ID = PREFIX + 'directory';
@@ -115,7 +115,7 @@ const num = (v: unknown, lim: number) => (typeof v === 'number' && Number.isFini
 const SKIN_RE = SKIN_STR_RE;
 const accList = (a: unknown) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[a-z_]{1,20}$/.test(x)).slice(0, 3) : []);
 const ids = (a: unknown) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[a-z0-9_]{1,24}$/.test(x)).slice(0, 200) : []);
-const ownList = (o: unknown): Own | undefined => (o && typeof o === 'object' ? { acc: ids((o as Own).acc), emotes: ids((o as Own).emotes), skins: ids((o as Own).skins) } : undefined);
+const ownList = (o: unknown): Own | undefined => (o && typeof o === 'object' ? { acc: ids((o as Own).acc), emotes: ids((o as Own).emotes), skins: ids((o as Own).skins), units: ids((o as Own).units), coins: Math.abs(num((o as Own).coins, 1e12)), gems: Math.abs(num((o as Own).gems, 1e12)) } : undefined);
 const market = (a: unknown): Listing[] => (Array.isArray(a) ? a.slice(0, 6).filter((l) => l && SKIN_RE.test(l.skin) && typeof l.lid === 'string').map((l) => ({
   lid: clean(l.lid, 16), name: clean(l.name, 24) || 'Skin', skin: l.skin, price: Math.round(Math.max(10, Math.min(99999, Number(l.price) || 10))), likes: Math.max(0, Math.min(9999, Number(l.likes) || 0)),
 })) : []);

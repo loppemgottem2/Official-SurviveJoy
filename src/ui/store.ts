@@ -1,9 +1,9 @@
-import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS, VARIANT_CHANCE, VARIANT_NAME, VARIANT_ROLL_COST, variantId, AccVariant, DARK_ITEMS } from '../items';
+import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS, VARIANT_CHANCE, VARIANT_NAME, VARIANT_MAX, rollCost, variantId, AccVariant, DARK_ITEMS } from '../items';
 import { seeAll } from '../seeAll';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { valueLine, unitValue, accValue, skinValue, rarityLine, accRarity, skinRarity } from '../value';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
-/** 0.1% Shiny chance per crate (sj.shiny in storage overrides it, for testing) */
+/** 0.1% Shiny chance in the Reflective Crate (sj.shiny in storage overrides it, for testing) */
 const shinyChance = () => { try { const v = Number(localStorage.getItem('sj.shiny')); return v > 0 ? v : SHINY_CHANCE; } catch { return SHINY_CHANCE; } };
 import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
@@ -164,23 +164,67 @@ function shell(title: string, ctx: StoreCtx) {
   return { body, close, preview, tabs, fill, page, detailHtml, action, showCrate, showMystery, top: tabsRow, sub: $('.store-sub', body), extra: $('.store-extra', body), setSel: (k: string) => { selected = k; } };
 }
 
+/** A Jello/Reflective win: a special line under the toast that stays 5 seconds (more rolls don't knock it off). */
+let wowEl: HTMLElement | null = null, wowTimer = 0;
+function specialText(html: string, v: AccVariant) {
+  if (!wowEl) wowEl = el('div', 'roll-wow');
+  wowEl.className = 'roll-wow ' + v; wowEl.innerHTML = html;
+  document.getElementById('ui')!.append(wowEl);
+  clearTimeout(wowTimer); wowTimer = window.setTimeout(() => wowEl?.remove(), 5000);
+}
+/** Spin roll: a strip of what you could get (nothing, Jello, Reflective) slides sideways under a pointer and stops on
+ *  what you got. One CSS transform on one strip (no per-frame work, so it stays cool). Skip ends it right away. */
+function spinRoll(ctx: StoreCtx, baseId: string, got: AccVariant | null, done: () => void) {
+  const N = 44, L = 36, STEP = 104;
+  const pics = { none: thumbs.accessory(baseId), jello: thumbs.accessory(variantId(baseId, 'jello')), shiny: thumbs.accessory(variantId(baseId, 'shiny')) };
+  const kinds: (keyof typeof pics)[] = Array.from({ length: N }, (_, i) => (i % 9 === 4 ? 'shiny' : i % 4 === 1 ? 'jello' : 'none'));
+  kinds[L] = got ?? 'none';
+  if (!got) kinds[L + (Math.random() < 0.5 ? 1 : -1)] = Math.random() < 0.4 ? 'shiny' : 'jello'; // so close!
+  const label = { none: 'Nothing', jello: 'Jello', shiny: 'Reflective' };
+  const ov = el('div', 'spin-roll');
+  ov.innerHTML = `<div class="sr-box"><h3>Spin roll</h3><div class="sr-win"><div class="sr-strip">${kinds.map((k) => `<div class="sr-t ${k}"><img alt="" src="${pics[k]}"><b>${label[k]}</b></div>`).join('')}</div><i class="sr-ptr"></i></div>
+    <p class="sr-res"></p><button class="hb pill-btn sr-skip">Skip</button></div>`;
+  document.getElementById('ui')!.append(ov);
+  const strip = $('.sr-strip', ov), win = $('.sr-win', ov), btn = $('.sr-skip', ov) as HTMLButtonElement;
+  let ended = false, closed = false;
+  const close = () => { if (closed) return; closed = true; ov.remove(); done(); };
+  const land = () => {
+    if (ended) return; ended = true;
+    $('.sr-res', ov).innerHTML = got ? `<b class="v-${got}">${label[got]}!</b>` : 'Nothing this time';
+    strip.children[L]?.classList.add('hit'); btn.textContent = 'OK';
+    setTimeout(close, got ? 1600 : 900);
+  };
+  btn.onclick = () => { ctx.audio.play('click'); close(); };
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const x = win.clientWidth / 2 - (L * STEP + STEP / 2) + (Math.random() - 0.5) * 60;
+    strip.style.transform = `translateX(${x}px)`;
+  }));
+  strip.addEventListener('transitionend', land, { once: true });
+  setTimeout(land, 5200); // in case the transition never fires
+}
+
 /** Big reveal overlay used by crates and the combiner. */
 /** The line shown when you already have the most of a unit, so the new one wasn't added. */
 const full = (u: UnitDef) => `You already have ${MAX_SAME} ${esc(u.name)} units, the most you can have, so this one wasn’t added to your bag.`;
-function reveal(ctx: StoreCtx, u: UnitDef, crate: Crate | null, line: string, after: () => void) {
-  const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate'));
+function reveal(ctx: StoreCtx, u: UnitDef | null, crate: Crate | null, line: string, after: () => void, quick = false) {
+  const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate') + (quick ? ' quick' : ''));
   ov.innerHTML = `${crate ? `<div class="co-crate">${crateHtml(crate)}</div>` : '<div class="co-crate co-merge"><i></i><i></i><i></i><i></i></div>'}
-    <div class="co-reward${u.shiny ? ' shiny' : ''}" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt=""></div>
-    <div class="co-info">${rarTag(u.rarity)}${u.shiny ? '<b class="co-shiny">✦ SHINY! ✦ +5% armor · can’t be crafted</b>' : ''}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`;
+    ${u ? `<div class="co-reward${u.shiny ? ' shiny' : ''}" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt=""></div>
+    <div class="co-info">${rarTag(u.rarity)}${u.shiny ? '<b class="co-shiny">✦ SHINY! ✦ +5% armor · can’t be crafted</b>' : ''}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`
+    : `<div class="co-reward co-nothing"><div class="co-info"><h3>Nothing</h3><p>${line}</p><button class="hb pill-btn">OK</button></div></div>`}`;
   document.getElementById('ui')!.append(ov);
   // make the unit's picture once the crate is on screen and shaking, so opening it doesn't freeze
-  const img = $('.co-pic img', ov);
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  const img = u && $('.co-pic img', ov);
+  if (u && img) requestAnimationFrame(() => requestAnimationFrame(() => {
     if (ov.isConnected) img.replaceWith(thumbs.skinCanvas(encodeSkin(u.make()), u.acc, 640));
   }));
-  let shakes = 0;
-  const rattle = setInterval(() => { ctx.audio.play('click'); if (++shakes > 6) clearInterval(rattle); }, 180);
-  setTimeout(() => { ov.classList.add('reveal'); ctx.audio.play(u.rarity === 'legendary' || u.rarity === 'rare' ? 'join' : 'coin'); }, 1400);
+  const show = () => { ov.classList.add('reveal'); ctx.audio.play(!u ? 'error' : u.shiny || u.rarity === 'legendary' || u.rarity === 'rare' ? 'join' : 'coin'); };
+  if (quick) requestAnimationFrame(() => requestAnimationFrame(show)); // Quick open: no shaking, straight to what you got
+  else {
+    let shakes = 0;
+    const rattle = setInterval(() => { ctx.audio.play('click'); if (++shakes > 6) clearInterval(rattle); }, 180);
+    setTimeout(show, 1400);
+  }
   $('button', ov).onclick = () => { ov.classList.add('bye'); setTimeout(() => ov.remove(), 250); after(); };
 }
 
@@ -313,7 +357,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     const a = ACC_BY_ID.get(id)!, from = inv.accFrom[id];
     const when = from?.at ? ` on ${new Date(from.at).toLocaleDateString()}` : '';
     if (id === 'portal_aura' || (DARK_ITEMS.some((a) => a.id === id) && !inv.accFrom[id]?.lv)) return `<div class="acc-from"><b>Dropped by the Portal Nemesis${when}</b><span>For beating the Hidden Tumor, the secret boss level far behind the portal</span></div>`;
-    if (from?.roll) return `<div class="acc-from"><b>Rolled in the Shop${when}</b><span>Lucky roll! It took <b>${from.roll}</b> tr${from.roll === 1 ? 'y' : 'ies'} (${coin(from.roll * VARIANT_ROLL_COST)})</span></div>`;
+    if (from?.roll) return `<div class="acc-from"><b>Rolled in the Shop${when}</b><span>Lucky roll! It took <b>${from.roll}</b> tr${from.roll === 1 ? 'y' : 'ies'} (${coin(from.spent ?? from.roll * 100)})</span></div>`;
     let lvId = from?.lv;
     if (!lvId && from?.price === undefined) {
       // a boss level you beat that gives it; else one you beat with that boss (the map's levels were renumbered); else the level that gives it now
@@ -544,25 +588,37 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       s.action(row, owned ? 'Owned' : `Buy ${coin(a.price)}`, 'go', () => {
         if (inv.buyAcc(a.id, a.price)) { ctx.audio.play('coin'); ctx.toast(`${a.name} added to your Bag`); accs(); } else { ctx.audio.play('error'); ctx.toast('Not enough coins'); }
       }, owned || inv.coins < a.price);
-      // try your luck for its Jello or Reflective version (a separate item): 100 coins a go, as many times as you like
-      const has = (v: AccVariant) => inv.acc.includes(variantId(a.id, v));
-      const left = (['jello', 'shiny'] as AccVariant[]).filter((v) => !has(v));
-      row.insertAdjacentHTML('beforebegin', `<p class="var-odds">Roll for a <b class="v-jello">Jello</b> (${VARIANT_CHANCE.jello * 100}%) or <b class="v-shiny">Reflective</b> (${VARIANT_CHANCE.shiny * 100}%) ${esc(a.name)}${left.length < 2 ? ` · you have the ${(['jello', 'shiny'] as AccVariant[]).filter(has).map((v) => VARIANT_NAME[v]).join(' and ')} one` : ''}</p>`);
-      const roll = () => {
-        if (!left.length || !owned) return;
-        if (!inv.spend(VARIANT_ROLL_COST)) { ctx.audio.play('error'); ctx.toast('Not enough coins'); return; }
-        tries++;
+      // try your luck for its Jello or Reflective versions (separate items, up to 10 of each): Fast roll, or Spin roll
+      // (a slider that runs through what you could get). Both cost the same: 250 coins plus a bit for pricier items.
+      const cost = rollCost(a.price), V: AccVariant[] = ['jello', 'shiny'];
+      const count = (v: AccVariant) => Array.from({ length: VARIANT_MAX }, (_, i) => variantId(a.id, v, i + 1)).filter((id) => inv.acc.includes(id)).length;
+      const nextId = (v: AccVariant) => Array.from({ length: VARIANT_MAX }, (_, i) => variantId(a.id, v, i + 1)).find((id) => !inv.acc.includes(id));
+      const left = () => V.filter((v) => count(v) < VARIANT_MAX);
+      row.insertAdjacentHTML('beforebegin', `<p class="var-odds">Roll for a <b class="v-jello">Jello</b> (${VARIANT_CHANCE.jello * 100}%) or <b class="v-shiny">Reflective</b> (${VARIANT_CHANCE.shiny * 100}%) ${esc(a.name)} · you have <b class="v-jello">${count('jello')}/${VARIANT_MAX}</b> Jello, <b class="v-shiny">${count('shiny')}/${VARIANT_MAX}</b> Reflective</p>`);
+      /** pay and roll: the version you got (already in your Bag), or null; undefined if you couldn't pay */
+      const pay = (): { v: AccVariant; id: string } | null | undefined => {
+        if (!left().length || !owned) return undefined;
+        if (!inv.spend(cost)) { ctx.audio.play('error'); ctx.toast('Not enough coins'); return undefined; }
+        tries++; spent += cost;
         const x = Math.random(); let got: AccVariant | null = null, acc = 0;
         for (const v of (['shiny', 'jello'] as AccVariant[])) { acc += VARIANT_CHANCE[v]; if (x < acc) { got = v; break; } }
-        if (got && !has(got) && inv.rollAcc(variantId(a.id, got), tries)) {
-          ctx.audio.play('coin'); ctx.toast(`WOW! ${VARIANT_NAME[got]} ${a.name}! Find it in Bag → Accessories.`); tries = 0; s.setSel(a.id); accs(); return;
-        }
-        ctx.toast(`No luck (try ${tries}) · ${inv.coins.toLocaleString()} coins left`);
-        btn.disabled = inv.coins < VARIANT_ROLL_COST;
+        const id = got && nextId(got);
+        if (got && id && inv.rollAcc(id, tries, spent)) { tries = 0; spent = 0; return { v: got, id }; }
+        return null;
       };
-      let tries = 0;
-      // you can only roll for an item's Jello or Reflective version once you own the item itself
-      const btn = s.action(row, !left.length ? 'Got both!' : owned ? `Roll ${coin(VARIANT_ROLL_COST)}` : 'Buy it first to roll', 'roll', roll, !left.length || !owned || inv.coins < VARIANT_ROLL_COST) as unknown as HTMLButtonElement;
+      const won = (r: { v: AccVariant; id: string }) => {
+        ctx.audio.play('coin'); specialText(`WOW! ${esc(ACC_BY_ID.get(r.id)!.name)}! Find it in Bag → Accessories.`, r.v);
+        ctx.toast(`WOW! ${VARIANT_NAME[r.v]} ${a.name}!`); s.setSel(a.id); accs();
+      };
+      const lost = () => { ctx.toast(`No luck (try ${tries}) · ${inv.coins.toLocaleString()} coins left`); fast.disabled = spin.disabled = inv.coins < cost; };
+      let tries = 0, spent = 0;
+      const can = !!left().length && owned && inv.coins >= cost, why = !left().length ? 'Got them all!' : owned ? '' : 'Buy it first to roll';
+      // you can only roll for an item's Jello or Reflective versions once you own the item itself
+      const fast = s.action(row, why || `Fast roll ${coin(cost)}`, 'roll', () => { const r = pay(); if (r) won(r); else if (r === null) lost(); }, !can) as unknown as HTMLButtonElement;
+      const spin = s.action(row, why || `Spin roll ${coin(cost)}`, 'roll spin', () => {
+        const r = pay(); if (r === undefined) return;
+        spinRoll(ctx, a.id, r?.v ?? null, () => { if (r) won(r); else lost(); });
+      }, !can) as unknown as HTMLButtonElement;
     },
   })), '');
 
@@ -570,20 +626,31 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
   const crates = () => s.fill(CRATES.map((c) => { const cost = c.gems ? gem(c.price) : coin(c.price), have = c.gems ? inv.gems : inv.coins; return {
     key: c.id, html: `<div class="crate-ico">${crateHtml(c)}</div>`, name: c.name, badge: cost, select: () => {
       s.showCrate(c);
-      const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('')
-        + `<li class="odds-shiny"><b>Shiny (reflective) card</b> ${+(shinyChance() * 100).toFixed(3)}% Chance, any unit</li>`;
-      const row = s.detailHtml(c.name, undefined, `${cost} · one random team unit`, `<ul class="odds">${odds}</ul>`);
+      const sp = +(shinyChance() * 100).toFixed(3);
+      const odds = c.shinyOnly ? `<li class="odds-shiny"><b>Shiny (reflective) card</b> ${sp}% Chance, any unit</li><li style="--rar:#9a8ab0"><b>Nothing</b> ${+(100 - sp).toFixed(3)}% Chance</li>`
+        : (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('');
+      const row = s.detailHtml(c.name, undefined, `${cost} · ${c.shinyOnly ? 'a tiny chance of a Shiny card' : 'one random team unit'}`, `<ul class="odds">${odds}</ul>`);
       const all = crateUnits(c), known = all.filter((u) => seenOf(inv).includes(u.id)).length;
       // get the crate reveal's picture maker ready while you look, so the first crate you open doesn't freeze
       if (!warmed) { warmed = true; setTimeout(() => { if (!document.querySelector('.crate-open')) thumbs.skinCanvas(encodeSkin(all[0].make()), all[0].acc, 640); }, 300); }
       s.extra.innerHTML = `<div class="roster"><div class="ro-head">Units in this crate <span>${known}/${all.length} found</span></div><div class="ro-row">${all.map((u) => seenOf(inv).includes(u.id)
         ? `<div class="ro-u" style="--rar:${RARITY_COLOR[u.rarity]}" title="${esc(u.name)}"><img alt="" src="${unitImg(u)}"><span>${esc(u.name)}</span></div>`
         : `<div class="ro-u locked" style="--rar:${RARITY_COLOR[u.rarity]}" title="???"><i>?</i><span>???</span></div>`).join('')}</div></div>`;
-      s.action(row, `Open ${cost}`, 'go', () => {
+      const open = (quick: boolean) => {
         if (!(c.gems ? inv.spendGems(c.price) : inv.spend(c.price))) { ctx.audio.play('error'); return; }
-        const base = rollCrate(c), shiny = Math.random() < shinyChance(); const got = inv.addUnit(base.id, shiny); const u = shiny ? shinyOf(base) : base;
-        reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), () => { s.setSel(c.id); crates(); });
-      }, have < c.price, have < c.price ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '');
+        const after = () => { s.setSel(c.id); crates(); };
+        if (c.shinyOnly) {
+          // the Reflective Crate: 0.1% a Shiny card of any unit, otherwise nothing
+          if (Math.random() >= shinyChance()) { reveal(ctx, null, c, 'You got nothing this time. Only 0.1% of these crates have a Shiny card.', after, quick); return; }
+          const base = all[Math.floor(Math.random() * all.length)], got = inv.addUnit(base.id, true), u = shinyOf(base);
+          reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), after, quick); return;
+        }
+        const u = rollCrate(c), got = inv.addUnit(u.id, false);
+        reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), after, quick);
+      };
+      const no = have < c.price, why = no ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '';
+      s.action(row, `Open ${cost}`, 'go', () => open(false), no, why);
+      s.action(row, `Quick open`, 'quick', () => open(true), no, why);
     },
   }; }), '');
 

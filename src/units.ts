@@ -386,15 +386,17 @@ export const UNIT_BY_ID = new Map([...UNITS, ...SECRET_UNITS].map((u) => [u.id, 
 
 // ---------- crates ----------
 /** odds are the chances shown to players; rarities left out can't drop from that crate. */
-export interface Crate { id: 'yellow' | 'blue' | 'purple'; name: string; price: number; gems?: boolean; color: string; dark: string; odds: Partial<Record<Rarity, number>>; } // gems: the price is in gems, not coins
+export interface Crate { id: 'yellow' | 'blue' | 'purple' | 'shiny'; /** the Reflective Crate: a 0.1% Shiny (reflective) card of any unit, else nothing */ shinyOnly?: boolean; name: string; price: number; gems?: boolean; color: string; dark: string; odds: Partial<Record<Rarity, number>>; } // gems: the price is in gems, not coins
 export const CRATES: Crate[] = [
   { id: 'blue', name: 'Common Crate', price: 1000, color: '#3a8dff', dark: '#1b3a8f', odds: { common: 90, uncommon: 10 } },
   { id: 'yellow', name: 'Rare Crate', price: 5000, color: '#ffc21c', dark: '#b57a00', odds: { common: 49, uncommon: 45, rare: 5, legendary: 1 } },
   { id: 'purple', name: 'Legendary Crate', price: 500, gems: true, color: '#a64dff', dark: '#5a1a9e', odds: { uncommon: 60, rare: 30, legendary: 10 } },
+  { id: 'shiny', name: 'Reflective Crate', price: 500, shinyOnly: true, color: '#dcecff', dark: '#7a98c0', odds: {} },
 ];
 
 /** Every unit that can come out of a crate, rarest last. */
 export function crateUnits(c: Crate): UnitDef[] {
+  if (c.shinyOnly) return UNITS.filter((u) => !u.shiny);
   return RARITIES.filter((r) => c.odds[r]).flatMap((r) => UNITS.filter((u) => u.rarity === r));
 }
 

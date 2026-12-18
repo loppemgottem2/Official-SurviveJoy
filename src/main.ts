@@ -29,7 +29,7 @@ import { decodeSkin, encodeSkin, randomSkin } from './skin';
 import { thumbs } from './thumbs';
 import { UNIT_BY_ID } from './units';
 import { UNIT_EMOTES, allBossItems } from './prizes';
-import { emoteValue, toGems, notePlayer, emoteRarityInfo } from './value';
+import { emoteValue, toGems, notePlayer, emoteRarityInfo, exchangeRate, GEM_COINS } from './value';
 import { myPlace } from './place';
 import { watchForUpdates, updateNow } from './update';
 import { myId, myRole, roleOf, command, claimOwner, identityReady, onRecords, fmtTime, ModKind } from './admin';
@@ -123,6 +123,15 @@ function openMenu(id: string) {
     case 'bag': openBag(storeCtx); break;
     case 'shop': openShop(storeCtx); break;
     case 'buy': openBuy(audio, (m) => hud.toast(m)); break;
+    case 'rate': {
+      // tap your coins or gems: what one is worth in the other, from the game's base rate and what players you've met have
+      const r = exchangeRate(), { body: b } = modal('COINS & GEMS', undefined, 'small rate-modal');
+      b.innerHTML = `<div class="rate-row"><span class="coin"></span><b>1 coin</b> = <b>${(1 / r.rate).toFixed(3)}</b> gems</div>
+        <div class="rate-row"><span class="gem"></span><b>1 gem</b> = <b>${r.rate.toLocaleString()}</b> coins</div>
+        <p class="rate-note">Exchange rate: <b>1 gem : ${r.rate.toLocaleString()} coins</b> (base ${GEM_COINS}).<br>${r.of ? `Also estimated from how many coins and gems the ${r.of} player${r.of === 1 ? '' : 's'} you've met have (${r.observed ? '1 : ' + r.observed.toLocaleString() : 'no gems yet'}).` : 'Meet players in a server and this also counts how many coins and gems they have.'}</p>
+        <p class="rate-note">You have ${inv.coins.toLocaleString()} coins (≈ ${Math.round(inv.coins / r.rate).toLocaleString()} gems) and ${inv.gems.toLocaleString()} gems (≈ ${(inv.gems * r.rate).toLocaleString()} coins).</p>`;
+      break;
+    }
     case 'xp': {
       const lv = inv.level, { have, need } = inv.levelXp, nextBig = Math.min(MAX_STAR_LEVEL - 9, Math.floor((lv - 1) / 10) * 10 + 11);
       const T = STAR_TIERS[starTier(lv)];
@@ -462,7 +471,7 @@ const net = new Net({
     b.innerHTML = `<p class="blocked-msg">${text}</p>`;
     audio.play('error');
   },
-}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: Math.atan2(Math.sin(body.yaw), Math.cos(body.yaw)), acc: inv.accIds(), market: inv.listings(), own: { acc: inv.acc, emotes: inv.emotes, skins: inv.skins.map((k) => k.from ?? '').filter(Boolean) } }));
+}, () => ({ pid: inv.playerId, name: myName, skin: inv.current.data, x: body.pos.x, y: body.pos.y, z: body.pos.z, ry: Math.atan2(Math.sin(body.yaw), Math.cos(body.yaw)), acc: inv.accIds(), market: inv.listings(), own: { acc: inv.acc, emotes: inv.emotes, skins: inv.skins.map((k) => k.from ?? '').filter(Boolean), units: [...new Set(inv.units.map((u) => (u.shiny ? 'shiny_' : '') + u.type))], coins: inv.coins, gems: inv.gems } }));
 
 // test hooks, only with a local signaling server (?peer=host:port)
 if (new URLSearchParams(location.search).has('peer')) Object.assign(window, { __net: net, __remotes: remotes });
