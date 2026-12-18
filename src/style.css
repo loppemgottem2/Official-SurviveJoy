@@ -1220,3 +1220,5 @@ body.rpg-on .crate-open { z-index: 80; } /* a crate opened from the Shop over th
 .rate-row { display: flex; align-items: center; gap: 8px; font-size: 1.25em; margin: 6px 0; }
 .rate-row .coin, .rate-row .gem { width: 1.4em; height: 1.4em; }
 .rate-note { font-size: .9em; opacity: .85; margin: 8px 0 0; }
+/* the lobby's bouncing buttons stop while the map, a battle or the Shop/Bag covers them (nobody sees them; it kept the phone redrawing) */
+body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.play::after, body:has(.modal.store) .sq.pink { animation-play-state: paused; }

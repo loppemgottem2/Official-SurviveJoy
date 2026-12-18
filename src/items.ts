@@ -583,7 +583,7 @@ function reflectEnv() {
 function variantMat(m: THREE.Material, v: AccVariant, n = 1) {
   const c = ((m as THREE.MeshLambertMaterial).color ?? new THREE.Color('#cccccc')).clone();
   if (v === 'jello' && n > 1) c.offsetHSL(JELLO_SHIFT[(n - 1) % 10], 0, JELLO_LIGHT[(n - 1) % 10]);
-  if (v === 'shiny') return new THREE.MeshPhongMaterial({ color: c.clone().multiplyScalar(1.6), specular: '#ffffff', shininess: 200, envMap: reflectEnv(), combine: THREE.MultiplyOperation, reflectivity: 1, emissive: c.clone().multiplyScalar(0.18) });
+  if (v === 'shiny') return new THREE.MeshPhongMaterial({ color: c.clone().multiplyScalar(1.6), specular: '#ffffff', shininess: 200, envMap: reflectEnv(), combine: THREE.MixOperation, reflectivity: 0.5, emissive: c.clone().multiplyScalar(0.3) }); // its own color mixed with a bright mirror sky (shines more than before)
   return new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: 0.45, depthWrite: false, specular: '#ffffff', shininess: 120, emissive: c.clone().multiplyScalar(0.3) });
 }
 export const VARIANT_ACCS: Accessory[] = ACCESSORIES.filter((a) => !a.unitOnly && a.price > 0).flatMap((a) => (['jello', 'shiny'] as AccVariant[]).flatMap((v) =>

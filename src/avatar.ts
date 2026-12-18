@@ -64,6 +64,17 @@ function partGeo(p: number, outer: boolean[]) {
 export const WORLD_FONT = '"Tiny5", system-ui, sans-serif';
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
+/** the floor glow under Reflective items: one shared disc and soft round texture */
+const GLOW_GEO = new THREE.CircleGeometry(1.3, 24);
+let glowT: THREE.Texture | null = null;
+function glowTex() {
+  if (glowT) return glowT;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (glowT = new THREE.CanvasTexture(c));
+}
 
 function makeLabel(text: string, color = '#ffffff') {
   const c = document.createElement('canvas');
@@ -146,6 +157,12 @@ export class Avatar {
   shadow: THREE.Mesh;
   private accs: { a: Accessory; g: THREE.Group }[] = [];
   accIds: string[] = [];
+  /** Jello accessories: each sits in a pivot that a little spring tilts and squashes as you move (cheap: a few sums a frame) */
+  private jelly: { pv: THREE.Group; ox: number; oz: number; oy: number; vx: number; vz: number; vy: number; ph: number }[] = [];
+  private lp = new THREE.Vector3(); private lv = new THREE.Vector3(); private lpOk = false;
+  /** Reflective accessories: their materials (a moving glint) and a soft glow of their color on the ground */
+  private shinyMats: THREE.MeshPhongMaterial[] = [];
+  private glow?: THREE.Mesh;
 
   constructor(skin: Skin, name?: string, nameColor?: string) {
     this.canvas.width = ATLAS_W; this.canvas.height = ATLAS_H;
@@ -198,13 +215,49 @@ export class Avatar {
 
   setAccessories(ids: string[]) {
     for (const { g } of this.accs) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
-    this.accs = []; this.accIds = [];
+    for (const { pv } of this.jelly) pv.removeFromParent();
+    this.accs = []; this.accIds = []; this.jelly = []; this.shinyMats = [];
+    if (this.glow) { this.glow.removeFromParent(); (this.glow.material as THREE.Material).dispose(); this.glow = undefined; }
+    const glowCol = new THREE.Color(); let glowN = 0;
     for (const id of ids) {
       const a = ACC_BY_ID.get(id); if (!a) continue;
       const g = a.build();
       if (a.slot === 'handR' || a.slot === 'handL') { g.position.x *= -1; g.scale.x *= -1; } // the arms swapped sides (right-handed units): mirror the held item so its outer side stays outside
-      (a.slot === 'back' ? this.body : a.slot === 'handR' ? this.armR : a.slot === 'handL' ? this.armL : this.head).add(g);
+      const parent = a.slot === 'back' ? this.body : a.slot === 'handR' ? this.armR : a.slot === 'handL' ? this.armL : this.head;
+      if (a.variant === 'jello') {
+        const pv = new THREE.Group(); pv.add(g); parent.add(pv);
+        this.jelly.push({ pv, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6 });
+      } else parent.add(g);
+      if (a.variant === 'shiny') g.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhongMaterial; if ((o as THREE.Mesh).isMesh && m?.isMeshPhongMaterial) { this.shinyMats.push(m); glowCol.add(m.color); glowN++; } });
       this.accs.push({ a, g }); this.accIds.push(id);
+    }
+    if (glowN) {
+      // the item's colors thrown onto the floor around you: one soft see-through disc (no extra lights, so no extra work for everything else)
+      glowCol.multiplyScalar(1 / glowN); glowCol.multiplyScalar(1 / Math.max(0.001, glowCol.r, glowCol.g, glowCol.b)); glowCol.offsetHSL(0, 0.4, -0.12); // (their colors are over-bright: back to 0-1 first)
+      this.glow = new THREE.Mesh(GLOW_GEO, new THREE.MeshBasicMaterial({ map: glowTex(), color: glowCol, transparent: true, opacity: 0.8, depthWrite: false }));
+      this.glow.rotation.x = -Math.PI / 2; this.glow.position.y = 0.04; this.glow.renderOrder = 2; this.glow.visible = this.shadow.visible; this.root.add(this.glow); // (not in item pictures)
+    }
+  }
+
+  /** Jello physics: when you speed up, stop, turn or land, Jello items lean the other way, squash and wobble back. */
+  private wobble(dt: number) {
+    if (dt <= 0) return;
+    const p = this.root.position, st = Math.min(dt, 1 / 30), idt = 1 / Math.max(dt, 1 / 120);
+    const vx = (p.x - this.lp.x) * idt, vy = (p.y - this.lp.y) * idt, vz = (p.z - this.lp.z) * idt;
+    let ax = 0, ay = 0, az = 0;
+    if (this.lpOk) { const c = (x: number) => Math.max(-60, Math.min(60, x)); ax = c((vx - this.lv.x) * idt); ay = c((vy - this.lv.y) * idt); az = c((vz - this.lv.z) * idt); }
+    this.lp.copy(p); this.lv.set(vx, vy, vz); this.lpOk = true;
+    // into the avatar's own left/right and front/back, plus the walking bounce
+    const ry = this.root.rotation.y + this.inner.rotation.y, c = Math.cos(ry), sn = Math.sin(ry);
+    const lx = ax * c - az * sn, lz = ax * sn + az * c, ly = ay;
+    const K = 90, D = 7, G = 1;
+    for (const j of this.jelly) {
+      j.vx += (-K * j.ox - D * j.vx - lx * G) * st; j.ox = Math.max(-0.4, Math.min(0.4, j.ox + j.vx * st));
+      j.vz += (-K * j.oz - D * j.vz - lz * G) * st; j.oz = Math.max(-0.4, Math.min(0.4, j.oz + j.vz * st));
+      j.vy += (-K * j.oy - D * j.vy - ly * 0.6) * st; j.oy = Math.max(-0.3, Math.min(0.3, j.oy + j.vy * st));
+      const sq = j.oy + Math.sin(this.t * 5 + j.ph) * 0.012; // a tiny jiggle even standing still
+      j.pv.rotation.set(j.oz * 0.9, 0, -j.ox * 0.9);
+      j.pv.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
     }
   }
 
@@ -239,6 +292,13 @@ export class Avatar {
   update(dt: number, speed: number, grounded: boolean, vy: number) {
     this.t += dt;
     for (const { a, g } of this.accs) a.animate?.(g, this.t);
+    if (this.jelly.length) this.wobble(dt);
+    if (this.shinyMats.length) {
+      // a glint that sweeps over Reflective items now and then, and the glow on the floor breathes with it
+      const gl = Math.pow(Math.max(0, Math.sin(this.t * 1.7)), 12);
+      for (const m of this.shinyMats) m.emissiveIntensity = 1 + gl * 2.5;
+      if (this.glow) (this.glow.material as THREE.MeshBasicMaterial).opacity = 0.7 + gl * 0.3;
+    }
     if (speed > 0.15 || !grounded) this.emote = null;
     if (this.emote) { this.emoteT -= dt; this.emoteAge += dt; if (this.emoteT <= 0) this.emote = null; }
 

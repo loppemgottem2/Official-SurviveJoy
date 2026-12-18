@@ -950,12 +950,18 @@ export class BattleStage {
     this.warmed = true;
     const kinds: FxTex[] = ['spike', 'arc', 'claw', 'teeth', 'star', 'ring', 'spark', 'orb', 'bone', 'streak', 'plus', 'shield'];
     const tmp: THREE.Object3D[] = kinds.map((k) => { const sp = this.sprite(k, '#ffffff', 0.001); sp.position.set(0, -50, 0); return sp; });
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff' })); mesh.position.set(0, -50, 0); mesh.scale.setScalar(0.001);
-    tmp.push(mesh);
+    // one of each kind of material the effects make (sprites, plain and see-through meshes, fading bones)
+    for (const m of [new THREE.MeshBasicMaterial({ color: '#ffffff' }), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true }),
+      new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true }), new THREE.MeshLambertMaterial({ color: '#ffffff' })]) {
+      const mesh = new THREE.Mesh(geo, m); mesh.position.set(0, -50, 0); mesh.scale.setScalar(0.001); tmp.push(mesh);
+    }
     this.scene.add(...tmp);
     try { this.renderer.compile(this.scene, this.camera); for (const k of kinds) this.renderer.initTexture(fxTex(k)); } catch { /* not critical */ }
-    for (const o of tmp) { o.removeFromParent(); ((o as THREE.Mesh).material as THREE.Material).dispose(); }
+    // keep these materials (not drawn) until the battle ends: three.js throws a shader away as soon as the last
+    // material using it is gone, so every hit's sparks used to compile their shader all over again (the lag spikes)
+    for (const o of tmp) { o.removeFromParent(); this.keepers.push((o as THREE.Mesh).material as THREE.Material); }
   }
+  private keepers: THREE.Material[] = [];
   private frame() {
     // while attacks are moving, draw only as many frames a second as the Settings say (fewer = less lag); the
     // moves still take the same time, they just jump in bigger steps
@@ -985,6 +991,7 @@ export class BattleStage {
     this.offBright?.(); this.onFrame = undefined; this.onSfx = undefined;
     window.removeEventListener('resize', this.resize);
     for (const u of this.units) u.av.dispose();
+    for (const m of this.keepers) m.dispose(); this.keepers = [];
     this.env?.dispose(); this.env = undefined;
     this.anims = [];
     this.scene.traverse((o) => {
