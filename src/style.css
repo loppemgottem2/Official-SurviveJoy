@@ -1182,3 +1182,8 @@ body.rpg-on .crate-open { z-index: 80; } /* a crate opened from the Shop over th
 .tip { text-align: left; padding: 10px 12px; margin: 6px 0; background: rgba(255,255,255,.08); border-left: 4px solid #ffd84a; line-height: 1.4; }
 .rpg-ctl button.rpg-slower { margin: 0 -10px 8px; } /* a bit closer to Auto and the speed, still with room around it */
 .lock-prog { display: inline-block; margin-top: 8px; padding: 2px 10px; background: rgba(0,0,0,.25); font-weight: 700; }
+/* victory/defeat: the rewards are a button you tap to collect */
+.rpg-sheet button.rpg-collect { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 8px auto; padding: 8px 16px; background: #3a2a70; border: 3px solid #ffd84a; color: #fff; font: inherit; font-size: inherit; box-shadow: 0 4px 0 #120a28; animation: pulse 1.2s infinite; }
+.rpg-collect .rc-tap { display: block; font-size: .7em; color: #ffd84a; }
+.rpg-collect .rc-less { display: block; font-size: .6em; color: #ffb0b0; }
+.rpg-sheet button.rpg-collect.done { animation: none; border-color: #6a6a7a; opacity: .75; }

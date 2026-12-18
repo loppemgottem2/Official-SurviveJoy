@@ -20,6 +20,7 @@ import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
 import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
 import { seeAll } from '../seeAll';
+import { estRarity } from './encyclopedia';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; /** opens the Shop on top */ openShop(): void; }
 
@@ -73,6 +74,9 @@ const CRAZY_CHANCE = 0.1, CRAZY_HP = 300;
 const CRAZY_COINS = 100, CRAZY_GEMS = 10;
 /** coins an enemy at a higher level drops (level 20: 14 coins) */
 const levelCoins = (level: number) => Math.max(1, Math.round(level * 0.7));
+/** what a multiplied enemy drops: more the bigger its multiplier (both health and damage: the most) */
+const dropText = (d: { coins: number; gems: number; xp: number }) => [`${d.coins} coins`, d.gems && `${d.gems} gem${d.gems === 1 ? '' : 's'}`, d.xp && `${d.xp} XP`].filter(Boolean).join(', ');
+const levelDrop = (r: LevelRoll) => { const k = r.stat === 'both' ? 1.5 : 1; return { coins: Math.round(levelCoins(r.level) * k), gems: Math.floor((r.level * k) / 8), xp: Math.round(r.level * k) }; };
 /** coins for withdrawing from a battle (after knocking out 2 enemies) */
 const WITHDRAW_COINS = 2;
 
@@ -457,7 +461,10 @@ export function openRpg(ctx: RpgCtx) {
     // an enemy kind you've already met in a level (won or not) shows its picture, but its name stays ??? until you've had one,
     // and attributes and abilities none of your units have ever had show as ???
     const kt = knownTraits(ctx.inv.seen);
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${looks(f) ? '' : ' unknown'}">${looks(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${known(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b>${f.lvl ? ` <i class="rpg-lvx ${f.lvl.d > 0 ? 'up' : 'down'}">x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}</small>${looks(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
+    // a secret level's boss stays a mystery here (name and picture) until you've fought that level once, won or lost
+    const hid = (f: Fighter) => !!l.secret && f.boss > 1 && !seeAll() && (() => { try { return localStorage.getItem('sj.fought.' + l.id) !== '1'; } catch { return true; } })();
+    const kn = (f: Fighter) => !hid(f) && known(f), lk = (f: Fighter) => !hid(f) && looks(f);
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${lk(f) ? '' : ' unknown'}">${lk(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${kn(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b>${f.lvl ? ` <i class="rpg-lvx ${f.lvl.d > 0 ? 'up' : 'down'}">x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}</small>${lk(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
     body.innerHTML = `<h2>${lvTitle(l)}${l.kind === 'purple' ? ' <span class="rpg-kind purple">Purple Level</span>' : l.kind === 'dark' ? ' <span class="rpg-kind dark">Dark Purple Boss Level</span>' : ''}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · ${diffTag(l)} · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
@@ -485,6 +492,13 @@ export function openRpg(ctx: RpgCtx) {
       setTimeout(() => nextUnit(i + 1), 60);
     };
     setTimeout(() => nextUnit(0), 60);
+    // enemies at another level than normal change how hard the level really is: work it out again with them
+    if (foes.some((f) => f.lvl && !l.custom)) setTimeout(() => {
+      if (!back.isConnected) return;
+      const est = estWith(l, foes), b = body.querySelector('.rpg-est b'); if (!b || est === l.est) return;
+      b.innerHTML = `Level ${est.toLocaleString()}`; b.closest('.rpg-est')!.insertAdjacentHTML('beforeend', ' <small class="rpg-estx">(with multiplied enemies)</small>');
+      const d = body.querySelector('.rpg-diff'); if (d) d.outerHTML = diffTag({ ...l, est });
+    }, 60 * (foes.length + mine.length + 2));
     // long names / many abilities (an Apprentice) never get cut off: a card's text shrinks until it all fits
     const fitAll = () => fitCards([...body.querySelectorAll<HTMLElement>('.rpg-mini')]);
     requestAnimationFrame(fitAll); document.fonts?.ready.then(() => { if (back.isConnected) fitAll(); });
@@ -786,9 +800,15 @@ export function openRpg(ctx: RpgCtx) {
       if (f.crazy) h += line('t-weak', 'Crazy Goblin', ` +${CRAZY_HP} health · drops ${CRAZY_COINS} coins and ${CRAZY_GEMS} gems`);
       // its Unit Level, always (bosses too; worked out now if it isn't yet), and its level multiplier if it has one
       if (!f.ulv) f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
-      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `Unit Level ${(shownLv(f) ?? f.lvl.level).toLocaleString()}`, ` instead of ${f.ulv.toLocaleString()} · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 && !f.lvl.fixed ? ` · drops ${levelCoins(f.lvl.level)} coins` : ''}`);
+      if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `${f.lvl.d > 0 ? 'Multiplied' : 'Divided'} · Unit Level ${(shownLv(f) ?? f.lvl.level).toLocaleString()}`, ` instead of ${f.ulv.toLocaleString()} · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 && !f.lvl.fixed ? ` · drops ${dropText(levelDrop(f.lvl))}` : ''}`);
       else h += line('t-ulv', `Unit Level ${f.ulv.toLocaleString()}`, '');
       if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
+      // an enemy: how rare it is, and the chance of it turning up like this (as a percentage and as 1 in N)
+      if (f.side === 'foe') {
+        const lm = f.lvl?.mult ?? 1, k = f.k * (f.lvl && f.lvl.stat !== 'atk' ? lm : 1);
+        const p = appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length);
+        h += `<br><b class="t-rar">Estimated Rarity ${estRarity(f.u.id, f.boss, Math.max(1, k) * (f.lvl && f.lvl.d > 0 ? lm : 1)).toLocaleString()}</b> · Chance of appearing: <b>${fmtPct(p)}</b> chance · <b>1 in ${fmtOneIn(p)}</b>`;
+      }
       return h;
     }
         function bossText(f: Fighter) {
@@ -1120,12 +1140,14 @@ export function openRpg(ctx: RpgCtx) {
      *  higher level than normal more coins the higher it is (level 20: 14 coins) */
     function drop(t: Fighter, row: number) {
       if (t.dropped) return;
-      const coins = (t.crazy ? CRAZY_COINS : 0) + (t.lvl && t.lvl.d > 0 && !t.lvl.fixed ? levelCoins(t.lvl.level) : 0), gems = t.crazy ? CRAZY_GEMS : 0;
-      if (!coins && !gems) return;
+      // a multiplied enemy (higher level) drops more the more it's multiplied: coins, then gems and XP too
+      const up = t.lvl && t.lvl.d > 0 && !t.lvl.fixed ? levelDrop(t.lvl) : { coins: 0, gems: 0, xp: 0 };
+      const coins = (t.crazy ? CRAZY_COINS : 0) + up.coins, gems = (t.crazy ? CRAZY_GEMS : 0) + up.gems, xp = up.xp;
+      if (!coins && !gems && !xp) return;
       // the coins are saved a moment later, not in the same frame the unit starts falling (saving is slow on phones)
-      t.dropped = true; if (!seeAll()) setTimeout(() => { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }, 300);
+      t.dropped = true; if (!seeAll()) setTimeout(() => { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (xp) ctx.inv.addXp(xp); }, 300);
       sfx('coin', 200);
-      pop(t, `<span class="mini-coin"></span>+${coins}${gems ? ` <span class="mini-gem"></span>+${gems}` : ''}`, 'drop', row + 1, 350);
+      pop(t, `<span class="mini-coin"></span>+${coins}${gems ? ` <span class="mini-gem"></span>+${gems}` : ''}${xp ? ` +${xp} XP` : ''}`, 'drop', row + 1, 350);
     }
     /** t was knocked out (by a, if anyone). */
     function kill(a: Fighter | null, t: Fighter, row: number) {
@@ -1252,11 +1274,13 @@ export function openRpg(ctx: RpgCtx) {
       if (foes.some((f) => f.u.secret) && !ctx.inv.seen.includes('nemesis')) { ctx.inv.seen.push('nemesis'); ctx.inv.save(); }
       // losing still gives 3 coins, and a 2% chance of 1 gem
       const reveal = seeAll(); // Reveal everything: no coins, gems, XP or items, and your progress isn't changed
-      const coins = reveal ? 0 : win ? (first ? l.reward : Math.ceil(l.reward / 3)) : 3;
-      const gems = reveal ? 0 : win ? (first ? l.gems : 0) : Math.random() < 0.02 ? 1 : 0;
+      // enemies at a lower level than normal (divided) make a win worth less (the higher ones drop their own coins)
+      const weaker = rewardScale(foes);
+      const coins = reveal ? 0 : win ? Math.max(1, Math.round((first ? l.reward : Math.ceil(l.reward / 3)) * weaker)) : 3;
+      const gems = reveal ? 0 : win ? Math.round((first ? l.gems : 0) * weaker) : Math.random() < 0.02 ? 1 : 0;
       if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!)); else ctx.inv.encyYouWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
-      if (!win && !reveal) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); }
-      if (win && !reveal) { ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems); if (first && l.secret) saveSecret(l.secret); else if (first) { freshLevels = newlyOpen(won, l.id); saveWon([...won, l.id]); } }
+      try { localStorage.setItem('sj.fought.' + l.id, '1'); } catch { /* fine */ } // a secret level's boss isn't ??? in its level info any more
+      if (win && !reveal) { if (first && l.secret) saveSecret(l.secret); else if (first) { freshLevels = newlyOpen(won, l.id); saveWon([...won, l.id]); } }
       // secret boss rewards: the boss's gear and emotes (plus one extra accessory on very hard boss levels), once per
       // boss level; anything you already own isn't given again
       let prizes: Prize[] = [];
@@ -1276,16 +1300,24 @@ export function openRpg(ctx: RpgCtx) {
         if (pick && ctx.inv.grantAcc(pick.id, l.secret ? undefined : l.id)) prizes.push({ kind: 'acc', id: pick.id });
       }
       // player XP: more for harder levels, less for replays, a little even for losing
-      const xp = reveal ? 0 : win ? xpFor(l, first) : 2;
-      const ups = xp ? ctx.inv.addXp(xp) : 0;
+      const xp = reveal ? 0 : win ? Math.max(1, Math.round(xpFor(l, first) * weaker)) : 2;
       setTimeout(() => {
         ctx.audio.jingle(win ? 'win' : 'lose');
         const back = el('div', 'rpg-sheet-back');
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
+        const rewardBtn = `<button class="hb rpg-reward rpg-collect"><span><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem${gems === 1 ? '' : 's'}` : ''} · +${xp} XP</span><small class="rc-tap">Tap to collect</small>${win && weaker < 1 ? '<small class="rc-less">Less: some enemies were at a lower level</small>' : ''}</button>`;
         sheet.innerHTML = win
-          ? reveal ? '<h2>Victory!</h2><p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<h2>Victory!</h2><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gems` : ''} · +${xp} XP</p>${first ? (l.secret === 1 ? '<p>Something stirs just below, behind the portal…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
-          : reveal ? '<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>' : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p><p class="rpg-reward"><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem` : ''} · +${xp} XP</p>`;
-        if (ups > 0) sheet.insertAdjacentHTML('beforeend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${2 * ups} gems</p>`);
+          ? reveal ? '<h2>Victory!</h2><p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<h2>Victory!</h2>${rewardBtn}${first ? (l.secret === 1 ? '<p>Something stirs just below, behind the portal…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
+          : reveal ? '<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>' : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>${rewardBtn}`;
+        // the coins, gems and XP are only yours once you tap them
+        const collectBtn = sheet.querySelector<HTMLButtonElement>('.rpg-collect');
+        if (collectBtn) collectBtn.onclick = () => {
+          if (collectBtn.disabled) return; collectBtn.disabled = true; collectBtn.classList.add('done');
+          ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems);
+          const ups = xp ? ctx.inv.addXp(xp) : 0;
+          ctx.audio.play('coin'); collectBtn.querySelector('.rc-tap')!.textContent = 'Collected!';
+          if (ups > 0) collectBtn.insertAdjacentHTML('afterend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${2 * ups} gems</p>`);
+        };
         if (prizes.length) setTimeout(() => prizeReveal(ctx.audio, prizes), 900); // shows over the victory screen
         const row = el('div', 'rpg-row');
         const map = el('button', 'hb ' + (win ? 'pill-btn' : 'rpg-ghost'), 'Map');
@@ -1329,19 +1361,50 @@ const SPEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], SPEED_KEY = 
 // ---- enemy levels ----
 // Every normal enemy has its usual level. Now and then one turns up at another level, up to 1000 levels away: the
 // further away, the rarer, exponentially. How far along the map the level is (t: 0 = the first level, 1 = the last)
-// makes it both more common and bigger: on the first levels 15% of enemies roll and each extra level away halves the
-// odds (36 away: about 1 in 34 billion); on the last levels 40% roll and each extra level away only takes 8% off the
+// makes it both more common and bigger: on the first levels 6% of enemies roll and each extra level away keeps 30% of the
+// odds; on the last levels 35% roll and each extra level away takes 10% off the
 // odds, so 10, 20, even 50+ levels away turn up now and then. A higher level multiplies its health, its damage or both
 // (3 levels up: x4); a lower one divides them (1 down: x1/2, 2 down: x1/3...).
 const LEVEL_RANGE = 1000;
 export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number; level: number; mult: number; stat: 'hp' | 'atk' | 'both'; /** set in the Level Editor: no coin drop */ fixed?: boolean; }
 /** the chance an enemy rolls, and how much each extra level away keeps of the odds, at map progress t (0-1) */
 // rises very slowly at first, faster near the end of the map
-export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.15 + 0.25 * x ** 2, keep: 0.5 + 0.42 * x ** 2.5 }; };
+export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.06 + 0.29 * x ** 2, keep: 0.3 + 0.6 * x ** 2.5 }; };
 /** A random number maker that always gives the same numbers for the same seed. */
 function seeded(seed: number) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+/** The chance an enemy turns up just like this in its spot: a boss or a Level Editor unit is always there; a normal
+ *  one is at its usual level unless it rolls another; a rolled level is rarer the further away it is (and which of
+ *  health, damage or both it multiplies is one of three); a Crazy Goblin is 10% a battle, shared by the goblins. */
+function appearChance(f: { boss: number; lvl?: LevelRoll; crazy?: boolean }, t: number, goblins: number) {
+  if (f.boss > 1 || f.lvl?.fixed) return 1;
+  const o = levelOdds(t);
+  let p = 1 - o.chance;
+  if (f.lvl) { const m = Math.abs(f.lvl.d); p = o.chance * (1 - o.keep) * o.keep ** (m - 1) * 0.5 / 3; }
+  if (f.crazy) p *= CRAZY_CHANCE / Math.max(1, goblins);
+  return p;
+}
+/** The Estimated Level Difficulty with the enemies' rolled levels: the level's estimate plus how many levels stronger
+ *  (or weaker) the rolled team scores than the normal one (a health or damage multiplier counts as that much more
+ *  health, both as both). */
+function estWith(l: Level, foes: { u: UnitDef; k: number; boss: number; lvl?: LevelRoll }[]) {
+  const base = foes.map((f) => [f.u.id, f.k, f.boss] as [string, number, number]);
+  const adj = foes.map((f) => [f.u.id, f.k * (!f.lvl ? 1 : f.lvl.stat === 'both' ? f.lvl.mult ** 2 : f.lvl.mult), f.boss] as [string, number, number]);
+  const a = teamPower(base), b = teamPower(adj);
+  return a > 0 ? Math.max(1, Math.round(l.est + (b - a))) : l.est;
+}
+/** % with enough decimals to show small chances (0.001%) */
+const fmtPct = (p: number) => { const v = p * 100; if (v >= 10) return `${Math.round(v)}%`; if (v >= 1) return `${+v.toFixed(1)}%`; const d = Math.min(12, Math.max(2, 1 - Math.floor(Math.log10(v)))); return `${+v.toFixed(d)}%`; };
+/** "1 in N" */
+const fmtOneIn = (p: number) => { const n = 1 / Math.max(1e-300, p); return n < 10 ? String(+n.toFixed(1)) : n < 1e15 ? Math.round(n).toLocaleString() : n.toExponential(2); };
+/** How much a win is worth with these enemies (1 = full): every enemy at a lower level than normal (divided) takes
+ *  its share off, the weaker the more (both health and damage divided counts fully, only one of them half). */
+function rewardScale(foes: { lvl?: LevelRoll; boss: number }[]) {
+  if (!foes.length) return 1;
+  const share = foes.map((f) => (!f.lvl || f.lvl.d >= 0 || f.lvl.fixed ? 1 : f.lvl.stat === 'both' ? f.lvl.mult : Math.sqrt(f.lvl.mult)));
+  return Math.max(0.2, share.reduce((a, b) => a + b, 0) / foes.length);
 }
 export function rollLevel(t = 0, rand = Math.random): LevelRoll | null {
   const o = levelOdds(t);
