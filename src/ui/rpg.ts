@@ -18,6 +18,7 @@ import { drawPortalPixels } from '../portalArt';
 import { MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
+import { withEdits } from '../unitEdits';
 import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
 import { seeAll } from '../seeAll';
 import { estRarity } from './encyclopedia';
@@ -552,7 +553,7 @@ export function openRpg(ctx: RpgCtx) {
   }
 
   function myTeam(): UnitDef[] {
-    return ctx.inv.team.map((uid) => ctx.inv.units.find((u) => u.uid === uid)).filter(Boolean).map((u) => defOf(u!)!).filter(Boolean);
+    return ctx.inv.team.map((uid) => ctx.inv.units.find((u) => u.uid === uid)).filter(Boolean).map((u) => defOf(u!)!).filter(Boolean).map(withEdits); // (admin: your own health and damage)
   }
 
   // ---- battle ----
@@ -567,10 +568,12 @@ export function openRpg(ctx: RpgCtx) {
     return l.enemies.map(([t, k, b, nb], i) => {
       const f = fighter(UNIT_BY_ID.get(t)!, k, 'foe', b, b > 1 ? 0 : buff); f.nb = !!nb;
       const lx = l.lvx?.[i] ?? 1;
-      if (lx !== 1) levelUp(f, { d: lx > 1 ? 1 : -1, level: lx, mult: lx, stat: 'both', fixed: true }); // set in the Level Editor
+      if (lx !== 1) levelUp(f, { d: lx > 1 ? 1 : -1, level: lx, mult: lx, stat: l.lvs?.[i] ?? 'both', fixed: true }); // set in the Level Editor
       // a normal enemy's different level is worked out once per spot (the same every time you open the level, and the
       // same for everyone); the secret levels' enemies roll a new one every time. (Level Editor levels stay exactly as made.)
       else if (roll && !l.custom && b <= 1) levelUp(f, l.secret ? rollLevel(1) : rollLevel(l.id / LEVELS.length, seeded(l.id * 131 + i * 7919 + 17))); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
+      const fx = l.fx?.[i]; // Level Editor: effects added to or taken off this enemy
+      if (fx && (fx.add.length || fx.rm.length)) f.u = { ...f.u, abilities: [...new Set([...f.u.abilities.filter((a) => !fx.rm.includes(a)), ...(fx.add as Ability[])])] };
       if (lastStand(l)) f.u = { ...f.u, abilities: [...f.u.abilities, 'lastdefense'] }; // they defend their own place
       return f;
     });
@@ -1351,7 +1354,8 @@ const diffName = (l: Level) => (l.est > 5000 ? 'Godlike' : l.est > 1000 ? 'Insan
 const diffTag = (l: Level) => `<b class="rpg-diff ${diffName(l).toLowerCase()}">${diffName(l)}</b>`;
 /** Player XP for winning a level: more for later levels, much less for a replay (the secret levels count as far past the last level). */
 export function xpFor(l: Level, first: boolean) {
-  const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.id >= CUSTOM_BASE ? Math.min(3000, Math.max(1, l.est)) : l.id; // a Level Editor level: by its estimated level
+  if (l.xp !== undefined) return first ? l.xp : Math.max(l.xp ? 1 : 0, Math.round(l.xp / 5)); // set in the Level Editor
+  const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.added || l.id >= CUSTOM_BASE ? Math.min(3000, Math.max(1, l.est)) : l.id; // a Level Editor level: by its estimated level
   return first ? 20 + 4 * xid : 4 + Math.round(0.8 * xid);
 }
 

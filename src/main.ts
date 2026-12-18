@@ -4,6 +4,7 @@ import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, o
 import { openRpg, rpgOpen, setLevelEdit, redrawMap } from './ui/rpg';
 import './customLevels';
 import { seeAll, setSeeAll } from './seeAll';
+import { unitEditOn, setUnitEditOn } from './unitEdits';
 import * as THREE from 'three';
 import { findPath } from './path';
 import './style.css';
@@ -715,6 +716,7 @@ function openAdmin() {
     <p class="ad-sec">Tools</p>
     <label class="ad-perm"><input type="checkbox" class="ad-seeall"${seeAll() ? ' checked' : ''}> Reveal everything (no ??? anywhere, reveals all levels)</label>
     <label class="ad-perm"><input type="checkbox" class="ad-allboss"${inv.adminLent().length ? ' checked' : ''}> All boss items (unchecking takes back only the ones you didn't win yourself)</label>
+    <label class="ad-perm"><input type="checkbox" class="ad-unitedit"${unitEditOn() ? ' checked' : ''}> Edit my units' health and damage (Bag → Essentials → Team: tap a unit)</label>
     <div class="ad-give3">${(['Coins', 'Gems', 'XP'] as const).map((n) => `<label><span>${n}</span><input class="ad-amt" data-k="${n}" type="number" inputmode="numeric" min="0" placeholder="0"></label>`).join('')}</div>
     <div class="ad-give2"><button class="hb pill-btn ad-giveme">Give to me</button><button class="hb pill-btn ad-setme">Set mine to this</button></div>
     <button class="hb pill-btn ad-leveled">Level Editor</button>
@@ -745,6 +747,7 @@ function openAdmin() {
     void command(k, id, d).then((r) => { msg.textContent = r.msg; audio.play(r.ok ? 'coin' : 'error'); });
   };
   const on = (sel: string, k: Exclude<ModKind, 'level'>) => { const e = b.querySelector(sel) as HTMLElement | null; if (e) e.onclick = () => run(k); };
+  (b.querySelector('.ad-unitedit') as HTMLInputElement).onchange = (e) => { const on = (e.target as HTMLInputElement).checked; setUnitEditOn(on); audio.play('click'); msg.textContent = on ? 'Unlocked: Bag → Essentials → Team, tap a unit to set its health and damage.' : 'Your units use their normal health and damage again.'; };
   (b.querySelector('.ad-seeall') as HTMLInputElement).onchange = (e) => { setSeeAll((e.target as HTMLInputElement).checked); audio.play('click'); msg.textContent = seeAll() ? 'Everything is revealed.' : 'Back to normal.'; redrawMap(); };
   (b.querySelector('.ad-allboss') as HTMLInputElement).onchange = (e) => {
     if (myRole() === 'player') return;

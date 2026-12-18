@@ -10,6 +10,7 @@ import { Preview, thumbs } from '../thumbs';
 import type { Listing } from '../net';
 import type { Audio } from '../audio';
 import { unitAttrs, statsTable, knownTraits } from './unitStats';
+import { unitEditOn, withEdits, setEdit } from '../unitEdits';
 import { ICONS } from './icons';
 import { el, modal, $ } from './hud';
 import type { Prize } from '../prizes';
@@ -393,7 +394,20 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
 
   const unitCard = (uid: string, u: UnitDef, extra: Partial<Card> = {}): Card => ({
     key: uid, img: () => unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), shiny: u.shiny, ...extra,
-    select: () => { s.preview.showSkin(encodeSkin(u.make()), u.acc); s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(u)}</span>${unitAttrs(u)}`, valueLine(unitValue(u))); },
+    select: () => {
+      s.preview.showSkin(encodeSkin(u.make()), u.acc);
+      const e = unitEditOn() ? withEdits(u) : u;
+      const row = s.detailHtml(u.name, u.rarity, `<span class="stats-line">${stats(e)}</span>${unitAttrs(u)}`, valueLine(unitValue(u)));
+      if (!unitEditOn()) return;
+      // admin: give this kind of unit any health and damage (used in your battles while the option is on)
+      row.insertAdjacentHTML('beforebegin', `<div class="ue-box"><b>Your ${esc(u.name)} units</b><label>Health<input class="ue-hp" type="number" inputmode="numeric" min="1" value="${e.hp}"></label><label>Damage<input class="ue-atk" type="number" inputmode="numeric" min="0" value="${e.atk}"></label><small>Normal: ${u.hp} health, ${u.atk} damage</small></div>`);
+      const box = row.previousElementSibling as HTMLElement, hp = $('.ue-hp', box) as HTMLInputElement, atk = $('.ue-atk', box) as HTMLInputElement;
+      s.action(row, 'Save stats', 'go', () => {
+        const h = Math.max(1, Math.round(Number(hp.value) || u.hp)), a = Math.max(0, Math.round(Number(atk.value) || 0));
+        setEdit(u, { hp: h === u.hp ? undefined : h, atk: a === u.atk ? undefined : a }); ctx.toast(`${u.name}: ${h} health, ${a} damage`); render();
+      });
+      s.action(row, 'Normal', 'ghost', () => { setEdit(u, undefined); ctx.toast(`${u.name}: back to normal`); render(); });
+    },
   });
   // your units, rarest first, with the same kind of unit side by side
   const RANK = { legendary: 0, rare: 1, uncommon: 2, common: 3 } as const;
