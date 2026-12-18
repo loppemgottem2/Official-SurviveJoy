@@ -16,7 +16,9 @@ import type { Prize } from '../prizes';
 import { UNIT_EMOTES, bossPrizes, bossUnit, prizeBoss, allBossItems } from '../prizes';
 import { LEVELS, Level } from '../rpgmap';
 import { teamPower } from '../teamSim';
-import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView } from './encyclopedia';
+import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView, ENEMY_KINDS, enemiesFound, bossKindsBeaten, BOSS_ITEMS_AT } from './encyclopedia';
+import { PLAYED_SECRET } from './rpg';
+import { TOP_N } from '../inventory';
 
 export interface Seller { id: string; pid: string; name: string; items: Listing[]; }
 export interface StoreCtx {
@@ -204,6 +206,8 @@ export function prizeReveal(audio: Audio, prizes: Prize[], after: () => void = (
 }
 
 // ======================= BAG =======================
+/** a part of the Bag that isn't unlocked yet: what it takes, and how far along you are */
+const locked = (what: string, have: number, need: number) => `<div class="stats-locked"><b>🔒 Locked</b><br>${what}<br><span class="lock-prog">${Math.min(have, need)} / ${need}</span></div>`;
 /** Bag → Essentials → Tips */
 const TIPS = `<h3 class="info-h">Tips</h3><div class="tip">The higher the level number/how far away a level is due to level numbering, the more chance of health/damage multiplied units, multiplied units are already supposed to be exponentially rarer the higher the multiplication in general.</div>`;
 export function openBag(ctx: StoreCtx, startTab = 'Skins') {
@@ -213,7 +217,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const render = () => {
     s.tabs(s.top, ['Skins', 'Accessories', 'Boss items', 'Essentials'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false);
-    if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs(); else if (tab === 'Boss items') bossItems();
+    if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs(); else if (tab === 'Boss items') { const n = bossKindsBeaten(); if (n >= BOSS_ITEMS_AT || seeAll()) bossItems(); else s.page(locked(`Beat ${BOSS_ITEMS_AT} different bosses to unlock Boss items.`, n, BOSS_ITEMS_AT)); }
     else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia', 'Tips'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Tips' ? s.page(TIPS) : teamTab === 'Stats' ? (UNITS.every((u) => seenOf(inv).includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
   };
 
@@ -401,11 +405,24 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   };
   const ency = () => {
     const row = el('div', 'store-sub ency-tabs'); s.extra.append(row);
-    s.tabs(row, ['Enemies', 'Top 50'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
-    if (encyTab === 'Enemies') { s.fill(enemyCards(inv, encyView), ''); return; }
-    if ((inv.ency.seeded ?? 0) >= SEED_V) { s.fill(topCards(inv, encyView), ''); liveTop($('.store-grid', s.body), inv); return; }
+    // Beyond the Portal (the secret levels' strongest enemies): only once you've played a secret level
+    let beyond = seeAll() || (inv.ency.beyond?.length ?? 0) > 0; try { beyond ||= localStorage.getItem(PLAYED_SECRET) === '1'; } catch { /* fine */ }
+    if (!beyond && encyTab === 'Beyond the Portal') encyTab = 'Enemies';
+    s.tabs(row, ['Enemies', 'Top 50', ...(beyond ? ['Beyond the Portal'] : [])], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    if (encyTab === 'Enemies') {
+      const n = enemiesFound(inv); // unlocked once you've found every enemy kind
+      if (n >= ENEMY_KINDS.length || seeAll()) s.fill(enemyCards(inv, encyView), ''); else s.page(locked('Find every enemy unit in the game at least once to unlock Enemies.', n, ENEMY_KINDS.length));
+      return;
+    }
+    if (encyTab === 'Beyond the Portal') { s.fill(topCards(inv, encyView, true), ''); liveTop($('.store-grid', s.body), inv); return; }
+    if ((inv.ency.seeded ?? 0) >= SEED_V) {
+      if (inv.ency.top.length >= TOP_N) inv.ency.full = true;
+      if (inv.ency.full || seeAll()) { s.fill(topCards(inv, encyView), ''); liveTop($('.store-grid', s.body), inv); } // unlocked once its 50 spots were full
+      else s.page(locked(`Fill all ${TOP_N} spots by meeting enemies in levels to unlock Top 50.`, inv.ency.top.length, TOP_N));
+      return;
+    }
     s.page('<div class="stats-locked">Looking through the levels you beat…</div>');
-    seedTop(inv).then(() => { if (tab === 'Team' && teamTab === 'Encyclopedia' && encyTab === 'Top 50' && s.body.isConnected) render(); });
+    seedTop(inv).then(() => { if (tab === 'Essentials' && teamTab === 'Encyclopedia' && encyTab === 'Top 50' && s.body.isConnected) render(); });
   };
 
   // ---- saved teams: up to 10 team layouts to switch between ----

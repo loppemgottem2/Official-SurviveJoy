@@ -27,6 +27,13 @@ export function discovered(inv: Inventory) {
   return d;
 }
 
+/** The Encyclopedia's parts unlock as you play (all open with Reveal everything):
+ *  Enemies once you've found every enemy kind, Top 50 once its 50 spots were full, and the Bag's Boss items once
+ *  you've beaten 5 different kinds of boss. */
+export const enemiesFound = (inv: Inventory) => { const d = discovered(inv); return ENEMY_KINDS.filter((u) => d.has(u.id)).length; };
+export const bossKindsBeaten = () => { const won = new Set(loadWon()), s = new Set<string>(); for (const l of LEVELS) if (won.has(l.id)) for (const [t, , b] of l.enemies) if (b > 1) s.add(t); return s.size; };
+export const BOSS_ITEMS_AT = 5;
+
 /** Estimated Rarity: a number for how rare an enemy is to meet. It goes up the fewer times the kind shows up on the
  *  map, the later it first shows up, the tougher it is (health x attack) next to the other enemy kinds, and with the
  *  kind's own tier; a boss is rarer the bigger its boost, and a stronger copy (higher health scale) a bit rarer too. */
@@ -81,6 +88,7 @@ export function seedTop(inv: Inventory): Promise<void> {
       if (i < cands.length) { setTimeout(next, 0); return; }
       const seen = new Set<string>();
       inv.ency.top = inv.ency.top.sort((a, b) => b.lvl - a.lvl).filter((x) => (seen.has(x.key) ? false : (seen.add(x.key), true))).slice(0, TOP_N);
+      if (inv.ency.top.length >= TOP_N) inv.ency.full = true;
       inv.ency.seeded = SEED_V; inv.save(); seeding = null; done();
     };
     setTimeout(next, 0);
@@ -111,8 +119,9 @@ export function enemyCards(inv: Inventory, v: EncyView): EncyCard[] {
   });
 }
 
-export function topCards(inv: Inventory, v: EncyView): EncyCard[] {
-  const list = [...inv.ency.top].sort((a, b) => b.lvl - a.lvl);
+/** `beyond`: the Beyond the Portal list (enemies from the secret levels) instead of the Top 50 */
+export function topCards(inv: Inventory, v: EncyView, beyond = false): EncyCard[] {
+  const list = [...(beyond ? inv.ency.beyond ?? [] : inv.ency.top)].sort((a, b) => b.lvl - a.lvl);
   return Array.from({ length: TOP_N }, (_, i) => {
     const t: EncyTop | undefined = list[i], u = t && UNIT_BY_ID.get(t.type);
     if (!t || !u) return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span></div><div class="ency-3d"><div class="ency-q">?</div></div>`, name: '???', badge: '', select: () => { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Not met yet', '<p class="ency-note">Meet stronger enemies in levels to fill this spot.</p>'); } };
@@ -178,7 +187,7 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     return g;
   };
   const slots = [...grid.querySelectorAll<HTMLElement>('.ency-3d[data-top]')].map((el) => {
-    const t = inv.ency.top.find((x) => x.key === el.dataset.top)!;
+    const t = [...inv.ency.top, ...(inv.ency.beyond ?? [])].find((x) => x.key === el.dataset.top)!;
     const cv = el.querySelector('canvas')!;
     return { el, t, cv, ctx: cv.getContext('2d', { willReadFrequently: true })!, g: null as Group | null, vis: false };
   });

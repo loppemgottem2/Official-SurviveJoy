@@ -24,7 +24,9 @@ const get = (k: string) => { try { return localStorage.getItem(k); } catch { ret
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
 
 export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; /** times you knocked it out / beat its team */ pk?: number; pw?: number; }
-export interface Ency { types: Record<string, { kills: number; wins: number; pk?: number; pw?: number }>; top: EncyTop[]; seeded?: number; }
+export interface Ency { types: Record<string, { kills: number; wins: number; pk?: number; pw?: number }>; top: EncyTop[]; seeded?: number; /** the strongest enemies met in the secret levels (beyond the portal): their own list */ beyond?: EncyTop[]; /** the Top 50 was full at least once */ full?: boolean; }
+/** a secret level (beyond the portal) */
+export const isSecretLv = (lv: number) => lv >= 9000;
 export const TOP_N = 50;
 
 export class Inventory {
@@ -91,6 +93,9 @@ export class Inventory {
       this.bossPrizes = Array.isArray(data.bossPrizes) ? data.bossPrizes.filter((n) => typeof n === 'number') : [];
       this.accFrom = data.accFrom && typeof data.accFrom === 'object' ? data.accFrom : {};
       this.ency = data.ency && typeof data.ency === 'object' && data.ency.types && Array.isArray(data.ency.top) ? data.ency : { types: {}, top: [] };
+      // enemies from the secret levels have their own list (Beyond the Portal), not the Top 50
+      if (!Array.isArray(this.ency.beyond)) this.ency.beyond = [];
+      if (this.ency.top.some((t) => isSecretLv(t.lv))) { this.ency.beyond.push(...this.ency.top.filter((t) => isSecretLv(t.lv))); this.ency.top = this.ency.top.filter((t) => !isSecretLv(t.lv)); this.ency.beyond.sort((a, b) => b.lvl - a.lvl).splice(TOP_N); }
       // level numbers saved before the levels in the gaps were added (131 levels): the same spots, new numbers
       if ((data.lvIds ?? 0) < 4) {
         this.bossPrizes = this.bossPrizes.map(levelV4).filter((n) => n > 0);
@@ -257,18 +262,23 @@ export class Inventory {
   meetType(type: string) { if (!this.ency.types[type]) { this.ency.types[type] = { kills: 0, wins: 0 }; this.save(); } }
   /** One of the strongest enemies met: kept if it's in the top 15 by its unit level. */
   meetTop(e: Omit<EncyTop, 'kills' | 'wins'>) {
-    const old = this.ency.top.find((x) => x.key === e.key);
-    if (old) { Object.assign(old, e); } else this.ency.top.push({ ...e, kills: 0, wins: 0 });
-    this.ency.top.sort((a, b) => b.lvl - a.lvl); this.ency.top.length = Math.min(this.ency.top.length, TOP_N); this.save();
+    const list = isSecretLv(e.lv) ? (this.ency.beyond ??= []) : this.ency.top; // secret levels: Beyond the Portal
+    const old = list.find((x) => x.key === e.key);
+    if (old) { Object.assign(old, e); } else list.push({ ...e, kills: 0, wins: 0 });
+    list.sort((a, b) => b.lvl - a.lvl); list.length = Math.min(list.length, TOP_N);
+    if (this.ency.top.length >= TOP_N) this.ency.full = true;
+    this.save();
   }
+  /** every enemy in the Top 50 and in Beyond the Portal */
+  private allTop() { return [...this.ency.top, ...(this.ency.beyond ?? [])]; }
   /** An enemy knocked out one of your units. */
-  encyKill(type: string, key: string) { this.meetType(type); this.ency.types[type].kills++; const t = this.ency.top.find((x) => x.key === key); if (t) t.kills++; this.save(); }
+  encyKill(type: string, key: string) { this.meetType(type); this.ency.types[type].kills++; const t = this.allTop().find((x) => x.key === key); if (t) t.kills++; this.save(); }
   /** The enemy team beat you: every kind (once) and every top enemy in it gets a win. */
-  encyWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); this.ency.types[t].wins++; } for (const t of this.ency.top) if (keys.includes(t.key)) t.wins++; this.save(); }
+  encyWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); this.ency.types[t].wins++; } for (const t of this.allTop()) if (keys.includes(t.key)) t.wins++; this.save(); }
   /** You knocked out an enemy of this kind (and this top enemy, if it's one). */
-  encyYouKill(type: string, key: string) { this.meetType(type); const s = this.ency.types[type]; s.pk = (s.pk ?? 0) + 1; const t = this.ency.top.find((x) => x.key === key); if (t) t.pk = (t.pk ?? 0) + 1; this.save(); }
+  encyYouKill(type: string, key: string) { this.meetType(type); const s = this.ency.types[type]; s.pk = (s.pk ?? 0) + 1; const t = this.allTop().find((x) => x.key === key); if (t) t.pk = (t.pk ?? 0) + 1; this.save(); }
   /** You beat a team: every kind (once) and every top enemy in it counts a win for you. */
-  encyYouWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); const s = this.ency.types[t]; s.pw = (s.pw ?? 0) + 1; } for (const t of this.ency.top) if (keys.includes(t.key)) t.pw = (t.pw ?? 0) + 1; this.save(); }
+  encyYouWin(types: string[], keys: string[]) { for (const t of new Set(types)) { this.meetType(t); const s = this.ency.types[t]; s.pw = (s.pw ?? 0) + 1; } for (const t of this.allTop()) if (keys.includes(t.key)) t.pw = (t.pw ?? 0) + 1; this.save(); }
   /** a Jello/Reflective roll in the Shop that hit (tries: how many rolls it took) */
   rollAcc(id: string, tries: number) { if (this.acc.includes(id)) return false; this.acc.push(id); this.accFrom[id] = { roll: tries, at: Date.now() }; this.save(); return true; }
   grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) { if (!this.legit('acc:' + id)) return false; if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; } this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }

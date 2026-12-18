@@ -477,7 +477,10 @@ export function openRpg(ctx: RpgCtx) {
     requestAnimationFrame(() => fillPic(0));
     const nextUnit = (i: number) => {
       if (i >= cards.length || !back.isConnected) return;
-      const f = cards[i]; f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]); ulv[i].textContent = (shownLv(f) ?? f.ulv).toLocaleString();
+      const f = cards[i]; f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
+      // a boss: its level before its boss boost, then after it (Level 50 → 1,000)
+      const base = f.boss > 1 ? teamPower([[f.u.id, f.k, 1]]) : 0;
+      ulv[i].textContent = (base ? `${base.toLocaleString()} → ` : '') + (shownLv(f) ?? f.ulv).toLocaleString();
       fitCard(ulv[i].closest('.rpg-mini') as HTMLElement);
       setTimeout(() => nextUnit(i + 1), 60);
     };
@@ -605,6 +608,7 @@ export function openRpg(ctx: RpgCtx) {
 
   function battle(l: Level, rolled?: Fighter[]) {
     if (lastStand(l)) try { localStorage.setItem(LD_SEEN, '1'); } catch { /* fine */ } // Last Defense: explained in Info from now on
+    if (l.secret) try { localStorage.setItem(PLAYED_SECRET, '1'); } catch { /* fine */ } // shows Beyond the Portal in the Encyclopedia
     lastLevel = l.id; lastLvl = l;
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
@@ -618,7 +622,7 @@ export function openRpg(ctx: RpgCtx) {
     for (const f of [...mine, ...foes]) if (!f.ulv) f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
     foes.forEach((f, i) => setTimeout(() => {
       const lvl = f.ulv!; showLv(f); // its level, above its health bar
-      ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl, nick: f.nick, lv: l.id });
+      ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl: shownLv(f) ?? lvl, nick: f.nick, lv: l.id }); // its real level (boss boost and level multiplier included)
     }, 150 + i * 40));
     /** an enemy knocked out one of your units */
     const ko = (a: Fighter, t: Fighter) => {
@@ -1308,6 +1312,8 @@ export function openRpg(ctx: RpgCtx) {
 }
 
 export const rpgOpen = () => !!open;
+/** set once you've played a secret level (beyond the portal) */
+export const PLAYED_SECRET = 'sj.playedSecret';
 /** A level's difficulty name: very high Estimated Level Difficulties get their own (1,001-5,000 Insane, purple; over 5,000 Godlike). */
 const diffName = (l: Level) => (l.est > 5000 ? 'Godlike' : l.est > 1000 ? 'Insane' : l.difficulty);
 const diffTag = (l: Level) => `<b class="rpg-diff ${diffName(l).toLowerCase()}">${diffName(l)}</b>`;
