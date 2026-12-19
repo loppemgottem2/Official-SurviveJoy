@@ -596,7 +596,7 @@ function variantMat(m: THREE.Material, v: AccVariant, n = 1) {
   return new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, specular: '#ffffff', shininess: 140, emissive: c.clone().multiplyScalar(0.6) });
 }
 /** Jello blocks get a few more corners along each side, so they can bend and bulge into other shapes (see Avatar) */
-function jellyGeo(me: THREE.Mesh, soft: boolean) {
+function jellyGeo(me: THREE.Mesh, soft: boolean, bubbles = true) {
   const gm = me.geometry as THREE.BoxGeometry;
   if (gm.type !== 'BoxGeometry') return;
   const { width: w, height: h, depth: d } = gm.parameters, seg = (x: number, most = 4) => Math.max(1, Math.min(most, Math.round(x / 0.12)));
@@ -604,7 +604,7 @@ function jellyGeo(me: THREE.Mesh, soft: boolean) {
   // a few little air bubbles trapped inside (more in bigger blocks), set in the jello: they bend and swing with it
   // (see Avatar). All of a block's bubbles are one shape, so they cost one draw, not one each.
   const n = Math.min(3, Math.floor((w * h * d) / 0.004));
-  if (n < 1 || Math.min(w, h, d) < 0.04) return;
+  if (!bubbles || n < 1 || Math.min(w, h, d) < 0.04) return; // (Bunny Ears: none)
   bubbleMat ??= bubbleLook();
   let seed = Math.round((w * 997 + h * 613 + d * 271) * 1000) % 2147483647 || 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const parts: THREE.BufferGeometry[] = [];
@@ -636,7 +636,7 @@ function bubbleLook() {
 export const VARIANT_ACCS: Accessory[] = ACCESSORIES.filter((a) => !a.unitOnly && a.price > 0).flatMap((a) => (['jello', 'shiny'] as AccVariant[]).flatMap((v) =>
   Array.from({ length: VARIANT_MAX }, (_, i) => i + 1).map((n) => ({
     id: variantId(a.id, v, n), name: `${VARIANT_NAME[v]} ${a.name}${n > 1 ? ' #' + n : ''}`, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, copy: n, animate: v === 'jello' ? undefined : a.animate, // (Jello items only move with you: see Avatar)
-    build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !me.userData.bubble) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); if (v === 'jello') jellyGeo(me, a.id.includes('cape')); } }); return g; },
+    build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !me.userData.bubble) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); if (v === 'jello') jellyGeo(me, a.id.includes('cape'), a.id !== 'bunny_ears'); } }); return g; },
   }))));
 ACCESSORIES.push(...VARIANT_ACCS);
 

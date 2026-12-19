@@ -877,10 +877,10 @@ export function openRpg(ctx: RpgCtx) {
       }
     };
     // tap a unit in the 3D view
-    let down = { x: 0, y: 0 };
+    let down = { x: 0, y: 0, id: -1, t: 0 };
     const fingers = new Map<number, { x: number; y: number }>();
     view.onpointerdown = (e) => {
-      down = { x: e.clientX, y: e.clientY };
+      down = { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now() };
       if (camOn) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } }
     };
     view.onpointermove = (e) => {
@@ -896,10 +896,12 @@ export function openRpg(ctx: RpgCtx) {
     view.onpointerup = (e) => {
       lift(e);
       if (camOn) return; // while moving the camera, taps don't pick units
+      // one press is one tap: a second "lift" for the same press (some phones send two) is ignored
+      if (e.pointerId !== down.id) return; const pressed = down.t; down.id = -1;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 24) return; // (a finger drifts a little on a tap)
       const u = stage.pick(e.clientX, e.clientY);
       const f = [...mine, ...foes].find((x) => x.u3 === u);
-      if (f) tap(f);
+      if (f) tap(f, false, pressed);
     };
 
     const RING = { ready: '#ffd84a', picked: '#ffffff', used: '#6a6a7a', target: '#ff4d5e', idle: '#ff4d5e' };
@@ -927,7 +929,8 @@ export function openRpg(ctx: RpgCtx) {
     paint();
 
     const alive = (list: Fighter[]) => list.filter((f) => f.hp > 0);
-    function tap(f: Fighter, byAuto = false) {
+    let busyAt = 0; // when the attack now playing started
+    function tap(f: Fighter, byAuto = false, pressed = Infinity) {
       if (guardPick) { // the battle shop: put the bought protection on one of your units
         if (f.side !== 'me' || f.hp <= 0 || turn !== 'me' || busy) return;
         const g = GUARDS.find((x) => x.id === guardPick)!;
@@ -937,13 +940,13 @@ export function openRpg(ctx: RpgCtx) {
         pop(f, `${ICONS.blocking}${g.name.toUpperCase()}`, 'guard', -1.4); paint(); showCtl();
         return;
       }
-      if (busy && turn === 'me' && !byAuto && f.hp > 0) { queued = f; return; } // an attack is still playing: do this tap right after it
+      if (busy && turn === 'me' && !byAuto && f.hp > 0) { if (pressed >= busyAt) queued = f; return; } // (only a new press, made after the attack began: never the press that started it) // an attack is still playing: do this tap right after it
       if (turn !== 'me' || busy || f.hp <= 0) return;
       if (auto && !byAuto) return; // auto is playing: pause it to take over
       if (f.side === 'me') { if (!f.used) { picked = picked === f ? null : f; ctx.audio.play('click'); paint(); } return; }
       const who = picked ?? alive(mine).find((m) => !m.used);
       if (!who) return;
-      picked = null; who.used = true; busy = true; paint();
+      picked = null; who.used = true; busy = true; busyAt = performance.now(); paint();
       hit(who, f, () => {
         busy = false;
         if (!alive(foes).length) return end(true);
@@ -1044,7 +1047,7 @@ export function openRpg(ctx: RpgCtx) {
       strike(a, t, done);
     }
     function strike(a: Fighter, t: Fighter, done: () => void) {
-      const then = () => { acting = null; done(); };
+      let over = false; const then = () => { if (over) return; over = true; acting = null; done(); }; // (the turn goes on once, however the attack ends)
       if (has(a, 'mysticshell') && chance(shellChance(a.boss))) { // Poisonous Mystic Shell: always hits, 1-100 damage
         const dmg = 1 + Math.floor(Math.random() * 100);
         stage.shellThrow(a.u3!, t.u3!, () => {

@@ -177,7 +177,7 @@ export class Audio {
   private schedule() {
     const c = this.ctx!;
     while (this.nextTime < c.currentTime + 0.25) {
-      if (this.track) this.playStep(this.step, this.nextTime);
+      if (this.track && this.musicGain > 0) this.playStep(this.step, this.nextTime); // (music off or at 0: no notes made at all, it just keeps time)
       this.nextTime += this.spb; this.step = (this.step + 1) % 128;
     }
     // the Shell Dance's boss music, on top of the background music, as loud as the nearest dancer is close

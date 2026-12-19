@@ -79,7 +79,8 @@ window.addEventListener('resize', resize); resize();
 const envRT = new THREE.WebGLCubeRenderTarget(64);
 const envCam = new THREE.CubeCamera(0.3, 80, envRT);
 envCam.coordinateSystem = renderer.coordinateSystem; envCam.updateCoordinateSystem();
-let envWait = 0, envFace = 0, envAt = new THREE.Vector3(1e9, 0, 0), reflLight: THREE.PointLight | null = null;
+let envWait = 0, envFace = 0, envAt = new THREE.Vector3(1e9, 0, 0), reflLight: THREE.SpotLight | null = null, reflShade = 1, reflShadeT = 0, reflK = 0;
+const rP = new THREE.Vector3(), rN = new THREE.Vector3(), rS = new THREE.Vector3(), rR = new THREE.Vector3();
 const me = new Avatar(inv.currentSkin(), myName, '#ffe066');
 me.setEnv(envRT.texture);
 me.setAccessories(inv.accIds());
@@ -694,17 +695,42 @@ function frame() {
 function reflections(dt: number) {
   const mine = me.root.visible ? me.shinyColor() : null;
   // the light is only in the world while you wear something Reflective: every lit pixel on screen pays for each light
-  if (me.hasShiny && !reflLight) { reflLight = new THREE.PointLight('#ffffff', 0, 5, 1.6); scene.add(reflLight); }
-  else if (!me.hasShiny && reflLight) { scene.remove(reflLight); reflLight.dispose(); reflLight = null; }
-  if (reflLight) {
-    if (mine) {
-      // sunlight bouncing off the metal: its color, brighter when you face the sun (the bounce comes back toward you)
-      const col = mine.clone().multiplyScalar(1 / Math.max(0.05, mine.r, mine.g, mine.b)).lerp(new THREE.Color('#fff6e0'), 0.35);
-      const sx = world.sun.position.x - body.pos.x, sz = world.sun.position.z - body.pos.z, sl = Math.hypot(sx, sz) || 1;
-      const face = (Math.sin(body.yaw) * sx + Math.cos(body.yaw) * sz) / sl;
-      reflLight.color.copy(col); reflLight.intensity = 2 + 1.5 * Math.max(0, face);
-      reflLight.position.set(body.pos.x - Math.sin(body.yaw) * 0.6, body.pos.y + 1.3, body.pos.z - Math.cos(body.yaw) * 0.6);
-    } else reflLight.intensity = 0;
+  if (me.hasShiny && !reflLight) { reflLight = new THREE.SpotLight('#ffffff', 0, 4, 0.5, 0.75, 1.6); scene.add(reflLight, reflLight.target); }
+  else if (!me.hasShiny && reflLight) { scene.remove(reflLight, reflLight.target); reflLight.dispose(); reflLight = null; }
+  const main = me.shinyMain;
+  if (reflLight && main) {
+    // sunlight bouncing off your biggest Reflective item onto the floor: it lands where the sun's light would really
+    // bounce off that item's face (front of a hat, back of a cape, the side of a sword...), as wide as the item, as
+    // bright as the item is big, dimmer when the sun hits it side-on, and barely there in the shade
+    main.g.localToWorld(rP.copy(main.mid));
+    const fx = Math.sin(body.yaw), fz = Math.cos(body.yaw);
+    if (main.slot === 'back') rN.set(-fx, -0.15, -fz);
+    else if (main.slot === 'face') rN.set(fx, -0.25, fz);
+    else if (main.slot === 'handR' || main.slot === 'handL') { const sd = main.slot === 'handR' ? -1 : 1; rN.set(fz * sd + fx * 0.4, -0.3, -fx * sd + fz * 0.4); }
+    else rN.set(fx, 0.35, fz); // on your head: its front, tipped up a little
+    rN.normalize();
+    rS.copy(world.sun.position).sub(world.sun.target.position).normalize(); // toward the sun
+    const face = rN.dot(rS); // 1: the sun shines straight onto it
+    rR.copy(rS).negate().addScaledVector(rN, 2 * Math.max(0, face)); // the bounced light's direction
+    if (rR.y > -0.2) { rR.y = -0.2; } rR.normalize();
+    // shade: is something solid between the item and the sun? (checked 5 times a second, fades in and out)
+    reflShadeT -= dt;
+    if (reflShadeT <= 0) {
+      reflShadeT = 0.2; let lit = 1;
+      for (const b of world.colliders) {
+        let t0 = 0, t1 = 60; const o = [rP.x, rP.y, rP.z], dd = [rS.x, rS.y, rS.z], mn = [b.min.x, b.min.y, b.min.z], mx = [b.max.x, b.max.y, b.max.z];
+        for (let k = 0; k < 3 && t0 <= t1; k++) { if (Math.abs(dd[k]) < 1e-6) { if (o[k] < mn[k] || o[k] > mx[k]) t0 = 2; continue; } let a = (mn[k] - o[k]) / dd[k], c = (mx[k] - o[k]) / dd[k]; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); }
+        if (t0 <= t1 && t1 > 0.05) { lit = 0.12; break; }
+      }
+      reflShade = lit;
+    }
+    reflK += (reflShade - reflK) * (1 - Math.exp(-6 * dt));
+    const sunK = Math.min(1.2, world.sun.intensity / 2.2), sizeK = Math.max(0.25, Math.min(1, main.size / 0.9));
+    const col = mine ? mine.clone().multiplyScalar(1 / Math.max(0.05, mine.r, mine.g, mine.b)).lerp(new THREE.Color('#fff6e0'), 0.35) : new THREE.Color('#fff6e0');
+    reflLight.color.copy(col);
+    reflLight.intensity = me.root.visible ? 1.3 * sizeK * (0.2 + 0.8 * Math.max(0, face)) * sunK * reflK : 0;
+    reflLight.angle = 0.18 + 0.42 * sizeK * (0.6 + 0.6 * main.wide); reflLight.distance = 2.5 + 2.5 * sizeK;
+    reflLight.position.copy(rP); reflLight.target.position.copy(rP).addScaledVector(rR, 2); reflLight.target.updateMatrixWorld();
   }
   let any = !!mine; if (!any) for (const r of remotes.values()) if (r.av.hasShiny) { any = true; break; }
   if (!any) return;

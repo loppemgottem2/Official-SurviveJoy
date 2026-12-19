@@ -5,6 +5,7 @@ import { idlePose, attackPose, STRIKE } from './idle';
 import { mysticShellMesh } from './items';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Avatar } from './avatar';
 import type { Skin } from './skin';
 import { lightBoost, onBrightness } from './brightness';
@@ -279,26 +280,18 @@ export class BattleStage {
    *  real squashed shape counts, with a third more room around it), and on screen with at least a finger's width of
    *  slack, so small far-off circles are still easy to hit; the nearest circle wins. */
   pick(x: number, y: number) {
-    const r = this.renderer.domElement.getBoundingClientRect(), cam = this.camera;
-    cam.updateMatrixWorld();
+    // just the circle on the floor under each unit (as it used to be), a little bigger than the drawn circle
+    const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), cam);
-    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize(), p = new THREE.Vector3();
-    const toScreen = (v: THREE.Vector3) => { p.copy(v).project(cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, z: p.z }; };
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), onFloor = new THREE.Vector3();
-    let best: Unit3D | undefined, bd = Infinity;
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at = new THREE.Vector3();
+    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); taps count a bit past it
     for (const u of this.units) {
       if (u.dead) continue;
-      const at = u.ring.position, c = toScreen(at); if (c.z > 1) continue;
-      const R = 0.9 * u.size;
-      // on the floor: how far the tap lands from the circle's middle, in circle sizes
-      plane.constant = -at.y;
-      const floor = ray.ray.intersectPlane(plane, onFloor) ? Math.hypot(onFloor.x - at.x, onFloor.z - at.z) / (R * 1.35) : Infinity;
-      // on screen: at least 38px around the middle
-      const e = toScreen(at.clone().addScaledVector(right, R)), rad = Math.max(Math.hypot(e.x - c.x, e.y - c.y), 1);
-      const scr = Math.hypot(x - c.x, y - c.y) / Math.max(rad * 1.35, 38);
-      const d = Math.min(floor, scr);
-      if (d < 1 && d < bd) { bd = d; best = u; }
+      floor.constant = -u.ring.position.y;
+      if (!ray.ray.intersectPlane(floor, at)) continue;
+      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
+      if (d < 1.0 && d < bd) { bd = d; best = u; }
     }
     return best;
   }
@@ -960,6 +953,7 @@ export class BattleStage {
   /** Compile every effect's shader and upload its texture up front, so the first hit / death doesn't stutter. */
   private warm() {
     this.warmed = true;
+    this.mergeStill();
     const kinds: FxTex[] = ['spike', 'arc', 'claw', 'teeth', 'star', 'ring', 'spark', 'orb', 'bone', 'streak', 'plus', 'shield'];
     const tmp: THREE.Object3D[] = kinds.map((k) => { const sp = this.sprite(k, '#ffffff', 0.001); sp.position.set(0, -50, 0); return sp; });
     // one of each kind of material the effects make (sprites, plain and see-through meshes, fading bones)
@@ -974,6 +968,38 @@ export class BattleStage {
     for (const o of tmp) { o.removeFromParent(); this.keepers.push((o as THREE.Mesh).material as THREE.Material); }
   }
   private keepers: THREE.Material[] = [];
+  /** Scenery that never moves (ground, trees, rocks, fences, houses...) is joined into one shape per material, so
+   *  it costs the phone a handful of draws a frame instead of a couple of hundred. It looks exactly the same.
+   *  What moves is found by playing the scenery's animations once and seeing what changed; that, the units, and
+   *  anything see-through (drawn in order) are left as they are. */
+  private mergeStill() {
+    const unitParts = new Set<THREE.Object3D>();
+    for (const u of this.units) { u.av.root.traverse((o) => unitParts.add(o)); unitParts.add(u.ring); }
+    const list: THREE.Mesh[] = [];
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || unitParts.has(m) || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material) || (m.material as THREE.Material).transparent || !m.visible) return;
+      list.push(m);
+    });
+    const snap = () => { this.scene.updateMatrixWorld(true); return list.map((m) => [...m.matrixWorld.elements, m.visible ? 1 : 0].join(',') + (m.material as THREE.Material).uuid); };
+    const a = snap(); for (const f of this.updaters) f(1.37); const b = snap(); for (const f of this.updaters) f(4.91); const c = snap();
+    const groups = new Map<string, THREE.BufferGeometry[]>(), matOf = new Map<string, THREE.Material>();
+    list.forEach((m, i) => {
+      if (a[i] !== b[i] || a[i] !== c[i]) return; // it moves (or blinks): keep it
+      let p: THREE.Object3D | null = m; while (p && p.visible) p = p.parent; if (p) return; // hidden somewhere above
+      const g = m.geometry, key = (m.material as THREE.Material).uuid + '|' + Object.keys(g.attributes).sort().join(',') + '|' + (g.index ? 1 : 0) + '|' + m.renderOrder + '|' + (m.receiveShadow ? 1 : 0);
+      const geo2 = g.clone().applyMatrix4(m.matrixWorld);
+      (groups.get(key) ?? groups.set(key, []).get(key)!).push(geo2); matOf.set(key, m.material as THREE.Material);
+      m.removeFromParent(); if (g !== geo) g.dispose();
+    });
+    for (const [key, geos] of groups) {
+      const merged = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+      if (geos.length > 1) geos.forEach((x) => x.dispose());
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, matOf.get(key)!); mesh.matrixAutoUpdate = false; mesh.renderOrder = +key.split('|')[3]; this.scene.add(mesh);
+    }
+    this.scene.updateMatrixWorld(true);
+  }
   private frame() {
     // while attacks are moving, draw only as many frames a second as the Settings say (fewer = less lag); the
     // moves still take the same time, they just jump in bigger steps

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ATLAS_W, ATLAS_H, PART_DIMS, PX, Skin, atlasPos, faceDims, paintAtlas } from './skin';
 import { ACC_BY_ID, Accessory } from './items';
 import { Pose, emotePose } from './idle';
@@ -69,7 +70,9 @@ interface Jelly { g: THREE.Group; ox: number; oz: number; oy: number; vx: number
   ax: number; ay: number; az: number; cx: number; cz: number; reach: number; /** toward the body (flat), to never bend into it */ nx: number; nz: number;
   /** wings flap, a cape swings out behind you, anything else wobbles (all only from how you move) */ kind: 'wing' | 'cape' | 'blob'; H: number;
   /** a cape's swing / wings' flap: a second spring (angle and its speed) */ sw: number; sv: number;
-  /** a cape's sideways swing and its twist (each an angle and its speed) */ sl: number; slv: number; tw: number; twv: number; /** settled: nothing to redraw */ still: boolean;
+  /** a cape's sideways swing and its twist (each an angle and its speed) */ sl: number; slv: number; tw: number; twv: number;
+  /** springs by size: big items flop slower and further, small ones are stiff and only jiggle a little */ K: number; D: number; G: number;
+  /** head/face items: the head as a box in the item's space (center and half size), never bent into */ hb?: [number, number, number, number]; /** settled: nothing to redraw */ still: boolean;
   parts: { pos: THREE.BufferAttribute; base: Float32Array; P: Float32Array; inv: THREE.Matrix3 }[];
 }
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -134,8 +137,33 @@ export function fitBody(f: { top: number; r: number }, tanHalf: number) {
   return { y: f.top / 2, d: f.r + (f.top / 2) / tanHalf };
 }
 
+/** An item made of many little blocks that never move apart: blocks that look the same (same color, glow and
+ *  shine) are joined into one shape, so a unit with a crown and a sword costs a few draws, not dozens. It looks
+ *  exactly the same. See-through blocks are left as they are (they're drawn in order). */
+function mergeParts(g: THREE.Group) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert(), groups = new Map<string, { m: THREE.Material; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+  g.traverse((o) => {
+    const me = o as THREE.Mesh;
+    if (!me.isMesh || Array.isArray(me.material) || (me as THREE.InstancedMesh).isInstancedMesh || me.userData.bubble) return;
+    const m = me.material as THREE.MeshStandardMaterial;
+    if (m.transparent || !me.visible) return;
+    const gm = me.geometry;
+    const key = [m.type, m.color?.getHexString(), m.emissive?.getHexString(), m.emissiveIntensity, m.metalness, m.roughness, m.map?.uuid, m.side, m.flatShading, me.castShadow, me.renderOrder, Object.keys(gm.attributes).sort().join(','), gm.index ? 1 : 0].join('|');
+    const e = groups.get(key) ?? groups.set(key, { m, geos: [], meshes: [] }).get(key)!;
+    e.geos.push(gm.clone().applyMatrix4(inv.clone().multiply(me.matrixWorld))); e.meshes.push(me);
+  });
+  for (const e of groups.values()) {
+    if (e.meshes.length < 2) { e.geos[0].dispose(); continue; }
+    const merged = mergeGeometries(e.geos); e.geos.forEach((x) => x.dispose());
+    if (!merged) continue;
+    for (const me of e.meshes) { me.removeFromParent(); me.geometry.dispose(); if (me.material !== e.m) (me.material as THREE.Material).dispose(); }
+    const one = new THREE.Mesh(merged, e.m); one.castShadow = e.meshes[0].castShadow; one.renderOrder = e.meshes[0].renderOrder; g.add(one);
+  }
+}
+
 /** the corners of a Jello item's blocks, in the item's own space, ready to be bent */
-function jellyOf(g: THREE.Group, id: string): Jelly {
+function jellyOf(g: THREE.Group, id: string, slot: string): Jelly {
   g.updateMatrix(); g.updateMatrixWorld(true);
   const gInv = g.matrixWorld.clone().invert(), parts: Jelly['parts'] = [], box = new THREE.Box3(), v = new THREE.Vector3();
   g.traverse((o) => {
@@ -152,7 +180,10 @@ function jellyOf(g: THREE.Group, id: string): Jelly {
   let reach = 0.2; for (const pt of parts) for (let k = 0; k < pt.P.length; k += 3) reach = Math.max(reach, Math.hypot(pt.P[k] - at.x, pt.P[k + 1] - at.y, pt.P[k + 2] - at.z));
   const c = box.getCenter(new THREE.Vector3()), o = new THREE.Vector3().applyMatrix4(g.matrix.clone().invert());
   let nx = o.x - c.x, nz = o.z - c.z; const nl = Math.hypot(nx, nz); if (nl > 0.15) { nx /= nl; nz /= nl; } else { nx = 0; nz = 0; }
-  return { g, nx, nz, kind, H: Math.max(0.2, box.max.y - box.min.y), sw: 0, sv: 0, sl: 0, slv: 0, tw: 0, twv: 0, still: false, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6, e: 0, ax: at.x, ay: at.y, az: at.z, cx: c.x, cz: c.z, reach, parts };
+  // bigger items (a backpack) flop more and slower than small ones (a mustache)
+  const f = Math.max(0.45, Math.min(1.8, reach / 0.4));
+  const hb: Jelly['hb'] = slot === 'head' || slot === 'face' ? [o.x, o.y + 0.44, o.z, 0.43] : undefined;
+  return { g, nx, nz, kind, K: 55 / f, D: 3.2 / Math.sqrt(f), G: 1.5 * Math.sqrt(f), hb, H: Math.max(0.2, box.max.y - box.min.y), sw: 0, sv: 0, sl: 0, slv: 0, tw: 0, twv: 0, still: false, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6, e: 0, ax: at.x, ay: at.y, az: at.z, cx: c.x, cz: c.z, reach, parts };
 }
 
 export class Avatar {
@@ -177,6 +208,8 @@ export class Avatar {
   accIds: string[] = [];
   /** Jello accessories: each sits in a pivot that a little spring tilts and squashes as you move (cheap: a few sums a frame) */
   private jelly: Jelly[] = [];
+  /** halos: they hang in the air above your head, so they bob and drift and lag behind when you move */
+  private floaty: { g: THREE.Group; x: number; y: number; z: number; vx: number; vy: number; vz: number; bx: number; by: number; bz: number; ph: number }[] = [];
   private lp = new THREE.Vector3(); private lv = new THREE.Vector3(); private lpOk = false; private lyaw = 0;
   /** Reflective accessories: their metal materials */
   private shinyMats: THREE.MeshStandardMaterial[] = [];
@@ -184,6 +217,9 @@ export class Avatar {
   private env: THREE.Texture | null = null;
   setEnv(t: THREE.Texture | null) { this.env = t; for (const m of this.shinyMats) if (t) { m.envMap = t; m.needsUpdate = true; } }
   get hasShiny() { return this.shinyMats.length > 0; }
+  /** the biggest Reflective item: where it is (its middle, in the item's own space), its slot, its size and how wide
+   *  and flat it is (they shape the light it throws on the floor) */
+  shinyMain: { g: THREE.Group; slot: string; mid: THREE.Vector3; size: number; wide: number } | null = null;
   /** the Reflective items' average color (the light they throw around), or null */
   shinyColor() {
     if (!this.shinyMats.length) return null;
@@ -242,14 +278,21 @@ export class Avatar {
 
   setAccessories(ids: string[]) {
     for (const { g } of this.accs) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); if (!m.userData.bubble) (m.material as THREE.Material).dispose(); } }); } // (the bubbles all share one look)
-    this.accs = []; this.accIds = []; this.jelly = []; this.shinyMats = [];
+    this.accs = []; this.accIds = []; this.jelly = []; this.floaty = []; this.shinyMats = []; this.shinyMain = null;
     for (const id of ids) {
       const a = ACC_BY_ID.get(id); if (!a) continue;
       const g = a.build();
+      if (!a.animate && a.variant !== 'jello') mergeParts(g);
       if (a.slot === 'handR' || a.slot === 'handL') { g.position.x *= -1; g.scale.x *= -1; } // the arms swapped sides (right-handed units): mirror the held item so its outer side stays outside
       const parent = a.slot === 'back' ? this.body : a.slot === 'handR' ? this.armR : a.slot === 'handL' ? this.armL : this.head;
       parent.add(g);
-      if (a.variant === 'jello') this.jelly.push(jellyOf(g, a.base ?? a.id));
+      if (a.variant === 'jello') this.jelly.push(jellyOf(g, a.base ?? a.id, a.slot));
+      if ((a.base ?? a.id).endsWith('halo')) this.floaty.push({ g, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, bx: g.position.x, by: g.position.y, bz: g.position.z, ph: Math.random() * 9 });
+      if (a.variant === 'shiny') {
+        g.updateMatrixWorld(true); const box = new THREE.Box3(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { me.geometry.computeBoundingBox(); box.union(me.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().copy(g.matrixWorld).invert().multiply(me.matrixWorld))); } });
+        const sz = box.getSize(new THREE.Vector3()), size = sz.length();
+        if (!this.shinyMain || size > this.shinyMain.size) this.shinyMain = { g, slot: a.slot, mid: box.getCenter(new THREE.Vector3()), size, wide: Math.max(sz.x, sz.z) / Math.max(0.05, Math.min(sz.x, sz.y, sz.z) + Math.max(sz.x, sz.z)) };
+      }
       if (a.variant === 'shiny') g.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if ((o as THREE.Mesh).isMesh && m?.isMeshStandardMaterial) { this.shinyMats.push(m); if (this.env) m.envMap = this.env; } });
       this.accs.push({ a, g }); this.accIds.push(id);
     }
@@ -274,8 +317,19 @@ export class Avatar {
     // how fast you're turning (a cape lags behind and twists when you turn)
     let wy = 0; if (had) { const dy = ry - this.lyaw; wy = Math.max(-10, Math.min(10, Math.atan2(Math.sin(dy), Math.cos(dy)) * idt)); }
     this.lyaw = ry;
-    const K = 55, D = 3.2, G = 1.5, d = new THREE.Vector3();
+    // halos: a loose spring (they float), pushed the other way when you speed up, stop, turn, jump or land, plus
+    // a slow drift around on their own, and they tilt as they swing
+    for (const h of this.floaty) {
+      h.vx += (-9 * h.x - 1.4 * h.vx - lx * 3.2) * st; h.x = Math.max(-0.35, Math.min(0.35, h.x + h.vx * st));
+      h.vz += (-9 * h.z - 1.4 * h.vz - lz * 3.2) * st; h.z = Math.max(-0.35, Math.min(0.35, h.z + h.vz * st));
+      h.vy += (-12 * h.y - 1.6 * h.vy - ly * 2.4) * st; h.y = Math.max(-0.2, Math.min(0.3, h.y + h.vy * st));
+      const t = this.t + h.ph, dx = Math.sin(t * 1.3) * 0.05 + Math.sin(t * 0.47) * 0.03, dz = Math.cos(t * 1.1) * 0.05, dy = Math.sin(t * 2.1) * 0.05;
+      h.g.position.set(h.bx + h.x + dx, h.by + h.y + dy, h.bz + h.z + dz);
+      h.g.rotation.z = -(h.x + dx) * 0.9; h.g.rotation.x = (h.z + dz) * 0.9;
+    }
+    const d = new THREE.Vector3();
     for (const j of this.jelly) {
+      const K = j.K, D = j.D, G = j.G;
       j.vx += (-K * j.ox - D * j.vx - lx * G) * st; j.ox = Math.max(-0.5, Math.min(0.5, j.ox + j.vx * st));
       j.vz += (-K * j.oz - D * j.vz - lz * G) * st; j.oz = Math.max(-0.5, Math.min(0.5, j.oz + j.vz * st));
       j.vy += (-K * j.oy - D * j.vy - ly * 0.8) * st; j.oy = Math.max(-0.35, Math.min(0.35, j.oy + j.vy * st));
@@ -316,6 +370,14 @@ export class Avatar {
             }
           }
           const inw = d.x * j.nx + d.z * j.nz; if (inw > 0) { d.x -= inw * j.nx; d.z -= inw * j.nz; } // never toward the body
+          if (j.hb) { // never into the head (headphones, crowns, glasses, mustaches...): no moving in through the side it's on
+            const [hx, hy, hz, hh] = j.hb, rx = px - hx, ry = py - hy, rz = pz - hz, ex = Math.abs(rx) - hh, ey = ry - hh, ez = Math.abs(rz) - hh;
+            if (Math.max(ex, ey, ez) > -0.06) {
+              if (ex >= ey && ex >= ez) { if (d.x * Math.sign(rx) < 0) d.x = 0; }
+              else if (ey >= ez) { if (d.y < 0) d.y = 0; }
+              else if (d.z * Math.sign(rz) < 0) d.z = 0;
+            }
+          }
           arr[k] = B[k] + m[0] * d.x + m[3] * d.y + m[6] * d.z;
           arr[k + 1] = B[k + 1] + m[1] * d.x + m[4] * d.y + m[7] * d.z;
           arr[k + 2] = B[k + 2] + m[2] * d.x + m[5] * d.y + m[8] * d.z;
@@ -356,7 +418,7 @@ export class Avatar {
   update(dt: number, speed: number, grounded: boolean, vy: number) {
     this.t += dt;
     for (const { a, g } of this.accs) a.animate?.(g, this.t);
-    if (this.jelly.length) this.wobble(dt);
+    if (this.jelly.length || this.floaty.length) this.wobble(dt);
     if (speed > 0.15 || !grounded) this.emote = null;
     if (this.emote) { this.emoteT -= dt; this.emoteAge += dt; if (this.emoteT <= 0) this.emote = null; }
 
