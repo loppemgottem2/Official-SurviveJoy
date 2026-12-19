@@ -1,6 +1,7 @@
+import { eternalSvg } from './starEternal';
 // The player's level star (top left of the lobby). It looks a little better every level, and changes a lot every
 // 10 levels: each group of 10 has its own colours (bronze, silver, gold, emerald, sapphire, amethyst, ruby, diamond,
-// rainbow, cosmic, then obsidian, inferno, frost, toxic, solar, nebula, void, celestial, mythic, eternal, then 80 more up to Lv 1000), and inside a group it gains, in order: a shine, a second outline, rays, sparkles, a glowing ring.
+// rainbow, cosmic, then obsidian, inferno, frost, toxic, solar, nebula, void, celestial, mythic, starlight, then 80 more, then eternal at the top), and inside a group it gains, in order: a shine, a second outline, rays, sparkles, a glowing ring.
 
 interface Tier { name: string; bg: [string, string]; star: [string, string]; edge: string; ring: string;
   /** star points (5 by default) */ n?: number; /** a rainbow star */ rainbow?: boolean; /** little stars in the background */ dots?: string;
@@ -17,7 +18,7 @@ export const STAR_TIERS: Tier[] = [
   { name: 'Ruby', bg: ['#ff8a8a', '#c4122a'], star: ['#fff0f0', '#ff6070'], edge: '#6e0716', ring: '#ffc4c4' },
   { name: 'Diamond', bg: ['#e6fbff', '#6fd0e8'], star: ['#ffffff', '#bdf4ff'], edge: '#2a7d94', ring: '#ffffff' },
   { name: 'Rainbow', bg: ['#ff7ad9', '#5a7cff'], star: ['#ffffff', '#ffe066'], edge: '#3a1a7a', ring: '#ffffff', rainbow: true },
-  { name: 'Starlight', bg: ['#ffd27a', '#3a1a7a'], star: ['#ffffff', '#ffe9a0'], edge: '#3a1a7a', ring: '#fff3c0', sun: true }, // (Cosmic moved to the very top, Lv 991-1000)
+  { name: 'Cosmic', bg: ['#3a2a7a', '#0a0620'], star: ['#ffffff', '#ffd84a'], edge: '#ffd84a', ring: '#c8b8ff', dots: '#ffffff', cosmic: true }, // (Lv 100: exactly the original, see cosmicSvg)
   // after Cosmic (levels 101-200): each with something of its own (more points, flames, crowns...)
   { name: 'Obsidian', bg: ['#3a3a44', '#08080c'], star: ['#5a5a66', '#16161c'], edge: '#ff3a3a', ring: '#ff6a5a', n: 6 },
   { name: 'Inferno', bg: ['#ffb02a', '#a01806'], star: ['#fff6c0', '#ff6a1a'], edge: '#5a0a00', ring: '#ffe066', flames: '#ff7a1a' },
@@ -28,10 +29,10 @@ export const STAR_TIERS: Tier[] = [
   { name: 'Void', bg: ['#1a0a2a', '#000000'], star: ['#2a0a4a', '#000000'], edge: '#c05aff', ring: '#c05aff', dots: '#c05aff', flames: '#7a2aff' },
   { name: 'Celestial', bg: ['#ffffff', '#c8b0ff'], star: ['#fffbe0', '#ffd84a'], edge: '#8a6a00', ring: '#ffffff', n: 8, sun: true, crown: true },
   { name: 'Mythic', bg: ['#ff4a5a', '#3a0010'], star: ['#fff4c0', '#ffc02a'], edge: '#5a2a00', ring: '#ffd84a', n: 7, crown: true, flames: '#ffd84a' },
-  { name: 'Eternal', bg: ['#fff1a8', '#c0208a'], star: ['#ffffff', '#ffe066'], edge: '#ffffff', ring: '#ffffff', n: 8, rainbow: true, rbg: true, dots: '#ffffff', crown: true, sun: true },
+  { name: 'Starlight', bg: ['#ffd27a', '#3a1a7a'], star: ['#ffffff', '#ffe9a0'], edge: '#3a1a7a', ring: '#fff3c0', sun: true, crown: true, n: 8 }, // (Eternal moved to the very top, Lv 991+)
   ...moreTiers(),
-  // the very top (Lv 991-1000): the old Lv 100 star, Cosmic
-  { name: 'Cosmic', bg: ['#3a2a7a', '#0a0620'], star: ['#ffffff', '#ffd84a'], edge: '#ffd84a', ring: '#c8b8ff', dots: '#ffffff', cosmic: true },
+  // the very top (Lv 991-1000, and Lv 1,000 and up): Eternal, the old Lv 200 star (Lv 1,000+ is drawn exactly as it was, see eternalSvg)
+  { name: 'Eternal', bg: ['#ff7ad9', '#5a7cff'], star: ['#ffffff', '#ffe066'], edge: '#ffffff', ring: '#ffffff', n: 8, rainbow: true, rbg: true, dots: '#ffffff', crown: true, sun: true },
 ];
 
 /** Levels 201-1000: 80 more groups of 10, each its own colour and look; the further up, the more they wear
@@ -85,7 +86,7 @@ const pts = (cx: number, cy: number, r1: number, r2: number, n = 5) =>
   Array.from({ length: n * 2 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / n, r = i % 2 ? r2 : r1; return `${(cx + Math.cos(a) * r).toFixed(2)},${(cy + Math.sin(a) * r).toFixed(2)}`; }).join(' ');
 
 /** The star badge for a level, as an SVG (fills its box). */
-/** Lv 1,000 and up (to 2,000 and beyond): exactly the original Lv 100 Cosmic star from the first star update (deep
+/** Lv 100: exactly the original Lv 100 Cosmic star from the first star update (deep
  *  space with little stars, a gold-edged star with its rays, shine, sparkles, second outline and glowing ring). */
 function cosmicSvg(level: number) {
   const id = 'st' + level, big = 15 + 9 * 0.45, edge = '#ffd84a', ring = '#c8b8ff';
@@ -104,7 +105,8 @@ function cosmicSvg(level: number) {
   return out + '</svg>';
 }
 export function starSvg(level: number) {
-  if (level >= 1000) return cosmicSvg(level);
+  if (level >= 1000) return eternalSvg(level); // Lv 1,000 to 2,000 and up: the original Lv 200 Eternal star
+  if (level === 100) return cosmicSvg(level);
   const t = starTier(level), s = starStep(level), T = STAR_TIERS[t], id = 'st' + level;
   const big = 15 + s * 0.45; // grows a little every level
   let out = `<svg class="star-badge" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><defs>`
