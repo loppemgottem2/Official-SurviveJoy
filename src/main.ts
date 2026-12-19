@@ -1,4 +1,5 @@
 import './wipe';
+import { getFrameCap, setFrameCap } from './frameCap'; // (first: every animation loop goes through it)
 import { getAtkFps, setAtkFps } from './battle3d';
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness, DEF_BRIGHT, DEF_BLUE } from './brightness';
 import { openRpg, rpgOpen, setLevelEdit, redrawMap } from './ui/rpg';
@@ -312,7 +313,9 @@ function openSettings() {
     <label class="field bright"><span>Brightness</span><input type="range" class="f-bright" id="f-bright" min="30" max="100" step="5"><b class="f-bright-v"></b></label>
     <label class="field warmth"><span>Blue light</span><input type="range" class="f-blue" id="f-blue" min="0" max="100" step="5"><b class="f-blue-v"></b></label>
     <label class="field bright"><span>Attack frames</span><input type="range" class="f-afps" id="f-afps" min="10" max="60" step="5"><b class="f-afps-v"></b></label>
-    <p class="muted">Attack frames: how smoothly units move when they attack in RPG battles. Lower it if battles lag.</p>
+    <p class="muted">Attack frames: only in RPG battles, and only while a unit is attacking (lunging, swinging, shooting). It sets how many pictures a second are drawn during the attack: lower it if attacks lag on your phone. The attack still takes the same time, it just moves in bigger steps. Nothing else in the game changes (for that, use Battery saver).</p>
+    <label class="field bright"><span>Battery saver</span><select class="f-cap" id="f-cap"><option value="0">Off</option><option value="60">60 fps</option><option value="30">30 fps</option></select></label>
+    <p class="muted">Battery saver: limits how many pictures a second the whole game draws: the lobby, the map, the shop and battles. Phones with fast screens (90 or 120 Hz) otherwise draw up to 120 a second. At 60 or 30 your phone does less work, so it stays cooler and the battery lasts longer. Everything still moves at the same speed, just a little less smoothly (30 is the coolest, but looks choppier). Off: as many as your screen can show.</p>
     <button class="hb pill-btn purple f-reset">Reset to default</button>
     <div class="srv-card save-card"><div class="srv-head"><b>Save data</b></div>
       <p class="muted">Save makes a backup file and code of everything: coins, gems, level, skins, items, units, team, map progress and name. If your data is ever cleared, Load save brings it all back.</p>
@@ -417,6 +420,8 @@ function openSettings() {
   const fa = $<HTMLInputElement>('.f-afps', b), fav = $('.f-afps-v', b);
   fa.value = String(getAtkFps()); fav.textContent = fa.value + ' fps';
   fa.oninput = () => { setAtkFps(Number(fa.value)); fav.textContent = fa.value + ' fps'; };
+  const fcap = $<HTMLSelectElement>('.f-cap', b);
+  fcap.value = String(getFrameCap()); fcap.onchange = () => setFrameCap(Number(fcap.value));
   const fw = $<HTMLInputElement>('.f-blue', b), fwv = $('.f-blue-v', b);
   fw.value = String(Math.round(getBlueLight() * 100)); fwv.textContent = fw.value + '%';
   fw.oninput = () => { setBlueLight(Number(fw.value) / 100); fwv.textContent = fw.value + '%'; }; // lower = warmer
@@ -432,7 +437,7 @@ function openSettings() {
   // Reset to default: every setting above back to how a new game starts (your name and server stay)
   $('.f-reset', b).onclick = () => {
     audio.setMusic(true); audio.setSfx(true); audio.setMusicVol(1); audio.setSfxVol(1);
-    setBrightness(DEF_BRIGHT); setBlueLight(DEF_BLUE); setAtkFps(60); fa.value = '60'; fav.textContent = '60 fps';
+    setBrightness(DEF_BRIGHT); setBlueLight(DEF_BLUE); setAtkFps(60); fa.value = '60'; fav.textContent = '60 fps'; setFrameCap(0); fcap.value = '0';
     if (!fsh.checked) { fsh.checked = true; fsh.onchange!(new Event('change')); }
     fm.checked = fx.checked = true;
     for (const [cls, v] of [['f-mvol', audio.musicVol], ['f-svol', audio.sfxVol], ['f-bright', getBrightness()], ['f-blue', getBlueLight()]] as const) {

@@ -527,6 +527,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .warmed #warm { display: block; opacity: var(--warm); }
 .field.bright, .field.warmth { display: flex; align-items: center; gap: 10px; }
 .field.bright input, .field.warmth input { flex: 1; accent-color: #7b4dff; }
+.field.bright select { flex: 1; font: inherit; font-size: 16px; padding: 4px 8px; border: 2px solid #d9c9ff; border-radius: 0; background: #fff; color: var(--ink); }
 .field.bright b, .field.warmth b { min-width: 3.2em; text-align: right; }
 .field.bright input[type=range], .field.warmth input[type=range] { padding: 0; margin: 0; border: 0; background: transparent; border-radius: 0; min-width: 0; }
 
