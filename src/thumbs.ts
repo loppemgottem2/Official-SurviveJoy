@@ -86,7 +86,7 @@ export const thumbs = new Thumbs();
 /** A live, slowly turning 3D preview drawn into a canvas element. */
 export class Preview {
   canvas = document.createElement('canvas');
-  private r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
+  private r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: devicePixelRatio < 2, alpha: true }); // (no edge smoothing on sharp phone screens: cooler, looks the same)
   private scene = stage();
   private cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   private av: Avatar | null = null;

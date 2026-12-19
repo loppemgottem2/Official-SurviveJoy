@@ -902,6 +902,9 @@ button, input, textarea, select { font-family: inherit; }
 .co-reward.shiny .co-pic { position: relative; }
 .co-shiny { display: block; margin-top: 6px; font-size: clamp(13px, 3.8vmin, 22px); color: #bff4ff; text-shadow: 0 0 8px #6fe0ff, 0 2px 0 rgba(0,0,0,.4); animation: shinyText 1.2s ease-in-out infinite alternate; }
 @keyframes shinySweep { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+/* the same glare on cards, but slid with transform (moved by the graphics chip, not repainted every frame) */
+.scard.shiny::after, .cb-slot.shiny::after { inset: 0 auto 0 0; width: 300%; background-size: 100% 100%; animation: shinySlide 2.4s linear infinite; will-change: transform; }
+@keyframes shinySlide { from { transform: translateX(-86.667%); } to { transform: translateX(86.667%); } }
 @keyframes shinyEdge { 0% { box-shadow: 0 0 0 2px #9feaff, 0 0 10px #9feaff; } 33% { box-shadow: 0 0 0 2px #ffd0fa, 0 0 12px #ffd0fa; } 66% { box-shadow: 0 0 0 2px #fff6a8, 0 0 10px #fff6a8; } 100% { box-shadow: 0 0 0 2px #9feaff, 0 0 10px #9feaff; } }
 @keyframes shinyText { from { filter: brightness(1); } to { filter: brightness(1.5); } }
 /* Estimated Value: blue line under an item's name */

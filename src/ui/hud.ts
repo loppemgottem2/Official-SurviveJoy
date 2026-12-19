@@ -92,8 +92,11 @@ export class Hud {
     if (g) g.textContent = gems.toLocaleString();
   }
 
+  private bumpAt = 0;
   bumpCoins(v: number) {
     this.coinsEl.textContent = v.toLocaleString();
+    // restarting the bump makes the whole page lay itself out again: not more than ~4 times a second (holding Very quick open)
+    const now = performance.now(); if (now - this.bumpAt < 250) return; this.bumpAt = now;
     this.coinsEl.parentElement!.classList.remove('bump'); void this.coinsEl.offsetWidth;
     this.coinsEl.parentElement!.classList.add('bump');
   }
