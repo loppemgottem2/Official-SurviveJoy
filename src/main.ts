@@ -693,7 +693,9 @@ function frame() {
 /** Reflective items: refresh what they mirror (about once a second) and move your light with you. */
 function reflections(dt: number) {
   const mine = me.root.visible ? me.shinyColor() : null;
-  if (mine && !reflLight) { reflLight = new THREE.PointLight('#ffffff', 0, 5, 1.6); scene.add(reflLight); }
+  // the light is only in the world while you wear something Reflective: every lit pixel on screen pays for each light
+  if (me.hasShiny && !reflLight) { reflLight = new THREE.PointLight('#ffffff', 0, 5, 1.6); scene.add(reflLight); }
+  else if (!me.hasShiny && reflLight) { scene.remove(reflLight); reflLight.dispose(); reflLight = null; }
   if (reflLight) {
     if (mine) {
       // sunlight bouncing off the metal: its color, brighter when you face the sun (the bounce comes back toward you)

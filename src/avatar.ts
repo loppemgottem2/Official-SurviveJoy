@@ -68,7 +68,8 @@ export const WORLD_FONT = '"Tiny5", system-ui, sans-serif';
 interface Jelly { g: THREE.Group; ox: number; oz: number; oy: number; vx: number; vz: number; vy: number; ph: number; e: number;
   ax: number; ay: number; az: number; cx: number; cz: number; reach: number; /** toward the body (flat), to never bend into it */ nx: number; nz: number;
   /** wings flap, a cape swings out behind you, anything else wobbles (all only from how you move) */ kind: 'wing' | 'cape' | 'blob'; H: number;
-  /** a cape's swing / wings' flap: a second spring (angle and its speed) */ sw: number; sv: number; /** settled: nothing to redraw */ still: boolean;
+  /** a cape's swing / wings' flap: a second spring (angle and its speed) */ sw: number; sv: number;
+  /** a cape's sideways swing and its twist (each an angle and its speed) */ sl: number; slv: number; tw: number; twv: number; /** settled: nothing to redraw */ still: boolean;
   parts: { pos: THREE.BufferAttribute; base: Float32Array; P: Float32Array; inv: THREE.Matrix3 }[];
 }
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -139,7 +140,6 @@ function jellyOf(g: THREE.Group, id: string): Jelly {
   const gInv = g.matrixWorld.clone().invert(), parts: Jelly['parts'] = [], box = new THREE.Box3(), v = new THREE.Vector3();
   g.traverse((o) => {
     const me = o as THREE.Mesh; if (!me.isMesh) return;
-    if (me.userData.bubble) return; // (the bubbles inside just sit where they are)
     const pos = me.geometry.getAttribute('position') as THREE.BufferAttribute; if (!pos) return;
     const M = gInv.clone().multiply(me.matrixWorld), P = new Float32Array(pos.count * 3);
     for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(M); P.set([v.x, v.y, v.z], k * 3); box.expandByPoint(v); }
@@ -152,7 +152,7 @@ function jellyOf(g: THREE.Group, id: string): Jelly {
   let reach = 0.2; for (const pt of parts) for (let k = 0; k < pt.P.length; k += 3) reach = Math.max(reach, Math.hypot(pt.P[k] - at.x, pt.P[k + 1] - at.y, pt.P[k + 2] - at.z));
   const c = box.getCenter(new THREE.Vector3()), o = new THREE.Vector3().applyMatrix4(g.matrix.clone().invert());
   let nx = o.x - c.x, nz = o.z - c.z; const nl = Math.hypot(nx, nz); if (nl > 0.15) { nx /= nl; nz /= nl; } else { nx = 0; nz = 0; }
-  return { g, nx, nz, kind, H: Math.max(0.2, box.max.y - box.min.y), sw: 0, sv: 0, still: false, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6, e: 0, ax: at.x, ay: at.y, az: at.z, cx: c.x, cz: c.z, reach, parts };
+  return { g, nx, nz, kind, H: Math.max(0.2, box.max.y - box.min.y), sw: 0, sv: 0, sl: 0, slv: 0, tw: 0, twv: 0, still: false, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6, e: 0, ax: at.x, ay: at.y, az: at.z, cx: c.x, cz: c.z, reach, parts };
 }
 
 export class Avatar {
@@ -177,7 +177,7 @@ export class Avatar {
   accIds: string[] = [];
   /** Jello accessories: each sits in a pivot that a little spring tilts and squashes as you move (cheap: a few sums a frame) */
   private jelly: Jelly[] = [];
-  private lp = new THREE.Vector3(); private lv = new THREE.Vector3(); private lpOk = false;
+  private lp = new THREE.Vector3(); private lv = new THREE.Vector3(); private lpOk = false; private lyaw = 0;
   /** Reflective accessories: their metal materials */
   private shinyMats: THREE.MeshStandardMaterial[] = [];
   /** what Reflective items mirror: in the lobby, a picture of the real world around you (see main.ts); elsewhere a painted sky */
@@ -266,11 +266,14 @@ export class Avatar {
     const vx = (p.x - this.lp.x) * idt, vy = (p.y - this.lp.y) * idt, vz = (p.z - this.lp.z) * idt;
     let ax = 0, ay = 0, az = 0;
     if (this.lpOk) { const c = (x: number) => Math.max(-60, Math.min(60, x)); ax = c((vx - this.lv.x) * idt); ay = c((vy - this.lv.y) * idt); az = c((vz - this.lv.z) * idt); }
-    const moved = this.lpOk ? Math.min(1, Math.hypot(vx, vz) / 5) : 0; // how fast you're going (0 standing, 1 running)
+    const had = this.lpOk, moved = this.lpOk ? Math.min(1, Math.hypot(vx, vz) / 5) : 0; // how fast you're going (0 standing, 1 running)
     this.lp.copy(p); this.lv.set(vx, vy, vz); this.lpOk = true;
     // into the avatar's own left/right and front/back, plus the walking bounce
     const ry = this.root.rotation.y + this.inner.rotation.y, c = Math.cos(ry), sn = Math.sin(ry);
     const lx = ax * c - az * sn, lz = ax * sn + az * c, ly = ay;
+    // how fast you're turning (a cape lags behind and twists when you turn)
+    let wy = 0; if (had) { const dy = ry - this.lyaw; wy = Math.max(-10, Math.min(10, Math.atan2(Math.sin(dy), Math.cos(dy)) * idt)); }
+    this.lyaw = ry;
     const K = 55, D = 3.2, G = 1.5, d = new THREE.Vector3();
     for (const j of this.jelly) {
       j.vx += (-K * j.ox - D * j.vx - lx * G) * st; j.ox = Math.max(-0.5, Math.min(0.5, j.ox + j.vx * st));
@@ -278,9 +281,14 @@ export class Avatar {
       j.vy += (-K * j.oy - D * j.vy - ly * 0.8) * st; j.oy = Math.max(-0.35, Math.min(0.35, j.oy + j.vy * st));
       // the second spring: a cape swings out to an angle that grows with your speed (and pulls up when you brake);
       // wings open a little as you go and get flicked by jumps, landings and stops
-      if (j.kind === 'cape') { const want = moved * 0.95 + Math.max(0, -j.oz) * 0.6; j.sv += (-14 * (j.sw - want) - 3.2 * j.sv) * st; j.sw = Math.max(-0.15, Math.min(1.1, j.sw + j.sv * st)); }
+      if (j.kind === 'cape') {
+        const want = moved * 0.55 + Math.max(0, -j.oz) * 0.35; j.sv += (-14 * (j.sw - want) - 3.2 * j.sv) * st; j.sw = Math.max(-0.15, Math.min(0.75, j.sw + j.sv * st));
+        // it swings side to side when you speed up sideways or curve around, and twists the other way when you turn
+        j.slv += (-16 * j.sl - 2.6 * j.slv - lx * 0.12) * st; j.sl = Math.max(-0.6, Math.min(0.6, j.sl + j.slv * st));
+        j.twv += (-12 * j.tw - 2.4 * j.twv - wy * 0.9) * st; j.tw = Math.max(-0.6, Math.min(0.6, j.tw + j.twv * st));
+      }
       else if (j.kind === 'wing') { const want = moved * 0.35; j.sv += (-40 * (j.sw - want) - 3 * j.sv - ly * 1.2 + Math.abs(lz) * 0.5) * st; j.sw = Math.max(-0.25, Math.min(0.6, j.sw + j.sv * st)); }
-      const calm = Math.abs(j.ox) + Math.abs(j.oz) + Math.abs(j.oy) + Math.abs(j.vx) + Math.abs(j.vz) + Math.abs(j.vy) + Math.abs(j.sv) + (j.kind === 'blob' ? 0 : Math.abs(j.sw)) < 0.002;
+      const calm = Math.abs(j.ox) + Math.abs(j.oz) + Math.abs(j.oy) + Math.abs(j.vx) + Math.abs(j.vz) + Math.abs(j.vy) + Math.abs(j.sv) + (j.kind === 'blob' ? 0 : Math.abs(j.sw)) + Math.abs(j.sl) + Math.abs(j.slv) + Math.abs(j.tw) + Math.abs(j.twv) < 0.002;
       if (calm && j.still) continue; // settled and already drawn that way
       j.still = calm;
       const R = j.reach, sq = j.oy, bx = j.ox * R * 0.4, bz = j.oz * R * 0.4, awx = -j.nx, awz = -j.nz; // (aw: away from the body)
@@ -291,7 +299,12 @@ export class Avatar {
           if (j.kind === 'cape') {
             // hinged at the shoulders: each point turns about the top edge (more toward the bottom, so it curves)
             const down = Math.max(0, j.ay - py), w = Math.min(1, down / j.H), th = j.sw * (0.65 + 0.35 * w), out = down * Math.sin(th);
-            d.set(awx * out + bx * w * w, down * (1 - Math.cos(th)), awz * out + bz * w * w);
+            const sa = j.sl * (0.6 + 0.4 * w), side = down * Math.sin(sa);
+            d.set(awx * out + bx * w * w + side, down * (1 - Math.cos(th)) + down * (1 - Math.cos(sa)), awz * out + bz * w * w);
+            if (j.tw) { // twist about the line down from where it's held (the bottom twists most)
+              const tt = j.tw * w, qx = px + d.x - j.ax, qz = pz + d.z - j.az, s1 = Math.sin(tt), c1 = Math.cos(tt) - 1;
+              d.x += qz * s1 + qx * c1; d.z += -qx * s1 + qz * c1;
+            }
           } else {
             const w = Math.min(1, Math.hypot(px - j.ax, py - j.ay, pz - j.az) / R), w2 = w * w;
             const rx = px - j.cx, rz = pz - j.cz;

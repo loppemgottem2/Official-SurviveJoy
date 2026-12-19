@@ -601,9 +601,9 @@ function jellyGeo(me: THREE.Mesh, soft: boolean) {
   if (gm.type !== 'BoxGeometry') return;
   const { width: w, height: h, depth: d } = gm.parameters, seg = (x: number, most = 4) => Math.max(1, Math.min(most, Math.round(x / 0.12)));
   me.geometry = new THREE.BoxGeometry(w, h, d, seg(w, soft ? 6 : 4), seg(h, soft ? 10 : 4), seg(d)); gm.dispose(); // (a cape gets many more, to flow)
-  // little air bubbles trapped inside (more in bigger blocks); they stay still, like air set in real jello. All of a
-  // block's bubbles are one shape, so they cost one draw, not one each.
-  const n = Math.min(6, Math.floor((w * h * d) / 0.0015));
+  // a few little air bubbles trapped inside (more in bigger blocks), set in the jello: they bend and swing with it
+  // (see Avatar). All of a block's bubbles are one shape, so they cost one draw, not one each.
+  const n = Math.min(3, Math.floor((w * h * d) / 0.004));
   if (n < 1 || Math.min(w, h, d) < 0.04) return;
   bubbleMat ??= bubbleLook();
   let seed = Math.round((w * 997 + h * 613 + d * 271) * 1000) % 2147483647 || 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -629,7 +629,7 @@ function bubbleLook() {
         float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
         float rim = pow(f, 2.0);
         float glint = pow(max(0.0, dot(normalize(vN), normalize(vec3(-0.4, 0.7, 0.6)))), 40.0);
-        gl_FragColor = vec4(mix(vec3(0.1, 0.09, 0.12), vec3(1.0), glint), clamp(rim * 0.55 + glint * 0.8, 0.0, 0.8));
+        gl_FragColor = vec4(mix(vec3(0.03, 0.025, 0.04), vec3(1.0), glint * 0.8), clamp(0.08 + rim * 0.75 + glint * 0.7, 0.0, 0.88));
       }`,
   });
 }

@@ -32,8 +32,12 @@ function grassTexture() {
  *  with banded (muddy) shading like the little portal on the map. Redrawn in steps so it spins in pixels. */
 const PORTAL_PX = 48;
 const PORTAL_RAMP = ['#2b0d6b', '#3e1488', '#5a20b4', '#7a34d8', '#a24cff', '#c870f8', '#ffb3f0', '#ffd8f6', '#ffffff'];
+const RAMP_RGB = PORTAL_RAMP.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+let portalPx: ImageData | undefined;
 function drawLobbyPortal(g: CanvasRenderingContext2D, spin: number, frame: number, time: number) {
   const N = PORTAL_PX, c = (N - 1) / 2;
+  // every pixel is written straight into one image and put on the canvas once (not ~2300 little fills a time)
+  portalPx ??= g.createImageData(N, N); const px = portalPx.data;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const dx = (x - c) / c, dy = (y - c) / c, r = Math.hypot(dx, dy);
     let v = Math.pow(1 - Math.min(1, r), 0.65) * 6.4; // a big bright swirl: white middle, pink, purple, deep purple at the edge
@@ -43,9 +47,10 @@ function drawLobbyPortal(g: CanvasRenderingContext2D, spin: number, frame: numbe
     if (r < 1) v += arc < 1.3 * thin ? 2 : arc < 2.6 * thin ? 1 : 0;
     if (r < 1) v += 0.7 * Math.sin(r * 16 + time * 4); // soft rings that flow in towards the middle
     v = Math.min(v, 6.4 + (r < 0.07 ? 2 : r < 0.13 ? 1 : 0)); // only a tiny bright spot at the very centre
-    g.fillStyle = PORTAL_RAMP[Math.max(0, Math.min(PORTAL_RAMP.length - 1, Math.floor(v)))];
-    g.fillRect(x, y, 1, 1);
+    const col = RAMP_RGB[Math.max(0, Math.min(PORTAL_RAMP.length - 1, Math.floor(v)))], o = (y * N + x) * 4;
+    px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2]; px[o + 3] = 255;
   }
+  g.putImageData(portalPx, 0, 0);
   // a few soft lavender twinkles that pop up now and then and fade
   for (let i = 0; i < 5; i++) {
     const life = (frame + i * 11) % 37; // each twinkle shows for a few frames, then waits a while
