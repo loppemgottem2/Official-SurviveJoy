@@ -586,10 +586,17 @@ function variantMat(m: THREE.Material, v: AccVariant, n = 1) {
   if (v === 'shiny') return new THREE.MeshPhongMaterial({ color: c.clone().multiplyScalar(1.6), specular: '#ffffff', shininess: 200, envMap: reflectEnv(), combine: THREE.MixOperation, reflectivity: 0.5, emissive: c.clone().multiplyScalar(0.3) }); // its own color mixed with a bright mirror sky (shines more than before)
   return new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: 0.45, depthWrite: false, specular: '#ffffff', shininess: 120, emissive: c.clone().multiplyScalar(0.3) });
 }
+/** Jello blocks get a few more corners along each side, so they can bend and bulge into other shapes (see Avatar) */
+function jellyGeo(me: THREE.Mesh) {
+  const gm = me.geometry as THREE.BoxGeometry;
+  if (gm.type !== 'BoxGeometry') return;
+  const { width: w, height: h, depth: d } = gm.parameters, seg = (x: number) => Math.max(1, Math.min(4, Math.round(x / 0.12)));
+  me.geometry = new THREE.BoxGeometry(w, h, d, seg(w), seg(h), seg(d)); gm.dispose();
+}
 export const VARIANT_ACCS: Accessory[] = ACCESSORIES.filter((a) => !a.unitOnly && a.price > 0).flatMap((a) => (['jello', 'shiny'] as AccVariant[]).flatMap((v) =>
   Array.from({ length: VARIANT_MAX }, (_, i) => i + 1).map((n) => ({
     id: variantId(a.id, v, n), name: `${VARIANT_NAME[v]} ${a.name}${n > 1 ? ' #' + n : ''}`, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, copy: n, animate: a.animate,
-    build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); } }); return g; },
+    build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); if (v === 'jello') jellyGeo(me); } }); return g; },
   }))));
 ACCESSORIES.push(...VARIANT_ACCS);
 

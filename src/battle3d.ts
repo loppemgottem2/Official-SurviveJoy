@@ -274,27 +274,35 @@ export class BattleStage {
     if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
   }
 
-  /** Which unit is under the screen point (client coordinates), if any. Measured on screen, so small far-off circles
-   *  are still easy to hit with a finger: its floor circle first (with at least a finger's width of slack, nearest
-   *  wins), then its body. Taps go through bodies to the circles, so a unit standing behind another can still be picked. */
+  /** Which unit is under the screen point (client coordinates), if any: the unit whose body you see under your
+   *  finger first (the front-most), otherwise the floor circle nearest the tap, measured on screen with at least a
+   *  finger's width of slack, so small far-off circles are still easy to hit. */
   pick(x: number, y: number) {
     const r = this.renderer.domElement.getBoundingClientRect(), cam = this.camera;
     cam.updateMatrixWorld();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), cam);
+    // 1. a body: a box from the floor to the top of the head around each unit
+    let body: Unit3D | undefined, bodyD = Infinity; const box = new THREE.Box3(), hitAt = new THREE.Vector3();
+    for (const u of this.units) {
+      if (u.dead) continue;
+      const c = u.ring.position, w = 0.48 * u.size;
+      box.min.set(c.x - w, c.y - 0.1, c.z - w); box.max.set(c.x + w, c.y + 2.7 * u.size, c.z + w);
+      if (ray.ray.intersectBox(box, hitAt)) { const d = hitAt.distanceTo(ray.ray.origin); if (d < bodyD) { bodyD = d; body = u; } }
+    }
+    if (body) return body;
+    // 2. a floor circle
     const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize(), p = new THREE.Vector3();
     const toScreen = (v: THREE.Vector3) => { p.copy(v).project(cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, z: p.z }; };
-    let best: Unit3D | undefined, bd = Infinity, body: Unit3D | undefined, bb = Infinity;
+    let best: Unit3D | undefined, bd = Infinity;
     for (const u of this.units) {
       if (u.dead) continue;
       const at = u.ring.position, c = toScreen(at); if (c.z > 1) continue;
       const e = toScreen(at.clone().addScaledVector(right, 0.9 * u.size)), rad = Math.max(Math.hypot(e.x - c.x, e.y - c.y), 1);
-      const d = Math.hypot(x - c.x, y - c.y) / Math.max(rad, 26);
+      const d = Math.hypot(x - c.x, y - c.y) / Math.max(rad * 1.15, 30);
       if (d < 1 && d < bd) { bd = d; best = u; }
-      // the body: from the circle up to the top of the head
-      const h = toScreen(at.clone().setY(at.y + 2.6 * u.size)), w = rad * 0.75;
-      const top = Math.min(h.y, c.y), bot = Math.max(h.y, c.y), cx = (c.x + h.x) / 2;
-      if (y >= top && y <= bot && Math.abs(x - cx) <= w) { const dd = Math.abs(x - cx) / w; if (dd < bb) { bb = dd; body = u; } }
     }
-    return best ?? body;
+    return best;
   }
 
   /** Screen position (client px) of a point above a unit's head. */

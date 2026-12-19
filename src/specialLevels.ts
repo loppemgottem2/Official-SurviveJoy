@@ -31,6 +31,6 @@ export const SPECIAL: Special[] = [
   { kind: 'dark', name: "Abyssal Shore", x: 272.5, y: 145, link: 401, area: 'beach', theme: 'beach', est: 1005, enemies: [["shellwarrior", 44.68, 1],["zombie", 44.68, 1],["skeleton", 44.68, 1],["pirate", 44.68, 1],["shellwarrior", 44.68, 4],["zombie", 44.68, 1]] },
   { kind: 'dark', name: "Fallen Keep", x: 352, y: 181.5, link: 539, area: 'castle', theme: 'castlefield', est: 1363, enemies: [["knight", 667.74, 1],["crossbowman", 667.74, 1],["zombie", 667.74, 1],["guard", 667.74, 1],["knight", 667.74, 5],["crossbowman", 667.74, 1]] },
   // two purple levels out on the open sea by the pirate ship (about 1.3x the ship's boss level), in the empty water
-  { kind: 'purple', name: "Violet Tide", x: 358, y: 220, link: 517, area: 'beach', theme: 'island', est: 879, enemies: [["pirate", 30.86, 1],["frogman", 30.86, 1],["shellwarrior", 30.86, 1],["pirate", 30.86, 1],["frogman", 30.86, 1],["shellwarrior", 30.86, 1]] },
+  { kind: 'dark', name: "Violet Tide", x: 358, y: 220, link: 517, area: 'beach', theme: 'island', est: 1200, enemies: [["pirate", 242.37, 1],["frogman", 242.37, 1],["shellwarrior", 242.37, 1],["pirate", 242.37, 1],["frogman", 242.37, 5],["shellwarrior", 242.37, 1]] },
   { kind: 'purple', name: "Amethyst Reef", x: 320, y: 220, link: 481, area: 'beach', theme: 'island', est: 908, enemies: [["pirate", 16.05, 1],["skeleton", 16.05, 1],["shellwarrior", 16.05, 1],["zombie", 16.05, 1],["pirate", 16.05, 1],["skeleton", 16.05, 1]] },
 ];

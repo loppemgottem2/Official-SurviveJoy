@@ -137,3 +137,26 @@ export function teamPower(enemies: SimTeam): number {
   const p = Math.max(1, Math.round(tests.reduce((s, t, i) => s + levelOf(EST_CURVES[i], sim.yardstick(t, enemies, 60, 12)), 0) / 3));
   cache.set(key, p); return p;
 }
+
+// ---- the same, worked out in the background (a Web Worker) so the screen never freezes ----
+let worker: Worker | null | undefined;
+let nextJob = 1;
+const jobs = new Map<number, (p: number) => void>();
+/** teamPower, worked out off the main thread (falls back to working it out here if workers aren't available). */
+export function teamPowerAsync(enemies: SimTeam): Promise<number> {
+  const key = enemies.map((e) => e.join(':')).join(',');
+  const hit = cache.get(key); if (hit !== undefined) return Promise.resolve(hit);
+  if (worker === undefined) {
+    try {
+      worker = new Worker(new URL('./simWorker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<{ id: number; p: number }>) => { const f = jobs.get(e.data.id); jobs.delete(e.data.id); f?.(e.data.p); };
+      worker.onerror = () => { worker = null; for (const f of jobs.values()) f(-1); jobs.clear(); };
+    } catch { worker = null; }
+  }
+  if (!worker) return new Promise((res) => setTimeout(() => res(teamPower(enemies)), 0));
+  const id = nextJob++;
+  return new Promise((res) => {
+    jobs.set(id, (p) => { if (p < 0) { res(teamPower(enemies)); return; } cache.set(key, p); res(p); });
+    worker!.postMessage({ id, team: enemies });
+  });
+}

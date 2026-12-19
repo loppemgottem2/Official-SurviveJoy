@@ -3,7 +3,7 @@
 import { Inventory } from '../inventory';
 import { UNIT_BY_ID, UnitDef, Ability, defOf } from '../units';
 import { encodeSkin } from '../skin';
-import { teamPower } from '../teamSim';
+import { teamPowerAsync, teamPower } from '../teamSim';
 import { nameUnits, enemyName } from '../unitNames';
 import { bossPrizes, extraPrize, Prize, NEMESIS_PRIZE, NEMESIS_ITEMS } from '../prizes';
 import { VARIANT_ACCS, VARIANT_BOSS_CHANCE, AccVariant } from '../items';
@@ -68,7 +68,7 @@ const GUARDS: { id: Guard; name: string; price: number; color: string; desc: str
 ];
 const GUARD_USES = 2;
 /** The map's background jobs (see warmThumbs): what's left to do, when the finger was last on the screen, and whether it's running. */
-const warm = { jobs: [] as (() => void)[], quietAt: 0, running: false };
+const warm = { jobs: [] as (() => unknown)[], quietAt: 0, running: false };
 /** Crazy Goblin: chance per battle that one enemy goblin goes crazy, and the health it gains */
 const CRAZY_CHANCE = 0.1, CRAZY_HP = 300;
 /** what a Crazy Goblin drops when it's knocked out */
@@ -166,10 +166,10 @@ export function openRpg(ctx: RpgCtx) {
   function warmThumbs() {
     const kinds = [...UNIT_BY_ID.values()].filter((u) => !u.shiny), team = myTeam();
     warm.jobs = [
-      ...(team.length ? [() => { teamPower(team.map((u) => [u.id, 1, 1])); }] : []),
+      ...(team.length ? [() => teamPowerAsync(team.map((u) => [u.id, 1, 1]))] : []),
       ...kinds.map((u) => () => { unitThumb(u); }),
-      ...team.map((u) => () => { unitThumb(u); teamPower([[u.id, 1, 1]]); }),
-      ...kinds.map((u) => () => { teamPower([[u.id, 1, 1]]); }),
+      ...team.map((u) => () => { unitThumb(u); return teamPowerAsync([[u.id, 1, 1]]); }),
+      ...kinds.map((u) => () => teamPowerAsync([[u.id, 1, 1]])),
     ];
     warm.quietAt = performance.now() + 1500;
     if (warm.running) return; warm.running = true;
@@ -181,8 +181,8 @@ export function openRpg(ctx: RpgCtx) {
         warm.running = false; window.removeEventListener('pointerdown', touched, true); window.removeEventListener('pointermove', touched, true); return;
       }
       const free = !document.querySelector('.rpg-sheet-back') && performance.now() > warm.quietAt;
-      if (free) warm.jobs.shift()!();
-      setTimeout(step, free ? 700 : 400); // gaps so the phone idles between jobs
+      if (free) { void Promise.resolve(warm.jobs.shift()!()).then(() => setTimeout(step, 700)); return; } // (simulations run in the background)
+      setTimeout(step, 400); // gaps so the phone idles between jobs
     };
     setTimeout(step, 400);
   }
@@ -475,7 +475,7 @@ export function openRpg(ctx: RpgCtx) {
       </div>`;
     // Estimated Team Level of your team: scored like a level (the enemy team's is its Estimated Level Difficulty),
     // worked out just after the sheet shows so it opens at once
-    if (mine.length) setTimeout(() => { const b = body.querySelector('.rpg-power.me b'); if (b) b.textContent = String(teamPower(myTeam().map((u) => [u.id, 1, 1]))); }, 30);
+    if (mine.length) void teamPowerAsync(myTeam().map((u) => [u.id, 1, 1])).then((p) => { const b = body.querySelector('.rpg-power.me b'); if (b) b.textContent = String(p); }); // (worked out in the background: no freeze)
     // each unit's own Estimated Level (as if it were a level with just that unit, boss boost included), one at a
     // time with a break in between so the sheet stays smooth while they're worked out
     const cards = [...mine, ...foes], ulv = [...body.querySelectorAll('.rpg-ulv b')];
@@ -483,20 +483,21 @@ export function openRpg(ctx: RpgCtx) {
     const pics = [...body.querySelectorAll<HTMLImageElement>('img.rpg-pic')];
     const fillPic = (i: number) => { if (i >= cards.length || !back.isConnected) return; pics[i].src = cards[i].img; requestAnimationFrame(() => fillPic(i + 1)); };
     requestAnimationFrame(() => fillPic(0));
-    const nextUnit = (i: number) => {
+    const nextUnit = async (i: number) => { // (worked out in the background, one after another: no freeze)
       if (i >= cards.length || !back.isConnected) return;
-      const f = cards[i]; f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
+      const f = cards[i]; f.ulv = await teamPowerAsync([[f.u.id, f.k, f.boss]]);
       // a boss: its level before its boss boost, then after it (Level 50 → 1,000)
-      const base = f.boss > 1 ? teamPower([[f.u.id, f.k, 1]]) : 0;
+      const base = f.boss > 1 ? await teamPowerAsync([[f.u.id, f.k, 1]]) : 0;
+      if (!back.isConnected) return;
       ulv[i].textContent = (base ? `${base.toLocaleString()} → ` : '') + (shownLv(f) ?? f.ulv).toLocaleString();
       fitCard(ulv[i].closest('.rpg-mini') as HTMLElement);
-      setTimeout(() => nextUnit(i + 1), 60);
+      void nextUnit(i + 1);
     };
-    setTimeout(() => nextUnit(0), 60);
+    setTimeout(() => void nextUnit(0), 30);
     // enemies at another level than normal change how hard the level really is: work it out again with them
-    if (foes.some((f) => f.lvl && !l.custom)) setTimeout(() => {
+    if (foes.some((f) => f.lvl && !l.custom)) setTimeout(async () => {
       if (!back.isConnected) return;
-      const est = estWith(l, foes), b = body.querySelector('.rpg-est b'); if (!b || est === l.est) return;
+      const est = await estWithAsync(l, foes), b = body.querySelector('.rpg-est b'); if (!b || est === l.est) return;
       b.innerHTML = `Level ${est.toLocaleString()}`; b.closest('.rpg-est')!.insertAdjacentHTML('beforeend', ' <small class="rpg-estx">(with multiplied enemies)</small>');
       const d = body.querySelector('.rpg-diff'); if (d) d.outerHTML = diffTag({ ...l, est });
     }, 60 * (foes.length + mine.length + 2));
@@ -636,7 +637,7 @@ export function openRpg(ctx: RpgCtx) {
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
     foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
     // every unit's level is known before it's placed, so it starts the battle at its final size (the camera fits them)
-    for (const f of [...mine, ...foes]) if (!f.ulv) f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
+    for (const f of [...mine, ...foes]) if (!f.ulv) f.ulv = teamPower([[f.u.id, f.k, f.boss]]);
     foes.forEach((f, i) => setTimeout(() => {
       const lvl = f.ulv!; showLv(f); // its level, above its health bar
       ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl: shownLv(f) ?? lvl, nick: f.nick, lv: l.id }); // its real level (boss boost and level multiplier included)
@@ -753,6 +754,7 @@ export function openRpg(ctx: RpgCtx) {
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;
     let busy = false;
+    let queued: Fighter | null = null; // a tap made while an attack was still playing
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, sizeOf(f, list));
@@ -802,7 +804,7 @@ export function openRpg(ctx: RpgCtx) {
       if (f.revivals) h += line('t-buff', `Revived ${f.revivals}x`, ` (+${20 * f.revivals}% dodge)`);
       if (f.crazy) h += line('t-weak', 'Crazy Goblin', ` +${CRAZY_HP} health · drops ${CRAZY_COINS} coins and ${CRAZY_GEMS} gems`);
       // its Unit Level, always (bosses too; worked out now if it isn't yet), and its level multiplier if it has one
-      if (!f.ulv) f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]);
+      if (!f.ulv) f.ulv = teamPower([[f.u.id, f.k, f.boss]]);
       if (f.lvl) h += line(f.lvl.d > 0 ? 't-lvup' : 't-lvdown', `${f.lvl.d > 0 ? 'Multiplied' : 'Divided'} · Unit Level ${(shownLv(f) ?? f.lvl.level).toLocaleString()}`, ` instead of ${f.ulv.toLocaleString()} · x${fmtMult(f.lvl.mult)} ${LV_STAT[f.lvl.stat]}${f.lvl.d > 0 && !f.lvl.fixed ? ` · drops ${dropText(levelDrop(f.lvl))}` : ''}`);
       else h += line('t-ulv', `Unit Level ${f.ulv.toLocaleString()}`, '');
       if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
@@ -821,7 +823,7 @@ export function openRpg(ctx: RpgCtx) {
         + (f.u.abilities.includes('mysticshell') && !kt.has('mysticshell') ? '<br><b class="t-shell">???</b>' : f.u.abilities.includes('mysticshell') ? `<br><b class="t-shell">${ICONS.mysticshell} Poisonous Mystic Shell ${shellChance(f.boss)}%</b>Each attack has a ${shellChance(f.boss)}% chance to throw its mystic shell: it always hits for 1-100 damage.` : '')
         + (f.nb ? `<br><b class="t-buff">No buff</b>This boss fights alone: it doesn't buff the rest of its team.` : `<br><b class="t-buff">${ICONS.strong} Buff +${pct}%</b>While it's alive, the rest of its team gets <b>+${pct}%</b> health and damage (9% of the boss's boost). Buffs don't stack: only the strongest living boss counts. It does stack with Rally. When it falls, the buff ends.`)
         + (f.weak > 0 ? `<br><b class="t-weak">${ICONS.weaken} Weakened ${f.weak}%</b>It does ${f.weak}% less damage until the end of its next turn.` : '')
-        + `<br><b class="t-ulv">Unit Level ${(f.ulv || (f.ulv = l.secret === 2 && f.boss > 1 ? l.est : teamPower([[f.u.id, f.k, f.boss]]))).toLocaleString()}</b>`;
+        + `<br><b class="t-ulv">Unit Level ${(f.ulv || (f.ulv = teamPower([[f.u.id, f.k, f.boss]]))).toLocaleString()}</b>`;
     }
     place(mine, -1); place(foes, 1);
     // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
@@ -920,6 +922,7 @@ export function openRpg(ctx: RpgCtx) {
         pop(f, `${ICONS.blocking}${g.name.toUpperCase()}`, 'guard', -1.4); paint(); showCtl();
         return;
       }
+      if (busy && turn === 'me' && !byAuto && f.hp > 0) { queued = f; return; } // an attack is still playing: do this tap right after it
       if (turn !== 'me' || busy || f.hp <= 0) return;
       if (auto && !byAuto) return; // auto is playing: pause it to take over
       if (f.side === 'me') { if (!f.used) { picked = picked === f ? null : f; ctx.audio.play('click'); paint(); } return; }
@@ -929,7 +932,7 @@ export function openRpg(ctx: RpgCtx) {
       hit(who, f, () => {
         busy = false;
         if (!alive(foes).length) return end(true);
-        if (alive(mine).every((m) => m.used)) { turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else paint();
+        if (alive(mine).every((m) => m.used)) { queued = null; turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else { paint(); const q = queued; queued = null; if (q) tap(q); }
       });
     }
 
@@ -1308,19 +1311,18 @@ export function openRpg(ctx: RpgCtx) {
         ctx.audio.jingle(win ? 'win' : 'lose');
         const back = el('div', 'rpg-sheet-back');
         const sheet = el('div', 'rpg-sheet rpg-result ' + (win ? 'win' : 'lose'));
-        const rewardBtn = `<button class="hb rpg-reward rpg-collect"><span><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem${gems === 1 ? '' : 's'}` : ''} · +${xp} XP</span><small class="rc-tap">Tap to collect</small>${win && weaker < 1 ? '<small class="rc-less">Less: some enemies were at a lower level</small>' : ''}</button>`;
+        const rewardBtn = `<p class="rpg-reward rpg-got"><span><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem${gems === 1 ? '' : 's'}` : ''} · +${xp} XP</span>${win && weaker < 1 ? '<small class="rc-less">Less: some enemies were at a lower level</small>' : ''}</p>`;
         sheet.innerHTML = win
           ? reveal ? '<h2>Victory!</h2><p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<h2>Victory!</h2>${rewardBtn}${first ? (l.secret === 1 ? '<p>Something stirs just below, behind the portal…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
           : reveal ? '<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>' : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>${rewardBtn}`;
-        // the coins, gems and XP are only yours once you tap them
-        const collectBtn = sheet.querySelector<HTMLButtonElement>('.rpg-collect');
-        if (collectBtn) collectBtn.onclick = () => {
-          if (collectBtn.disabled) return; collectBtn.disabled = true; collectBtn.classList.add('done');
+        // the coins, gems and XP are yours as soon as this screen shows
+        const got = sheet.querySelector<HTMLElement>('.rpg-got');
+        if (got) {
           ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems);
           const ups = xp ? ctx.inv.addXp(xp) : 0;
-          ctx.audio.play('coin'); collectBtn.querySelector('.rc-tap')!.textContent = 'Collected!';
-          if (ups > 0) collectBtn.insertAdjacentHTML('afterend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${2 * ups} gems</p>`);
-        };
+          ctx.audio.play('coin');
+          if (ups > 0) got.insertAdjacentHTML('afterend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${2 * ups} gems</p>`);
+        }
         if (prizes.length) setTimeout(() => prizeReveal(ctx.audio, prizes), 900); // shows over the victory screen
         const row = el('div', 'rpg-row');
         const map = el('button', 'hb ' + (win ? 'pill-btn' : 'rpg-ghost'), 'Map');
@@ -1349,8 +1351,8 @@ export function openRpg(ctx: RpgCtx) {
 export const rpgOpen = () => !!open;
 /** set once you've played a secret level (beyond the portal) */
 export const PLAYED_SECRET = 'sj.playedSecret';
-/** A level's difficulty name: very high Estimated Level Difficulties get their own (1,001-5,000 Insane, purple; over 5,000 Godlike). */
-const diffName = (l: Level) => (l.est > 5000 ? 'Godlike' : l.est > 1000 ? 'Insane' : l.difficulty);
+/** A level's difficulty name: very high Estimated Level Difficulties get their own (1,001-5,000 Insane, purple; over 5,000 Deranged). */
+const diffName = (l: Level) => (l.est > 5000 ? 'Deranged' : l.est > 1000 ? 'Insane' : l.difficulty);
 const diffTag = (l: Level) => `<b class="rpg-diff ${diffName(l).toLowerCase()}">${diffName(l)}</b>`;
 /** Player XP for winning a level: more for later levels, much less for a replay (the secret levels count as far past the last level). */
 export function xpFor(l: Level, first: boolean) {
@@ -1392,11 +1394,11 @@ function appearChance(f: { boss: number; lvl?: LevelRoll; crazy?: boolean }, t: 
 }
 /** The Estimated Level Difficulty with the enemies' rolled levels: the level's estimate plus how many levels stronger
  *  (or weaker) the rolled team scores than the normal one (a health or damage multiplier counts as that much more
- *  health, both as both). */
-function estWith(l: Level, foes: { u: UnitDef; k: number; boss: number; lvl?: LevelRoll }[]) {
+ *  health, both as both). Worked out in the background (no freeze). */
+async function estWithAsync(l: Level, foes: { u: UnitDef; k: number; boss: number; lvl?: LevelRoll }[]) {
   const base = foes.map((f) => [f.u.id, f.k, f.boss] as [string, number, number]);
   const adj = foes.map((f) => [f.u.id, f.k * (!f.lvl ? 1 : f.lvl.stat === 'both' ? f.lvl.mult ** 2 : f.lvl.mult), f.boss] as [string, number, number]);
-  const a = teamPower(base), b = teamPower(adj);
+  const [a, b] = await Promise.all([teamPowerAsync(base), teamPowerAsync(adj)]);
   return a > 0 ? Math.max(1, Math.round(l.est + (b - a))) : l.est;
 }
 /** % with enough decimals to show small chances (0.001%) */
