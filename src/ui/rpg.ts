@@ -15,7 +15,7 @@ import { unitAttrs, ABILITY_NAME, knownTraits, LD_SEEN } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { type Foe, MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { type Foe, MAP_TREES, MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
 import { withEdits } from '../unitEdits';
@@ -315,13 +315,14 @@ export function openRpg(ctx: RpgCtx) {
       b.onclick = (e) => {
         e.stopPropagation(); ctx.audio.play(on ? 'open' : 'error');
         if (on) { showOnline(); return; }
-        const w = new Set(loadWon()), left = LEVELS.filter((x) => !x.secret && x.id > 0 && !w.has(x.id)).length;
-        const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet rpg-online-lock', `<h2>${TROPHY} Online RPG</h2><p>Beat every level on the map to unlock Online RPG: fight other players' teams, or build enemies for them to fight!</p><p><b>${left}</b> level${left === 1 ? '' : 's'} left to beat.</p>`);
+        const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet rpg-online-lock', `<h2>${TROPHY} ???</h2><p>Unlock it by: <b>???</b></p>`);
         const ok = el('button', 'hb pill-btn', 'OK'); ok.onclick = () => { ctx.audio.play('click'); back.remove(); };
         back.onclick = (ev) => { if (ev.target === back) back.remove(); };
         sh.append(ok); back.append(sh); ov.append(back);
       };
-      const p0 = node(0); pins.append(b); pinList.push([b, p0.x + 12, p0.y + 1]);
+      // it floats just above the top of the tree nearest the portal (its bottom edge on the treetop)
+      const p0 = node(0), tree = [...MAP_TREES].filter(([x, y]) => Math.hypot(x - p0.x, y - p0.y) > 8).sort((a, c) => Math.hypot(a[0] - p0.x, a[1] - p0.y) - Math.hypot(c[0] - p0.x, c[1] - p0.y))[0] ?? [p0.x + 12, p0.y + 1];
+      pins.append(b); pinList.push([b, tree[0], tree[1]]);
     }
     // the portal: a pixel-art purple spiral, redrawn a few times a second so it spins in chunky pixels.
     // A bright core, two swirling arms shaded through a purple ramp, a lit rim and twinkling sparkles.
@@ -845,7 +846,12 @@ export function openRpg(ctx: RpgCtx) {
       const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.side === 'foe' ? `<span class="rpg-lv${f.lvl ? (f.lvl.d > 0 ? ' up' : ' down') : ''}"></span>` : ''}`);
       f.card = tag; tags.append(tag); showLv(f);
       // tap the skull above a boss to learn what it does
-      const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => { ev.stopPropagation(); ctx.audio.play('click'); explain(tag, text()); }; };
+      const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => {
+        ev.stopPropagation();
+        // a boss's skull over another unit's circle: outside "i" mode, a tap there is a tap on that unit (not the boss info)
+        if (sel === '.rpg-skull' && !tags.classList.contains('info') && !camOn) { const u = stage.pick(ev.clientX, ev.clientY), g = [...mine, ...foes].find((x) => x.u3 === u); if (g) { tap(g, false, performance.now() - 200); return; } }
+        ctx.audio.play('click'); explain(tag, text());
+      }; };
       info('.rpg-skull', () => bossText(f));
       info('.rpg-q', () => unitInfo(f));
     });
@@ -945,10 +951,11 @@ export function openRpg(ctx: RpgCtx) {
       }
     };
     // tap a unit in the 3D view
-    let down = { x: 0, y: 0, id: -1, t: 0 };
+    // every finger's own press (a second finger or the palm touching no longer cancels the first finger's tap)
+    const downs = new Map<number, { x: number; y: number; t: number }>();
     const fingers = new Map<number, { x: number; y: number }>();
     view.onpointerdown = (e) => {
-      down = { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now() };
+      downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
       if (camOn) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } }
     };
     view.onpointermove = (e) => {
@@ -958,14 +965,14 @@ export function openRpg(ctx: RpgCtx) {
       if (fingers.size === 1) stage.orbit(-(e.clientX - was.x) * 0.008, -(e.clientY - was.y) * 0.008);
       else if (fingers.size === 2 && d0 > 0) { const q = [...fingers.values()]; stage.orbit(0, 0, d0 / Math.max(1, Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y))); }
     };
-    const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); };
+    const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); if (e.type === 'pointercancel') downs.delete(e.pointerId); };
     view.onpointercancel = lift;
     view.onwheel = (e) => { if (!camOn) return; e.preventDefault(); stage.orbit(0, 0, Math.exp(e.deltaY * 0.0012)); };
     view.onpointerup = (e) => {
       lift(e);
       if (camOn) return; // while moving the camera, taps don't pick units
       // one press is one tap: a second "lift" for the same press (some phones send two) is ignored
-      if (e.pointerId !== down.id) return; const pressed = down.t; down.id = -1;
+      const down = downs.get(e.pointerId); if (!down) return; downs.delete(e.pointerId); const pressed = down.t;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 24) return; // (a finger drifts a little on a tap)
       const u = stage.pick(e.clientX, e.clientY);
       const f = [...mine, ...foes].find((x) => x.u3 === u);

@@ -1223,6 +1223,8 @@ const GROUND: Record<AreaId, [RGB, RGB, RGB]> = {
   castle: [hex('#8c9a70'), hex('#808e66'), hex('#98a67a')],
 };
 
+/** the tops of the trees drawn on the map (filled in by drawMap): where the Online RPG dot can sit */
+export const MAP_TREES: [number, number][] = [];
 export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   cv.width = MW; cv.height = MH;
   const g = cv.getContext('2d')!;
@@ -1304,6 +1306,7 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
   for (let i = 0; i < 46; i++) { const x = 250 + hash(i, 1) * 140, y = 14 + hash(i, 2) * 74; if (area[Math.round(y) * MW + Math.round(x)] === 'cemetery' && !busy[Math.round(y) * MW + Math.round(x)]) grave(x, y); }
 
   // scenery that fits each area: trees, pines, dead trees, palms, rocks, flowers
+  MAP_TREES.length = 0;
   for (let i = 0; i < 1400; i++) {
     const x = Math.floor(hash(i, 7) * MW), y = Math.floor(hash(i, 13) * MH);
     if (busy[y * MW + x]) continue;
@@ -1311,10 +1314,12 @@ export function drawMap(cv: HTMLCanvasElement, won: number[]) {
     if (a === 'forest' || (a === 'meadow' && r > 0.85) || (a === 'church' && r > 0.8) || (a === 'castle' && r > 0.85)) {
       if (a === 'forest' && r > 0.5) { for (let j = 0; j < 6; j++) rect(x - Math.floor(j / 2), y - 6 + j, Math.floor(j / 2) * 2 + 1, 1, j % 2 ? hex('#1f5a24') : hex('#2a6e2c')); put(x, y, hex('#5a3418')); }
       else { for (let dy = -4; dy <= 0; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.abs(dx) + Math.abs(dy + 2) <= 3) put(x + dx, y + dy, dy < -2 || dx < 0 ? hex('#3a9a3a') : hex('#2a7a2e')); put(x, y + 1, hex('#7a4a26')); }
+      MAP_TREES.push([x + 0.5, a === 'forest' && r > 0.5 ? y - 6 : y - 5]);
       mark(x, y, 3);
     } else if (a === 'cemetery' && r > 0.6) {
       rect(x, y - 6, 1, 7, hex('#3a2e2a')); put(x + 1, y - 4, hex('#3a2e2a')); put(x + 2, y - 5, hex('#3a2e2a')); put(x - 1, y - 3, hex('#3a2e2a')); put(x - 2, y - 4, hex('#3a2e2a')); mark(x, y, 2);
     } else if (a === 'beach' && r > 0.7) {
+      MAP_TREES.push([x + 0.5, y - 8]);
       rect(x, y - 6, 1, 7, hex('#9a6a3a')); for (const [dx, dy] of [[-3, -7], [-2, -7], [-1, -7], [1, -7], [2, -7], [3, -7], [-3, -6], [3, -6], [0, -8], [-4, -5], [4, -5]]) put(x + dx, y + dy, hex('#2fa040')); mark(x, y, 3);
     } else if (a === 'hills' && r > 0.55) {
       for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1]]) put(x + dx, y + dy, dy < 0 ? hex('#b8b8c4') : hex('#8a8a9a')); mark(x, y, 2);
