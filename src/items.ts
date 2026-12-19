@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Look, PRESETS, Skin, Legacy, makeSkin, makeLegacy, lidx as idx, LN as N, catalogSkin, catalogHD, idx as hidx, faceDims } from './skin';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
@@ -600,22 +601,24 @@ function jellyGeo(me: THREE.Mesh, soft: boolean) {
   if (gm.type !== 'BoxGeometry') return;
   const { width: w, height: h, depth: d } = gm.parameters, seg = (x: number, most = 4) => Math.max(1, Math.min(most, Math.round(x / 0.12)));
   me.geometry = new THREE.BoxGeometry(w, h, d, seg(w, soft ? 6 : 4), seg(h, soft ? 10 : 4), seg(d)); gm.dispose(); // (a cape gets many more, to flow)
-  // little air bubbles caught inside (more in bigger blocks)
+  // little air bubbles trapped inside (more in bigger blocks); they stay still, like air set in real jello. All of a
+  // block's bubbles are one shape, so they cost one draw, not one each.
   const n = Math.min(6, Math.floor((w * h * d) / 0.0015));
   if (n < 1 || Math.min(w, h, d) < 0.04) return;
   bubbleMat ??= bubbleLook();
-  bubbleGeo ??= new THREE.IcosahedronGeometry(1, 2);
   let seed = Math.round((w * 997 + h * 613 + d * 271) * 1000) % 2147483647 || 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const parts: THREE.BufferGeometry[] = [];
   for (let k = 0; k < n; k++) {
-    const b = new THREE.Mesh(bubbleGeo, bubbleMat), rr = Math.min(0.03, Math.min(w, h, d) * 0.3) * (0.5 + rnd() * 0.6);
-    b.scale.setScalar(rr); b.position.set((rnd() - 0.5) * (w - rr * 2) * 0.85, (rnd() - 0.5) * (h - rr * 2) * 0.85, (rnd() - 0.5) * Math.max(0, d - rr * 2) * 0.6);
-    b.userData.bubble = { h: Math.max(0, h / 2 - rr), sp: 0.04 + rnd() * 0.08 }; b.renderOrder = 1;
-    me.add(b);
+    const rr = Math.min(0.03, Math.min(w, h, d) * 0.3) * (0.5 + rnd() * 0.6), b = new THREE.IcosahedronGeometry(rr, 1);
+    b.translate((rnd() - 0.5) * (w - rr * 2) * 0.85, (rnd() - 0.5) * (h - rr * 2) * 0.85, (rnd() - 0.5) * Math.max(0, d - rr * 2) * 0.6);
+    parts.push(b);
   }
+  const bub = new THREE.Mesh(mergeGeometries(parts), bubbleMat); parts.forEach((x) => x.dispose());
+  bub.userData.bubble = true; bub.renderOrder = 1; me.add(bub);
 }
-let bubbleMat: THREE.Material | undefined, bubbleGeo: THREE.BufferGeometry | undefined;
-/** a real air bubble: clear in the middle (you see the jello through it), a thin bright rim where you look across its
- *  edge, a faint rainbow tint on that rim, and a small glint of light near the top */
+let bubbleMat: THREE.Material | undefined;
+/** a real air bubble in jello: clear in the middle (you see the jello through it), a thin slightly dark edge where you
+ *  look across its surface (light bends away there), and a tiny glint of light near the top */
 function bubbleLook() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
@@ -624,17 +627,15 @@ function bubbleLook() {
     fragmentShader: `varying vec3 vN; varying vec3 vV;
       void main() {
         float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-        float rim = pow(f, 2.5);
-        vec3 tint = 0.5 + 0.5 * cos(6.2831 * (f * 1.3 + vec3(0.0, 0.33, 0.67))); // thin-film rainbow at the edge
-        vec3 col = mix(vec3(0.9, 0.95, 1.0), tint, 0.35);
+        float rim = pow(f, 2.0);
         float glint = pow(max(0.0, dot(normalize(vN), normalize(vec3(-0.4, 0.7, 0.6)))), 40.0);
-        gl_FragColor = vec4(col * rim + vec3(glint), clamp(rim * 0.8 + glint, 0.0, 0.9));
+        gl_FragColor = vec4(mix(vec3(0.1, 0.09, 0.12), vec3(1.0), glint), clamp(rim * 0.55 + glint * 0.8, 0.0, 0.8));
       }`,
   });
 }
 export const VARIANT_ACCS: Accessory[] = ACCESSORIES.filter((a) => !a.unitOnly && a.price > 0).flatMap((a) => (['jello', 'shiny'] as AccVariant[]).flatMap((v) =>
   Array.from({ length: VARIANT_MAX }, (_, i) => i + 1).map((n) => ({
-    id: variantId(a.id, v, n), name: `${VARIANT_NAME[v]} ${a.name}${n > 1 ? ' #' + n : ''}`, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, copy: n, animate: a.animate,
+    id: variantId(a.id, v, n), name: `${VARIANT_NAME[v]} ${a.name}${n > 1 ? ' #' + n : ''}`, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, copy: n, animate: v === 'jello' ? undefined : a.animate, // (Jello items only move with you: see Avatar)
     build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !me.userData.bubble) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); if (v === 'jello') jellyGeo(me, a.id.includes('cape')); } }); return g; },
   }))));
 ACCESSORIES.push(...VARIANT_ACCS);

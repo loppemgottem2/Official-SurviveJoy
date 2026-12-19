@@ -79,7 +79,7 @@ window.addEventListener('resize', resize); resize();
 const envRT = new THREE.WebGLCubeRenderTarget(64);
 const envCam = new THREE.CubeCamera(0.3, 80, envRT);
 envCam.coordinateSystem = renderer.coordinateSystem; envCam.updateCoordinateSystem();
-let envWait = 0, envFace = 0, reflLight: THREE.PointLight | null = null;
+let envWait = 0, envFace = 0, envAt = new THREE.Vector3(1e9, 0, 0), reflLight: THREE.PointLight | null = null;
 const me = new Avatar(inv.currentSkin(), myName, '#ffe066');
 me.setEnv(envRT.texture);
 me.setAccessories(inv.accIds());
@@ -707,14 +707,17 @@ function reflections(dt: number) {
   let any = !!mine; if (!any) for (const r of remotes.values()) if (r.av.hasShiny) { any = true; break; }
   if (!any) return;
   envWait -= dt; if (envWait > 0) return;
+  // only taken again once you've moved a bit (or every 10 seconds, for things moving around you): standing still it
+  // costs nothing, and the picture of the world around you doesn't change anyway
+  if (envFace === 0 && envAt.distanceTo(body.pos) < 0.8 && envWait > -10) return;
   // taken from about head height where you stand (you're hidden for it, so you don't mirror your own insides); one
   // side of the 360° picture per frame (6 frames), so it never makes one frame slow
-  if (envFace === 0) { envCam.position.set(body.pos.x, body.pos.y + 1.5, body.pos.z); envCam.updateMatrixWorld(true); }
+  if (envFace === 0) { envAt.copy(body.pos); envCam.position.set(body.pos.x, body.pos.y + 1.5, body.pos.z); envCam.updateMatrixWorld(true); }
   const was = me.root.visible; me.root.visible = false;
   const cur = renderer.getRenderTarget();
   renderer.setRenderTarget(envRT, envFace); renderer.render(scene, envCam.children[envFace] as THREE.Camera);
   renderer.setRenderTarget(cur); me.root.visible = was;
-  if (++envFace === 6) { envFace = 0; envRT.texture.needsPMREMUpdate = true; envWait = 1; }
+  if (++envFace === 6) { envFace = 0; envRT.texture.needsPMREMUpdate = true; envWait = 0.5; }
 }
 camTarget.set(body.pos.x, 1.7, body.pos.z);
 frame();
@@ -757,7 +760,7 @@ function openAdmin() {
     <label class="ad-perm"><input type="checkbox" class="ad-seeall"${seeAll() ? ' checked' : ''}> Reveal everything (no ??? anywhere, reveals all levels)</label>
     <label class="ad-perm"><input type="checkbox" class="ad-allboss"${inv.adminLent().length ? ' checked' : ''}> All boss items (unchecking takes back only the ones you didn't win yourself)</label>
     <label class="ad-perm"><input type="checkbox" class="ad-unitedit"${unitEditOn() ? ' checked' : ''}> Edit my units' health and damage (Bag → Essentials → Team: tap a unit)</label>
-    <div class="ad-give3">${(['Coins', 'Gems', 'XP'] as const).map((n) => `<label><span>${n}</span><input class="ad-amt" data-k="${n}" type="number" inputmode="numeric" min="0" placeholder="0"></label>`).join('')}</div>
+    <div class="ad-give3">${(['Coins', 'Gems', 'XP', 'Lv'] as const).map((n) => `<label><span>${n}</span><input class="ad-amt" data-k="${n}" type="number" inputmode="numeric" min="0" placeholder="0"></label>`).join('')}</div>
     <div class="ad-give2"><button class="hb pill-btn ad-giveme">Give to me</button><button class="hb pill-btn ad-setme">Set mine to this</button></div>
     <button class="hb pill-btn ad-leveled">Level Editor</button>
     <div class="ad-give2"><button class="hb pill-btn ad-update">Update</button><button class="hb pill-btn ad-reset">Reset my data</button></div>
@@ -797,20 +800,27 @@ function openAdmin() {
   };
   (b.querySelector('.ad-giveme') as HTMLElement).onclick = () => {
     const amt = (k: string) => Math.min(1e12, Math.max(0, Math.round(Number(b.querySelector<HTMLInputElement>(`.ad-amt[data-k="${k}"]`)!.value) || 0)));
-    const c = amt('Coins'), g = amt('Gems'), x = amt('XP');
-    if (!c && !g && !x) { msg.textContent = 'Type an amount first.'; audio.play('error'); return; }
+    const c = amt('Coins'), g = amt('Gems'), x = amt('XP'), lv = Math.min(5000, amt('Lv'));
+    if (!c && !g && !x && !lv) { msg.textContent = 'Type an amount first.'; audio.play('error'); return; }
     if (myRole() === 'player') return;
-    if (c) inv.earn(c); if (g) inv.earnGems(g); if (x) inv.addXp(x);
-    msg.textContent = `Given: ${[c && `${c.toLocaleString()} coins`, g && `${g.toLocaleString()} gems`, x && `${x.toLocaleString()} XP`].filter(Boolean).join(', ')}.`; audio.play('coin');
+    if (c) inv.earn(c); if (g) inv.earnGems(g);
+    if (lv) inv.addXp(xpToLevel(inv.level + lv) - inv.xp); // up that many levels (to the start of the new level)
+    if (x) inv.addXp(x);
+    msg.textContent = `Given: ${[c && `${c.toLocaleString()} coins`, g && `${g.toLocaleString()} gems`, x && `${x.toLocaleString()} XP`, lv && `${lv.toLocaleString()} Lv (now level ${inv.level})`].filter(Boolean).join(', ')}.`; audio.play('coin');
     b.querySelectorAll<HTMLInputElement>('.ad-amt').forEach((i) => { i.value = ''; });
   };
+  /** total XP at the start of a player level */
+const xpToLevel = (n: number) => { let t = 0; for (let k = 1; k < n; k++) t += Inventory.need(k); return t; };
   // Set: your coins/gems/XP become exactly what's typed (an empty box leaves that one as it is; XP 0 = level 1)
   (b.querySelector('.ad-setme') as HTMLElement).onclick = () => {
     const val = (k: string) => { const v = b.querySelector<HTMLInputElement>(`.ad-amt[data-k="${k}"]`)!.value.trim(); return v === '' ? undefined : Math.min(1e12, Math.max(0, Math.round(Number(v) || 0))); };
-    const c = val('Coins'), g = val('Gems'), x = val('XP');
-    if (c === undefined && g === undefined && x === undefined) { msg.textContent = 'Type coins, gems or XP first.'; audio.play('error'); return; }
+    const c = val('Coins'), g = val('Gems'), x = val('XP'), lvIn = val('Lv'), lv = lvIn === undefined ? undefined : Math.min(5000, Math.max(1, lvIn));
+    if (c === undefined && g === undefined && x === undefined && lv === undefined) { msg.textContent = 'Type coins, gems, XP or Lv first.'; audio.play('error'); return; }
     if (myRole() === 'player') return;
-    if (c !== undefined) inv.coins = c; if (g !== undefined) inv.gems = g; if (x !== undefined) inv.xp = x; inv.save();
+    if (c !== undefined) inv.coins = c; if (g !== undefined) inv.gems = g;
+    // Lv: you're exactly that level (XP typed too is added on top, within it); XP alone sets your total XP
+    if (lv !== undefined) inv.xp = xpToLevel(lv) + (x ?? 0); else if (x !== undefined) inv.xp = x;
+    inv.save();
     msg.textContent = `Set: ${[c !== undefined && `${c.toLocaleString()} coins`, g !== undefined && `${g.toLocaleString()} gems`, x !== undefined && `${x.toLocaleString()} XP (level ${inv.level})`].filter(Boolean).join(', ')}.`; audio.play('coin');
     b.querySelectorAll<HTMLInputElement>('.ad-amt').forEach((i) => { i.value = ''; });
   };

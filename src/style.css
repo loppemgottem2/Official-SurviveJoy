@@ -1126,7 +1126,7 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-clean .rpg-links, .rpg-clean .rpg-lvnums, .rpg-clean .rpg-pins, .rpg-clean .rpg-money { visibility: hidden; }
 .rpg-kind { font-size: .55em; padding: 2px 6px; vertical-align: middle; color: #fff; } .rpg-kind.purple { background: #a64dff; } .rpg-kind.dark { background: #4a1080; box-shadow: 0 0 6px #b84dff; }
 /* admin panel tools */
-.admin-modal .ad-give3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.admin-modal .ad-give3 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
 .admin-modal .ad-give3 label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #1f6a32; }
 .admin-modal .ad-give3 input { width: 100%; padding: 6px 4px; font-size: 15px; text-align: center; }
 .admin-modal .ad-giveme, .admin-modal .ad-leveled { display: block; width: 100%; margin: 6px 0 0; font-size: 14px; padding: 8px; }

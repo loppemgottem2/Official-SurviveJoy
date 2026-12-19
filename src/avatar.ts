@@ -67,9 +67,10 @@ export const WORLD_FONT = '"Tiny5", system-ui, sans-serif';
  *  to you stays put and the far end moves most, so it never slides off you or swings into you. */
 interface Jelly { g: THREE.Group; ox: number; oz: number; oy: number; vx: number; vz: number; vy: number; ph: number; e: number;
   ax: number; ay: number; az: number; cx: number; cz: number; reach: number; /** toward the body (flat), to never bend into it */ nx: number; nz: number;
-  /** wings flap and flutter, a cape flows behind you, anything else wobbles */ kind: 'wing' | 'cape' | 'blob'; H: number; trail: number;
+  /** wings flap, a cape swings out behind you, anything else wobbles (all only from how you move) */ kind: 'wing' | 'cape' | 'blob'; H: number;
+  /** a cape's swing / wings' flap: a second spring (angle and its speed) */ sw: number; sv: number; /** settled: nothing to redraw */ still: boolean;
   parts: { pos: THREE.BufferAttribute; base: Float32Array; P: Float32Array; inv: THREE.Matrix3 }[];
-  bubbles: { m: THREE.Mesh; h: number; sp: number; x0: number; ph: number }[]; }
+}
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 function makeLabel(text: string, color = '#ffffff') {
   const c = document.createElement('canvas');
@@ -135,11 +136,10 @@ export function fitBody(f: { top: number; r: number }, tanHalf: number) {
 /** the corners of a Jello item's blocks, in the item's own space, ready to be bent */
 function jellyOf(g: THREE.Group, id: string): Jelly {
   g.updateMatrix(); g.updateMatrixWorld(true);
-  const gInv = g.matrixWorld.clone().invert(), parts: Jelly['parts'] = [], bubbles: Jelly['bubbles'] = [], box = new THREE.Box3(), v = new THREE.Vector3();
+  const gInv = g.matrixWorld.clone().invert(), parts: Jelly['parts'] = [], box = new THREE.Box3(), v = new THREE.Vector3();
   g.traverse((o) => {
     const me = o as THREE.Mesh; if (!me.isMesh) return;
-    const bu = me.userData.bubble as { h: number; sp: number } | undefined;
-    if (bu) { bubbles.push({ m: me, h: bu.h, sp: bu.sp, x0: me.position.x, ph: Math.random() * 6 }); return; }
+    if (me.userData.bubble) return; // (the bubbles inside just sit where they are)
     const pos = me.geometry.getAttribute('position') as THREE.BufferAttribute; if (!pos) return;
     const M = gInv.clone().multiply(me.matrixWorld), P = new Float32Array(pos.count * 3);
     for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(M); P.set([v.x, v.y, v.z], k * 3); box.expandByPoint(v); }
@@ -152,7 +152,7 @@ function jellyOf(g: THREE.Group, id: string): Jelly {
   let reach = 0.2; for (const pt of parts) for (let k = 0; k < pt.P.length; k += 3) reach = Math.max(reach, Math.hypot(pt.P[k] - at.x, pt.P[k + 1] - at.y, pt.P[k + 2] - at.z));
   const c = box.getCenter(new THREE.Vector3()), o = new THREE.Vector3().applyMatrix4(g.matrix.clone().invert());
   let nx = o.x - c.x, nz = o.z - c.z; const nl = Math.hypot(nx, nz); if (nl > 0.15) { nx /= nl; nz /= nl; } else { nx = 0; nz = 0; }
-  return { g, nx, nz, kind, H: Math.max(0.2, box.max.y - box.min.y), trail: 0, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6, e: 0, ax: at.x, ay: at.y, az: at.z, cx: c.x, cz: c.z, reach, parts, bubbles };
+  return { g, nx, nz, kind, H: Math.max(0.2, box.max.y - box.min.y), sw: 0, sv: 0, still: false, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6, e: 0, ax: at.x, ay: at.y, az: at.z, cx: c.x, cz: c.z, reach, parts };
 }
 
 export class Avatar {
@@ -241,7 +241,7 @@ export class Avatar {
   }
 
   setAccessories(ids: string[]) {
-    for (const { g } of this.accs) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.bubble) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); } // (the bubbles share one shape and look)
+    for (const { g } of this.accs) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); if (!m.userData.bubble) (m.material as THREE.Material).dispose(); } }); } // (the bubbles all share one look)
     this.accs = []; this.accIds = []; this.jelly = []; this.shinyMats = [];
     for (const id of ids) {
       const a = ACC_BY_ID.get(id); if (!a) continue;
@@ -255,9 +255,11 @@ export class Avatar {
     }
   }
 
-  /** Jello physics: when you speed up, stop, turn or land, Jello items lean the other way, squash and wobble back,
-   *  floppy like a big block of real jello. Wings flap and flutter wildly as you move; a cape streams out behind you
-   *  and ripples like cloth. The end that's attached to you stays put, and nothing ever bends into your body. */
+  /** Jello physics: nothing moves on its own. When you speed up, stop, turn, jump or land, a Jello item leans the
+   *  other way, squashes and wobbles back on its own springs until it settles, like real jello. Wings swing open and
+   *  flap back as you move; a cape swings out behind you as you run and falls back (swinging past a little) when you
+   *  stop. They turn on a hinge where they're attached, so they bend instead of stretching, and never into your body.
+   *  Once it has all settled nothing is redrawn (no work at all while you stand still). */
   private wobble(dt: number) {
     if (dt <= 0) return;
     const p = this.root.position, st = Math.min(dt, 1 / 30), idt = 1 / Math.max(dt, 1 / 120);
@@ -269,41 +271,36 @@ export class Avatar {
     // into the avatar's own left/right and front/back, plus the walking bounce
     const ry = this.root.rotation.y + this.inner.rotation.y, c = Math.cos(ry), sn = Math.sin(ry);
     const lx = ax * c - az * sn, lz = ax * sn + az * c, ly = ay;
-    const K = 55, D = 3.2, G = 1.7, ea = Math.exp(-1.8 * st), push = Math.min(1, Math.hypot(lx, ly, lz) / 35);
-    const t = this.t, d = new THREE.Vector3();
+    const K = 55, D = 3.2, G = 1.5, d = new THREE.Vector3();
     for (const j of this.jelly) {
-      j.vx += (-K * j.ox - D * j.vx - lx * G) * st; j.ox = Math.max(-0.6, Math.min(0.6, j.ox + j.vx * st));
-      j.vz += (-K * j.oz - D * j.vz - lz * G) * st; j.oz = Math.max(-0.6, Math.min(0.6, j.oz + j.vz * st));
-      j.vy += (-K * j.oy - D * j.vy - ly * 0.8) * st; j.oy = Math.max(-0.4, Math.min(0.4, j.oy + j.vy * st));
-      j.e = Math.max(j.e * ea, push, moved * 0.6); // how hard it's wobbling (ripples die down when you stop)
-      j.trail = damp(j.trail, moved, moved > j.trail ? 4 : 2.2, st); // a cape: how far it streams out behind you
-      const R = j.reach, sq = j.oy + Math.sin(t * 6 + j.ph) * (0.02 + j.e * 0.05);
-      const rip = (0.018 + j.e * 0.08) * R, tt = t * 11 + j.ph;
-      const bx = j.ox * R * 0.55, bz = j.oz * R * 0.55;
-      const awx = -j.nx, awz = -j.nz; // away from the body
-      // wings: a wild flutter (a few quick shakes on top of each other, each wing its own), stronger the faster you go
-      const flap = 0.3 + moved * 0.9 + j.e * 0.4;
-      // a cape: streams out behind you as you run, a wave runs down it, and it flutters side to side
-      const H = j.H, tr = Math.min(1, j.trail * 0.95 + Math.max(0, -j.oz) * 0.5);
+      j.vx += (-K * j.ox - D * j.vx - lx * G) * st; j.ox = Math.max(-0.5, Math.min(0.5, j.ox + j.vx * st));
+      j.vz += (-K * j.oz - D * j.vz - lz * G) * st; j.oz = Math.max(-0.5, Math.min(0.5, j.oz + j.vz * st));
+      j.vy += (-K * j.oy - D * j.vy - ly * 0.8) * st; j.oy = Math.max(-0.35, Math.min(0.35, j.oy + j.vy * st));
+      // the second spring: a cape swings out to an angle that grows with your speed (and pulls up when you brake);
+      // wings open a little as you go and get flicked by jumps, landings and stops
+      if (j.kind === 'cape') { const want = moved * 0.95 + Math.max(0, -j.oz) * 0.6; j.sv += (-14 * (j.sw - want) - 3.2 * j.sv) * st; j.sw = Math.max(-0.15, Math.min(1.1, j.sw + j.sv * st)); }
+      else if (j.kind === 'wing') { const want = moved * 0.35; j.sv += (-40 * (j.sw - want) - 3 * j.sv - ly * 1.2 + Math.abs(lz) * 0.5) * st; j.sw = Math.max(-0.25, Math.min(0.6, j.sw + j.sv * st)); }
+      const calm = Math.abs(j.ox) + Math.abs(j.oz) + Math.abs(j.oy) + Math.abs(j.vx) + Math.abs(j.vz) + Math.abs(j.vy) + Math.abs(j.sv) + (j.kind === 'blob' ? 0 : Math.abs(j.sw)) < 0.002;
+      if (calm && j.still) continue; // settled and already drawn that way
+      j.still = calm;
+      const R = j.reach, sq = j.oy, bx = j.ox * R * 0.4, bz = j.oz * R * 0.4, awx = -j.nx, awz = -j.nz; // (aw: away from the body)
       for (const pt of j.parts) {
         const P = pt.P, B = pt.base, arr = pt.pos.array as Float32Array, m = pt.inv.elements;
         for (let k = 0; k < P.length; k += 3) {
           const px = P[k], py = P[k + 1], pz = P[k + 2];
-          let w: number;
-          if (j.kind === 'cape') w = Math.max(0, Math.min(1, (j.ay - py) / H)); // the top stays at your shoulders
-          else w = Math.min(1, Math.hypot(px - j.ax, py - j.ay, pz - j.az) / R);
-          const w2 = w * w;
-          const rx = px - j.cx, rz = pz - j.cz, wave = (0.5 + 0.5 * Math.sin(tt + py * 9 + px * 6 + pz * 4)) * rip * w; // (outward only)
-          const rl = Math.hypot(rx, rz) || 1;
-          d.set(bx * w2 + rx * (-sq * 0.4) * w + (rx / rl) * wave, (py - j.ay) * sq * 0.45 * w + wave * 0.5, bz * w2 + rz * (-sq * 0.4) * w + (rz / rl) * wave);
-          if (j.kind === 'wing') {
-            const sd = px < 0 ? -1 : 1, ch = Math.sin(t * 13 + sd * 1.3 + j.ph) * 0.55 + Math.sin(t * 21.7 + sd * 2.1) * 0.3 + Math.sin(t * 5.3 + sd * 0.7) * 0.45;
-            const out = R * 0.4 * w2 * flap * (0.55 + 0.45 * ch);
-            d.x += awx * out; d.z += awz * out; d.y += R * 0.22 * w2 * flap * ch;
-          } else if (j.kind === 'cape') {
-            const sw = Math.sin(t * 8.5 - w * 6.5 + j.ph), out = H * w * (tr * 1.1 * Math.pow(w, 0.6) + (0.05 + tr * 0.14) * (0.5 + 0.5 * sw));
-            d.x += awx * out + Math.sin(t * 6.3 - w * 5 + j.ph) * H * (0.03 + tr * 0.09) * w; d.z += awz * out;
-            d.y += (out * out) / (H * 1.6); // swinging out lifts it
+          if (j.kind === 'cape') {
+            // hinged at the shoulders: each point turns about the top edge (more toward the bottom, so it curves)
+            const down = Math.max(0, j.ay - py), w = Math.min(1, down / j.H), th = j.sw * (0.65 + 0.35 * w), out = down * Math.sin(th);
+            d.set(awx * out + bx * w * w, down * (1 - Math.cos(th)), awz * out + bz * w * w);
+          } else {
+            const w = Math.min(1, Math.hypot(px - j.ax, py - j.ay, pz - j.az) / R), w2 = w * w;
+            const rx = px - j.cx, rz = pz - j.cz;
+            d.set(bx * w2 - rx * sq * 0.4 * w, (py - j.ay) * sq * 0.45 * w, bz * w2 - rz * sq * 0.4 * w);
+            if (j.kind === 'wing') {
+              // each wing turns about where it meets your back: swings back and in a little (it doesn't get longer)
+              const side = px - j.ax, a = Math.abs(side), out = a * Math.sin(j.sw);
+              d.x += -Math.sign(side) * a * (1 - Math.cos(j.sw)); d.x += awx * out; d.z += awz * out;
+            }
           }
           const inw = d.x * j.nx + d.z * j.nz; if (inw > 0) { d.x -= inw * j.nx; d.z -= inw * j.nz; } // never toward the body
           arr[k] = B[k] + m[0] * d.x + m[3] * d.y + m[6] * d.z;
@@ -311,11 +308,6 @@ export class Avatar {
           arr[k + 2] = B[k + 2] + m[2] * d.x + m[5] * d.y + m[8] * d.z;
         }
         pt.pos.needsUpdate = true;
-      }
-      // the bubbles float slowly up through it, wobbling, and start again at the bottom
-      for (const b of j.bubbles) {
-        const y = b.m.position.y + b.sp * st * (1 + j.e); b.m.position.y = y > b.h ? -b.h : y;
-        b.m.position.x = b.x0 + Math.sin(t * 3 + b.ph) * 0.006;
       }
     }
   }

@@ -204,11 +204,13 @@ function spinRoll(ctx: StoreCtx, baseId: string, got: AccVariant | null, done: (
   setTimeout(land, 5200); // in case the transition never fires
 }
 
-/** "Very fast roll" / "Very quick open": hold the button down and it goes again every 0.2 seconds until you let go
+/** "Very fast roll" / "Very quick open": hold the button down and it goes again every 0.1 seconds until you let go
  *  (or can't any more: `tick` returns false). The first press asks if you're sure, so it's never pressed by accident.
  *  `end` runs once you let go. */
-const holdOk = new Set<string>();
+/** the one item/crate you said yes for: asked again for any other one, or after you leave the screen */
+let holdOk: string | null = null;
 function holdRepeat(b: HTMLButtonElement, kind: string, what: string, tick: () => boolean, end: () => void) {
+  if (holdOk !== kind) holdOk = null; // another item or crate: ask again
   b.onclick = null;
   let timer = 0, on = false;
   const stop = () => {
@@ -220,17 +222,17 @@ function holdRepeat(b: HTMLButtonElement, kind: string, what: string, tick: () =
   b.onpointerdown = (e) => {
     e.preventDefault();
     if (b.disabled || on) return;
-    if (!holdOk.has(kind)) { // the first press: are you sure?
-      const ask = el('div', 'hold-ask'); ask.innerHTML = `<div class="hold-box"><p>Are you sure you want to do this?</p><small>Hold the button down to ${what} every 0.2 seconds (it costs the same each time). Let go to stop.</small><div class="hold-row"><button class="hb pill-btn hold-no">No</button><button class="hb pill-btn hold-yes">Yes</button></div></div>`;
+    if (holdOk !== kind) { // the first press: are you sure?
+      const ask = el('div', 'hold-ask'); ask.innerHTML = `<div class="hold-box"><p>Are you sure you want to do this?</p><small>Hold the button down to ${what} every 0.1 seconds (it costs the same each time). Let go to stop.</small><div class="hold-row"><button class="hb pill-btn hold-no">No</button><button class="hb pill-btn hold-yes">Yes</button></div></div>`;
       document.getElementById('ui')!.append(ask);
       $('.hold-no', ask).onclick = () => ask.remove();
-      $('.hold-yes', ask).onclick = () => { holdOk.add(kind); ask.remove(); };
+      $('.hold-yes', ask).onclick = () => { holdOk = kind; ask.remove(); };
       return;
     }
     on = true; b.classList.add('held');
     window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop); window.addEventListener('blur', stop);
     if (!tick()) { stop(); return; }
-    timer = window.setInterval(() => { if (!on) return; if (!tick()) stop(); }, 200);
+    timer = window.setInterval(() => { if (!on) return; if (!tick()) stop(); }, 100);
   };
 }
 
@@ -580,6 +582,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
 
 // ======================= SHOP =======================
 export function openShop(ctx: StoreCtx, startTab = 'Skins') {
+  holdOk = null; // a new visit to the Shop: Very fast roll / Very quick open ask again
   const inv = ctx.inv;
   const s = shell('SHOP', ctx);
   let tab = startTab, skinTab = 'Presets';
@@ -663,10 +666,10 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
         const r = pay(); if (r === undefined) return;
         spinRoll(ctx, a.id, r?.v ?? null, () => { if (r) won(r); else lost(); });
       }, !can) as unknown as HTMLButtonElement;
-      // Very fast roll: hold it down, one roll every 0.2 seconds (the same cost as a Fast roll)
+      // Very fast roll: hold it down, one roll every 0.1 seconds (the same cost as a Fast roll)
       const vfast = s.action(row, why || `Very fast roll ${coin(cost)}`, 'roll vfast', () => {}, !can) as unknown as HTMLButtonElement;
       let gotAny = false;
-      holdRepeat(vfast, 'roll', 'roll', () => {
+      holdRepeat(vfast, 'roll:' + a.id, 'roll', () => {
         if (!left().length || inv.coins < cost) return false;
         const r = pay(); if (r === undefined) return false;
         if (r) { gotAny = true; ctx.audio.play('coin'); specialText(`WOW! ${esc(ACC_BY_ID.get(r.id)!.name)}! Find it in Bag → Accessories.`, r.v); ctx.toast(`WOW! ${VARIANT_NAME[r.v]} ${a.name}!`); }
@@ -705,10 +708,10 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       const no = have < c.price, why = no ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '';
       s.action(row, `Open ${cost}`, 'go', () => open(false), no, why);
       s.action(row, `Quick open`, 'quick', () => open(true), no, why);
-      // Very quick open: hold it down, one crate every 0.2 seconds (the same price each)
+      // Very quick open: hold it down, one crate every 0.1 seconds (the same price each)
       const vq = s.action(row, `Very quick open`, 'quick vquick', () => {}, no, why);
       let opened = 0;
-      holdRepeat(vq, 'open', 'open a crate', () => {
+      holdRepeat(vq, 'open:' + c.id, 'open a crate', () => {
         if ((c.gems ? inv.gems : inv.coins) < c.price) { if (!opened) { ctx.audio.play('error'); ctx.toast(`Not enough ${c.gems ? 'gems' : 'coins'}`); } return false; }
         if (!(c.gems ? inv.spendGems(c.price) : inv.spend(c.price))) return false;
         opened++;
