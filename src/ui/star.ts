@@ -85,7 +85,26 @@ const pts = (cx: number, cy: number, r1: number, r2: number, n = 5) =>
   Array.from({ length: n * 2 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / n, r = i % 2 ? r2 : r1; return `${(cx + Math.cos(a) * r).toFixed(2)},${(cy + Math.sin(a) * r).toFixed(2)}`; }).join(' ');
 
 /** The star badge for a level, as an SVG (fills its box). */
+/** Lv 1,000 and up (to 2,000 and beyond): exactly the original Lv 100 Cosmic star from the first star update (deep
+ *  space with little stars, a gold-edged star with its rays, shine, sparkles, second outline and glowing ring). */
+function cosmicSvg(level: number) {
+  const id = 'st' + level, big = 15 + 9 * 0.45, edge = '#ffd84a', ring = '#c8b8ff';
+  let out = `<svg class="star-badge" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><defs>`
+    + `<radialGradient id="${id}b" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#3a2a7a"/><stop offset="1" stop-color="#0a0620"/></radialGradient>`
+    + `<linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffd84a"/></linearGradient></defs>`;
+  out += `<circle cx="20" cy="20" r="19" fill="url(#${id}b)"/>`;
+  for (let i = 0; i < 14; i++) out += `<circle cx="${(6 + ((i * 37) % 28)).toFixed(1)}" cy="${(6 + ((i * 53) % 28)).toFixed(1)}" r="${i % 3 ? 0.5 : 0.9}" fill="#fff" opacity=".8"/>`;
+  out += `<circle cx="20" cy="20" r="17.5" fill="none" stroke="${ring}" stroke-width="1.4" opacity=".9"/>`;
+  out += `<polygon points="${pts(20, 20.5, big + 3.5, big * 0.62, 10)}" fill="${ring}" opacity="0.55"/>`;
+  out += `<polygon points="${pts(20, 21, big, big * 0.45)}" fill="url(#${id}s)" stroke="${edge}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  out += `<polygon points="${pts(20, 21, big - 3, (big - 3) * 0.45)}" fill="none" stroke="${ring}" stroke-width=".8" stroke-linejoin="round" opacity=".9"/>`;
+  out += `<polygon points="${pts(18.6, 18.5, big * 0.32, big * 0.14)}" fill="#fff" opacity=".7"/>`;
+  for (const [x, y] of [[7, 9], [33, 10], [32, 31]]) out += `<polygon points="${pts(x, y, 2.6, 0.9, 4)}" fill="#fff"/>`;
+  out += `<circle cx="20" cy="20" r="19" fill="none" stroke="${edge}" stroke-width="${0.6 + 9 * 0.15}" opacity=".5"/>`;
+  return out + '</svg>';
+}
 export function starSvg(level: number) {
+  if (level >= 1000) return cosmicSvg(level);
   const t = starTier(level), s = starStep(level), T = STAR_TIERS[t], id = 'st' + level;
   const big = 15 + s * 0.45; // grows a little every level
   let out = `<svg class="star-badge" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><defs>`
