@@ -50,6 +50,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // the shadows are redrawn every other frame (see frame()): half the extra 3D pass, same fps
+let shadowTick = 0;
 // if the phone drops the world's 3D context (too many 3D views open at once), let it come back instead of leaving
 // the sky-blue page showing through a blank canvas
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -599,7 +601,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
   // the map/battle or the Bag/Shop covers the lobby: nothing of it is drawn, so its looks (clouds, floating things, other players' limbs) can wait
-  const unseen = rpgOpen() || !!document.querySelector(".modal-back:not(.closing) .modal.store");
+  const unseen = rpgOpen() || !!document.querySelector(".modal-back:not(.closing) .modal.store, #ui > .editor.open"); // (the skin editor covers the whole screen too)
 
   // camera controls
   camYaw -= input.lookDX * 0.006;
@@ -672,7 +674,7 @@ function frame() {
 
   // the Bag/Shop covers the whole screen: skip drawing the world behind it so its 3D previews stay smooth
   // skip drawing the world only while a full-screen menu is really open (not while one is closing)
-  if (!unseen) renderer.render(scene, camera);
+  if (!unseen) { if ((shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
   input.endFrame();
   requestAnimationFrame(frame);
 }

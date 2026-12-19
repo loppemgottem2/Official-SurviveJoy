@@ -274,21 +274,27 @@ export class BattleStage {
     if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
   }
 
-  /** Which unit's floor circle is under the screen point (client coordinates), if any. Taps go straight through
-   *  bodies, heads and weapons down to the floor, so a unit standing behind another can still be picked by its circle. */
+  /** Which unit is under the screen point (client coordinates), if any. Measured on screen, so small far-off circles
+   *  are still easy to hit with a finger: its floor circle first (with at least a finger's width of slack, nearest
+   *  wins), then its body. Taps go through bodies to the circles, so a unit standing behind another can still be picked. */
   pick(x: number, y: number) {
-    const r = this.renderer.domElement.getBoundingClientRect();
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
-    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
-    if (!ray.ray.intersectPlane(floor, at)) return undefined;
-    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); taps count just inside it
+    const r = this.renderer.domElement.getBoundingClientRect(), cam = this.camera;
+    cam.updateMatrixWorld();
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize(), p = new THREE.Vector3();
+    const toScreen = (v: THREE.Vector3) => { p.copy(v).project(cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, z: p.z }; };
+    let best: Unit3D | undefined, bd = Infinity, body: Unit3D | undefined, bb = Infinity;
     for (const u of this.units) {
       if (u.dead) continue;
-      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
-      if (d < 0.85 && d < bd) { bd = d; best = u; }
+      const at = u.ring.position, c = toScreen(at); if (c.z > 1) continue;
+      const e = toScreen(at.clone().addScaledVector(right, 0.9 * u.size)), rad = Math.max(Math.hypot(e.x - c.x, e.y - c.y), 1);
+      const d = Math.hypot(x - c.x, y - c.y) / Math.max(rad, 26);
+      if (d < 1 && d < bd) { bd = d; best = u; }
+      // the body: from the circle up to the top of the head
+      const h = toScreen(at.clone().setY(at.y + 2.6 * u.size)), w = rad * 0.75;
+      const top = Math.min(h.y, c.y), bot = Math.max(h.y, c.y), cx = (c.x + h.x) / 2;
+      if (y >= top && y <= bot && Math.abs(x - cx) <= w) { const dd = Math.abs(x - cx) / w; if (dd < bb) { bb = dd; body = u; } }
     }
-    return best;
+    return best ?? body;
   }
 
   /** Screen position (client px) of a point above a unit's head. */

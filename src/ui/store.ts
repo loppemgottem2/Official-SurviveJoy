@@ -3,7 +3,7 @@ import { seeAll } from '../seeAll';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { valueLine, unitValue, accValue, skinValue, rarityLine, accRarity, skinRarity } from '../value';
 import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
-/** 0.1% Shiny chance in the Reflective Crate (sj.shiny in storage overrides it, for testing) */
+/** 0.1% Shiny chance per crate (sj.shiny in storage overrides it, for testing) */
 const shinyChance = () => { try { const v = Number(localStorage.getItem('sj.shiny')); return v > 0 ? v : SHINY_CHANCE; } catch { return SHINY_CHANCE; } };
 import { encodeSkin } from '../skin';
 import { Preview, thumbs } from '../thumbs';
@@ -641,9 +641,9 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
     key: c.id, html: `<div class="crate-ico">${crateHtml(c)}</div>`, name: c.name, badge: cost, select: () => {
       s.showCrate(c);
       const sp = +(shinyChance() * 100).toFixed(3);
-      const odds = c.shinyOnly ? `<li class="odds-shiny"><b>Shiny (reflective) card</b> ${sp}% Chance, any unit</li><li style="--rar:#9a8ab0"><b>Nothing</b> ${+(100 - sp).toFixed(3)}% Chance</li>`
-        : (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('');
-      const row = s.detailHtml(c.name, undefined, `${cost} · ${c.shinyOnly ? 'a tiny chance of a Shiny card' : 'one random team unit'}`, `<ul class="odds">${odds}</ul>`);
+      const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('')
+        + `<li class="odds-shiny"><b>Shiny (reflective) card</b> ${sp}% Chance, any unit</li>`;
+      const row = s.detailHtml(c.name, undefined, `${cost} · one random team unit`, `<ul class="odds">${odds}</ul>`);
       const all = crateUnits(c), known = all.filter((u) => seenOf(inv).includes(u.id)).length;
       // get the crate reveal's picture maker ready while you look, so the first crate you open doesn't freeze
       if (!warmed) { warmed = true; setTimeout(() => { if (!document.querySelector('.crate-open')) thumbs.skinCanvas(encodeSkin(all[0].make()), all[0].acc, 640); }, 300); }
@@ -653,14 +653,14 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       const open = (quick: boolean) => {
         if (!(c.gems ? inv.spendGems(c.price) : inv.spend(c.price))) { ctx.audio.play('error'); return; }
         const after = () => { s.setSel(c.id); crates(); };
-        if (c.shinyOnly) {
-          // the Reflective Crate: 0.1% a Shiny card of any unit, otherwise nothing
-          if (Math.random() >= shinyChance()) { reveal(ctx, null, c, 'You got nothing this time. Only 0.1% of these crates have a Shiny card.', after, quick); return; }
-          const base = all[Math.floor(Math.random() * all.length)], got = inv.addUnit(base.id, true), u = shinyOf(base);
-          reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), after, quick); return;
+        const base = rollCrate(c), shiny = Math.random() < shinyChance(), got = inv.addUnit(base.id, shiny), u = shiny ? shinyOf(base) : base;
+        if (quick) { // Quick open: just a line on screen saying what you got, like a fast roll
+          ctx.audio.play(u.shiny || u.rarity === 'legendary' || u.rarity === 'rare' ? 'join' : 'coin');
+          ctx.toast(got ? `You got ${u.name} (${RAR_LABEL[u.rarity]})!` : `${u.name}: you already have ${MAX_SAME}, not added`);
+          if (u.shiny) specialText(`WOW! ✦ SHINY ${esc(base.name)}! ✦ Find it in Bag → Essentials.`, 'shiny');
+          after(); return;
         }
-        const u = rollCrate(c), got = inv.addUnit(u.id, false);
-        reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), after, quick);
+        reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), after);
       };
       const no = have < c.price, why = no ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '';
       s.action(row, `Open ${cost}`, 'go', () => open(false), no, why);

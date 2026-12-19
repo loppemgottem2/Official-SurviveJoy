@@ -134,7 +134,7 @@ export class Preview {
       if (!held) this.spin += dt * 0.8;
       if (this.av) { this.av.root.rotation.y = this.spin; this.av.update(dt, 0, true, 0); }
       if (this.acc) this.acc.rotation.y = this.spin;
-      this.r.render(this.scene, this.cam);
+      if (w && h) this.r.render(this.scene, this.cam); // (not while it's hidden)
       requestAnimationFrame(loop);
     };
     loop();

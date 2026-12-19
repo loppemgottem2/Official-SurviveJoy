@@ -879,7 +879,7 @@ export function openRpg(ctx: RpgCtx) {
     view.onpointerup = (e) => {
       lift(e);
       if (camOn) return; // while moving the camera, taps don't pick units
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 24) return; // (a finger drifts a little on a tap)
       const u = stage.pick(e.clientX, e.clientY);
       const f = [...mine, ...foes].find((x) => x.u3 === u);
       if (f) tap(f);
