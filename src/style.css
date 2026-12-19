@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 /* profile */
 .profile { position: absolute; left: calc(var(--u) * 1.2 + var(--safe-l)); top: calc(var(--u) * 1 + var(--safe-t)); display: flex; align-items: center; gap: calc(var(--u) * .6);
-  background: rgba(42,30,58,.55); border-radius: 0; padding: calc(var(--u) * .35) calc(var(--u) * 1.2) calc(var(--u) * .35) calc(var(--u) * .35); backdrop-filter: blur(4px); cursor: pointer; }
+  background: rgba(42,30,58,.62); border-radius: 0; padding: calc(var(--u) * .35) calc(var(--u) * 1.2) calc(var(--u) * .35) calc(var(--u) * .35); /* (no blur of the moving world behind it: phones redo that every frame) */ cursor: pointer; }
 .pf-ava { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--u) * 1.8);
   background: linear-gradient(#ffe066, #ff9e2c); border: calc(var(--u) * .2) solid #fff; color: #fff; text-shadow: 0 2px 0 #c56a00; }
 .pf-name { font-weight: 900; font-size: calc(var(--u) * 1.25); text-shadow: 0 2px 0 rgba(0,0,0,.4); max-width: calc(var(--u) * 10); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -78,7 +78,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @keyframes ring { from { transform: scale(.95); opacity: 1 } to { transform: scale(1.15); opacity: 0 } }
 /* jump mirrors the joystick: same size, same distance from the opposite corner */
 .jump { position: absolute; right: calc(var(--u) * 2.2 + var(--safe-r)); bottom: calc(var(--u) * 2.2 + var(--safe-b)); width: calc(var(--u) * 9); height: calc(var(--u) * 9); border-radius: 50%;
-  background: rgba(255,255,255,.22); border: 3px solid rgba(255,255,255,.75); padding: calc(var(--u) * 2.4); backdrop-filter: blur(3px); color: #fff; }
+  background: rgba(255,255,255,.26); border: 3px solid rgba(255,255,255,.75); padding: calc(var(--u) * 2.4); color: #fff; }
 .ver { position: absolute; right: calc(var(--u) * 3.4 + var(--safe-r)); bottom: calc(var(--u) * .5 + var(--safe-b)); font-size: calc(var(--u) * 1.3); font-weight: 700; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none !important; }
 
 /* joystick: fixed spot for the left thumb, always visible */
@@ -1039,9 +1039,11 @@ button, input, textarea, select { font-family: inherit; }
 
 /* admin panel button: a white hammer on scrolling green ones and zeros (owner and admins only) */
 .sq.admin[hidden] { display: none; }
-.sq.admin { background: #020a04 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2248%22%20height%3D%2248%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20fill%3D%22%23020a04%22/%3E%3Cg%20font-family%3D%22monospace%22%20font-size%3D%225.6%22%20fill%3D%22%2322e05a%22%20opacity%3D%22.85%22%3E%3Ctext%20x%3D%221%22%20y%3D%225%22%3E1%200%201%200%200%200%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2211%22%3E0%200%200%201%201%200%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2217%22%3E1%200%200%200%200%201%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2223%22%3E0%200%201%201%200%200%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2229%22%3E0%200%201%200%200%200%200%201%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2235%22%3E1%201%201%201%201%201%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2241%22%3E0%200%201%201%201%201%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2247%22%3E0%201%200%201%200%201%201%200%3C/text%3E%3C/g%3E%3C/svg%3E") 0 0 / 48px 48px repeat; color: #fff; border-color: #22e05a; animation: adminCode 3s linear infinite; }
+.sq.admin { background: #020a04; color: #fff; border-color: #22e05a; position: relative; overflow: hidden; }
+/* the scrolling code slides on the graphics chip (it used to be repainted every frame, the whole time you were in the lobby) */
+.sq.admin::before { content: ""; position: absolute; left: 0; right: 0; top: -48px; bottom: 0; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2248%22%20height%3D%2248%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20fill%3D%22%23020a04%22/%3E%3Cg%20font-family%3D%22monospace%22%20font-size%3D%225.6%22%20fill%3D%22%2322e05a%22%20opacity%3D%22.85%22%3E%3Ctext%20x%3D%221%22%20y%3D%225%22%3E1%200%201%200%200%200%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2211%22%3E0%200%200%201%201%200%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2217%22%3E1%200%200%200%200%201%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2223%22%3E0%200%201%201%200%200%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2229%22%3E0%200%201%200%200%200%200%201%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2235%22%3E1%201%201%201%201%201%200%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2241%22%3E0%200%201%201%201%201%201%200%3C/text%3E%3Ctext%20x%3D%221%22%20y%3D%2247%22%3E0%201%200%201%200%201%201%200%3C/text%3E%3C/g%3E%3C/svg%3E") 0 0 / 48px 48px repeat; animation: adminCode 3s linear infinite; will-change: transform; pointer-events: none; }
 .sq.admin svg { filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 2px #22e05a); position: relative; }
-@keyframes adminCode { from { background-position: 0 0; } to { background-position: 0 48px; } }
+@keyframes adminCode { from { transform: translateY(0); } to { transform: translateY(48px); } }
 .admin-modal .ad-me { margin: 0 0 8px; font-size: 14px; } .admin-modal .ad-me b { color: #22e05a; }
 .admin-modal .ad-row { display: flex; gap: 6px; margin: 6px 0; }
 .admin-modal input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px; text-transform: uppercase; letter-spacing: 1px; background: #071a0c; color: #b8ffc8; border: 2px solid #22e05a; border-radius: 0; }
