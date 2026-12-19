@@ -183,6 +183,9 @@ function openMenu(id: string) {
     case 'settings': openSettings(); break;
     case 'play':
       if (!inv.team.length) { hud.toast('Add at least one unit to your team (Bag → Essentials) to play'); audio.play('error'); break; }
+      // tapped again while it's red (on your way): fast travel, straight to the map
+      if (rocketArmed && !rpgOpen()) { armRocket(false); path = []; body.target = null; enterRpg(); break; }
+      armRocket(true);
       // walk on our own to the middle of the portal, around the fountain and anything else in the way
     {
       const goal = new THREE.Vector3(world.portalPos.x, 0, world.portalPos.z);
@@ -609,6 +612,15 @@ setTimeout(() => {
 }, 900);
 hud.setVisible(false);
 
+// The rocket button: the first tap walks you to the portal and turns it red; a second tap while it's red takes you
+// straight to the map. It goes back to normal once you're not on your way any more. (Only a class switched when it
+// changes: nothing is redrawn every frame.)
+let rocketArmed = false;
+function armRocket(on: boolean) {
+  if (rocketArmed === on) return; rocketArmed = on;
+  document.querySelector('[data-id=play]')?.classList.toggle('armed', on);
+}
+
 // ---------- main loop ----------
 const clock = new THREE.Clock();
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), wish = new THREE.Vector2();
@@ -638,6 +650,7 @@ function frame() {
   if (wish.lengthSq() > 0.01) path = []; // moving yourself cancels the walk to the portal
   else if (!body.target && path.length) body.target = path.shift()!;
   body.update(dt, wish, jump);
+  if (rocketArmed && (rpgOpen() || (!path.length && !body.target))) armRocket(false); // arrived, walked off on your own, or the map opened
 
   me.root.position.copy(body.pos);
   me.root.rotation.y = body.yaw;
