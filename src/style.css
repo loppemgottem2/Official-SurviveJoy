@@ -1246,3 +1246,7 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .hold-row { display: flex; gap: 10px; justify-content: center; }
 .hold-row .hold-no { background: linear-gradient(#bbb, #888); }
 .hold-row .hold-yes { background: linear-gradient(#ff8a5a, #e0482a); }
+/* the win screen: Team, Map, Shop, Retry and Next all in one line (the sheet widens to fit) */
+.rpg-result.win { max-width: 98vw; padding-left: 12px; padding-right: 12px; }
+.rpg-result.win .rpg-row { flex-wrap: nowrap; gap: 6px; }
+.rpg-result.win .rpg-row .pill-btn { flex: 0 1 auto; white-space: nowrap; font-size: clamp(12px, 3.6vmin, 22px); padding-left: clamp(8px, 2.4vw, 18px); padding-right: clamp(8px, 2.4vw, 18px); }
