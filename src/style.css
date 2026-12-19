@@ -232,6 +232,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .store-detail.blank .sd-view { visibility: hidden; }
 .sd-view { flex: none; height: calc(var(--u) * 17); position: relative; border-radius: 0; background: radial-gradient(circle at 50% 40%, #ffffff, #e3d6ff); }
 .sd-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sd-off { position: absolute; bottom: 6px; left: 6px; z-index: 2; padding: 4px 7px; border-radius: 10px; border: 2px solid #fff; background: #e0465a; color: #fff; font: inherit; font-size: 10px; font-weight: 800; box-shadow: 0 3px 0 #a12a3a; cursor: pointer; }
+.sd-view.crate-mode .sd-off { display: none; }
 .sd-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sd-info h3 { margin: 0; font-size: calc(var(--u) * 1.5); }
 .sd-status { font-weight: 800; color: #5a4a7a; margin: 2px 0 calc(var(--u) * .4); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

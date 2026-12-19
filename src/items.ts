@@ -633,9 +633,47 @@ function bubbleLook() {
       }`,
   });
 }
+/** a Jello copy's name says its color ("Jello Lime Crown"): worked out from the accessory's main color (the color
+ *  covering the most of it), nudged the way each copy is, then brightened the way Jello is. Two copies that come out
+ *  the same color get "Light"/"Dark", and only if that still matches, a number. Worked out once, when first needed. */
+const jelloNameCache = new Map<string, string[]>();
+const HUES: [number, string][] = [[8, 'Red'], [18, 'Tomato'], [32, 'Orange'], [44, 'Amber'], [62, 'Yellow'], [85, 'Lime'], [140, 'Green'], [160, 'Mint'], [178, 'Teal'], [195, 'Cyan'], [212, 'Sky Blue'], [238, 'Blue'], [255, 'Indigo'], [272, 'Violet'], [290, 'Purple'], [315, 'Magenta'], [340, 'Pink'], [352, 'Rose'], [361, 'Red']];
+function colorName(h: number, s: number, l: number) {
+  if (s < 0.16) return l > 0.72 ? 'White' : l > 0.55 ? 'Silver' : 'Grey';
+  const d = h * 360; return HUES.find(([to]) => d < to)![1];
+}
+function jelloNames(a: Accessory) {
+  const got = jelloNameCache.get(a.id); if (got) return got;
+  // the main color: add up how much of the item each color covers (by the size of its blocks)
+  const by = new Map<number, number>(), g = a.build(), box = new THREE.Box3(), sz = new THREE.Vector3();
+  g.traverse((o) => {
+    const me = o as THREE.Mesh, c = (me.material as THREE.MeshLambertMaterial | undefined)?.color; if (!me.isMesh || !c) return;
+    me.geometry.computeBoundingBox(); box.copy(me.geometry.boundingBox!).getSize(sz);
+    by.set(c.getHex(), (by.get(c.getHex()) ?? 0) + Math.max(sz.x, 0.01) * Math.max(sz.y, 0.01) * Math.max(sz.z, 0.01));
+  });
+  g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { me.geometry.dispose(); (me.material as THREE.Material).dispose(); } });
+  const main = [...by].sort((x, y) => y[1] - x[1])[0]?.[0] ?? 0xcccccc;
+  const cols = Array.from({ length: VARIANT_MAX }, (_, i) => {
+    const c = new THREE.Color(main); if (i > 0) c.offsetHSL(JELLO_SHIFT[i % 10], 0, JELLO_LIGHT[i % 10]);
+    const hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); // (as variantMat brightens Jello)
+    const s = Math.min(1, hsl.s * 1.1 + 0.05), l = Math.min(0.8, Math.max(0.38, hsl.l) + 0.06);
+    return { name: colorName(hsl.h, s, l), l };
+  });
+  const names = cols.map((c) => c.name);
+  for (const nm of new Set(names)) {
+    const same = cols.map((c, i) => ({ ...c, i })).filter((c) => c.name === nm).sort((x, y) => x.l - y.l);
+    // darkest to lightest: "Deep", "Dark", plain, "Light", "Pale" (when they really are lighter, one after the other)
+    const words = [[], [''], ['Dark ', 'Light '], ['Dark ', '', 'Light '], ['Deep ', 'Dark ', 'Light ', 'Pale '], ['Deep ', 'Dark ', '', 'Light ', 'Pale ']][same.length];
+    if (same.length === 1) continue;
+    if (words && same.every((c, k) => k === 0 || c.l - same[k - 1].l > 0.01)) same.forEach((c, k) => { names[c.i] = words[k] + nm; });
+    else same.forEach((c, k) => { names[c.i] = `${nm} #${k + 1}`; });
+  }
+  const out = names.map((nm) => `Jello ${nm} ${a.name}`);
+  jelloNameCache.set(a.id, out); return out;
+}
 export const VARIANT_ACCS: Accessory[] = ACCESSORIES.filter((a) => !a.unitOnly && a.price > 0).flatMap((a) => (['jello', 'shiny'] as AccVariant[]).flatMap((v) =>
   Array.from({ length: VARIANT_MAX }, (_, i) => i + 1).map((n) => ({
-    id: variantId(a.id, v, n), name: `${VARIANT_NAME[v]} ${a.name}${n > 1 ? ' #' + n : ''}`, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, copy: n, animate: v === 'jello' ? undefined : a.animate, // (Jello items only move with you: see Avatar)
+    id: variantId(a.id, v, n), get name() { return v === 'jello' ? jelloNames(a)[n - 1] : `${VARIANT_NAME[v]} ${a.name}`; }, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, copy: n, animate: v === 'jello' ? undefined : a.animate, // (Jello items only move with you: see Avatar)
     build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !me.userData.bubble) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); if (v === 'jello') jellyGeo(me, a.id.includes('cape'), a.id !== 'bunny_ears'); } }); return g; },
   }))));
 ACCESSORIES.push(...VARIANT_ACCS);

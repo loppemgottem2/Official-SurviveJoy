@@ -178,7 +178,8 @@ function cantTake(inv: Inventory, get: Item[], give: Item[]) {
     if (x.kind === 'acc' && inv.acc.includes(x.id) && !give.some((g) => g.kind === 'acc' && g.id === x.id)) return `You already have ${ACC_BY_ID.get(x.id)!.name}`;
     if (x.kind === 'emote' && inv.emotes.includes(x.id) && !give.some((g) => g.kind === 'emote' && g.id === x.id)) return `You already have ${UNIT_EMOTES[x.id].name}`;
     if (x.kind === 'unit') {
-      const have = inv.countUnit(x.type) - give.filter((g) => g.kind === 'unit' && g.type === x.type).length + get.filter((g) => g.kind === 'unit' && g.type === x.type).length;
+      const same = (g: Item) => g.kind === 'unit' && g.type === x.type && !!g.shiny === !!x.shiny;
+      const have = inv.countUnit(x.type, !!x.shiny) - give.filter(same).length + get.filter(same).length;
       if (have > MAX_SAME) return `You can only have ${MAX_SAME} of the same unit`;
     }
   }

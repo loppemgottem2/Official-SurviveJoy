@@ -1,4 +1,4 @@
-import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS, VARIANT_CHANCE, VARIANT_NAME, VARIANT_MAX, rollCost, variantId, AccVariant, DARK_ITEMS } from '../items';
+import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKINS, VARIANT_CHANCE, VARIANT_MAX, rollCost, variantId, AccVariant, DARK_ITEMS } from '../items';
 import { seeAll } from '../seeAll';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { valueLine, unitValue, accValue, skinValue, rarityLine, accRarity, skinRarity } from '../value';
@@ -293,7 +293,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   let tab = startTab, teamTab = 'Team';
   const render = () => {
     s.tabs(s.top, ['Skins', 'Accessories', 'Boss items', 'Essentials'], tab, (t) => { tab = t; s.setSel(''); render(); });
-    s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false);
+    s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false); s.preview.canvas.parentElement!.querySelector('.sd-off')?.remove();
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs(); else if (tab === 'Boss items') { const n = bossKindsBeaten(); if (n >= BOSS_ITEMS_AT || seeAll()) bossItems(); else s.page(locked(`Beat ${BOSS_ITEMS_AT} different bosses to unlock Boss items.`, n, BOSS_ITEMS_AT)); }
     else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia', 'Tips'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Tips' ? s.page(TIPS) : teamTab === 'Stats' ? (UNITS.every((u) => seenOf(inv).includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
   };
@@ -414,15 +414,32 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     if (!a.unitOnly) return `<div class="acc-from"><b>From the Shop</b><span>Shop price: ${coin(a.price)}</span></div>`;
     return '';
   };
-  const accs = () => s.fill(inv.acc.filter((id) => ACC_BY_ID.has(id)).sort((x, y) => ACC_BY_ID.get(x)!.price - ACC_BY_ID.get(y)!.price).map((id) => {
-    const a = ACC_BY_ID.get(id)!;
-    return { key: id, img: () => thumbs.accessory(id), name: a.name, badge: inv.accOn[a.slot] === id ? 'Equipped' : 'Owned', select: () => {
-      const on = inv.accOn[a.slot] === id;
-      s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
-      const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`, valueLine(accValue(id)) + rarityLine(accRarity(id)) + accOrigin(id));
-      s.action(row, on ? 'Take off' : 'Equip', on ? 'ghost' : 'go', () => { inv.toggleAcc(id); ctx.applyLook(); ctx.audio.play('pop'); accs(); });
-    } };
-  }), 'No accessories yet.<br>Buy some in the Shop!');
+  const accs = () => {
+    // Reflective copies of one accessory all look the same, so they stack into one card (×count), like unit cards
+    const groups = new Map<string, string[]>();
+    for (const id of inv.acc.filter((x) => ACC_BY_ID.has(x)).sort((x, y) => ACC_BY_ID.get(x)!.price - ACC_BY_ID.get(y)!.price)) {
+      const a = ACC_BY_ID.get(id)!, k = a.variant === 'shiny' ? 'shiny:' + a.base : id;
+      groups.set(k, [...(groups.get(k) ?? []), id]);
+    }
+    offAll();
+    s.fill([...groups].map(([key, ids]) => {
+      const worn = ids.find((x) => inv.accOn[ACC_BY_ID.get(x)!.slot] === x), id = worn ?? ids[0], a = ACC_BY_ID.get(id)!, n = ids.length;
+      return { key, img: () => thumbs.accessory(id), name: n > 1 ? `${a.name} ×${n}` : a.name, badge: worn ? 'Equipped' : n > 1 ? `Owned ×${n}` : 'Owned', select: () => {
+        const on = !!worn;
+        s.preview.showSkin(inv.current.data, [...inv.accIds().filter((x) => ACC_BY_ID.get(x)!.slot !== a.slot), id]);
+        const row = s.detailHtml(a.name, undefined, `${on ? 'Equipped' : 'Owned'}${n > 1 ? ` · you have ${n} (up to ${VARIANT_MAX})` : ''} · ${({ head: 'Head', face: 'Face', back: 'Back', handR: 'Right hand', handL: 'Left hand' } as Record<string, string>)[a.slot] ?? a.slot} slot`, valueLine(accValue(id)) + rarityLine(accRarity(id)) + accOrigin(id));
+        s.action(row, on ? 'Take off' : 'Equip', on ? 'ghost' : 'go', () => { inv.toggleAcc(id); ctx.applyLook(); ctx.audio.play('pop'); accs(); });
+      } };
+    }), 'No accessories yet.<br>Buy some in the Shop!');
+  };
+  /** a "Take off all" button on the spinning character (Bag → Accessories), while anything is worn */
+  const offAll = () => {
+    const view = s.preview.canvas.parentElement!; view.querySelector('.sd-off')?.remove();
+    if (tab !== 'Accessories' || !inv.accIds().length) return;
+    const b = document.createElement('button'); b.className = 'sd-off'; b.textContent = 'Take off all';
+    b.onclick = () => { inv.takeOffAll(); ctx.applyLook(); ctx.audio.play('pop'); s.preview.showSkin(inv.current.data, []); accs(); };
+    view.append(b);
+  };
 
   const unitCard = (uid: string, u: UnitDef, extra: Partial<Card> = {}): Card => ({
     key: uid, img: () => unitImg(u), name: u.name, rarity: u.rarity, badge: stats(u), shiny: u.shiny, ...extra,
@@ -655,7 +672,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       };
       const won = (r: { v: AccVariant; id: string }) => {
         ctx.audio.play('coin'); specialText(`WOW! ${esc(ACC_BY_ID.get(r.id)!.name)}! Find it in Bag → Accessories.`, r.v);
-        ctx.toast(`WOW! ${VARIANT_NAME[r.v]} ${a.name}!`); s.setSel(a.id); accs();
+        ctx.toast(`WOW! ${ACC_BY_ID.get(r.id)!.name}!`); s.setSel(a.id); accs();
       };
       const lost = () => { ctx.toast(`No luck (try ${tries}) · ${inv.coins.toLocaleString()} coins left`); fast.disabled = spin.disabled = inv.coins < cost; };
       let tries = 0, spent = 0;
@@ -672,7 +689,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       holdRepeat(vfast, 'roll:' + a.id, 'roll', () => {
         if (!left().length || inv.coins < cost) return false;
         const r = pay(); if (r === undefined) return false;
-        if (r) { gotAny = true; ctx.audio.play('coin'); specialText(`WOW! ${esc(ACC_BY_ID.get(r.id)!.name)}! Find it in Bag → Accessories.`, r.v); ctx.toast(`WOW! ${VARIANT_NAME[r.v]} ${a.name}!`); }
+        if (r) { gotAny = true; ctx.audio.play('coin'); specialText(`WOW! ${esc(ACC_BY_ID.get(r.id)!.name)}! Find it in Bag → Accessories.`, r.v); ctx.toast(`WOW! ${ACC_BY_ID.get(r.id)!.name}!`); }
         else { ctx.audio.play('click'); ctx.toast(`No luck (try ${tries}) · ${inv.coins.toLocaleString()} coins left`); }
         return true;
       }, () => { if (gotAny) { gotAny = false; s.setSel(a.id); accs(); } else fast.disabled = spin.disabled = vfast.disabled = inv.coins < cost; });
@@ -700,7 +717,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
         if (quick) { // Quick open: just a line on screen saying what you got, like a fast roll
           ctx.audio.play(u.shiny || u.rarity === 'legendary' || u.rarity === 'rare' ? 'join' : 'coin');
           ctx.toast(got ? `You got ${u.name} (${RAR_LABEL[u.rarity]})!` : `${u.name}: you already have ${MAX_SAME}, not added`);
-          if (u.shiny) specialText(`WOW! ✦ REFLECTIVE ${esc(base.name)}! ✦ Find it in Bag → Essentials.`, 'shiny');
+          if (u.shiny && got) specialText(`WOW! ✦ REFLECTIVE ${esc(base.name)}! ✦ Find it in Bag → Essentials.`, 'shiny'); // (only when it really was added)
           after(); return;
         }
         reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), after);
@@ -718,7 +735,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
         const base = rollCrate(c), shiny = Math.random() < shinyChance(), got = inv.addUnit(base.id, shiny), u = shiny ? shinyOf(base) : base;
         ctx.audio.play(u.shiny || u.rarity === 'legendary' || u.rarity === 'rare' ? 'join' : 'coin');
         ctx.toast(got ? `You got ${u.name} (${RAR_LABEL[u.rarity]})!` : `${u.name}: you already have ${MAX_SAME}, not added`);
-        if (u.shiny) specialText(`WOW! ✦ REFLECTIVE ${esc(base.name)}! ✦ Find it in Bag → Essentials.`, 'shiny');
+        if (u.shiny && got) specialText(`WOW! ✦ REFLECTIVE ${esc(base.name)}! ✦ Find it in Bag → Essentials.`, 'shiny');
         return true;
       }, () => { if (opened) { opened = 0; s.setSel(c.id); crates(); } });
     },

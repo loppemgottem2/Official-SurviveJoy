@@ -282,17 +282,19 @@ export class Inventory {
   /** a Jello/Reflective roll in the Shop that hit (tries: how many rolls it took) */
   rollAcc(id: string, tries: number, spent?: number) { if (this.acc.includes(id)) return false; this.acc.push(id); this.accFrom[id] = { roll: tries, spent, at: Date.now() }; this.save(); return true; }
   grantAcc(id: string, lv?: number) { if (this.acc.includes(id)) { if (!this.legit('acc:' + id)) return false; if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; } this.acc.push(id); if (lv) this.accFrom[id] = { lv, at: Date.now() }; this.save(); return true; }
+  takeOffAll() { this.accOn = {}; this.save(); }
   toggleAcc(id: string) {
     const a = ACC_BY_ID.get(id); if (!a || !this.acc.includes(id)) return;
     this.accOn[a.slot] = this.accOn[a.slot] === id ? undefined : id; this.save();
   }
   // ---- team units ----
   /** How many units of one type you have. */
-  countUnit(type: string) { return this.units.filter((u) => u.type === type).length; }
+  /** how many of a unit you have: normal cards and Reflective cards each have their own limit (MAX_SAME) */
+  countUnit(type: string, shiny = false) { return this.units.filter((u) => u.type === type && !!u.shiny === shiny).length; }
   /** Adds a unit to the bag, unless you already have MAX_SAME of that type (then nothing is added and it returns null). */
   addUnit(type: string, shiny = false) {
     if (!this.seen.includes(type)) this.seen.push(type);
-    if (this.countUnit(type) >= MAX_SAME) { this.save(); return null; }
+    if (this.countUnit(type, shiny) >= MAX_SAME) { this.save(); return null; }
     const u: OwnedUnit = shiny ? { uid: newId(), type, shiny: true } : { uid: newId(), type }; this.units.push(u); this.save(); return u;
   }
   /** your starting Peasant or Archer: can't be traded or crafted away */
