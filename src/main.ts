@@ -2,7 +2,8 @@ import './wipe';
 import { getFrameCap, setFrameCap } from './frameCap'; // (first: every animation loop goes through it)
 import { getAtkFps, setAtkFps } from './battle3d';
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness, DEF_BRIGHT, DEF_BLUE } from './brightness';
-import { openRpg, rpgOpen, setLevelEdit, redrawMap } from './ui/rpg';
+import { openRpg, rpgOpen, setLevelEdit, redrawMap, onlineUnlocked, rpgFighting, showOnlinePage } from './ui/rpg';
+import { initOnline, handleOnlineDm, onlinePeerLeft } from './ui/online';
 import './customLevels';
 import { seeAll, setSeeAll } from './seeAll';
 import { unitEditOn, setUnitEditOn } from './unitEdits';
@@ -110,7 +111,7 @@ function addRemote(p: PlayerInfo) {
   scene.add(av.root);
   remotes.set(p.id, { av, info: { ...p, acc: p.acc || [], market: p.market || [] }, target: new THREE.Vector3(p.x, p.y, p.z), ry: p.ry, spd: 0, g: true, vy: 0, lastY: p.y });
 }
-function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } tradePeerLeft(id); }
+function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } tradePeerLeft(id); onlinePeerLeft(id); }
 function clearRemotes() { [...remotes.keys()].forEach(removeRemote); }
 
 // ---------- friends + private messages ----------
@@ -119,6 +120,7 @@ const social = new Social(() => ({ pid: inv.playerId, name: myName }), onlinePla
 social.onChange = socialChanged;
 const socialCtx: SocialCtx = { social, online: onlinePlayers, audio, toast: (m) => hud.toast(m) };
 initTrade({ inv, audio, toast: (m) => hud.toast(m), online: onlinePlayers, dm: (id, d) => net.dm(id, d), applyLook: () => applyLook() });
+initOnline({ inv, audio, toast: (m) => hud.toast(m), online: onlinePlayers, dm: (id, d) => net.dm(id, d), unlocked: onlineUnlocked, busy: rpgFighting, enter: () => { if (!rpgOpen()) enterRpg(); showOnlinePage(); } });
 
 // ---------- HUD ----------
 const hud = new Hud({ click: () => audio.play('click'), menu: (id) => openMenu(id), jump: () => { jumpQueued = true; } }, myName);
@@ -280,6 +282,7 @@ const storeCtx: StoreCtx = {
 
 function handleDm(from: string, d: Record<string, unknown>) {
   if (handleTradeDm(from, d)) return;
+  if (handleOnlineDm(from, d)) return;
   if (social.handle(from, d)) return;
   const r = remotes.get(from);
   if (d.k === 'buy' && typeof d.lid === 'string') {

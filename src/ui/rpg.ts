@@ -15,13 +15,14 @@ import { unitAttrs, ABILITY_NAME, knownTraits, LD_SEEN } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { type Foe, MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
 import { withEdits } from '../unitEdits';
 import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
 import { seeAll } from '../seeAll';
 import { estRarity } from './encyclopedia';
+import { openOnline, onlineBack, onlineClosed, TROPHY } from './online';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; /** opens the Shop on top */ openShop(): void; }
 
@@ -86,6 +87,19 @@ let open: HTMLElement | null = null;
 let stopBattle: (() => void) | null = null;
 /** true while a battle is being fought (not won or lost yet): leaving then costs LEAVE_COST coins */
 let fighting: (() => boolean) | null = null;
+/** an Online RPG fight about to start (picked up by startBattle), and how to give up the one being fought */
+let pendingOnline: OnlineFight | null = null, onlineQuit: (() => void) | null = null;
+/** opens the Online RPG page (set while the RPG screen is open) */
+let goOnline: (() => void) | null = null;
+/** Online RPG: every level on the map (not the secret ones) beaten */
+export const onlineUnlocked = () => seeAll() || (() => { const w = new Set(loadWon()); return LEVELS.every((l) => l.secret || l.id <= 0 || w.has(l.id)); })();
+/** true while a fight is going on (an Online RPG invite is turned down then) */
+export const rpgFighting = () => !!fighting?.();
+/** shows the Online RPG page (the RPG screen must be open) */
+export function showOnlinePage() { goOnline?.(); }
+export interface OnlineFight { title: string; onEnd(win: boolean): void; onKo?(mineLeft: number, foesLeft: number): void; }
+/** an enemy in an Online RPG fight: a unit kind (s: its Shiny version), boss boost, level multiplier, added effects */
+export interface FoeSpec { t: string; s?: boolean; boss?: number; lvx?: number; add?: string[] }
 const LEAVE_COST = 50;
 
 /** The Level Editor (owner and admins): every level shows on the map; tapping one edits it, tapping an empty spot makes a new one. */
@@ -114,13 +128,38 @@ export function openRpg(ctx: RpgCtx) {
   };
   const prevChange = ctx.inv.onChange;
   ctx.inv.onChange = () => { prevChange?.(); showMoney(); };
-  const close = () => { refreshMap = null; editAll.on = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; document.body.classList.remove('rpg-on'); window.removeEventListener('resize', fit); ctx.onClose(); };
+  const close = () => { onlineClosed(); goOnline = null; refreshMap = null; editAll.on = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; document.body.classList.remove('rpg-on'); window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
   let lastLevel = 0, lastLvl: Level | undefined; // (the level being fought, for Retry)
   // the map is drawn again when the shared Level Editor levels change, or the editor is turned on or off
   refreshMap = () => { if (ov.querySelector('.rpg-map') && !ov.querySelector('.rpg-sheet-back')) showMap(); };
   onCustomLevels(() => refreshMap?.());
   showMap();
+  goOnline = () => showOnline();
+
+  // ---- Online RPG (see online.ts): its pages, and fights against another player's team or a player's enemies ----
+  function showOnline() {
+    openOnline({
+      inv: ctx.inv, audio: ctx.audio, overlay: ov,
+      page: (cls) => shell('rpg-online ' + cls),
+      map: () => showMap(),
+      team: () => myTeam(),
+      arenas: () => LEVELS.filter((x) => x.id > 0 && !x.secret && !x.added && !x.inside),
+      fight: (arena, specs, o) => {
+        const list: Foe[] = specs.map((x) => [x.t, 1, x.boss ?? 1]);
+        const buff = Math.max(0, ...list.map(foeBuff));
+        const foes = specs.map((x) => {
+          const b = x.boss ?? 1, f = fighter(defOf({ type: x.t, shiny: x.s })!, 1, 'foe', b, b > 1 ? 0 : buff);
+          if (x.lvx && x.lvx !== 1) levelUp(f, { d: x.lvx > 1 ? 1 : -1, level: x.lvx, mult: x.lvx, stat: 'both', fixed: true });
+          if (x.add?.length) f.u = { ...f.u, abilities: [...new Set([...f.u.abilities, ...(x.add as Ability[])])] };
+          return f;
+        });
+        const names = nameUnits(specs.map((x, i) => ({ type: x.t, seed: i * 5 + 1 })));
+        const l = { ...arena, enemies: list, custom: true, online: true, names, secret: undefined, kind: undefined, bosses: list.some((f) => f[2] > 1) ? 1 : 0, lvx: undefined, lvs: undefined, fx: undefined, place: undefined } as Level;
+        pendingOnline = o; battle(l, foes);
+      },
+    });
+  }
 
   function shell(cls: string) {
     stopBattle?.();
@@ -131,7 +170,16 @@ export function openRpg(ctx: RpgCtx) {
     x.onclick = () => {
       ctx.audio.play('close');
       if (cls === 'rpg-map') { close(); return; }
-      if (!fighting?.()) { showMap(lastLevel); return; }
+      if (cls.startsWith('rpg-online') && onlineBack()) return; // (in a match: asks first)
+      if (!fighting?.()) { if (onlineQuit) { onlineQuit(); return; } showMap(lastLevel); return; }
+      if (onlineQuit) { // an Online RPG fight: leaving gives up this round (no coins lost)
+        const q = onlineQuit, { body, close: shut, card } = modal('GIVE UP?', undefined, 'small leave-ask');
+        (card.parentElement as HTMLElement).style.zIndex = '80';
+        body.innerHTML = '<p class="leave-q">Leave this fight?<br>You lose this round.</p>';
+        const row = el('div', 'leave-row'), stay = el('button', 'hb pill-btn leave-stay', 'Stay'), go = el('button', 'hb pill-btn leave-go', 'Give up');
+        stay.onclick = () => { ctx.audio.play('click'); shut(); }; go.onclick = () => { shut(); ctx.audio.play('error'); q(); };
+        row.append(stay, go); body.append(row); return;
+      }
       // leaving in the middle of a fight costs coins: ask first
       const { body, close: shut, card } = modal('LEAVE?', undefined, 'small leave-ask');
       (card.parentElement as HTMLElement).style.zIndex = '80'; // above the battle
@@ -257,6 +305,23 @@ export function openRpg(ctx: RpgCtx) {
       b.onpointerdown = (e) => e.stopPropagation();
       b.onclick = (e) => { e.stopPropagation(); ctx.audio.play('click'); showPrizes(l, got); };
       pins.append(b); pinList.push([b, l.x + 2.6, l.y - 2.6]);
+    }
+    // Online RPG: a bigger light grey dot with a trophy, next to the portal (no trail to it), glowing a little.
+    // Locked until every level on the map is beaten. (The glow is a still shadow: nothing animates, nothing to redraw.)
+    {
+      const on = onlineUnlocked(), b = el('button', 'rpg-online-dot' + (on ? '' : ' locked'), TROPHY);
+      b.setAttribute('aria-label', 'Online RPG');
+      b.onpointerdown = (e) => e.stopPropagation();
+      b.onclick = (e) => {
+        e.stopPropagation(); ctx.audio.play(on ? 'open' : 'error');
+        if (on) { showOnline(); return; }
+        const w = new Set(loadWon()), left = LEVELS.filter((x) => !x.secret && x.id > 0 && !w.has(x.id)).length;
+        const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet rpg-online-lock', `<h2>${TROPHY} Online RPG</h2><p>Beat every level on the map to unlock Online RPG: fight other players' teams, or build enemies for them to fight!</p><p><b>${left}</b> level${left === 1 ? '' : 's'} left to beat.</p>`);
+        const ok = el('button', 'hb pill-btn', 'OK'); ok.onclick = () => { ctx.audio.play('click'); back.remove(); };
+        back.onclick = (ev) => { if (ev.target === back) back.remove(); };
+        sh.append(ok); back.append(sh); ov.append(back);
+      };
+      const p0 = node(0); pins.append(b); pinList.push([b, p0.x + 12, p0.y + 1]);
     }
     // the portal: a pixel-art purple spiral, redrawn a few times a second so it spins in chunky pixels.
     // A bright core, two swirling arms shaded through a purple ramp, a lit rim and twinkling sparkles.
@@ -563,7 +628,7 @@ export function openRpg(ctx: RpgCtx) {
   const PIRATE_CRIES: [SfxName, string][] = [['arrr', 'ARRRR!'], ['yoho', 'YO HO HO!'], ['harhar', 'HAR HAR HAR!'], ['plunder', 'PLUNDER THEM!'], ['arrr', 'TO DAVY JONES!'], ['harhar', 'NO MERCY!'], ['plunder', 'WALK THE PLANK!'], ['yoho', 'SHIVER ME TIMBERS!']];
   /** Enemies in a special place (a barn, tent, church, castle, a crop field, the river, the sea, a sea rock, a ship
    *  or on a bridge) have Last Defense: +25% dodge for their whole team. */
-  const lastStand = (l: Level) => !l.secret && (!!l.place || l.theme === 'bridge');
+  const lastStand = (l: Level) => !l.secret && !(l as Level & { online?: boolean }).online && (!!l.place || l.theme === 'bridge');
   function foesOf(l: Level, roll = false) {
     const buff = Math.max(0, ...l.enemies.map(foeBuff));
     return l.enemies.map(([t, k, b, nb], i) => {
@@ -640,8 +705,9 @@ export function openRpg(ctx: RpgCtx) {
     });
   }
   function startBattle(l: Level, rolled: Fighter[]) {
+    const online = pendingOnline; pendingOnline = null;
     if (lastStand(l)) try { localStorage.setItem(LD_SEEN, '1'); } catch { /* fine */ } // Last Defense: explained in Info from now on
-    if (l.secret) try { localStorage.setItem(PLAYED_SECRET, '1'); } catch { /* fine */ } // shows Beyond the Portal in the Encyclopedia
+    if (l.secret && !online) try { localStorage.setItem(PLAYED_SECRET, '1'); } catch { /* fine */ } // shows Beyond the Portal in the Encyclopedia
     lastLevel = l.id; lastLvl = l;
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
@@ -655,10 +721,11 @@ export function openRpg(ctx: RpgCtx) {
     for (const f of [...mine, ...foes]) if (!f.ulv) f.ulv = teamPower([[f.u.id, f.k, f.boss]]);
     foes.forEach((f, i) => setTimeout(() => {
       const lvl = f.ulv!; showLv(f); // its level, above its health bar
-      ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl: shownLv(f) ?? lvl, nick: f.nick, lv: l.id }); // its real level (boss boost and level multiplier included)
+      if (!online) ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl: shownLv(f) ?? lvl, nick: f.nick, lv: l.id }); // its real level (boss boost and level multiplier included)
     }, 150 + i * 40));
     /** an enemy knocked out one of your units */
     const ko = (a: Fighter, t: Fighter) => {
+      if (online) return;
       if (a.side === 'foe' && t.side === 'me' && a.key) ctx.inv.encyKill(a.u.id, a.key);
       if (a.side === 'me' && t.side === 'foe' && t.key) { const k = t.key; setTimeout(() => ctx.inv.encyYouKill(t.u.id, k), 450); } // (saved a moment later: not in the frame it falls)
     };
@@ -680,7 +747,8 @@ export function openRpg(ctx: RpgCtx) {
     page.append(view, tags, banner);
     const stage = new BattleStage(view, l.theme, l.id, cropOf(l), l.inside || l.place === 'ship' || l.secret ? undefined : l.name, l.theme === 'church' && !l.secret ? churchZone(l) : undefined); // indoors, on the ship and in secret levels: no outdoor props
     let autoTimer = 0;
-    stopBattle = () => { clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; };
+    stopBattle = () => { clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; onlineQuit = null; };
+    onlineQuit = online ? () => { if (turn === 'over') return; turn = 'over'; onlineQuit = null; online.onEnd(false); } : null;
     fighting = () => turn !== 'over';
     stage.onSfx = (n) => ctx.audio.play(n);
     // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
@@ -696,7 +764,7 @@ export function openRpg(ctx: RpgCtx) {
     const infoBtn = el('button', 'hb rpg-fast rpg-info-btn', '<b>i</b>');
     infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (on) placeTop(); if (!on) infoBox?.remove(); };
     // with "i" on, the top of the screen says which level this is: its number, where it is, how hard it is
-    const lvTop = el('div', 'rpg-lvtop', `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)} · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
+    const lvTop = el('div', 'rpg-lvtop', online ? `<b>${online.title}</b> · ${l.name}` : `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)} · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
     ov.append(lvTop);
     /** The level bar sits top left, beside the coins (and Withdraw); with too little room there, it goes just under them. */
     const placeTop = () => {
@@ -844,7 +912,7 @@ export function openRpg(ctx: RpgCtx) {
     // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
     const gobs = foes.filter((f) => f.u.id === 'goblin' && f.boss <= 1);
     const crazyChance = (() => { try { const v = Number(localStorage.getItem('sj.crazy')); return v > 0 ? v : CRAZY_CHANCE; } catch { return CRAZY_CHANCE; } })();
-    if (gobs.length && Math.random() < crazyChance) {
+    if (!online && gobs.length && Math.random() < crazyChance) {
       const g = gobs[Math.floor(Math.random() * gobs.length)];
       g.crazy = true; g.base.max += CRAZY_HP; g.max += CRAZY_HP; g.hp = g.max;
       stage.crazy(g.u3!);
@@ -1176,7 +1244,8 @@ export function openRpg(ctx: RpgCtx) {
     /** t was knocked out (by a, if anyone). */
     function kill(a: Fighter | null, t: Fighter, row: number) {
       stage.die(t.u3!); sfx('ko', 120); if (a) ko(a, t);
-      if (t.side === 'foe') { downed.add(t); showWithdraw(); drop(t, row); }
+      if (t.side === 'foe' && !online) { downed.add(t); showWithdraw(); drop(t, row); }
+      online?.onKo?.(alive(mine).length, alive(foes).length);
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
       t.weak = 0;
@@ -1293,6 +1362,7 @@ export function openRpg(ctx: RpgCtx) {
     function end(win: boolean) {
       if (turn === 'over') return;
       turn = 'over'; paint();
+      if (online) { onlineQuit = null; setTimeout(() => { ctx.audio.jingle(win ? 'win' : 'lose'); online.onEnd(win); }, 900); return; } // Online RPG: the match screen takes over
       const won = loadWon(); const first = win && !beaten(l);
       // the Portal Nemesis: once you've fought it (won or lost) its name and info aren't ??? any more
       if (foes.some((f) => f.u.secret) && !ctx.inv.seen.includes('nemesis')) { ctx.inv.seen.push('nemesis'); ctx.inv.save(); }

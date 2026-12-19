@@ -240,6 +240,12 @@ export class BattleStage {
     return u;
   }
 
+  /** Takes every unit off the field (the Online RPG enemy builder places them again after each change). */
+  clearUnits() {
+    for (const u of this.units) { this.scene.remove(u.av.root, u.ring); u.av.dispose(); u.ring.geometry.dispose(); (u.ring.material as THREE.Material).dispose(); u.hit.geometry.dispose(); }
+    this.units.length = 0; this.resize();
+  }
+
   /** Moves units apart so no two circles overlap: the smaller unit makes room for the bigger one (equal sizes share it). */
   private spread() {
     const R = 0.9, GAP = 0.15;

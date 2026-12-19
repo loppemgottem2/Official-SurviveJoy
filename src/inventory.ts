@@ -35,6 +35,8 @@ export class Inventory {
   gems = 0;
   /** Experience: your player level comes from this (see level / levelProgress). */
   xp = 0;
+  /** Enemy Coins: only used (and seen) in Online RPG's Enemy Builder; -1 = never opened it (you get a starting gift) */
+  enemyCoins = -1;
   skins: OwnedSkin[] = [];
   equipped = '';
   acc: string[] = [];
@@ -89,6 +91,7 @@ export class Inventory {
       this.equipped = data.equipped || '';
       this.acc = (data.acc || []).filter((id) => ACC_BY_ID.has(id));
       this.accOn = data.accOn || {};
+      this.enemyCoins = typeof data.enemyCoins === 'number' && data.enemyCoins >= -1 ? Math.floor(data.enemyCoins) : -1;
       this.emotes = Array.isArray(data.emotes) ? data.emotes.filter((e) => typeof e === 'string') : [];
       this.bossPrizes = Array.isArray(data.bossPrizes) ? data.bossPrizes.filter((n) => typeof n === 'number') : [];
       this.accFrom = data.accFrom && typeof data.accFrom === 'object' ? data.accFrom : {};
@@ -154,7 +157,7 @@ export class Inventory {
   }
 
   save() {
-    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, emotes: this.emotes, lvIds: 6, bossPrizes: this.bossPrizes, accFrom: this.accFrom, ency: this.ency, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
+    const json = JSON.stringify({ v: SAVE_VERSION, savedAt: Date.now(), coins: this.coins, gems: this.gems, xp: this.xp, skins: this.skins, equipped: this.equipped, acc: this.acc, accOn: this.accOn, enemyCoins: this.enemyCoins, emotes: this.emotes, lvIds: 6, bossPrizes: this.bossPrizes, accFrom: this.accFrom, ency: this.ency, units: this.units, team: this.team, savedTeams: this.savedTeams, seen: this.seen, kept: this.kept });
     set(KEY, json); set(BACKUP, json);
     this.onChange?.();
   }
@@ -168,6 +171,8 @@ export class Inventory {
   /** takes up to n coins (never below 0) */
   lose(n: number) { this.coins = Math.max(0, this.coins - n); this.save(); }
   earn(n: number) { this.coins += n; this.save(); }
+  earnEnemy(n: number) { this.enemyCoins = Math.max(0, this.enemyCoins) + Math.max(0, Math.round(n)); this.save(); }
+  spendEnemy(n: number) { if (this.enemyCoins < n) return false; this.enemyCoins -= n; this.save(); return true; }
   earnGems(n: number) { this.gems += n; this.save(); }
   spendGems(n: number) { if (this.gems < n) return false; this.gems -= n; this.save(); return true; }
   /** XP needed to go from level n to n+1: 100, 150, 200, ... */
