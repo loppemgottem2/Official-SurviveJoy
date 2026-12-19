@@ -3,7 +3,7 @@ import { UNIT_BY_ID } from './units';
 import { levelV4, levelV5, levelV6 } from './rpgmap';
 import { decodeSkin, encodeSkin, Skin } from './skin';
 
-export interface OwnedUnit { uid: string; type: string; /** your starting Peasant or Archer: can't be traded or crafted away */ starter?: boolean; /** a Shiny unit (reflective, +5% armor, can't be crafted) */ shiny?: boolean; }
+export interface OwnedUnit { uid: string; type: string; /** your starting Peasant or Archer: can't be traded or crafted away */ starter?: boolean; /** a Shiny unit (Reflective card: +25 armor, can't be crafted) */ shiny?: boolean; }
 export const TEAM_SIZE = 6;
 export const MAX_SAME = 6; // at most this many of the same unit in the bag
 export const SAVED_TEAMS = 10; // how many team layouts you can save

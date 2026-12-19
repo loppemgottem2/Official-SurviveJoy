@@ -136,7 +136,7 @@ export class BattleStage {
     this.pasture = /cow|goat|sheep|pig|chicken|coop|goose|duck|horse|\bpen\b|pasture|sty|stable|paddock/i.test(decorName ?? '');
     this.rowCrop = (decorName?.toLowerCase().match(/pumpkin|carrot|turnip|berr|cabbage|lettuce|corn|squash/) ?? [''])[0];
     this.variant = levelId % 3; // some themes look a little different from level to level
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: window.devicePixelRatio < 2 }); // (no edge smoothing on sharp phone screens: cooler, looks the same)
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.append(this.renderer.domElement);
     this.build(theme);
@@ -274,32 +274,30 @@ export class BattleStage {
     if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
   }
 
-  /** Which unit is under the screen point (client coordinates), if any: the unit whose body you see under your
-   *  finger first (the front-most), otherwise the floor circle nearest the tap, measured on screen with at least a
-   *  finger's width of slack, so small far-off circles are still easy to hit. */
+  /** Which unit's floor circle is under the screen point (client coordinates), if any. Only the circles count (you
+   *  can tap through a unit's body to the circle behind it). The tap is checked on the floor itself (so the circle's
+   *  real squashed shape counts, with a third more room around it), and on screen with at least a finger's width of
+   *  slack, so small far-off circles are still easy to hit; the nearest circle wins. */
   pick(x: number, y: number) {
     const r = this.renderer.domElement.getBoundingClientRect(), cam = this.camera;
     cam.updateMatrixWorld();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), cam);
-    // 1. a body: a box from the floor to the top of the head around each unit
-    let body: Unit3D | undefined, bodyD = Infinity; const box = new THREE.Box3(), hitAt = new THREE.Vector3();
-    for (const u of this.units) {
-      if (u.dead) continue;
-      const c = u.ring.position, w = 0.48 * u.size;
-      box.min.set(c.x - w, c.y - 0.1, c.z - w); box.max.set(c.x + w, c.y + 2.7 * u.size, c.z + w);
-      if (ray.ray.intersectBox(box, hitAt)) { const d = hitAt.distanceTo(ray.ray.origin); if (d < bodyD) { bodyD = d; body = u; } }
-    }
-    if (body) return body;
-    // 2. a floor circle
     const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize(), p = new THREE.Vector3();
     const toScreen = (v: THREE.Vector3) => { p.copy(v).project(cam); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, z: p.z }; };
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), onFloor = new THREE.Vector3();
     let best: Unit3D | undefined, bd = Infinity;
     for (const u of this.units) {
       if (u.dead) continue;
       const at = u.ring.position, c = toScreen(at); if (c.z > 1) continue;
-      const e = toScreen(at.clone().addScaledVector(right, 0.9 * u.size)), rad = Math.max(Math.hypot(e.x - c.x, e.y - c.y), 1);
-      const d = Math.hypot(x - c.x, y - c.y) / Math.max(rad * 1.15, 30);
+      const R = 0.9 * u.size;
+      // on the floor: how far the tap lands from the circle's middle, in circle sizes
+      plane.constant = -at.y;
+      const floor = ray.ray.intersectPlane(plane, onFloor) ? Math.hypot(onFloor.x - at.x, onFloor.z - at.z) / (R * 1.35) : Infinity;
+      // on screen: at least 38px around the middle
+      const e = toScreen(at.clone().addScaledVector(right, R)), rad = Math.max(Math.hypot(e.x - c.x, e.y - c.y), 1);
+      const scr = Math.hypot(x - c.x, y - c.y) / Math.max(rad * 1.35, 38);
+      const d = Math.min(floor, scr);
       if (d < 1 && d < bd) { bd = d; best = u; }
     }
     return best;

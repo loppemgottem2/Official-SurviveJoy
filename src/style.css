@@ -457,7 +457,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .rpg-row { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 6px; }
 .rpg-row .pill-btn { margin: 0; font-size: clamp(16px, 4.6vmin, 24px); }
 .rpg-row .rpg-team { background: linear-gradient(#ffcf5a, #ff9e2c 60%, #e0700f); }
-.rpg-row .rpg-retry { background: linear-gradient(#e8a63a, #d9761a 60%, #b0540a); } /* a little darker orange than Team */
+.rpg-row .rpg-retry { background: linear-gradient(#e8a63a, #d9761a 60%, #b0540a); }
+.rpg-row .rpg-next { background: linear-gradient(#ee7a3a, #d9461a 60%, #a8300a); } /* a redder orange than Retry */ /* a little darker orange than Team */
 .rpg-row .rpg-shopb { background: linear-gradient(#6cc8ff, #2b8cff 60%, #1a5ec8); }
 .rpg-row { flex-wrap: wrap; gap: 8px; }
 .rpg-ghost { padding: .45em 1.3em; border-radius: 0; background: #4a3a80; color: #fff; border: 2px solid #fff; font-size: clamp(14px, 4vmin, 20px); font-weight: 700; }
@@ -1232,3 +1233,16 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .ue-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 8px; background: #fff3d6; border-left: 5px solid #e0a020; font-size: .9em; }
 .ue-box b { width: 100%; } .ue-box label { display: flex; align-items: center; gap: 4px; font-weight: 800; }
 .ue-box input { width: 6.5em; font: inherit; padding: 2px 4px; } .ue-box small { opacity: .7; width: 100%; }
+.rpg-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; padding: 10px 18px; border-radius: 12px; background: rgba(10, 14, 30, 0.8); color: #fff; font-weight: 800; pointer-events: none; }
+/* a Reflective card's bonus, on the card itself */
+.scard .sc-refl { position: absolute; top: 4px; left: 4px; z-index: 3; padding: 1px 5px; border-radius: 6px; font-size: 10px; font-weight: 900; color: #10324a; background: linear-gradient(135deg, #ffffff, #b8e4ff 45%, #ffe8ff 75%, #ffffff); box-shadow: 0 0 0 1.5px #7ac4ff, 0 0 6px #fff; pointer-events: none; }
+/* Very fast roll / Very quick open: hold to repeat (a redder button that glows while held) */
+.sbtn.vfast, .sbtn.vquick { background: linear-gradient(#ff8a5a, #e0482a 60%, #a8280a); color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sbtn.vfast.held, .sbtn.vquick.held { transform: scale(.95); box-shadow: 0 0 0 3px #fff, 0 0 14px #ff8a5a; }
+.hold-ask { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
+.hold-box { background: #fff; color: #222; border-radius: 16px; padding: 16px 18px; max-width: 320px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+.hold-box p { margin: 0 0 6px; font-weight: 900; font-size: 18px; }
+.hold-box small { display: block; color: #555; margin-bottom: 12px; }
+.hold-row { display: flex; gap: 10px; justify-content: center; }
+.hold-row .hold-no { background: linear-gradient(#bbb, #888); }
+.hold-row .hold-yes { background: linear-gradient(#ff8a5a, #e0482a); }

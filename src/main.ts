@@ -46,10 +46,12 @@ let shadows = store.get('sj.shadows', '1') === '1';
 
 // ---------- renderer / scene ----------
 const canvas = $<HTMLCanvasElement>('#game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// Phones with sharp screens (2x or more) don't need edge smoothing (MSAA): at that size the edges already look smooth,
+// and skipping it saves a lot of the graphics chip's work every frame, so the phone stays cooler. (Same size, same fps.)
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 2, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = shadows;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // (the soft kind samples the shadow many more times per pixel: hot on phones, looks almost the same)
 renderer.shadowMap.autoUpdate = false; // the shadows are redrawn every other frame (see frame()): half the extra 3D pass, same fps
 let shadowTick = 0;
 // if the phone drops the world's 3D context (too many 3D views open at once), let it come back instead of leaving
@@ -71,7 +73,15 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 
 // ---------- local player ----------
+// Reflective items mirror the real world around them: a small 360° picture of the lobby, taken where you stand about
+// once a second (only while someone here wears one), is what their metal reflects. Your Reflective items also throw
+// their tinted light onto the ground and things near you (one small light, made the first time you wear one).
+const envRT = new THREE.WebGLCubeRenderTarget(64);
+const envCam = new THREE.CubeCamera(0.3, 80, envRT);
+envCam.coordinateSystem = renderer.coordinateSystem; envCam.updateCoordinateSystem();
+let envWait = 0, envFace = 0, reflLight: THREE.PointLight | null = null;
 const me = new Avatar(inv.currentSkin(), myName, '#ffe066');
+me.setEnv(envRT.texture);
 me.setAccessories(inv.accIds());
 scene.add(me.root);
 const body = new PlayerBody(world.colliders);
@@ -92,6 +102,7 @@ const remotes = new Map<string, Remote>();
 function addRemote(p: PlayerInfo) {
   removeRemote(p.id);
   const av = new Avatar(decodeSkin(p.skin) ?? randomSkin(), p.name);
+  av.setEnv(envRT.texture);
   av.setAccessories(p.acc || []);
   av.root.position.set(p.x, p.y, p.z); av.root.rotation.y = p.ry;
   scene.add(av.root);
@@ -675,8 +686,35 @@ function frame() {
   // the Bag/Shop covers the whole screen: skip drawing the world behind it so its 3D previews stay smooth
   // skip drawing the world only while a full-screen menu is really open (not while one is closing)
   if (!unseen) { if ((shadowTick++ & 1) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
+  if (!unseen) reflections(dt);
   input.endFrame();
   requestAnimationFrame(frame);
+}
+/** Reflective items: refresh what they mirror (about once a second) and move your light with you. */
+function reflections(dt: number) {
+  const mine = me.root.visible ? me.shinyColor() : null;
+  if (mine && !reflLight) { reflLight = new THREE.PointLight('#ffffff', 0, 5, 1.6); scene.add(reflLight); }
+  if (reflLight) {
+    if (mine) {
+      // sunlight bouncing off the metal: its color, brighter when you face the sun (the bounce comes back toward you)
+      const col = mine.clone().multiplyScalar(1 / Math.max(0.05, mine.r, mine.g, mine.b)).lerp(new THREE.Color('#fff6e0'), 0.35);
+      const sx = world.sun.position.x - body.pos.x, sz = world.sun.position.z - body.pos.z, sl = Math.hypot(sx, sz) || 1;
+      const face = (Math.sin(body.yaw) * sx + Math.cos(body.yaw) * sz) / sl;
+      reflLight.color.copy(col); reflLight.intensity = 2 + 1.5 * Math.max(0, face);
+      reflLight.position.set(body.pos.x - Math.sin(body.yaw) * 0.6, body.pos.y + 1.3, body.pos.z - Math.cos(body.yaw) * 0.6);
+    } else reflLight.intensity = 0;
+  }
+  let any = !!mine; if (!any) for (const r of remotes.values()) if (r.av.hasShiny) { any = true; break; }
+  if (!any) return;
+  envWait -= dt; if (envWait > 0) return;
+  // taken from about head height where you stand (you're hidden for it, so you don't mirror your own insides); one
+  // side of the 360° picture per frame (6 frames), so it never makes one frame slow
+  if (envFace === 0) { envCam.position.set(body.pos.x, body.pos.y + 1.5, body.pos.z); envCam.updateMatrixWorld(true); }
+  const was = me.root.visible; me.root.visible = false;
+  const cur = renderer.getRenderTarget();
+  renderer.setRenderTarget(envRT, envFace); renderer.render(scene, envCam.children[envFace] as THREE.Camera);
+  renderer.setRenderTarget(cur); me.root.visible = was;
+  if (++envFace === 6) { envFace = 0; envRT.texture.needsPMREMUpdate = true; envWait = 1; }
 }
 camTarget.set(body.pos.x, 1.7, body.pos.z);
 frame();

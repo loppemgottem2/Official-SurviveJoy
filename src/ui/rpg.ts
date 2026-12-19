@@ -3,7 +3,7 @@
 import { Inventory } from '../inventory';
 import { UNIT_BY_ID, UnitDef, Ability, defOf } from '../units';
 import { encodeSkin } from '../skin';
-import { teamPowerAsync, teamPower } from '../teamSim';
+import { teamPowerAsync, teamPower, SimTeam } from '../teamSim';
 import { nameUnits, enemyName } from '../unitNames';
 import { bossPrizes, extraPrize, Prize, NEMESIS_PRIZE, NEMESIS_ITEMS } from '../prizes';
 import { VARIANT_ACCS, VARIANT_BOSS_CHANCE, AccVariant } from '../items';
@@ -624,14 +624,29 @@ export function openRpg(ctx: RpgCtx) {
     return { u, side, max, hp: max, atk, k, nick: '', boss, buff, base: { max: bm, atk: ba }, used: false, weak: 0, revivals: 0, get img() { return img || (img = unitThumb(u)); } };
   }
 
+  /** Starts a fight. Every unit's level is worked out first in the background (a Web Worker), so going into a level
+   *  with lots of numbers to work out never freezes the screen; a small "Loading…" shows meanwhile. */
+  let starting = 0;
   function battle(l: Level, rolled?: Fighter[]) {
+    const foes = rolled ?? foesOf(l, true);
+    const teams = [...myTeam().map((u) => fighter(u, 1, 'me')), ...foes].filter((f) => !f.ulv).map((f): SimTeam => [[f.u.id, f.k, f.boss]]);
+    const job = ++starting;
+    let shown: HTMLElement | null = null;
+    const t = setTimeout(() => { shown = el('div', 'rpg-loading', 'Loading…'); ov.append(shown); }, 120);
+    Promise.all(teams.map((x) => teamPowerAsync(x))).then(() => {
+      clearTimeout(t); (shown as HTMLElement | null)?.remove();
+      if (job !== starting || !open) return; // tapped something else meanwhile
+      startBattle(l, foes);
+    });
+  }
+  function startBattle(l: Level, rolled: Fighter[]) {
     if (lastStand(l)) try { localStorage.setItem(LD_SEEN, '1'); } catch { /* fine */ } // Last Defense: explained in Info from now on
     if (l.secret) try { localStorage.setItem(PLAYED_SECRET, '1'); } catch { /* fine */ } // shows Beyond the Portal in the Encyclopedia
     lastLevel = l.id; lastLvl = l;
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
-    const foes = rolled ?? foesOf(l, true);
+    const foes = rolled;
     nameAll(mine, foes, l);
     // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
@@ -791,7 +806,7 @@ export function openRpg(ctx: RpgCtx) {
       const kt = knownTraits(ctx.inv.seen);
       const rally = rallyBonus(f.side), dodge = f.u.dodge + 20 * f.revivals + defOf(f.side);
       const line = (cls: string, title: string, text: string) => `<br><b class="${cls}">${title}</b>${text}`;
-      let h = `<b class="t-unit">${nameOf(f)}${known(f) && f.nick ? ` <i class="nick">${f.nick}</i>` : ''}</b>${side}${f.u.shiny ? ' · <b>Shiny</b>' : ''}${known(f) ? ` · ${f.u.rarity[0].toUpperCase() + f.u.rarity.slice(1)}` : ''}`
+      let h = `<b class="t-unit">${nameOf(f)}${known(f) && f.nick ? ` <i class="nick">${f.nick}</i>` : ''}</b>${side}${f.u.shiny ? ' · <b>Reflective</b>' : ''}${known(f) ? ` · ${f.u.rarity[0].toUpperCase() + f.u.rarity.slice(1)}` : ''}`
         + `<br>${trait(kt, 'heart', ` <b>${Math.max(0, f.hp)}</b> / ${f.max} health`)} · ${trait(kt, 'sword', ` <b>${Math.round(f.atk * (1 + rally) * (1 - f.weak / 100))}</b> damage`)}`
         + `<br>${([['miss', 'Miss', f.u.miss], ['critical', 'Crit', f.u.crit], ['lethality', 'Lethality', f.u.leth], ['armor', 'Armor', f.u.armor], ['blocking', 'Block', f.u.block], ['dodging', 'Dodge', dodge]] as const).map(([k, n, v]) => trait(kt, k, ` ${n} ${v}%`)).join(' · ')}`
         + (f.u.abilities.length ? `<br>Abilities: ${f.u.abilities.map((a) => trait(kt, a, ' ' + ABILITY_NAME[a])).join(', ')}` : '')
@@ -1332,16 +1347,24 @@ export function openRpg(ctx: RpgCtx) {
         // a win: Team on the left of Map, Shop on its right; a loss: Map, Try again, Team, Shop
         if (win) {
           const again = el('button', 'hb pill-btn rpg-retry', 'Retry'); again.onclick = () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); };
-          row.append(team(), map, shop(), again); // Retry: right of Shop
+          // Next: straight into the next level you can play but haven't beaten (no trip to the map)
+          const nextLevel = () => {
+            const w = loadWon(), vis = visible(w);
+            const open = LEVELS.filter((x) => x.id > 0 && vis.has(x.id) && !w.includes(x.id) && !x.secret).sort((a, b) => a.id - b.id);
+            return open.find((x) => x.id > l.id) ?? open[0];
+          };
+          const next = el('button', 'hb pill-btn rpg-next', 'Next');
+          next.onclick = () => { const n = nextLevel(); if (!n) { ctx.audio.play('error'); showMap(l.id); return; } if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(n); };
+          row.append(team(), map, shop(), again, next); // Retry: right of Shop; Next: right of Retry
         } else row.append(map);
         if (!win) {
           const again = el('button', 'hb pill-btn', 'Try again'); again.onclick = () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); }; row.append(again);
           // change your team, then come back here to try again
           row.append(team(), shop());
         }
-        // a plain green square in the top right corner: the same as Retry / Try again
-        const quick = el('button', 'hb rpg-quickretry'); quick.setAttribute('aria-label', 'Try again');
-        quick.onclick = () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); };
+        // a plain green square in the top right corner: a win takes you to the map, a loss tries again
+        const quick = el('button', 'hb rpg-quickretry'); quick.setAttribute('aria-label', win ? 'Map' : 'Try again');
+        quick.onclick = win ? () => { ctx.audio.play('click'); showMap(l.id); } : () => { if (!myTeam().length) { ctx.audio.play('error'); return; } ctx.audio.play('join'); battle(l); };
         sheet.append(row, quick); back.append(sheet); ov.append(back);
       }, 700);
     }

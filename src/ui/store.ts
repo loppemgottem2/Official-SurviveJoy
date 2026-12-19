@@ -2,7 +2,7 @@ import { ACCESSORIES, ACC_BY_ID, PRESET_SKINS, RARITY_COLOR, Rarity, SPECIAL_SKI
 import { seeAll } from '../seeAll';
 import { Inventory, TEAM_SIZE, SAVED_TEAMS, MAX_SAME, MIN_PRICE, MAX_PRICE, SELL_FEE } from '../inventory';
 import { valueLine, unitValue, accValue, skinValue, rarityLine, accRarity, skinRarity } from '../value';
-import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE } from '../units';
+import { CRATES, Crate, crateUnits, UnitDef, UNITS, UNIT_BY_ID, nextRarity, rollCombine, rollCrate, defOf, shinyOf, SHINY_CHANCE, SHINY_ARMOR } from '../units';
 /** 0.1% Shiny chance per crate (sj.shiny in storage overrides it, for testing) */
 const shinyChance = () => { try { const v = Number(localStorage.getItem('sj.shiny')); return v > 0 ? v : SHINY_CHANCE; } catch { return SHINY_CHANCE; } };
 import { encodeSkin } from '../skin';
@@ -129,7 +129,7 @@ function shell(title: string, ctx: StoreCtx) {
     for (const c of cards) {
       const d = el('button', 'scard' + (c.wide ? ' wide' : '') + (c.hot ? ' hot' : '') + (c.key === selected ? ' on' : '') + (c.picked ? ' picked' : '') + (c.shiny ? ' shiny' : '') + (c.cls ? ' ' + c.cls : ''));
       if (c.rarity) d.style.setProperty('--rar', RARITY_COLOR[c.rarity]);
-      d.innerHTML = (c.html ?? (typeof c.img === 'function' ? '<img alt="">' : `<img alt="" src="${c.img}">`)) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>` + (c.count !== undefined ? `<span class="sc-count">${c.count}</span>` : '');
+      d.innerHTML = (c.html ?? (typeof c.img === 'function' ? '<img alt="">' : `<img alt="" src="${c.img}">`)) + `<span class="sc-name">${esc(c.name)}</span><span class="sc-badge">${c.badge}</span>` + (c.count !== undefined ? `<span class="sc-count">${c.count}</span>` : '') + (c.shiny ? `<span class="sc-refl">+${SHINY_ARMOR} armor</span>` : '');
       if (!c.html && typeof c.img === 'function') {
         const pic = c.img, img = d.querySelector('img')!, show = () => { if (!img.src) img.src = pic(); };
         if (typeof IntersectionObserver === 'undefined') show();
@@ -178,9 +178,9 @@ function specialText(html: string, v: AccVariant) {
 function spinRoll(ctx: StoreCtx, baseId: string, got: AccVariant | null, done: () => void) {
   const N = 44, L = 36, STEP = 104;
   const pics = { none: thumbs.accessory(baseId), jello: thumbs.accessory(variantId(baseId, 'jello')), shiny: thumbs.accessory(variantId(baseId, 'shiny')) };
-  const kinds: (keyof typeof pics)[] = Array.from({ length: N }, (_, i) => (i % 9 === 4 ? 'shiny' : i % 4 === 1 ? 'jello' : 'none'));
+  // what slides past is random every time (no pattern, and nothing placed next to where it stops on purpose)
+  const kinds: (keyof typeof pics)[] = Array.from({ length: N }, () => { const x = Math.random(); return x < 0.1 ? 'shiny' : x < 0.28 ? 'jello' : 'none'; });
   kinds[L] = got ?? 'none';
-  if (!got) kinds[L + (Math.random() < 0.5 ? 1 : -1)] = Math.random() < 0.4 ? 'shiny' : 'jello'; // so close!
   const label = { none: 'Nothing', jello: 'Jello', shiny: 'Reflective' };
   const ov = el('div', 'spin-roll');
   ov.innerHTML = `<div class="sr-box"><h3>Spin roll</h3><div class="sr-win"><div class="sr-strip">${kinds.map((k) => `<div class="sr-t ${k}"><img alt="" src="${pics[k]}"><b>${label[k]}</b></div>`).join('')}</div><i class="sr-ptr"></i></div>
@@ -204,6 +204,36 @@ function spinRoll(ctx: StoreCtx, baseId: string, got: AccVariant | null, done: (
   setTimeout(land, 5200); // in case the transition never fires
 }
 
+/** "Very fast roll" / "Very quick open": hold the button down and it goes again every 0.2 seconds until you let go
+ *  (or can't any more: `tick` returns false). The first press asks if you're sure, so it's never pressed by accident.
+ *  `end` runs once you let go. */
+const holdOk = new Set<string>();
+function holdRepeat(b: HTMLButtonElement, kind: string, what: string, tick: () => boolean, end: () => void) {
+  b.onclick = null;
+  let timer = 0, on = false;
+  const stop = () => {
+    if (!on) return; on = false; clearInterval(timer); b.classList.remove('held');
+    window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); window.removeEventListener('blur', stop);
+    end();
+  };
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.onpointerdown = (e) => {
+    e.preventDefault();
+    if (b.disabled || on) return;
+    if (!holdOk.has(kind)) { // the first press: are you sure?
+      const ask = el('div', 'hold-ask'); ask.innerHTML = `<div class="hold-box"><p>Are you sure you want to do this?</p><small>Hold the button down to ${what} every 0.2 seconds (it costs the same each time). Let go to stop.</small><div class="hold-row"><button class="hb pill-btn hold-no">No</button><button class="hb pill-btn hold-yes">Yes</button></div></div>`;
+      document.getElementById('ui')!.append(ask);
+      $('.hold-no', ask).onclick = () => ask.remove();
+      $('.hold-yes', ask).onclick = () => { holdOk.add(kind); ask.remove(); };
+      return;
+    }
+    on = true; b.classList.add('held');
+    window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop); window.addEventListener('blur', stop);
+    if (!tick()) { stop(); return; }
+    timer = window.setInterval(() => { if (!on) return; if (!tick()) stop(); }, 200);
+  };
+}
+
 /** Big reveal overlay used by crates and the combiner. */
 /** The line shown when you already have the most of a unit, so the new one wasn't added. */
 const full = (u: UnitDef) => `You already have ${MAX_SAME} ${esc(u.name)} units, the most you can have, so this one wasn’t added to your bag.`;
@@ -211,7 +241,7 @@ function reveal(ctx: StoreCtx, u: UnitDef | null, crate: Crate | null, line: str
   const ov = el('div', 'crate-open' + (crate ? '' : ' no-crate') + (quick ? ' quick' : ''));
   ov.innerHTML = `${crate ? `<div class="co-crate">${crateHtml(crate)}</div>` : '<div class="co-crate co-merge"><i></i><i></i><i></i><i></i></div>'}
     ${u ? `<div class="co-reward${u.shiny ? ' shiny' : ''}" style="--rar:${RARITY_COLOR[u.rarity]}"><div class="co-pic"><div class="co-rays"></div><img alt=""></div>
-    <div class="co-info">${rarTag(u.rarity)}${u.shiny ? '<b class="co-shiny">✦ SHINY! ✦ +5% armor · can’t be crafted</b>' : ''}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`
+    <div class="co-info">${rarTag(u.rarity)}${u.shiny ? '<b class="co-shiny">✦ REFLECTIVE! ✦ +${SHINY_ARMOR} armor · can’t be crafted</b>' : ''}<h3>${esc(u.name)}</h3><div class="co-stats">${stats(u)}</div>${unitAttrs(u)}<p>${line}</p><button class="hb pill-btn">Awesome!</button></div></div>`
     : `<div class="co-reward co-nothing"><div class="co-info"><h3>Nothing</h3><p>${line}</p><button class="hb pill-btn">OK</button></div></div>`}`;
   document.getElementById('ui')!.append(ov);
   // make the unit's picture once the crate is on screen and shaking, so opening it doesn't freeze
@@ -537,7 +567,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     s.fill(groupedUnits((uid) => picks.includes(uid) || inv.inTeam(uid) || inv.isStarter(uid)).map(({ u, uids }) => {
       const card = unitCard(groupKey(u), u, { count: uids.length });
       card.tap = () => {
-        if (u.shiny) { ctx.toast('Shiny units can’t be used to craft'); return; }
+        if (u.shiny) { ctx.toast('Reflective units can’t be used to craft'); return; }
         if (rar && u.rarity !== rar) { ctx.toast(`Pick ${RAR_LABEL[rar]} units only`); return; }
         if (picks.length >= 4) { ctx.toast('All 4 slots are full'); return; }
         picks.push(uids[0]); s.setSel(groupKey(u)); combiner();
@@ -633,6 +663,16 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
         const r = pay(); if (r === undefined) return;
         spinRoll(ctx, a.id, r?.v ?? null, () => { if (r) won(r); else lost(); });
       }, !can) as unknown as HTMLButtonElement;
+      // Very fast roll: hold it down, one roll every 0.2 seconds (the same cost as a Fast roll)
+      const vfast = s.action(row, why || `Very fast roll ${coin(cost)}`, 'roll vfast', () => {}, !can) as unknown as HTMLButtonElement;
+      let gotAny = false;
+      holdRepeat(vfast, 'roll', 'roll', () => {
+        if (!left().length || inv.coins < cost) return false;
+        const r = pay(); if (r === undefined) return false;
+        if (r) { gotAny = true; ctx.audio.play('coin'); specialText(`WOW! ${esc(ACC_BY_ID.get(r.id)!.name)}! Find it in Bag → Accessories.`, r.v); ctx.toast(`WOW! ${VARIANT_NAME[r.v]} ${a.name}!`); }
+        else { ctx.audio.play('click'); ctx.toast(`No luck (try ${tries}) · ${inv.coins.toLocaleString()} coins left`); }
+        return true;
+      }, () => { if (gotAny) { gotAny = false; s.setSel(a.id); accs(); } else fast.disabled = spin.disabled = vfast.disabled = inv.coins < cost; });
     },
   })), '');
 
@@ -642,7 +682,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       s.showCrate(c);
       const sp = +(shinyChance() * 100).toFixed(3);
       const odds = (Object.keys(c.odds) as Rarity[]).map((r) => `<li style="--rar:${RARITY_COLOR[r]}"><b>${RAR_LABEL[r]}</b> ${c.odds[r]}% Chance</li>`).join('')
-        + `<li class="odds-shiny"><b>Shiny (reflective) card</b> ${sp}% Chance, any unit</li>`;
+        + `<li class="odds-shiny"><b>Reflective card</b> (+${SHINY_ARMOR} armor) ${sp}% Chance, any unit</li>`;
       const row = s.detailHtml(c.name, undefined, `${cost} · one random team unit`, `<ul class="odds">${odds}</ul>`);
       const all = crateUnits(c), known = all.filter((u) => seenOf(inv).includes(u.id)).length;
       // get the crate reveal's picture maker ready while you look, so the first crate you open doesn't freeze
@@ -657,7 +697,7 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
         if (quick) { // Quick open: just a line on screen saying what you got, like a fast roll
           ctx.audio.play(u.shiny || u.rarity === 'legendary' || u.rarity === 'rare' ? 'join' : 'coin');
           ctx.toast(got ? `You got ${u.name} (${RAR_LABEL[u.rarity]})!` : `${u.name}: you already have ${MAX_SAME}, not added`);
-          if (u.shiny) specialText(`WOW! ✦ SHINY ${esc(base.name)}! ✦ Find it in Bag → Essentials.`, 'shiny');
+          if (u.shiny) specialText(`WOW! ✦ REFLECTIVE ${esc(base.name)}! ✦ Find it in Bag → Essentials.`, 'shiny');
           after(); return;
         }
         reveal(ctx, u, c, got ? 'New team unit! Find it in Bag → Essentials.' : full(u), after);
@@ -665,6 +705,19 @@ export function openShop(ctx: StoreCtx, startTab = 'Skins') {
       const no = have < c.price, why = no ? `Not enough ${c.gems ? 'gems' : 'coins'}` : '';
       s.action(row, `Open ${cost}`, 'go', () => open(false), no, why);
       s.action(row, `Quick open`, 'quick', () => open(true), no, why);
+      // Very quick open: hold it down, one crate every 0.2 seconds (the same price each)
+      const vq = s.action(row, `Very quick open`, 'quick vquick', () => {}, no, why);
+      let opened = 0;
+      holdRepeat(vq, 'open', 'open a crate', () => {
+        if ((c.gems ? inv.gems : inv.coins) < c.price) { if (!opened) { ctx.audio.play('error'); ctx.toast(`Not enough ${c.gems ? 'gems' : 'coins'}`); } return false; }
+        if (!(c.gems ? inv.spendGems(c.price) : inv.spend(c.price))) return false;
+        opened++;
+        const base = rollCrate(c), shiny = Math.random() < shinyChance(), got = inv.addUnit(base.id, shiny), u = shiny ? shinyOf(base) : base;
+        ctx.audio.play(u.shiny || u.rarity === 'legendary' || u.rarity === 'rare' ? 'join' : 'coin');
+        ctx.toast(got ? `You got ${u.name} (${RAR_LABEL[u.rarity]})!` : `${u.name}: you already have ${MAX_SAME}, not added`);
+        if (u.shiny) specialText(`WOW! ✦ REFLECTIVE ${esc(base.name)}! ✦ Find it in Bag → Essentials.`, 'shiny');
+        return true;
+      }, () => { if (opened) { opened = 0; s.setSel(c.id); crates(); } });
     },
   }; }), '');
 

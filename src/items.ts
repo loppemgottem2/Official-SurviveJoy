@@ -573,30 +573,51 @@ function reflectEnv() {
   if (envTex) return envTex;
   const c = document.createElement('canvas'); c.width = 64; c.height = 32;
   const g = c.getContext('2d')!, gr = g.createLinearGradient(0, 0, 0, 32);
-  // mirror bands: bright sky, a dark band, a white horizon line, dark ground (gives the chrome look)
-  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, '#b8dcff'); gr.addColorStop(0.42, '#3a4250'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.58, '#2a3038'); gr.addColorStop(1, '#8a96a4');
+  // an outdoor scene like the game's: a bright sun-lit sky, a pale horizon, green grass and brown earth below
+  // (only used where there's no real surroundings to mirror: item pictures and battles; the lobby mirrors the real world)
+  gr.addColorStop(0, '#eaf6ff'); gr.addColorStop(0.3, '#8cc8f4'); gr.addColorStop(0.48, '#e8f2f8'); gr.addColorStop(0.52, '#6a9a4a'); gr.addColorStop(0.75, '#4a7a34'); gr.addColorStop(1, '#5a4430');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 32);
-  g.fillStyle = '#ffffff'; g.fillRect(8, 4, 6, 6); g.fillRect(36, 6, 10, 4); g.fillRect(54, 3, 4, 8); // window glints
+  g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(18, 6, 2.5, 0, Math.PI * 2); g.fill(); // the sun
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(34, 8, 9, 2); g.fillRect(48, 5, 7, 2); // clouds
   envTex = new THREE.CanvasTexture(c); envTex.mapping = THREE.EquirectangularReflectionMapping; envTex.colorSpace = THREE.SRGBColorSpace;
   return envTex;
 }
 function variantMat(m: THREE.Material, v: AccVariant, n = 1) {
   const c = ((m as THREE.MeshLambertMaterial).color ?? new THREE.Color('#cccccc')).clone();
   if (v === 'jello' && n > 1) c.offsetHSL(JELLO_SHIFT[(n - 1) % 10], 0, JELLO_LIGHT[(n - 1) % 10]);
-  if (v === 'shiny') return new THREE.MeshPhongMaterial({ color: c.clone().multiplyScalar(1.6), specular: '#ffffff', shininess: 200, envMap: reflectEnv(), combine: THREE.MixOperation, reflectivity: 0.5, emissive: c.clone().multiplyScalar(0.3) }); // its own color mixed with a bright mirror sky (shines more than before)
-  return new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: 0.45, depthWrite: false, specular: '#ffffff', shininess: 120, emissive: c.clone().multiplyScalar(0.3) });
+  // Reflective: real polished metal in the item's color. It mirrors what's around it (in the lobby, the actual world
+  // around you; see Avatar.setEnv), tinted by its color, and the reflection changes as you look at it from other angles
+  // (edges mirror more, like real metal), with a sharp highlight where the sun hits it.
+  if (v === 'shiny') return new THREE.MeshStandardMaterial({ color: c.clone().lerp(new THREE.Color('#ffffff'), 0.15), metalness: 1, roughness: 0.12, envMap: reflectEnv(), envMapIntensity: 1.25 });
+  // Jello: bright, glowing and only a little see-through
+  // (dark colors are lifted, so even a black Jello item glows like a lit-up gummy)
+  const hsl = { h: 0, s: 0, l: 0 }; c.getHSL(hsl); c.setHSL(hsl.h, Math.min(1, hsl.s * 1.1 + 0.05), Math.min(0.8, Math.max(0.38, hsl.l) + 0.06));
+  return new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, specular: '#ffffff', shininess: 140, emissive: c.clone().multiplyScalar(0.6) });
 }
 /** Jello blocks get a few more corners along each side, so they can bend and bulge into other shapes (see Avatar) */
-function jellyGeo(me: THREE.Mesh) {
+function jellyGeo(me: THREE.Mesh, soft: boolean) {
   const gm = me.geometry as THREE.BoxGeometry;
   if (gm.type !== 'BoxGeometry') return;
-  const { width: w, height: h, depth: d } = gm.parameters, seg = (x: number) => Math.max(1, Math.min(4, Math.round(x / 0.12)));
-  me.geometry = new THREE.BoxGeometry(w, h, d, seg(w), seg(h), seg(d)); gm.dispose();
+  const { width: w, height: h, depth: d } = gm.parameters, seg = (x: number, most = 4) => Math.max(1, Math.min(most, Math.round(x / 0.12)));
+  me.geometry = new THREE.BoxGeometry(w, h, d, seg(w, soft ? 6 : 4), seg(h, soft ? 10 : 4), seg(d)); gm.dispose(); // (a cape gets many more, to flow)
+  // little air bubbles caught inside (more in bigger blocks)
+  const n = Math.min(6, Math.floor((w * h * d) / 0.0015));
+  if (n < 1 || Math.min(w, h, d) < 0.04) return;
+  bubbleMat ??= new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
+  bubbleGeo ??= new THREE.IcosahedronGeometry(1, 1);
+  let seed = Math.round((w * 997 + h * 613 + d * 271) * 1000) % 2147483647 || 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let k = 0; k < n; k++) {
+    const b = new THREE.Mesh(bubbleGeo, bubbleMat), rr = Math.min(0.03, Math.min(w, h, d) * 0.3) * (0.5 + rnd() * 0.6);
+    b.scale.setScalar(rr); b.position.set((rnd() - 0.5) * (w - rr * 2) * 0.85, (rnd() - 0.5) * (h - rr * 2) * 0.85, (rnd() - 0.5) * Math.max(0, d - rr * 2) * 0.6);
+    b.userData.bubble = { h: Math.max(0, h / 2 - rr), sp: 0.04 + rnd() * 0.08 }; b.renderOrder = 1;
+    me.add(b);
+  }
 }
+let bubbleMat: THREE.MeshBasicMaterial | undefined, bubbleGeo: THREE.BufferGeometry | undefined;
 export const VARIANT_ACCS: Accessory[] = ACCESSORIES.filter((a) => !a.unitOnly && a.price > 0).flatMap((a) => (['jello', 'shiny'] as AccVariant[]).flatMap((v) =>
   Array.from({ length: VARIANT_MAX }, (_, i) => i + 1).map((n) => ({
     id: variantId(a.id, v, n), name: `${VARIANT_NAME[v]} ${a.name}${n > 1 ? ' #' + n : ''}`, slot: a.slot, price: 0, unitOnly: true, variant: v, base: a.id, copy: n, animate: a.animate,
-    build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); if (v === 'jello') jellyGeo(me); } }); return g; },
+    build() { const g = a.build(); g.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && !me.userData.bubble) { const old = me.material as THREE.Material; me.material = variantMat(old, v, n); old.dispose(); if (v === 'jello') jellyGeo(me, a.id.includes('cape')); } }); return g; },
   }))));
 ACCESSORIES.push(...VARIANT_ACCS);
 

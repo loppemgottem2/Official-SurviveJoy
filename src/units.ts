@@ -9,7 +9,7 @@ export type AttackStyle = 'punch' | 'slash' | 'stab' | 'claw' | 'bite' | 'bone' 
 export const RANGED_STYLES: AttackStyle[] = ['arrow', 'bolt', 'magic', 'holy'];
 /** Battle attributes, all percentages (see Bag → Team → Info). */
 export interface UnitAttrs { miss: number; crit: number; leth: number; armor: number; block: number; /** % chance attacks on it miss (on top of the attacker's own miss) */ dodge: number; abilities: Ability[]; style: AttackStyle; }
-export interface UnitDef extends UnitAttrs { /** a Shiny version (0.1% from crates): reflective, +5% armor, can't be crafted */ shiny?: boolean; /** only fights against you; can't be had */ secret?: boolean; rig: Rig; id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
+export interface UnitDef extends UnitAttrs { /** a Shiny version (0.1% from crates): Reflective: +25 armor, can't be crafted */ shiny?: boolean; /** only fights against you; can't be had */ secret?: boolean; rig: Rig; id: string; name: string; rarity: Rarity; crate: 'yellow' | 'blue'; hp: number; atk: number; acc: string[]; make(): Skin; }
 
 // Attributes per unit. Rarer units get better odds overall (less missing, more crits and lethality,
 // more armor/blocking) and the abilities fit the character.
@@ -416,11 +416,11 @@ export function rollCombine(r: Rarity): UnitDef | null {
 
 /** Shiny units: the rare (0.1% from any crate) reflective version of a unit, with 5% more armor. One copy per kind,
  *  so the same Shiny kind is always the same object (cards group them together). */
-export const SHINY_CHANCE = 0.001, SHINY_ARMOR = 5;
+export const SHINY_CHANCE = 0.001, SHINY_ARMOR = 25;
 const SHINY = new Map<string, UnitDef>();
 export function shinyOf(u: UnitDef): UnitDef {
   let s = SHINY.get(u.id);
-  if (!s) { s = { ...u, name: 'Shiny ' + u.name, armor: Math.min(100, u.armor + SHINY_ARMOR), shiny: true }; SHINY.set(u.id, s); }
+  if (!s) { s = { ...u, name: 'Reflective ' + u.name, armor: Math.min(100, u.armor + SHINY_ARMOR), shiny: true }; SHINY.set(u.id, s); }
   return s;
 }
 /** The unit an owned unit is (its Shiny version if it's shiny). */

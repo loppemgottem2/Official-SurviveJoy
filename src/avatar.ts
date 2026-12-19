@@ -67,30 +67,10 @@ export const WORLD_FONT = '"Tiny5", system-ui, sans-serif';
  *  to you stays put and the far end moves most, so it never slides off you or swings into you. */
 interface Jelly { g: THREE.Group; ox: number; oz: number; oy: number; vx: number; vz: number; vy: number; ph: number; e: number;
   ax: number; ay: number; az: number; cx: number; cz: number; reach: number; /** toward the body (flat), to never bend into it */ nx: number; nz: number;
-  parts: { pos: THREE.BufferAttribute; base: Float32Array; P: Float32Array; inv: THREE.Matrix3 }[]; }
+  /** wings flap and flutter, a cape flows behind you, anything else wobbles */ kind: 'wing' | 'cape' | 'blob'; H: number; trail: number;
+  parts: { pos: THREE.BufferAttribute; base: Float32Array; P: Float32Array; inv: THREE.Matrix3 }[];
+  bubbles: { m: THREE.Mesh; h: number; sp: number; x0: number; ph: number }[]; }
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
-/** the light Reflective items throw on the floor: one shared disc with a soft sunlit pool and little sparkles of
- *  reflected light (like sun bouncing off chrome), drawn once */
-const GLOW_GEO = new THREE.CircleGeometry(1.25, 24);
-let glowT: THREE.Texture | null = null;
-function glowTex() {
-  if (glowT) return glowT;
-  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d')!, gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, S, S);
-  // sparkles: small bright flecks of light, more near the middle, some stretched like light off a curved surface
-  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let k = 0; k < 26; k++) {
-    const a = rnd() * Math.PI * 2, r = Math.pow(rnd(), 0.7) * S * 0.4, x = S / 2 + Math.cos(a) * r, y = S / 2 + Math.sin(a) * r;
-    const sz = 1.5 + rnd() * 3.5, sp = g.createRadialGradient(x, y, 0, x, y, sz * 2.2);
-    sp.addColorStop(0, 'rgba(255,255,255,0.95)'); sp.addColorStop(0.4, 'rgba(255,255,255,0.45)'); sp.addColorStop(1, 'rgba(255,255,255,0)');
-    g.save(); g.translate(x, y); g.rotate(a); g.scale(1 + rnd() * 2, 1); g.translate(-x, -y);
-    g.fillStyle = sp; g.fillRect(x - sz * 3, y - sz * 3, sz * 6, sz * 6); g.restore();
-  }
-  const t = new THREE.CanvasTexture(c); t.center.set(0.5, 0.5); return (glowT = t);
-}
-
 function makeLabel(text: string, color = '#ffffff') {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d')!;
@@ -153,22 +133,26 @@ export function fitBody(f: { top: number; r: number }, tanHalf: number) {
 }
 
 /** the corners of a Jello item's blocks, in the item's own space, ready to be bent */
-function jellyOf(g: THREE.Group): Jelly {
+function jellyOf(g: THREE.Group, id: string): Jelly {
   g.updateMatrix(); g.updateMatrixWorld(true);
-  const gInv = g.matrixWorld.clone().invert(), parts: Jelly['parts'] = [], box = new THREE.Box3(), v = new THREE.Vector3();
+  const gInv = g.matrixWorld.clone().invert(), parts: Jelly['parts'] = [], bubbles: Jelly['bubbles'] = [], box = new THREE.Box3(), v = new THREE.Vector3();
   g.traverse((o) => {
     const me = o as THREE.Mesh; if (!me.isMesh) return;
+    const bu = me.userData.bubble as { h: number; sp: number } | undefined;
+    if (bu) { bubbles.push({ m: me, h: bu.h, sp: bu.sp, x0: me.position.x, ph: Math.random() * 6 }); return; }
     const pos = me.geometry.getAttribute('position') as THREE.BufferAttribute; if (!pos) return;
     const M = gInv.clone().multiply(me.matrixWorld), P = new Float32Array(pos.count * 3);
     for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(M); P.set([v.x, v.y, v.z], k * 3); box.expandByPoint(v); }
     parts.push({ pos, base: Float32Array.from(pos.array as Float32Array), P, inv: new THREE.Matrix3().setFromMatrix4(M).invert() });
   });
-  // where it's attached: the point of the item nearest the body part it sits on
+  const kind = id.includes('wing') ? 'wing' : id.includes('cape') ? 'cape' : 'blob';
+  // where it's attached: the point of the item nearest the body part it sits on (a cape: the top edge, at the shoulders)
   const at = new THREE.Vector3().applyMatrix4(g.matrix.clone().invert()); box.clampPoint(at, at);
+  if (kind === 'cape') at.y = box.max.y;
   let reach = 0.2; for (const pt of parts) for (let k = 0; k < pt.P.length; k += 3) reach = Math.max(reach, Math.hypot(pt.P[k] - at.x, pt.P[k + 1] - at.y, pt.P[k + 2] - at.z));
   const c = box.getCenter(new THREE.Vector3()), o = new THREE.Vector3().applyMatrix4(g.matrix.clone().invert());
   let nx = o.x - c.x, nz = o.z - c.z; const nl = Math.hypot(nx, nz); if (nl > 0.15) { nx /= nl; nz /= nl; } else { nx = 0; nz = 0; }
-  return { g, nx, nz, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6, e: 0, ax: at.x, ay: at.y, az: at.z, cx: c.x, cz: c.z, reach, parts };
+  return { g, nx, nz, kind, H: Math.max(0.2, box.max.y - box.min.y), trail: 0, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, ph: Math.random() * 6, e: 0, ax: at.x, ay: at.y, az: at.z, cx: c.x, cz: c.z, reach, parts, bubbles };
 }
 
 export class Avatar {
@@ -194,9 +178,18 @@ export class Avatar {
   /** Jello accessories: each sits in a pivot that a little spring tilts and squashes as you move (cheap: a few sums a frame) */
   private jelly: Jelly[] = [];
   private lp = new THREE.Vector3(); private lv = new THREE.Vector3(); private lpOk = false;
-  /** Reflective accessories: their materials (a moving glint) and a soft glow of their color on the ground */
-  private shinyMats: THREE.MeshPhongMaterial[] = [];
-  private glow?: THREE.Mesh;
+  /** Reflective accessories: their metal materials */
+  private shinyMats: THREE.MeshStandardMaterial[] = [];
+  /** what Reflective items mirror: in the lobby, a picture of the real world around you (see main.ts); elsewhere a painted sky */
+  private env: THREE.Texture | null = null;
+  setEnv(t: THREE.Texture | null) { this.env = t; for (const m of this.shinyMats) if (t) { m.envMap = t; m.needsUpdate = true; } }
+  get hasShiny() { return this.shinyMats.length > 0; }
+  /** the Reflective items' average color (the light they throw around), or null */
+  shinyColor() {
+    if (!this.shinyMats.length) return null;
+    const c = new THREE.Color(0, 0, 0); for (const m of this.shinyMats) c.add(m.color);
+    return c.multiplyScalar(1 / this.shinyMats.length);
+  }
 
   constructor(skin: Skin, name?: string, nameColor?: string) {
     this.canvas.width = ATLAS_W; this.canvas.height = ATLAS_H;
@@ -248,66 +241,81 @@ export class Avatar {
   }
 
   setAccessories(ids: string[]) {
-    for (const { g } of this.accs) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
+    for (const { g } of this.accs) { g.removeFromParent(); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.bubble) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); } // (the bubbles share one shape and look)
     this.accs = []; this.accIds = []; this.jelly = []; this.shinyMats = [];
-    if (this.glow) { this.glow.removeFromParent(); (this.glow.material as THREE.Material).dispose(); this.glow = undefined; }
-    const glowCol = new THREE.Color(); let glowN = 0;
     for (const id of ids) {
       const a = ACC_BY_ID.get(id); if (!a) continue;
       const g = a.build();
       if (a.slot === 'handR' || a.slot === 'handL') { g.position.x *= -1; g.scale.x *= -1; } // the arms swapped sides (right-handed units): mirror the held item so its outer side stays outside
       const parent = a.slot === 'back' ? this.body : a.slot === 'handR' ? this.armR : a.slot === 'handL' ? this.armL : this.head;
       parent.add(g);
-      if (a.variant === 'jello') this.jelly.push(jellyOf(g));
-      if (a.variant === 'shiny') g.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhongMaterial; if ((o as THREE.Mesh).isMesh && m?.isMeshPhongMaterial) { this.shinyMats.push(m); glowCol.add(m.color); glowN++; } });
+      if (a.variant === 'jello') this.jelly.push(jellyOf(g, a.base ?? a.id));
+      if (a.variant === 'shiny') g.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if ((o as THREE.Mesh).isMesh && m?.isMeshStandardMaterial) { this.shinyMats.push(m); if (this.env) m.envMap = this.env; } });
       this.accs.push({ a, g }); this.accIds.push(id);
-    }
-    if (glowN) {
-      // the item's colors thrown onto the floor around you: one soft see-through disc (no extra lights, so no extra work for everything else)
-      // real reflected light is mostly the sun's own color, only lightly tinted by the item
-      glowCol.multiplyScalar(1 / glowN); glowCol.multiplyScalar(1 / Math.max(0.001, glowCol.r, glowCol.g, glowCol.b));
-      glowCol.lerp(new THREE.Color('#fff4dc'), 0.7);
-      this.glow = new THREE.Mesh(GLOW_GEO, new THREE.MeshBasicMaterial({ map: glowTex(), color: glowCol, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
-      this.glow.rotation.x = -Math.PI / 2; this.glow.position.y = 0.04; this.glow.renderOrder = 2; this.glow.visible = this.shadow.visible; this.root.add(this.glow); // (not in item pictures)
     }
   }
 
-  /** Jello physics: when you speed up, stop, turn or land, Jello items lean the other way, squash and wobble back. */
+  /** Jello physics: when you speed up, stop, turn or land, Jello items lean the other way, squash and wobble back,
+   *  floppy like a big block of real jello. Wings flap and flutter wildly as you move; a cape streams out behind you
+   *  and ripples like cloth. The end that's attached to you stays put, and nothing ever bends into your body. */
   private wobble(dt: number) {
     if (dt <= 0) return;
     const p = this.root.position, st = Math.min(dt, 1 / 30), idt = 1 / Math.max(dt, 1 / 120);
     const vx = (p.x - this.lp.x) * idt, vy = (p.y - this.lp.y) * idt, vz = (p.z - this.lp.z) * idt;
     let ax = 0, ay = 0, az = 0;
     if (this.lpOk) { const c = (x: number) => Math.max(-60, Math.min(60, x)); ax = c((vx - this.lv.x) * idt); ay = c((vy - this.lv.y) * idt); az = c((vz - this.lv.z) * idt); }
+    const moved = this.lpOk ? Math.min(1, Math.hypot(vx, vz) / 5) : 0; // how fast you're going (0 standing, 1 running)
     this.lp.copy(p); this.lv.set(vx, vy, vz); this.lpOk = true;
     // into the avatar's own left/right and front/back, plus the walking bounce
     const ry = this.root.rotation.y + this.inner.rotation.y, c = Math.cos(ry), sn = Math.sin(ry);
     const lx = ax * c - az * sn, lz = ax * sn + az * c, ly = ay;
-    const K = 90, D = 7, G = 1, ea = Math.exp(-2.5 * st), push = Math.min(1, Math.hypot(lx, ly, lz) / 45);
+    const K = 55, D = 3.2, G = 1.7, ea = Math.exp(-1.8 * st), push = Math.min(1, Math.hypot(lx, ly, lz) / 35);
+    const t = this.t, d = new THREE.Vector3();
     for (const j of this.jelly) {
-      j.vx += (-K * j.ox - D * j.vx - lx * G) * st; j.ox = Math.max(-0.4, Math.min(0.4, j.ox + j.vx * st));
-      j.vz += (-K * j.oz - D * j.vz - lz * G) * st; j.oz = Math.max(-0.4, Math.min(0.4, j.oz + j.vz * st));
-      j.vy += (-K * j.oy - D * j.vy - ly * 0.6) * st; j.oy = Math.max(-0.3, Math.min(0.3, j.oy + j.vy * st));
-      j.e = Math.max(j.e * ea, push); // how hard it's wobbling (ripples die down when you stop)
-      // bend every corner: the far end leans (the attached end stays), the middle bulges when it squashes, and
-      // ripples run over it, so the blocks turn into other shapes; all small, so it stays on you and out of you
-      let bx = j.ox * j.reach * 0.32, bz = j.oz * j.reach * 0.32; const inw = bx * j.nx + bz * j.nz; if (inw > 0) { bx -= inw * j.nx; bz -= inw * j.nz; } // never toward the body
-      const R = j.reach, sq = j.oy + Math.sin(this.t * 5 + j.ph) * 0.015;
-      const rip = (0.012 + j.e * 0.05) * R, tt = this.t * 10 + j.ph;
-      const d = new THREE.Vector3();
+      j.vx += (-K * j.ox - D * j.vx - lx * G) * st; j.ox = Math.max(-0.6, Math.min(0.6, j.ox + j.vx * st));
+      j.vz += (-K * j.oz - D * j.vz - lz * G) * st; j.oz = Math.max(-0.6, Math.min(0.6, j.oz + j.vz * st));
+      j.vy += (-K * j.oy - D * j.vy - ly * 0.8) * st; j.oy = Math.max(-0.4, Math.min(0.4, j.oy + j.vy * st));
+      j.e = Math.max(j.e * ea, push, moved * 0.6); // how hard it's wobbling (ripples die down when you stop)
+      j.trail = damp(j.trail, moved, moved > j.trail ? 4 : 2.2, st); // a cape: how far it streams out behind you
+      const R = j.reach, sq = j.oy + Math.sin(t * 6 + j.ph) * (0.02 + j.e * 0.05);
+      const rip = (0.018 + j.e * 0.08) * R, tt = t * 11 + j.ph;
+      const bx = j.ox * R * 0.55, bz = j.oz * R * 0.55;
+      const awx = -j.nx, awz = -j.nz; // away from the body
+      // wings: a wild flutter (a few quick shakes on top of each other, each wing its own), stronger the faster you go
+      const flap = 0.3 + moved * 0.9 + j.e * 0.4;
+      // a cape: streams out behind you as you run, a wave runs down it, and it flutters side to side
+      const H = j.H, tr = Math.min(1, j.trail * 0.95 + Math.max(0, -j.oz) * 0.5);
       for (const pt of j.parts) {
         const P = pt.P, B = pt.base, arr = pt.pos.array as Float32Array, m = pt.inv.elements;
         for (let k = 0; k < P.length; k += 3) {
           const px = P[k], py = P[k + 1], pz = P[k + 2];
-          const w = Math.min(1, Math.hypot(px - j.ax, py - j.ay, pz - j.az) / R), w2 = w * w;
+          let w: number;
+          if (j.kind === 'cape') w = Math.max(0, Math.min(1, (j.ay - py) / H)); // the top stays at your shoulders
+          else w = Math.min(1, Math.hypot(px - j.ax, py - j.ay, pz - j.az) / R);
+          const w2 = w * w;
           const rx = px - j.cx, rz = pz - j.cz, wave = (0.5 + 0.5 * Math.sin(tt + py * 9 + px * 6 + pz * 4)) * rip * w; // (outward only)
           const rl = Math.hypot(rx, rz) || 1;
-          d.set(bx * w2 + rx * (-sq * 0.3) * w + (rx / rl) * wave, (py - j.ay) * sq * 0.35 * w + wave * 0.5, bz * w2 + rz * (-sq * 0.3) * w + (rz / rl) * wave);
+          d.set(bx * w2 + rx * (-sq * 0.4) * w + (rx / rl) * wave, (py - j.ay) * sq * 0.45 * w + wave * 0.5, bz * w2 + rz * (-sq * 0.4) * w + (rz / rl) * wave);
+          if (j.kind === 'wing') {
+            const sd = px < 0 ? -1 : 1, ch = Math.sin(t * 13 + sd * 1.3 + j.ph) * 0.55 + Math.sin(t * 21.7 + sd * 2.1) * 0.3 + Math.sin(t * 5.3 + sd * 0.7) * 0.45;
+            const out = R * 0.4 * w2 * flap * (0.55 + 0.45 * ch);
+            d.x += awx * out; d.z += awz * out; d.y += R * 0.22 * w2 * flap * ch;
+          } else if (j.kind === 'cape') {
+            const sw = Math.sin(t * 8.5 - w * 6.5 + j.ph), out = H * w * (tr * 1.1 * Math.pow(w, 0.6) + (0.05 + tr * 0.14) * (0.5 + 0.5 * sw));
+            d.x += awx * out + Math.sin(t * 6.3 - w * 5 + j.ph) * H * (0.03 + tr * 0.09) * w; d.z += awz * out;
+            d.y += (out * out) / (H * 1.6); // swinging out lifts it
+          }
+          const inw = d.x * j.nx + d.z * j.nz; if (inw > 0) { d.x -= inw * j.nx; d.z -= inw * j.nz; } // never toward the body
           arr[k] = B[k] + m[0] * d.x + m[3] * d.y + m[6] * d.z;
           arr[k + 1] = B[k + 1] + m[1] * d.x + m[4] * d.y + m[7] * d.z;
           arr[k + 2] = B[k + 2] + m[2] * d.x + m[5] * d.y + m[8] * d.z;
         }
         pt.pos.needsUpdate = true;
+      }
+      // the bubbles float slowly up through it, wobbling, and start again at the bottom
+      for (const b of j.bubbles) {
+        const y = b.m.position.y + b.sp * st * (1 + j.e); b.m.position.y = y > b.h ? -b.h : y;
+        b.m.position.x = b.x0 + Math.sin(t * 3 + b.ph) * 0.006;
       }
     }
   }
@@ -344,12 +352,6 @@ export class Avatar {
     this.t += dt;
     for (const { a, g } of this.accs) a.animate?.(g, this.t);
     if (this.jelly.length) this.wobble(dt);
-    if (this.shinyMats.length) {
-      // a glint that sweeps over Reflective items now and then, and the glow on the floor breathes with it
-      const gl = Math.pow(Math.max(0, Math.sin(this.t * 1.7)), 12);
-      for (const m of this.shinyMats) m.emissiveIntensity = 1 + gl * 2.5;
-      if (this.glow) { const gm = this.glow.material as THREE.MeshBasicMaterial; gm.opacity = 0.5 + gl * 0.35; if (gm.map) gm.map.rotation = -this.t * 0.25 - this.root.rotation.y; } // the flecks drift as the light moves over it
-    }
     if (speed > 0.15 || !grounded) this.emote = null;
     if (this.emote) { this.emoteT -= dt; this.emoteAge += dt; if (this.emoteT <= 0) this.emote = null; }
 

@@ -29,13 +29,13 @@ const SECTIONS: { title: string; packs: Pack[] }[] = [
     { id: 'gems_700', name: '700 Gems', price: '$4.99', tag: 'Popular', desc: 'A box of gems', img: () => gemImg(3) },
     { id: 'gems_1600', name: '1,600 Gems', price: '$9.99', tag: 'Best value', desc: 'A vault of gems', img: () => gemImg(4) },
   ] },
-  { title: 'Shiny Cards', packs: [
-    { id: 'shiny_rare', name: 'Shiny Rare Card', price: '$4.99', desc: 'A random reflective Shiny Rare unit', img: () => unitImg('knight') },
-    { id: 'shiny_legendary', name: 'Shiny Legendary Card', price: '$9.99', tag: 'Rarest', desc: 'A random reflective Shiny Legendary unit', img: () => unitImg('angel') },
+  { title: 'Reflective Cards', packs: [
+    { id: 'shiny_rare', name: 'Reflective Rare Card', price: '$4.99', desc: 'A random Reflective Rare unit (+25 armor)', img: () => unitImg('knight') },
+    { id: 'shiny_legendary', name: 'Reflective Legendary Card', price: '$9.99', tag: 'Rarest', desc: 'A random Reflective Legendary unit (+25 armor)', img: () => unitImg('angel') },
   ] },
   { title: 'Bundles', packs: [
     { id: 'starter', name: 'Starter Bundle', price: '$3.99', tag: 'One time', desc: '20,000 coins + 150 gems + a random Rare unit', img: () => coinImg(2) + gemImg(1) },
-    { id: 'hero', name: 'Hero Bundle', price: '$14.99', desc: '150,000 coins + 1,000 gems + a Shiny Rare card', img: () => coinImg(3) + gemImg(2) },
+    { id: 'hero', name: 'Hero Bundle', price: '$14.99', desc: '150,000 coins + 1,000 gems + a Reflective Rare card', img: () => coinImg(3) + gemImg(2) },
   ] },
 ];
 
