@@ -59,6 +59,14 @@ const FX = Object.keys(ABILITY_NAME).filter((a) => a !== 'lastdefense') as (keyo
 /** what one enemy costs in Enemy Coins: its rarity, times its boss boost and its level, plus each effect */
 export const specCost = (s: FoeSpec) => Math.round((RARITY_COST[UNIT_BY_ID.get(s.t)?.rarity ?? 'common'] ?? 10) * (s.boss ?? 1) * (LVX_COST[s.lvx ?? 1] ?? 1) + FX_COST * (s.add?.length ?? 0));
 const simOf = (l: FoeSpec[]) => l.map((s): [string, number, number] => [s.t, (s.lvx ?? 1) ** 2, s.boss ?? 1]);
+/** how fair a win was (Enemy Builder): a weaker, cheaper team that still wins earns more; one far stronger than the
+ *  fighter's team, or that cost a lot, earns less, and a big overkill even loses Enemy Coins. r = strength compared to
+ *  theirs, c = coins spent compared to what their team is worth. 1 = normal, up to 2, down to -1. */
+export const fairK = (pow: number, theirPow: number, cost: number) => {
+  if (!theirPow) return 1;
+  const r = pow / theirPow, c = cost / (theirPow * 4 + 40);
+  return Math.round(Math.max(-1, Math.min(2, 2.5 - 0.9 * r - 0.6 * c)) * 100) / 100;
+};
 const timeK = (secs: number) => (secs <= BUILD_FULL ? 1 : Math.max(0.4, 1 - (0.6 * (secs - BUILD_FULL)) / (BUILD_MAX - BUILD_FULL)));
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -82,7 +90,7 @@ interface Match {
   peer: string; name: string; lvl: number; arena: number; at: number; done: boolean;
   /** the other player's team (PvP, or the fighter's team the builder builds against) */ them: FoeSpec[];
   round: number; mine: (boolean | undefined)[]; theirs: (boolean | undefined)[];
-  /** builder: my enemies, what they cost, their strength, how long I took */ layout: FoeSpec[]; cost: number; power: number; secs: number;
+  /** builder: my enemies, what they cost, their strength, how long I took */ layout: FoeSpec[]; cost: number; power: number; secs: number; /** the fighter's team strength */ theirPow?: number;
   /** the fight so far (builder watching): fighter's units left, enemies left */ prog?: [number, number];
 }
 let C: OnlineCtx | null = null, H: OnlineHost | null = null, M: Match | null = null;
@@ -386,7 +394,7 @@ function builder() {
   // the panel under the view
   const top = el('div', 'on-btop'), timer = el('div', 'on-timer', '<i></i>'), panel = el('div', 'on-panel');
   page.append(top, timer, panel);
-  void teamPowerAsync(simOf(m.them.map((s) => ({ t: s.t })))).then((p) => { maxPow = Math.round(Math.max(p * 2, p + 20)); draw(); });
+  void teamPowerAsync(simOf(m.them.map((s) => ({ t: s.t })))).then((p) => { m.theirPow = p; maxPow = Math.round(Math.max(p * 2, p + 20)); draw(); });
   const total = () => layout.reduce((a, s) => a + specCost(s), 0);
   const recalc = () => {
     const job = ++powJob;
@@ -397,6 +405,7 @@ function builder() {
     if (!panel.isConnected) return;
     const cost = total(), have = Math.max(0, h.inv.enemyCoins), tooStrong = maxPow > 0 && pow > maxPow;
     top.innerHTML = `<span class="on-ecoins">${ECOIN}<b>${have.toLocaleString()}</b></span><span>Cost: <b class="${cost > have ? 'bad' : ''}">${cost.toLocaleString()}</b></span>
+      ${pow && m.theirPow ? (() => { const f = fairK(pow, m.theirPow, cost); return `<span class="on-fair ${f < 0 ? 'bad' : f < 1 ? 'meh' : 'good'}" title="Win reward">Win reward x${f}</span>`; })() : ''}
       <span class="on-pow">Strength <b class="${tooStrong ? 'bad' : ''}">${pow ? pow.toLocaleString() : '-'}</b> / ${maxPow ? maxPow.toLocaleString() : '…'}<i style="--p:${maxPow ? Math.min(1, pow / maxPow) : 0}" class="${tooStrong ? 'bad' : ''}"></i></span>`;
     panel.innerHTML = '';
     // the place: ◀ name ▶
@@ -494,10 +503,18 @@ function buildResult(enemiesWon: boolean) {
   const m = M!; if (m.done) return; m.done = true; redraw = null;
   const h = H; if (!h) return;
   if (!enemiesWon) { h.audio.play('error'); info('rpg-online-result lose', `<h2>Your enemies lost</h2><p><b>${esc(m.name)}</b> beat them. No reward this time.</p>`, [backToHub(), ['Map', 'rpg-ghost', () => { M = null; h.map(); }]]); return; }
-  const k = timeK(m.secs), coins = Math.round((40 + Math.min(2000, m.power * 0.5)) * k), ec = Math.round((m.cost * 1.5 + 30) * k), xp = Math.round(15 * k);
-  h.inv.earn(coins); h.inv.earnEnemy(ec); const ups = h.inv.addXp(xp); h.audio.play('coin');
+  // Enemy Coins back: what you spent plus a profit that the fairness of the win (and your build time) scales; an
+  // overkill win makes that profit negative (you get back less than you spent, or lose more)
+  const k = timeK(m.secs), f = fairK(m.power, m.theirPow ?? 0, m.cost);
+  const net = Math.round((0.6 * m.cost + 30) * f * (f > 0 ? k : 1)), coins = Math.round((40 + Math.min(2000, m.power * 0.5)) * k * Math.max(0, Math.min(1.5, f)));
+  const xp = Math.round(15 * k), back = m.cost + net;
+  if (back > 0) h.inv.earnEnemy(back); else h.inv.enemyCoins = Math.max(0, h.inv.enemyCoins + back);
+  if (coins) h.inv.earn(coins); const ups = h.inv.addXp(xp); h.audio.play(net >= 0 ? 'coin' : 'error');
+  const why = f >= 1.3 ? 'Bonus: a fair team (weaker or cheaper than theirs) still won!' : f < 0 ? 'Your team was far too strong or cost too much for their team: you lose Enemy Coins.' : f < 1 ? 'Less: your team was a lot stronger or cost more than needed.' : '';
   info('rpg-online-result win', `<h2>Your enemies won!</h2><p>They knocked out <b>${esc(m.name)}</b>'s team.</p>
-    <p class="rpg-reward"><span class="mini-coin"></span>+${coins.toLocaleString()} coins · ${ECOIN}+${ec.toLocaleString()} Enemy Coins · +${xp} XP</p>
+    <p class="rpg-reward"><span class="mini-coin"></span>+${coins.toLocaleString()} coins · ${ECOIN}<b class="${net < 0 ? 'on-neg' : ''}">${net < 0 ? '−' : '+'}${Math.abs(net).toLocaleString()}</b> Enemy Coins · +${xp} XP</p>
+    <small>Reward x${f} (strength ${m.power.toLocaleString()} vs their ${(m.theirPow ?? 0).toLocaleString()}, ${m.cost.toLocaleString()} Enemy Coins spent)</small>
+    ${why ? `<small class="rc-less">${why}</small>` : ''}
     ${k < 1 ? `<small class="rc-less">Less: you took ${mmss(m.secs)} to build</small>` : ''}${ups > 0 ? `<p class="rpg-lvup">Level up! You're now Lv ${h.inv.level}</p>` : ''}`, [backToHub(), ['Map', 'rpg-ghost', () => { M = null; h.map(); }]]);
 }
 /** (for tests: the context the game set up) */
