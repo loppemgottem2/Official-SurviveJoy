@@ -51,14 +51,19 @@ export interface OnlineHost {
 const LEVEL_RANGE = 100, INVITE_SECS = 20, MAX_ENEMIES = 6, START_ECOINS = 250;
 /** building: full reward up to BUILD_FULL seconds, then less and less; at BUILD_MAX the match ends */
 const BUILD_FULL = 100, BUILD_MAX = 160;
-const BOSSES = [1, 2, 3, 5], LVX = [1, 2, 5, 10];
+/** the boss boost and the level multiplier go from x1 to x100 */
+const MAX_MULT = 100;
+const clampMult = (v: unknown) => Math.max(1, Math.min(MAX_MULT, Math.round(Number(v)) || 1));
 const RARITY_COST: Record<string, number> = { common: 10, uncommon: 20, rare: 40, legendary: 80 };
-const LVX_COST: Record<number, number> = { 1: 1, 2: 1.8, 5: 4, 10: 7.5 };
-const FX_COST = 50, MAX_FX = 4;
+const FX_COST = 50, MAX_FX = 4, LD_COST = 20;
 const FX = Object.keys(ABILITY_NAME).filter((a) => a !== 'lastdefense') as (keyof typeof ABILITY_NAME)[];
 /** what one enemy costs in Enemy Coins: its rarity, times its boss boost and its level, plus each effect */
-export const specCost = (s: FoeSpec) => Math.round((RARITY_COST[UNIT_BY_ID.get(s.t)?.rarity ?? 'common'] ?? 10) * (s.boss ?? 1) * (LVX_COST[s.lvx ?? 1] ?? 1) + FX_COST * (s.add?.length ?? 0));
-const simOf = (l: FoeSpec[]) => l.map((s): [string, number, number] => [s.t, (s.lvx ?? 1) ** 2, s.boss ?? 1]);
+/** what one enemy costs in Enemy Coins: its rarity, times its boss boost and its level (less if the level only
+ *  multiplies health or only damage), times its Battle Experienced stars, plus each effect and Last Defense */
+export const specCost = (s: FoeSpec) => Math.round((RARITY_COST[UNIT_BY_ID.get(s.t)?.rarity ?? 'common'] ?? 10) * (s.boss ?? 1) * (s.lvx ?? 1) ** 0.875 * ((s.lvx ?? 1) > 1 && s.st && s.st !== 'both' ? 0.6 : 1) * (1 + 0.3 * (s.stars ?? 0))
+  + FX_COST * (s.add?.length ?? 0) + (s.ld ? LD_COST : 0));
+/** for the strength sum: the level multiplier on both stats counts squared, on one stat once */
+const simOf = (l: FoeSpec[]) => l.map((s): [string, number, number, number, number] => [s.t, (s.lvx ?? 1) ** (s.st && s.st !== 'both' ? 1 : 2), s.boss ?? 1, 0, s.stars ?? 0]);
 /** how fair a win was (Enemy Builder): a weaker, cheaper team that still wins earns more; one far stronger than the
  *  fighter's team, or that cost a lot, earns less, and a big overkill even loses Enemy Coins. r = strength compared to
  *  theirs, c = coins spent compared to what their team is worth. 1 = normal, up to 2, down to -1. */
@@ -81,9 +86,9 @@ function okSpec(x: unknown, build: boolean): FoeSpec | null {
   const o = x as Record<string, unknown>, u = UNIT_BY_ID.get(String(o.t));
   if (!u || u.secret) return null;
   if (!build) return { t: u.id, s: o.s === true };
-  const boss = BOSSES.includes(Number(o.boss)) ? Number(o.boss) : 1, lvx = LVX.includes(Number(o.lvx)) ? Number(o.lvx) : 1;
+  const boss = clampMult(o.boss), lvx = clampMult(o.lvx), st = o.st === 'hp' || o.st === 'atk' ? o.st : 'both', stars = Math.max(0, Math.min(3, Math.round(Number(o.stars)) || 0)), ld = o.ld === true;
   const add = Array.isArray(o.add) ? [...new Set(o.add.map(String).filter((a) => (FX as string[]).includes(a)))].slice(0, MAX_FX) : [];
-  return { t: u.id, boss, lvx, add };
+  return { t: u.id, boss, lvx, add, st, stars, ld };
 }
 const okList = (x: unknown, build: boolean) => (Array.isArray(x) ? x.slice(0, MAX_ENEMIES).map((y) => okSpec(y, build)).filter((y): y is FoeSpec => !!y) : []);
 
@@ -183,15 +188,16 @@ const botSays = (d: Record<string, unknown>) => { if (M && isBot(M.peer)) handle
 /** a chance to win from two strengths (the stronger side usually, not always, wins) */
 const winChance = (a: number, b: number) => { const x = Math.max(1, a) ** 1.5, y = Math.max(1, b) ** 1.5; return x / (x + y); };
 /** A random team about as strong as `target` (a few tries, the closest kept); `boss`: it may have a boss. */
-async function botMake(target: number, size: number, boss: boolean): Promise<{ team: FoeSpec[]; pow: number }> {
+async function botMake(target: number, size: number, boss: boolean, fewer = false): Promise<{ team: FoeSpec[]; pow: number }> {
   const pool = BUILDABLE(); let best: { team: FoeSpec[]; pow: number } | null = null;
   const goal = target * (0.85 + Math.random() * 0.3);
   for (let i = 0; i < 10; i++) {
-    const n = Math.max(1, Math.min(MAX_ENEMIES, size + (Math.random() < 0.3 ? 1 : 0) - (Math.random() < 0.3 ? 1 : 0)));
+    // (PvP: sometimes fewer teammates than you, never more)
+    const n = Math.max(1, Math.min(MAX_ENEMIES, fewer ? size - (Math.random() < 0.4 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0) : size + (Math.random() < 0.3 ? 1 : 0) - (Math.random() < 0.3 ? 1 : 0)));
     const team: FoeSpec[] = Array.from({ length: n }, () => ({ t: pool[Math.floor(Math.random() * pool.length)].id }));
     // (a PvP bot's team is like a player's: plain units at their normal level; only a bot that builds enemies adds bosses and levels)
-    if (boss && Math.random() < 0.4) team[0].boss = BOSSES[1 + Math.floor(Math.random() * 2)];
-    if (boss && Math.random() < 0.3) team[team.length - 1].lvx = LVX[1];
+    if (boss && Math.random() < 0.4) team[0].boss = 2 + Math.floor(Math.random() * 2);
+    if (boss && Math.random() < 0.3) team[team.length - 1].lvx = 2;
     const pow = await teamPowerAsync(simOf(team));
     if (!best || Math.abs(Math.log(pow / goal)) < Math.abs(Math.log(best.pow / goal))) best = { team, pow };
   }
@@ -224,7 +230,7 @@ async function vsBot(mode: Mode) {
   const lvl = Math.max(1, c.inv.level + Math.round((Math.random() - 0.5) * 20));
   const id = 'b' + Math.random().toString(36).slice(2, 9), arenas = h.arenas(), arena = arenas[Math.floor(Math.random() * arenas.length)]?.id ?? 1;
   const peer = BOT + id, name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
-  const made = await botMake(myPowNow, Math.max(1, mine.length || 3), mode === 'fight');
+  const made = await botMake(myPowNow, Math.max(1, mine.length || 3), mode === 'fight', mode === 'pvp');
   botTeam = made.team; botPow = made.pow;
   if (busyNow() || !H) { if (H && !M) hub(mode); return; }
   const role: Match['role'] = mode === 'pvp' ? 'pvp' : mode === 'build' ? 'builder' : 'fighter';
@@ -380,7 +386,8 @@ function pvpStep() {
 function fightPvp() {
   const m = M!; if (!m.them.length) { pvpBusy = false; m.mine[m.round] = true; send({ k: 'orprnd', round: m.round, win: true }); pvpStep(); return; }
   H!.fight(arenaOf(m.arena), m.them, {
-    title: `PvP vs ${esc(m.name)} · Round ${m.round + 1}/2`,
+    title: `PvP vs ${esc(m.name)} · Round ${m.round + 1}/2`, plain: true,
+    onQuit: () => { pvpBusy = false; if (M !== m) return; if (!m.done) send({ k: 'orpquit' }); m.done = true; botStop(); M = null; hub(); }, // leaving: out of the whole match
     onEnd: (win) => { pvpBusy = false; if (M !== m) return; m.mine[m.round] = win; send({ k: 'orprnd', round: m.round, win }); pvpStep(); },
   });
 }
@@ -461,8 +468,8 @@ function builder() {
   page.append(view);
   // zoom in and out (+ / −, or pinch), and drag to turn the camera, to see their team clearly
   const zoom = el('div', 'on-zoom'), zin = el('button', 'hb on-zbtn', '+'), zout = el('button', 'hb on-zbtn', '−'), zre = el('button', 'hb on-zbtn on-zre', '⟲');
-  zin.onclick = () => { h.audio.play('click'); stage?.orbit(0, 0, 0.8); }; zout.onclick = () => { h.audio.play('click'); stage?.orbit(0, 0, 1.25); };
-  zre.onclick = () => { h.audio.play('click'); stage?.resetCam(); };
+  zin.onclick = () => { h.audio.play('click'); orbit(0, 0, 0.8); }; zout.onclick = () => { h.audio.play('click'); orbit(0, 0, 1.25); };
+  zre.onclick = () => { h.audio.play('click'); stage?.resetCam(); labels(); };
   zoom.append(zin, zout, zre); page.append(zoom);
   const fingers = new Map<number, { x: number; y: number }>();
   view.onpointerdown = (e) => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } };
@@ -470,11 +477,11 @@ function builder() {
     const was = fingers.get(e.pointerId); if (!was || !stage) return;
     const pts = [...fingers.values()], d0 = pts.length === 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.size === 1) stage.orbit(-(e.clientX - was.x) * 0.008, -(e.clientY - was.y) * 0.008);
-    else if (fingers.size === 2 && d0 > 0) { const q = [...fingers.values()]; stage.orbit(0, 0, d0 / Math.max(1, Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y))); }
+    if (fingers.size === 1) orbit(-(e.clientX - was.x) * 0.008, -(e.clientY - was.y) * 0.008);
+    else if (fingers.size === 2 && d0 > 0) { const q = [...fingers.values()]; orbit(0, 0, d0 / Math.max(1, Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y))); }
   };
   view.onpointerup = view.onpointercancel = (e) => { fingers.delete(e.pointerId); };
-  view.onwheel = (e) => { e.preventDefault(); stage?.orbit(0, 0, Math.exp(e.deltaY * 0.0012)); };
+  view.onwheel = (e) => { e.preventDefault(); orbit(0, 0, Math.exp(e.deltaY * 0.0012)); };
   let stage: BattleStage | null = null;
   const theirs = m.them.map((s) => defOf({ type: s.t, shiny: s.s })).filter((u): u is UnitDef => !!u);
   const makeStage = () => {
@@ -482,13 +489,31 @@ function builder() {
     stage = new BattleStage(view, arena.theme, arena.id, cropOf(arena), arena.inside || arena.place === 'ship' ? undefined : arena.name, arena.theme === 'church' ? churchZone(arena) : undefined);
     placeAll();
   };
+  // names over each side: the other player's team, and yours (the enemies you build)
+  const lblThem = el('div', 'on-tlbl them', `${esc(m.name)}'s team<small>Opponent</small>`), lblMe = el('div', 'on-tlbl me', 'Your team<small>Enemy team</small>');
+  page.append(lblThem, lblMe);
+  function labels() {
+    const st = stage; if (!st || !view.isConnected) return;
+    const vr = view.getBoundingClientRect(), us = st.units;
+    const put = (lbl: HTMLElement, list: typeof us) => {
+      if (!list.length) { lbl.style.display = 'none'; return; }
+      let x = 0, y = Infinity; for (const u of list) { const q = st.screen(u, 3.1); x += q.x; y = Math.min(y, q.y); }
+      x /= list.length;
+      lbl.style.display = x < vr.left || x > vr.right || y > vr.bottom - 10 ? 'none' : '';
+      const hw = lbl.offsetWidth / 2 + 4; // (kept fully on screen)
+       lbl.style.left = `${Math.min(vr.right - hw, Math.max(vr.left + hw, x))}px`; lbl.style.top = `${Math.max(vr.top + 4, y - 4)}px`;
+    };
+    put(lblThem, us.slice(0, theirs.length)); put(lblMe, us.slice(theirs.length));
+  }
+  const orbit = (a: number, b: number, z = 1) => { stage?.orbit(a, b, z); labels(); };
   let placeQ = 0;
   const placeAll = () => {
     clearTimeout(placeQ);
     placeQ = window.setTimeout(() => {
       if (!stage) return; stage.clearUnits();
-      theirs.forEach((u, i) => { const x = stage!.addUnit(u.make(), u.acc, -1, i, theirs.length, u.rig); if (u.shiny) stage!.shiny(x); });
+      theirs.forEach((u, i) => { const x = stage!.addUnit(u.make(), u.acc, -1, i, theirs.length, u.rig); if (u.shiny) stage!.shiny(x); (x.ring.material as unknown as { color: { set(c: string): void } }).color.set('#ff4d5e'); x.ring.visible = true; }); // the other player's team: red circles
       layout.forEach((s, i) => { const u = UNIT_BY_ID.get(s.t)!; const x = stage!.addUnit(u.make(), u.acc, 1, i, layout.length, u.rig, (s.boss ?? 1) > 1 ? 1.4 : (s.lvx ?? 1) > 1 ? 1 + Math.min(0.4, (s.lvx ?? 1) * 0.04) : 1); x.ring.visible = i === sel; });
+      requestAnimationFrame(labels); setTimeout(labels, 400); setTimeout(labels, 1200); // (again once the camera has framed the units)
     }, 120);
   };
   // the panel under the view
@@ -504,7 +529,7 @@ function builder() {
   const draw = () => {
     if (!panel.isConnected) return;
     const cost = total(), have = Math.max(0, h.inv.enemyCoins), tooStrong = maxPow > 0 && pow > maxPow;
-    top.innerHTML = `<span class="on-ecoins">${ECOIN}<b>${have.toLocaleString()}</b></span><span>Cost: <b class="${cost > have ? 'bad' : ''}">${cost.toLocaleString()}</b></span>
+    top.innerHTML = `<span class="on-ecoins">${ECOIN}<b>${have.toLocaleString()}</b></span><span>Cost: <b class="on-cost ${cost > have ? 'bad' : ''}">${cost.toLocaleString()}</b></span>
       ${pow && m.theirPow ? (() => { const f = fairK(pow, m.theirPow, cost); return `<span class="on-fair ${f < 0 ? 'bad' : f < 1 ? 'meh' : 'good'}" title="Win reward">Win reward x${f}</span>`; })() : ''}
       <span class="on-pow">Strength <b class="${tooStrong ? 'bad' : ''}">${pow ? pow.toLocaleString() : '-'}</b> / ${maxPow ? maxPow.toLocaleString() : '…'}<i style="--p:${maxPow ? Math.min(1, pow / maxPow) : 0}" class="${tooStrong ? 'bad' : ''}"></i></span>`;
     panel.innerHTML = '';
@@ -518,12 +543,18 @@ function builder() {
     name.onclick = () => { h.audio.play('open'); places(); };
     place.append(prev, name, next);
     panel.append(place);
+    // Last Defense for your whole team (+dodge while they defend their place)
+    const lastOn = layout.length > 0 && layout.every((x) => x.ld);
+    const lsBtn = el('button', 'on-chip on-ls' + (lastOn ? ' on' : ''), `${ICONS.lastdefense ?? ''} Last Stand (whole team) · ${ECOIN}${LD_COST} each`);
+    lsBtn.onclick = () => { if (!layout.length) { h.audio.play('error'); return; } h.audio.play('click'); for (const x of layout) x.ld = !lastOn; changed(); };
+    panel.append(lsBtn);
     // your enemies (tap one to change it), and + to add one
     const slots = el('div', 'on-slots');
     layout.forEach((s, i) => {
       const u = UNIT_BY_ID.get(s.t)!;
       const b = el('button', 'on-slot' + (i === sel ? ' on' : '') + ((s.boss ?? 1) > 1 ? ' boss' : ''), `<img src="${thumbs.skin(encodeSkin(u.make()), u.acc)}" alt=""><i>${specCost(s)}</i>${(s.lvx ?? 1) > 1 ? `<em>x${s.lvx}</em>` : ''}${(s.boss ?? 1) > 1 ? `<span class="on-skull">${ICONS.skull}</span>` : ''}`);
-      b.onclick = () => { h.audio.play('click'); sel = i; placeAll(); draw(); };
+      // tap an enemy to pick it; tap the picked one again to take it off
+      b.onclick = () => { if (i === sel) { h.audio.play('close'); layout.splice(i, 1); sel = Math.min(sel, layout.length - 1); changed(); return; } h.audio.play('click'); sel = i; placeAll(); draw(); };
       slots.append(b);
     });
     if (layout.length < MAX_ENEMIES) { const add = el('button', 'on-slot on-add', '<b>+</b><small>Add</small>'); add.onclick = () => { h.audio.play('open'); picker(); }; slots.append(add); }
@@ -533,13 +564,26 @@ function builder() {
     if (s) {
       const u = UNIT_BY_ID.get(s.t)!, ed = el('div', 'on-edit');
       ed.innerHTML = `<div class="on-ehead"><b>${esc(u.name)}</b> <small>${u.hp} HP · ${u.atk} dmg</small></div>`;
-      const opts = (label: string, vals: number[], cur: number, fmt: (v: number) => string, set: (v: number) => void) => {
+      // boss boost and level: x1 to x100 (slide); the level can multiply health, damage or both
+      const slide = (label: string, cur: number, fmt: (v: number) => string, set: (v: number) => void) => {
+        const r = el('div', 'on-opt on-slide', `<span>${label}</span>`), inp = el('input', 'on-range') as HTMLInputElement, val = el('b', 'on-rval', fmt(cur));
+        inp.type = 'range'; inp.min = '1'; inp.max = String(MAX_MULT); inp.step = '1'; inp.value = String(cur);
+        const less = el('button', 'on-chip on-step', '−'), more = el('button', 'on-chip on-step', '+');
+        const to = (v: number) => { v = clampMult(v); inp.value = String(v); val.textContent = fmt(v); set(v); };
+        inp.oninput = () => { to(Number(inp.value)); top.querySelector('.on-cost')!.textContent = total().toLocaleString(); }; // (only the cost while sliding)
+        inp.onchange = () => { h.audio.play('click'); changed(); };
+        less.onclick = () => { h.audio.play('click'); to(Number(inp.value) - 1); changed(); }; more.onclick = () => { h.audio.play('click'); to(Number(inp.value) + 1); changed(); };
+        r.append(less, inp, more, val); ed.append(r);
+      };
+      slide('Boss', s.boss ?? 1, (v) => (v === 1 ? 'No' : `x${v}`), (v) => { s.boss = v; });
+      slide('Level', s.lvx ?? 1, (v) => `x${v}`, (v) => { s.lvx = v; });
+      const chips = <T extends string | number>(label: string, vals: [T, string][], cur: T, set: (v: T) => void) => {
         const r = el('div', 'on-opt', `<span>${label}</span>`);
-        for (const v of vals) { const b = el('button', 'on-chip' + (v === cur ? ' on' : ''), fmt(v)); b.onclick = () => { h.audio.play('click'); set(v); changed(); }; r.append(b); }
+        for (const [v, t] of vals) { const b = el('button', 'on-chip' + (v === cur ? ' on' : ''), t); b.onclick = () => { h.audio.play('click'); set(v); changed(); }; r.append(b); }
         ed.append(r);
       };
-      opts('Boss', BOSSES, s.boss ?? 1, (v) => (v === 1 ? 'No' : `x${v}`), (v) => { s.boss = v; });
-      opts('Level', LVX, s.lvx ?? 1, (v) => `x${v}`, (v) => { s.lvx = v; });
+      if ((s.lvx ?? 1) > 1) chips<'both' | 'hp' | 'atk'>('Multiplies', [['both', 'x Both'], ['hp', 'x HP'], ['atk', 'x Dmg']], s.st ?? 'both', (v) => { s.st = v; });
+      chips<number>('Champion', [[0, 'No'], [1, '★'], [2, '★★'], [3, '★★★']], s.stars ?? 0, (v) => { s.stars = v; });
       const fx = el('div', 'on-opt on-fx', `<span>Effects</span>`);
       for (const a of FX) {
         if (u.abilities.includes(a as never)) continue; // it has it already
@@ -548,9 +592,8 @@ function builder() {
         b.onclick = () => { h.audio.play('click'); const l = s.add ?? (s.add = []); if (on) l.splice(l.indexOf(a), 1); else if (l.length < MAX_FX) l.push(a); else { h.audio.play('error'); return; } changed(); };
         fx.append(b);
       }
-      ed.append(fx);
-      const rm = el('button', 'hb pill-btn on-rm', 'Remove'); rm.onclick = () => { h.audio.play('close'); layout.splice(sel, 1); sel = Math.min(sel, layout.length - 1); changed(); };
-      ed.append(rm); panel.append(ed);
+      ed.append(fx, el('p', 'on-hint', 'Tap the picked enemy again to take it off.'));
+      panel.append(ed);
     } else panel.append(el('p', 'on-hint', 'Tap <b>+</b> to add enemies. Bosses, effects, higher levels and rarer units cost more Enemy Coins.'));
     const why = !layout.length ? 'Add an enemy' : cost > have ? 'Not enough Enemy Coins' : tooStrong ? 'Too strong for their team' : !maxPow || powJob && !pow ? 'Working out strength…' : '';
     const ready = el('button', 'hb pill-btn on-ready', why || `Ready! (${cost.toLocaleString()} ${ECOIN})`) as HTMLButtonElement;
@@ -560,7 +603,7 @@ function builder() {
       const secs = (Date.now() - m.at) / 1000;
       if (secs > BUILD_MAX || !h.inv.spendEnemy(cost)) { h.audio.play('error'); return; }
       h.audio.play('join');
-      m.layout = layout.map((x) => ({ t: x.t, boss: x.boss ?? 1, lvx: x.lvx ?? 1, add: [...(x.add ?? [])] })); m.cost = cost; m.power = pow; m.secs = secs;
+      m.layout = layout.map((x) => ({ t: x.t, boss: x.boss ?? 1, lvx: x.lvx ?? 1, add: [...(x.add ?? [])], st: x.st ?? 'both', stars: x.stars ?? 0, ld: !!x.ld })); m.cost = cost; m.power = pow; m.secs = secs;
       send({ k: 'orplay', foes: m.layout, arena: arena.id, secs: Math.round(secs) });
       watch();
     };
@@ -585,7 +628,7 @@ function builder() {
     const grid = el('div', 'on-grid');
     for (const u of BUILDABLE()) {
       const b = el('button', 'on-unit', `<img src="${thumbs.skin(encodeSkin(u.make()), u.acc)}" alt=""><b>${esc(u.name)}</b><i>${ECOIN}${specCost({ t: u.id })}</i>`);
-      b.onclick = () => { h.audio.play('pop'); layout.push({ t: u.id, boss: 1, lvx: 1, add: [] }); sel = layout.length - 1; back.remove(); changed(); };
+      b.onclick = () => { h.audio.play('pop'); layout.push({ t: u.id, boss: 1, lvx: 1, add: [], ld: layout.length > 0 && layout.every((x) => x.ld) }); sel = layout.length - 1; back.remove(); changed(); };
       grid.append(b);
     }
     const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { h.audio.play('close'); back.remove(); };
@@ -625,7 +668,7 @@ function buildResult(enemiesWon: boolean) {
   const net = Math.round((0.6 * m.cost + 30) * f * (f > 0 ? k : 1)), coins = Math.round((40 + Math.min(2000, m.power * 0.5)) * k * Math.max(0, Math.min(1.5, f)) * payK(m));
   const xp = Math.round(15 * k), back = m.cost + net;
   if (back > 0) h.inv.earnEnemy(back); else h.inv.enemyCoins = Math.max(0, h.inv.enemyCoins + back);
-  if (coins) h.inv.earn(coins); const ups = h.inv.addXp(xp); h.audio.play(net >= 0 ? 'coin' : 'error');
+  if (coins) h.inv.earn(coins); const ups = h.inv.addXp(xp); if (!isBot(m.peer)) h.audio.jingle('win'); h.audio.play('coin'); // your enemies won (watching a bot's fight, its victory tune already played): a victory, whatever the coins
   const why = f >= 1.3 ? 'Bonus: a fair team (weaker or cheaper than theirs) still won!' : f < 0 ? 'Your team was far too strong or cost too much for their team: you lose Enemy Coins.' : f < 1 ? 'Less: your team was a lot stronger or cost more than needed.' : '';
   info('rpg-online-result win', `<h2>Your enemies won!</h2><p>They knocked out <b>${esc(m.name)}</b>'s team.</p>
     <p class="rpg-reward"><span class="mini-coin"></span>+${coins.toLocaleString()} coins · ${ECOIN}<b class="${net < 0 ? 'on-neg' : ''}">${net < 0 ? '−' : '+'}${Math.abs(net).toLocaleString()}</b> Enemy Coins · +${xp} XP</p>

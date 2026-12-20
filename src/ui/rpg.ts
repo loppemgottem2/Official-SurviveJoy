@@ -98,6 +98,8 @@ let fighting: (() => boolean) | null = null;
 let pendingOnline: OnlineFight | null = null, onlineQuit: (() => void) | null = null;
 /** an Online RPG fight is on screen (its X never goes to the map: the match screen comes back when it ends) */
 let onlineFight = false;
+/** a PvP fight: every unit at its normal size (x1), like a player's team */
+let plainSizes = false, onlineLeaves = false;
 /** opens the Online RPG page (set while the RPG screen is open) */
 let goOnline: (() => void) | null = null;
 /** Online RPG: every level on the map (not the secret ones) beaten */
@@ -109,9 +111,10 @@ export function showOnlinePage() { goOnline?.(); }
 export interface OnlineFight { title: string; onEnd(win: boolean): void; onKo?(mineLeft: number, foesLeft: number): void;
   /** the left team, if it isn't yours (an offline bot's team fighting the enemies you built) */ team?: FoeSpec[];
   /** you only watch: both sides are played by the computer */ watch?: boolean;
-  /** leaving the fight (instead of losing the round) */ onQuit?(): void; }
+  /** leaving the fight (instead of losing the round) */ onQuit?(): void;
+  /** PvP: the other team is a player's (every unit x1 size, no rarity info) */ plain?: boolean; }
 /** an enemy in an Online RPG fight: a unit kind (s: its Shiny version), boss boost, level multiplier, added effects */
-export interface FoeSpec { t: string; s?: boolean; boss?: number; lvx?: number; add?: string[] }
+export interface FoeSpec { t: string; s?: boolean; boss?: number; lvx?: number; add?: string[]; /** the level multiplier's stat */ st?: 'both' | 'hp' | 'atk'; /** Battle Experienced stars (0-3) */ stars?: number; /** Last Defense (the whole team) */ ld?: boolean }
 const LEAVE_COST = 50;
 /** what leaving the fight being fought costs: 50, or more when it has a special enemy (the highest counts): a
  *  Crazy Goblin 150 (Battle Experienced enemies: just the usual 50) */
@@ -173,8 +176,10 @@ export function openRpg(ctx: RpgCtx) {
         const buff = Math.max(0, ...list.map(foeBuff));
         const foes = specs.map((x) => {
           const b = x.boss ?? 1, f = fighter(defOf({ type: x.t, shiny: x.s })!, 1, 'foe', b, b > 1 ? 0 : buff);
-          if (x.lvx && x.lvx !== 1) levelUp(f, { d: x.lvx > 1 ? 1 : -1, level: x.lvx, mult: x.lvx, stat: 'both', fixed: true });
+          if (x.lvx && x.lvx !== 1) levelUp(f, { d: x.lvx > 1 ? 1 : -1, level: x.lvx, mult: x.lvx, stat: x.st ?? 'both', fixed: true });
           if (x.add?.length) f.u = { ...f.u, abilities: [...new Set([...f.u.abilities, ...(x.add as Ability[])])] };
+          if (x.ld) f.u = { ...f.u, abilities: [...new Set([...f.u.abilities, 'lastdefense' as Ability])] }; // Last Defense, set by the builder
+          if (x.stars && x.stars > 0) { const n = Math.min(3, Math.round(x.stars)), [arm, dmg] = CHAMP[n - 1]; f.stars = n; f.u = { ...f.u, armor: Math.min(95, f.u.armor + arm), dodge: f.u.dodge + 15 * n }; f.atk += dmg; f.base.atk += dmg; } // Battle Experienced, set by the builder
           return f;
         });
         const names = nameUnits(specs.map((x, i) => ({ type: x.t, seed: i * 5 + 1 })));
@@ -198,8 +203,8 @@ export function openRpg(ctx: RpgCtx) {
       if (onlineQuit) { // an Online RPG fight: leaving gives up this round (no coins lost)
         const q = onlineQuit, { body, close: shut, card } = modal('GIVE UP?', undefined, 'small leave-ask');
         (card.parentElement as HTMLElement).style.zIndex = '80';
-        body.innerHTML = '<p class="leave-q">Leave this fight?<br>You lose this round.</p>';
-        const row = el('div', 'leave-row'), stay = el('button', 'hb pill-btn leave-stay', 'Stay'), go = el('button', 'hb pill-btn leave-go', 'Give up');
+        body.innerHTML = onlineLeaves ? '<p class="leave-q">Leave the match?<br>You get nothing for it.</p>' : '<p class="leave-q">Leave this fight?<br>You lose this round.</p>';
+        const row = el('div', 'leave-row'), stay = el('button', 'hb pill-btn leave-stay', 'Stay'), go = el('button', 'hb pill-btn leave-go', onlineLeaves ? 'Leave' : 'Give up');
         stay.onclick = () => { ctx.audio.play('click'); shut(); }; go.onclick = () => { shut(); ctx.audio.play('error'); q(); };
         row.append(stay, go); body.append(row); return;
       }
@@ -731,7 +736,7 @@ export function openRpg(ctx: RpgCtx) {
   /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
   /** a unit's size: its Unit Level decides it, its level multiplier bumps it a little (levelSize in rpgmap). Until its
    *  Unit Level is worked out it stands at what the multiplier alone gives, then grows to its size. */
-  const sizeOf = (f: Fighter, _side?: Fighter[]) => f.side === 'me' ? 1 : levelSize((f.ulv ?? 1) * (f.lvl?.mult ?? 1), f.lvl?.mult ?? 1) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)); // a boss buff: at most +10%
+  const sizeOf = (f: Fighter, _side?: Fighter[]) => f.side === 'me' || plainSizes ? 1 : levelSize((f.ulv ?? 1) * (f.lvl?.mult ?? 1), f.lvl?.mult ?? 1) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)); // a boss buff: at most +10%
   /** The level shown above an enemy: its Unit Level, times its level multiplier if it rolled a different level. */
   const shownLv = (f: Fighter) => (f.ulv ? Math.max(1, Math.round(f.ulv * (f.lvl?.mult ?? 1))) : undefined);
   function showLv(f: Fighter) {
@@ -776,6 +781,7 @@ export function openRpg(ctx: RpgCtx) {
   }
   function startBattle(l: Level, rolled: Fighter[]) {
     const online = pendingOnline; pendingOnline = null;
+    plainSizes = !!online?.plain;
     if (lastStand(l)) try { localStorage.setItem(LD_SEEN, '1'); } catch { /* fine */ } // Last Defense: explained in Info from now on
     if (l.secret && !online) try { localStorage.setItem(PLAYED_SECRET, '1'); } catch { /* fine */ } // shows Beyond the Portal in the Encyclopedia
     const purpleLv = !online && (l.kind === 'purple' || l.kind === 'dark');
@@ -791,8 +797,8 @@ export function openRpg(ctx: RpgCtx) {
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
     foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
     const wonBefore = beatenReal(l);
+    let kos = 0;
     if (!online) {
-      ctx.inv.lvStat(l.id, 'f', wonBefore); // Dangerous levels: one more fight here (counted apart once you've beaten it)
       // Champions: an enemy that beat you here before may come back starred, with more armor (and damage)
       champsIn(l, foes);
     }
@@ -828,7 +834,7 @@ export function openRpg(ctx: RpgCtx) {
     let autoTimer = 0;
     stopBattle = () => { setQuit(null); clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; onlineQuit = null; onlineFight = false; };
     onlineQuit = online ? () => { if (turn === 'over') return; turn = 'over'; onlineQuit = null; if (online.onQuit) online.onQuit(); else online.onEnd(false); } : null;
-    onlineFight = !!online;
+    onlineFight = !!online; onlineLeaves = !!online?.onQuit;
     fighting = () => turn !== 'over';
     /** leaving costs more with a special enemy in the fight (the highest counts) */
     const priceLeave = () => {
@@ -1001,7 +1007,8 @@ export function openRpg(ctx: RpgCtx) {
       else h += line('t-ulv', `Unit Level ${f.ulv.toLocaleString()}`, '');
       if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
       // an enemy: how rare it is, and the chance of it turning up like this (as a percentage and as 1 in N)
-      if (f.side === 'foe') {
+      if (f.side === 'foe' && online) h += `<br>${f.hp > 0 ? 'Ready to fight' : 'Knocked out'}`; // another player's (or bot's) unit: no rarity
+      else if (f.side === 'foe') {
         // two parts: how often this kind of enemy is in the game at all (out of every enemy on every level), times
         // the chance of it being like this one (its level multiplier, a Crazy Goblin, Battle Experienced stars)
         const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0, (ctx.inv.ency.hard?.[l.id]?.l ?? 0) + (ctx.inv.ency.hard?.[l.id]?.a?.l ?? 0));
@@ -1383,7 +1390,7 @@ export function openRpg(ctx: RpgCtx) {
     function kill(a: Fighter | null, t: Fighter, row: number) {
       stage.die(t.u3!); sfx('ko', 120); if (a) ko(a, t);
       if (t.side === 'foe' && !online) { downed.add(t); showWithdraw(); drop(t, row); }
-      if (t.side === 'me' && !online) ctx.inv.lvStat(l.id, 'd', wonBefore); // Dangerous levels: units lost here
+      if (t.side === 'me' && !online) kos++; // Dangerous levels: units lost here (counted when the fight ends: leaving doesn't count)
       online?.onKo?.(alive(mine).length, alive(foes).length);
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
@@ -1514,9 +1521,12 @@ export function openRpg(ctx: RpgCtx) {
     function end(win: boolean) {
       if (turn === 'over') return;
       turn = 'over'; paint(); setQuit(null);
-      if (online) { onlineQuit = null; setTimeout(() => { ctx.audio.jingle(win ? 'win' : 'lose'); online.onEnd(win); }, 900); return; } // Online RPG: the match screen takes over
+      if (online) { onlineQuit = null; setTimeout(() => { ctx.audio.jingle((online.watch ? !win : win) ? 'win' : 'lose'); online.onEnd(win); }, 900); return; } // (watching: your enemies are the right side) // Online RPG: the match screen takes over
       saveLast(l.id, win ? 'Won' : 'Lost');
+      // Dangerous levels: a fight only counts once it's won or lost (going in and leaving doesn't)
+      ctx.inv.lvStat(l.id, 'f', wonBefore); ctx.inv.lvStat(l.id, 'd', wonBefore, kos);
       if (win) ctx.inv.lvStat(l.id, 'w', wonBefore); // Dangerous levels: wins here too
+      if (win) ctx.inv.champClear(l.id); // beating a level takes the stars off its Battle Experienced enemies
       const won = loadWon(); const first = win && !beaten(l);
       // the Portal Nemesis: once you've fought it (won or lost) its name and info aren't ??? any more
       if (foes.some((f) => f.u.secret) && !ctx.inv.seen.includes('nemesis')) { ctx.inv.seen.push('nemesis'); ctx.inv.save(); }
@@ -1692,7 +1702,7 @@ function unitShare(id: string, boss: number) {
 function starChance(n: number, losses: number) {
   if (n <= 0) return 1;
   let st = [1, 0, 0, 0];
-  for (let i = 0; i < Math.max(n, losses); i++) st = [st[0] * 0.56, st[1] * 0.95 + st[0] * 0.44, st[2] * 0.99 + st[1] * 0.05, st[3] + st[2] * 0.01];
+  for (let i = 0; i < Math.max(n, losses); i++) st = [st[0] * 0.65, st[1] * 0.95 + st[0] * 0.35, st[2] * 0.99 + st[1] * 0.05, st[3] + st[2] * 0.01];
   return st.slice(Math.min(3, n)).reduce((a, b) => a + b, 0);
 }
 /** Estimated Rarity from the chance of meeting it: a plain common enemy (about 1 in 15) is ~47, 1 in 1,000 is 120 */

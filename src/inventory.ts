@@ -268,20 +268,23 @@ export class Inventory {
   /** lv: the boss level that gave it */
   /** An enemy kind met in battle (shows up in the Encyclopedia). */
   /** Dangerous levels: count a fight (f), a loss (l) or one of your units knocked out (d) on a level */
-  lvStat(id: number, k: 'f' | 'l' | 'd' | 'w', after = false) {
+  lvStat(id: number, k: 'f' | 'l' | 'd' | 'w', after = false, n = 1) {
+    if (n <= 0) return;
     const h = (this.ency.hard ??= {}), r = (h[id] ??= { f: 0, l: 0, d: 0 });
-    if (after) { const a = (r.a ??= { f: 0, l: 0, d: 0, w: 0 }); a[k]++; } else r[k] = (r[k] ?? 0) + 1;
+    if (after) { const a = (r.a ??= { f: 0, l: 0, d: 0, w: 0 }); a[k] += n; } else r[k] = (r[k] ?? 0) + n;
     this.save();
   }
   /** Champions: the starred enemies on a level */
   champsOf(id: number) { return this.ency.champ?.[id] ?? []; }
   /** You lost a level, and its enemy in this slot did the most damage (not a boss): it may earn a star (44%, at most
    *  two starred enemies a level) or, already starred, one more (5% for a 2nd, 1% for a 3rd). */
+  /** you beat this level: its Battle Experienced enemies lose their stars */
+  champClear(id: number) { if (this.ency.champ?.[id]?.length) { delete this.ency.champ[id]; this.save(); } }
   champWin(id: number, slot: number, type: string) {
     const all = (this.ency.champ ??= {}), list = (all[id] ??= []).filter((c) => c.t === type || c.s !== slot);
     all[id] = list;
     const c = list.find((x) => x.s === slot);
-    if (!c) { if (list.length < 2 && Math.random() < 0.44) list.push({ s: slot, t: type, n: 1 }); }
+    if (!c) { if (list.length < 2 && Math.random() < 0.35) list.push({ s: slot, t: type, n: 1 }); }
     else if (c.n === 1 && Math.random() < 0.05) c.n = 2;
     else if (c.n === 2 && Math.random() < 0.01) c.n = 3;
     this.save();
