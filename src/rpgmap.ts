@@ -515,14 +515,14 @@ function build() {
       for (let j = 1; j < curve.length; j++) if (v <= curve[j].v) { const a = curve[j - 1], b = curve[j]; return a.x + ((v - a.v) / (b.v - a.v)) * (b.x - a.x); }
       return end.x;
     };
-    const sim = LEVEL_EST.length === N; // the battle simulator's estimate (tools/level-est.cjs) when it's there; this quick guess otherwise
+    const sim = LEVEL_EST.length >= N; // the battle simulator's estimate (tools/level-est.cjs) when it's there; this quick guess otherwise
     for (const l of levels) {
       l.est = sim ? LEVEL_EST[l.id - 1] : Math.max(1, Math.round(estOf(lp[l.id - 1])));
-      l.difficulty = LEVEL_DIFF.length === N ? LEVEL_DIFF[l.id - 1] : l.bosses ? 'Extreme' : l.id < N * 0.1 ? 'Easy' : l.id < N * 0.75 ? 'Medium' : 'Hard';
+      l.difficulty = LEVEL_DIFF.length >= N ? LEVEL_DIFF[l.id - 1] : l.bosses ? 'Extreme' : l.id < N * 0.1 ? 'Easy' : l.id < N * 0.75 ? 'Medium' : 'Hard';
     }
     levels[N - 1].est = Math.max(levels[N - 1].est, N);
   }
-  for (const l of levels) { l.reward = coinsFor(l.est * EST_TO_OLD(N), l.difficulty); l.gems = gemsFor(l.est * EST_TO_OLD(N), l.difficulty, LEVEL_RAND6.length === N && LEVEL_RAND6[l.id - 1] < 50); }
+  for (const l of levels) { l.reward = coinsFor(l.est * EST_TO_OLD(N), l.difficulty); l.gems = gemsFor(l.est * EST_TO_OLD(N), l.difficulty, LEVEL_RAND6.length >= N && LEVEL_RAND6[l.id - 1] < 50); }
   levels[N - 1].gems = Math.max(40, levels[N - 1].gems); // the Castle Door always gives at least 40 gems
   // the last level sits up on the Battlements, through the Castle Door: levels 543 and 600 swap spots (each keeps its team)
   {
@@ -1050,7 +1050,7 @@ for (const l of BUILT.levels) {
   const N = BUILT.levels.length, bonus = { purple: 1.5, dark: 2, boat: 1 };
   SPECIAL.forEach((sp, i) => {
     const id = N + 1 + i, bosses = sp.enemies.filter((e) => e[2] > 1).length;
-    const l: Level = { id, x: sp.x, y: sp.y, name: sp.name, area: sp.area, theme: sp.theme, enemies: sp.enemies.map((e) => [...e] as Foe), est: sp.est, bosses, kind: sp.kind,
+    const l: Level = { id, x: sp.x, y: sp.y, name: sp.name, area: sp.area, theme: sp.theme, enemies: sp.enemies.map((e) => [...e] as Foe), est: LEVEL_EST[id - 1] ?? sp.est, bosses, kind: sp.kind,
       difficulty: sp.kind === 'boat' ? 'Hard' : 'Extreme', reward: 0, gems: 0, ...(sp.kind === 'boat' ? { place: 'ship' as Place, loc: 'The Little Boat' } : {}) };
     l.reward = Math.round(coinsFor(l.est * EST_TO_OLD(N), l.difficulty) * bonus[sp.kind] / 5) * 5;
     l.gems = Math.round(gemsFor(l.est * EST_TO_OLD(N), l.difficulty, true) * bonus[sp.kind]);
@@ -1090,7 +1090,7 @@ export const LAST_LEVEL = BUILT.levels.length - SPECIAL.length;
   const N = LAST_LEVEL;
   for (const l of BUILT.levels) {
     const t = l.place === 'ship' && !l.kind ? SHIP_TEAMS[l.name] : undefined; if (!t) continue;
-    l.enemies = t.enemies.map((e) => [...e] as Foe); l.est = t.est; l.bosses = l.enemies.filter((e) => e[2] > 1).length;
+    l.enemies = t.enemies.map((e) => [...e] as Foe); l.est = LEVEL_EST[l.id - 1] ?? t.est; l.bosses = l.enemies.filter((e) => e[2] > 1).length;
     l.difficulty = l.bosses ? 'Extreme' : 'Hard';
     l.reward = coinsFor(l.est * EST_TO_OLD(N), l.difficulty); l.gems = gemsFor(l.est * EST_TO_OLD(N), l.difficulty, true);
   }

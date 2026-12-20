@@ -640,7 +640,7 @@ export function openRpg(ctx: RpgCtx) {
   // ---- battle ----
   /** The enemy team of a level: bosses boosted, everyone else buffed by the strongest boss (buffs don't stack). */
   /** what a Pirate shouts as it attacks (with its own growl) */
-  const PIRATE_CRIES: [SfxName, string][] = [['arrr', 'ARRRR!'], ['yoho', 'YO HO HO!'], ['harhar', 'HAR HAR HAR!'], ['plunder', 'PLUNDER THEM!'], ['arrr', 'TO DAVY JONES!'], ['harhar', 'NO MERCY!'], ['plunder', 'WALK THE PLANK!'], ['yoho', 'SHIVER ME TIMBERS!']];
+  const PIRATE_CRIES: [SfxName, string][] = [['arrr', 'ARRRR!'], ['yoho', 'YO HO HO!'], ['harhar', 'HAR HAR HAR!'], ['plunder', 'PLUNDER THEM!'], ['harhar', 'NO MERCY!'], ['plunder', 'WALK THE PLANK!'], ['yoho', 'SHIVER ME TIMBERS!']];
   /** Enemies in a special place (a barn, tent, church, castle, a crop field, the river, the sea, a sea rock, a ship
    *  or on a bridge) have Last Defense: +25% dodge for their whole team. */
   const lastStand = (l: Level) => !l.secret && !(l as Level & { online?: boolean }).online && (!!l.place || l.theme === 'bridge');
@@ -959,6 +959,7 @@ export function openRpg(ctx: RpgCtx) {
         + `<br><b class="t-ulv">Unit Level ${(f.ulv || (f.ulv = teamPower([[f.u.id, f.k, f.boss]]))).toLocaleString()}</b>`;
     }
     place(mine, -1); place(foes, 1);
+    if (l.secret === 2 && !online && foes.length === 6) { stage.alignRows(foes.slice(0, 3).map((f) => f.u3!), foes.slice(3).map((f) => f.u3!)); stage.resize(); } // the Portal Nemesis: peasants lined up with the back row
     // the Portal Nemesis level: its last peasant stands right on the boss's left
       // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
     const gobs = foes.filter((f) => f.u.id === 'goblin' && f.boss <= 1);
@@ -1463,7 +1464,7 @@ export function openRpg(ctx: RpgCtx) {
       if (!win && !reveal) {
         weakerFoe = myPow > 0 && l.est < myPow;
         if (weakerFoe) { if (Math.random() < 0.6) lost = Math.round((25 + Math.random() * 50) * Math.min(4, myPow / Math.max(1, l.est))); }
-        else if (Math.random() < 0.35) lost = 10 + Math.floor(Math.random() * 31);
+        else if (Math.random() < 0.25) lost = 5 + Math.floor(Math.random() * 16);
       }
       // player XP: more for harder levels, less for replays, a little even for losing
       const xp = reveal ? 0 : win ? Math.max(1, Math.round(xpFor(l, first) * weaker)) : 2;
@@ -1517,12 +1518,12 @@ export function openRpg(ctx: RpgCtx) {
   }
 }
 
-/** Encyclopedia, Dangerous levels: the 100 levels that hurt you most (times you lost there plus your units knocked
- *  out there; more losses first on a tie), #1 the most dangerous, with each level's info. */
+/** Encyclopedia, Dangerous levels: the 100 levels that hurt you most (each time you lost there counts as much as 10 of
+ *  your units knocked out there), #1 the most dangerous, with each level's info. */
 export function hardestPage(inv: Inventory) {
   const stats = inv.ency.hard ?? {};
   const rows = Object.entries(stats).map(([id, st]) => ({ l: levelById(+id) ?? secretLevel(+id), st })).filter((r): r is { l: Level; st: { f: number; l: number; d: number } } => !!r.l && r.st.l + r.st.d > 0)
-    .sort((a, b) => b.st.l + b.st.d - (a.st.l + a.st.d) || b.st.l - a.st.l || b.l.est - a.l.est).slice(0, 100);
+    .sort((a, b) => b.st.l * 10 + b.st.d - (a.st.l * 10 + a.st.d) || b.st.l - a.st.l || b.l.est - a.l.est).slice(0, 100);
   if (!rows.length) return '<div class="stats-locked">Levels where you lose or have units knocked out show up here, the most dangerous first.</div>';
   const foes = (l: Level) => { const m = new Map<string, number>(); for (const [t, , b] of l.enemies) { const k = (UNIT_BY_ID.get(t)?.name ?? '???') + (b > 1 ? ` (Boss x${b})` : ''); m.set(k, (m.get(k) ?? 0) + 1); } return [...m].map(([n, c]) => (c > 1 ? `${n} x${c}` : n)).join(', '); };
   const champs = (l: Level) => { const c = inv.champsOf(l.id); return c.length ? ` · Battle Experienced: ${c.map((x) => `${UNIT_BY_ID.get(x.t)?.name ?? '???'} ${CHAMP_STAR.repeat(x.n)}`).join(', ')}` : ''; };

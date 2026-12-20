@@ -246,6 +246,18 @@ export class BattleStage {
     this.units.length = 0; this.resize();
   }
 
+  /** Lines a front row of 3 up with the back row of 3 behind it: the back row made even around its middle unit (the
+   *  same gap on both sides), and each front unit straight in front of the back unit behind it, all in one line. */
+  alignRows(front: Unit3D[], back: Unit3D[]) {
+    if (front.length !== 3 || back.length !== 3) return;
+    const mid = back[1].home, gap = Math.max(Math.abs(back[0].home.z - mid.z), Math.abs(back[2].home.z - mid.z));
+    const bx = Math.max(back[0].home.x * Math.sign(mid.x), back[2].home.x * Math.sign(mid.x)) * Math.sign(mid.x);
+    back[0].home.z = mid.z - gap; back[2].home.z = mid.z + gap; back[0].home.x = back[2].home.x = bx;
+    const fx = front[1].home.x;
+    front.forEach((u, i) => { u.home.x = fx; u.home.z = back[i].home.z; });
+    this.spread();
+  }
+
   /** Moves units apart so no two circles overlap: the smaller unit makes room for the bigger one (equal sizes share it). */
   private spread() {
     const R = 0.9, GAP = 0.15;
@@ -305,18 +317,18 @@ export class BattleStage {
   }
 
   /** Which unit's floor circle is under the screen point (client coordinates), if any: taps count just inside the
-   *  circle, the nearest circle wins (the circle taps from before the Dec 19 tap changes). */
+   *  circle edge, the nearest circle wins (the Dec 9 circle taps). */
   pick(x: number, y: number) {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
     if (!ray.ray.intersectPlane(floor, at)) return undefined;
-    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); taps count just inside it
+    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); a little extra so edge taps count
     for (const u of this.units) {
       if (u.dead) continue;
       const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
-      if (d < 0.85 && d < bd) { bd = d; best = u; }
+      if (d < 1.0 && d < bd) { bd = d; best = u; }
     }
     return best;
   }

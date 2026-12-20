@@ -14,6 +14,7 @@
 //
 // usage: node tools/level-est.cjs            (prints the results)
 //        node tools/level-est.cjs --write    (also writes LEVEL_EST and LEVEL_DIFF into src/levelTeams.ts)
+//        add --cached to reuse the last run's battle results (only the curve is worked out again)
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lvest-'));
@@ -36,27 +37,28 @@ const OP_TEAM = Array.from({ length: 6 }, () => STRONG[Math.floor(R() * STRONG.l
 console.log('random team:', RANDOM_TEAM.join(' '), '| OP team:', OP_TEAM.join(' '));
 const TESTS = [['starter', STARTER], ['random', RANDOM_TEAM], ['op', OP_TEAM]];
 
-const rows = LEVELS.map((l) => {
+const CACHE = path.join(os.tmpdir(), 'lvest-rows.json');
+const cached = process.argv.includes('--cached') && fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : null;
+const rows = cached ? cached.map((r, i) => ({ ...r, l: LEVELS[i] })) : LEVELS.map((l) => {
   const r = { l };
   for (const [name, team] of TESTS) { seed = 1000 + l.id; r[name] = sim.winRate(team, l.enemies, N); seed = 5000 + l.id; r['y_' + name] = sim.yardstick(team, l.enemies, N); }
   return r;
 });
+if (!cached) fs.writeFileSync(CACHE, JSON.stringify(rows.map(({ l, ...r }) => r)));
 
-/** the curve from yardstick to level number, from the ordinary levels (no bosses): pool-adjacent-violators makes it
- *  only go up along the trail; past the Castle Door it carries on at the rate levels were getting harder near the end */
+/** the curve from yardstick to level number, from the ordinary levels (no bosses), by rank: the levels sorted by how
+ *  strong they are are matched to the level numbers in order, so a level stronger than 40% of the ordinary levels
+ *  plays like the level 40% of the way along the trail (lightly smoothed). Unlike following the trail order, one strong
+ *  early level can't flatten long stretches of the curve, and the weakest and strongest levels aren't pulled toward the
+ *  middle. Past the strongest ordinary level it carries on at the rate strength was rising near the end. */
 const CURVES = [];
 function estimator(key) {
-  const blocks = [];
-  for (const r of rows.filter((r) => !r.l.bosses)) {
-    blocks.push({ v: r[key], w: 1, ids: [r.l.id] });
-    while (blocks.length > 1 && blocks[blocks.length - 2].v >= blocks[blocks.length - 1].v) {
-      const b = blocks.pop(), a = blocks[blocks.length - 1];
-      a.v = (a.v * a.w + b.v * b.w) / (a.w + b.w); a.w += b.w; a.ids.push(...b.ids);
-    }
-  }
-  const curve = blocks.map((b) => ({ x: b.ids.reduce((a, c) => a + c, 0) / b.ids.length, v: b.v }));
-  const end = curve[curve.length - 1], ref = curve.find((c) => c.x >= end.x - 40) ?? curve[0];
-  const slope = Math.max(0.005, (end.v - ref.v) / Math.max(1, end.x - ref.x));
+  const base = rows.filter((r) => !r.l.bosses), vs = base.map((r) => r[key]).sort((a, b) => a - b), xs = base.map((r) => r.l.id).sort((a, b) => a - b);
+  const G = 3, raw = [];
+  for (let i = 0; i < vs.length; i += G) { const v = vs.slice(i, i + G), x = xs.slice(i, i + G); raw.push({ v: v.reduce((a, c) => a + c, 0) / v.length, x: x.reduce((a, c) => a + c, 0) / x.length }); }
+  const curve = raw.filter((c, i) => i === 0 || c.v > raw[i - 1].v + 1e-6);
+  const end = curve[curve.length - 1], ref = curve.find((c) => c.x >= end.x - 60) ?? curve[0];
+  const slope = Math.max(0.002, (end.v - ref.v) / Math.max(1, end.x - ref.x));
   CURVES.push({ x: curve.map((c) => +c.x.toFixed(2)), v: curve.map((c) => +c.v.toFixed(4)), slope: +slope.toFixed(5) });
   return (v) => {
     if (v <= curve[0].v) return Math.max(1, curve[0].x - (curve[0].v - v) / slope);

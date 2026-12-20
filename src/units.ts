@@ -192,12 +192,13 @@ const DETAIL: Record<string, (s: Skin) => void> = {
 function pirateLook(s: Skin) {
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const f = clearMouth(s, 2, 7, 19, 21), sh = mixC(f, [60, 30, 20], 0.3), deep = mixC(f, [40, 20, 10], 0.45);
-  // thin grey hair on top (a few darker strands), a bare weathered forehead with deep wrinkles under it
-  const hair = col([150, 150, 154]), hairDk = col([112, 112, 116]);
-  rect(s, 0, 4, 0, 0, 21, 3, hair); for (const x of [2, 5, 9, 14, 17, 20]) put(s, x, 3, hairDk); for (const x of [0, 1, 20, 21]) rect(s, 0, 4, x, 4, x, 9, hair);
-  rect(s, 0, 4, 2, 4, 19, 6, f);
-  for (let x = 6; x <= 15; x++) if (x !== 10 && x !== 11) put(s, x, 5, mixC(f, [60, 30, 20], 0.2));
-  for (let x = 5; x <= 16; x++) if (x % 4 !== 1) put(s, x, 7, sh);
+  // grey hair coming down over the forehead (ragged at the bottom, a few darker and whiter strands), deep wrinkles under it
+  const hair = col([176, 176, 180]), hairDk = col([132, 132, 136]), hairLt = col([206, 206, 210]);
+  rect(s, 0, 4, 0, 0, 21, 5, hair); for (const x of [0, 1, 20, 21]) rect(s, 0, 4, x, 6, x, 9, hair);
+  const fringe = [1, 0, 2, 1, 0, 1, 2, 0, 1, 0, 2, 1, 0, 1, 0, 2, 1, 0]; // how far each strand hangs below row 5
+  for (let x = 2; x <= 19; x++) for (let y = 6; y < 6 + fringe[x - 2]; y++) put(s, x, y, hair);
+  for (const x of [3, 6, 9, 13, 16, 19]) { put(s, x, 4, hairDk); put(s, x, 5, hairDk); } for (const x of [5, 11, 15]) put(s, x, 2, hairLt);
+  for (let x = 5; x <= 16; x++) if (x % 4 !== 1 && fringe[x - 2] < 2) put(s, x, 7, sh); // a wrinkle just under the hair
   for (const [x, y] of [[4, 16], [17, 15], [7, 10]]) put(s, x, y, mixC(f, [90, 50, 30], 0.15)); // a few weathered spots
   // heavy grey brows slanting down to the nose (angry)
   const brow = col([150, 150, 150]), browDk = col([95, 95, 98]);
