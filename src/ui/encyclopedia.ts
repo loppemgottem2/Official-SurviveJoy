@@ -119,13 +119,16 @@ export function enemyCards(inv: Inventory, v: EncyView): EncyCard[] {
   });
 }
 
-/** `beyond`: the Beyond the Portal list (enemies from the secret levels) instead of the Top 50 */
-export function topCards(inv: Inventory, v: EncyView, beyond = false): EncyCard[] {
-  const list = [...(beyond ? inv.ency.beyond ?? [] : inv.ency.top)].sort((a, b) => b.lvl - a.lvl);
-  return Array.from({ length: TOP_N }, (_, i) => {
+/** the purple and dark purple levels (their enemies are in All Purple levels, not the Top 50) */
+const PURPLE_LVS = new Set(LEVELS.filter((l) => l.kind === 'purple' || l.kind === 'dark').map((l) => l.id));
+export const isPurpleLv = (lv: number) => PURPLE_LVS.has(lv);
+/** which list: the Top 50, Beyond the Portal (enemies from the secret levels) or All Purple levels (every enemy met in a purple level) */
+export function topCards(inv: Inventory, v: EncyView, which: 'top' | 'beyond' | 'purple' = 'top'): EncyCard[] {
+  const list = [...(which === 'beyond' ? inv.ency.beyond ?? [] : which === 'purple' ? inv.ency.purple ?? [] : inv.ency.top)].sort((a, b) => b.lvl - a.lvl);
+  return Array.from({ length: which === 'purple' ? list.length : TOP_N }, (_, i) => {
     const t: EncyTop | undefined = list[i], u = t && UNIT_BY_ID.get(t.type);
     if (!t || !u) return { key: 't:' + i, html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span></div><div class="ency-3d"><div class="ency-q">?</div></div>`, name: '???', badge: '', select: () => { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Not met yet', '<p class="ency-note">Meet stronger enemies in levels to fill this spot.</p>'); } };
-    const l = LEVELS.find((x) => x.id === t.lv) ?? secretLevel(t.lv), open = revealed.has(t.key) || seeAll(), name = `${u.name} ${t.nick}`;
+    const l = LEVELS.find((x) => x.id === t.lv) ?? secretLevel(t.lv), open = revealed.has(t.key), name = `${u.name} ${t.nick}`;
     const show = () => {
       v.show3d(u, levelSize(t.lvl));
       v.detail(`#${i + 1} ${name}`, undefined, `Unit Level <b>${t.lvl}</b>${t.boss > 1 ? ` · <span class="ency-boss">${ICONS.skull} BOSS x${+t.boss.toFixed(2)}</span>` : ''}`,
@@ -134,7 +137,7 @@ export function topCards(inv: Inventory, v: EncyView, beyond = false): EncyCard[
     return { key: 't:' + i, cls: (open ? 'flipped' : 'face-down') + (i < 3 ? ' medal-' + MEDAL[i] : ''),
       html: `<div class="ency-head"><span class="ency-rank">#${i + 1}</span><span class="ency-lv">${open ? `Unit Lv ${t.lvl}` : ''}</span></div><div class="ency-3d" data-top="${t.key}"><canvas></canvas><div class="ency-back">?</div></div><span class="ency-flip" title="Flip"></span>`,
       name: open ? name : '???', badge: open ? kw(t.kills, t.wins) + youKw(t.pk, t.pw) : '',
-      select: () => { if (revealed.has(t.key) || seeAll()) show(); else { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the triangle in the card’s bottom right corner to flip it over and see this enemy.</p>'); } },
+      select: () => { if (revealed.has(t.key)) show(); else { v.mystery(); v.detail(`#${i + 1} ???`, undefined, 'Face down', '<p class="ency-note">Tap the triangle in the card’s bottom right corner to flip it over and see this enemy.</p>'); } },
       flip: () => {
         const box = document.querySelector<HTMLElement>(`.ency-3d[data-top="${CSS.escape(t.key)}"]`), card = box?.closest('.scard');
         if (revealed.has(t.key)) { // tap a turned card again to turn it back face down (and stop drawing its 3D model)
@@ -187,7 +190,7 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     return g;
   };
   const slots = [...grid.querySelectorAll<HTMLElement>('.ency-3d[data-top]')].map((el) => {
-    const t = [...inv.ency.top, ...(inv.ency.beyond ?? [])].find((x) => x.key === el.dataset.top)!;
+    const t = [...inv.ency.top, ...(inv.ency.beyond ?? []), ...(inv.ency.purple ?? [])].find((x) => x.key === el.dataset.top)!;
     const cv = el.querySelector('canvas')!;
     return { el, t, cv, ctx: cv.getContext('2d', { willReadFrequently: true })!, g: null as Group | null, vis: false };
   });
@@ -225,8 +228,8 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     acc = 0;
     // pack the models that are on screen into rows of the shared picture
     for (const g of groups.values()) g.on = false;
-    let made = 0; const all = seeAll();
-    for (const s of slots) if (s.vis && (all || revealed.has(s.t.key))) { // (the same cards that show face up)
+    let made = 0;
+    for (const s of slots) if (s.vis && revealed.has(s.t.key)) { // (the same cards that show face up: turned over by you, so a long list never draws every model)
       if (!s.g) { if (made >= 3) continue; made++; s.g = groupOf(s.t); s.g.W = s.cv.width; s.g.H = s.cv.height; } // (a few new models a frame: building all 50 at once froze the page)
       s.g.on = true;
     }

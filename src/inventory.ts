@@ -24,7 +24,7 @@ const get = (k: string) => { try { return localStorage.getItem(k); } catch { ret
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
 
 export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; /** times you knocked it out / beat its team */ pk?: number; pw?: number; }
-export interface Ency { types: Record<string, { kills: number; wins: number; pk?: number; pw?: number }>; top: EncyTop[]; seeded?: number; /** the strongest enemies met in the secret levels (beyond the portal): their own list */ beyond?: EncyTop[]; /** the Top 50 was full at least once */ full?: boolean;
+export interface Ency { types: Record<string, { kills: number; wins: number; pk?: number; pw?: number }>; top: EncyTop[]; seeded?: number; /** the strongest enemies met in the secret levels (beyond the portal): their own list */ beyond?: EncyTop[]; /** every enemy met in the purple and dark purple levels: their own list (All Purple levels), not in the Top 50 */ purple?: EncyTop[]; /** the Top 50 was full at least once */ full?: boolean;
   /** Dangerous levels: per level id, times fought (f), lost (l), won (w) and your units knocked out there (d), until you first beat it; after that
    *  they're counted on their own (a), so replays when you're much stronger don't hide how hard it was */ hard?: Record<string, { f: number; l: number; d: number; w?: number; a?: { f: number; l: number; d: number; w: number } }>;
   /** Champions: per level id, its starred enemies (slot, unit kind, stars 1-3) */ champ?: Record<string, { s: number; t: string; n: number }[]>; }
@@ -288,16 +288,24 @@ export class Inventory {
   }
   meetType(type: string) { if (!this.ency.types[type]) { this.ency.types[type] = { kills: 0, wins: 0 }; this.save(); } }
   /** One of the strongest enemies met: kept if it's in the top 15 by its unit level. */
-  meetTop(e: Omit<EncyTop, 'kills' | 'wins'>) {
-    const list = isSecretLv(e.lv) ? (this.ency.beyond ??= []) : this.ency.top; // secret levels: Beyond the Portal
+  meetTop(e: Omit<EncyTop, 'kills' | 'wins'>, purple = false) {
+    // secret levels: Beyond the Portal; purple and dark purple levels: All Purple levels (every one of them kept)
+    const list = isSecretLv(e.lv) ? (this.ency.beyond ??= []) : purple ? (this.ency.purple ??= []) : this.ency.top;
     const old = list.find((x) => x.key === e.key);
     if (old) { Object.assign(old, e); } else list.push({ ...e, kills: 0, wins: 0 });
-    list.sort((a, b) => b.lvl - a.lvl); list.length = Math.min(list.length, TOP_N);
+    list.sort((a, b) => b.lvl - a.lvl); if (!purple) list.length = Math.min(list.length, TOP_N);
     if (this.ency.top.length >= TOP_N) this.ency.full = true;
     this.save();
   }
   /** every enemy in the Top 50 and in Beyond the Portal */
-  private allTop() { return [...this.ency.top, ...(this.ency.beyond ?? [])]; }
+  private allTop() { return [...this.ency.top, ...(this.ency.beyond ?? []), ...(this.ency.purple ?? [])]; }
+  /** moves purple levels' enemies out of the Top 50 into All Purple levels (they used to be in the Top 50) */
+  splitPurple(isPurple: (lv: number) => boolean) {
+    const out = this.ency.top.filter((t) => isPurple(t.lv)); if (!out.length) return;
+    const p = (this.ency.purple ??= []);
+    for (const t of out) if (!p.some((x) => x.key === t.key)) p.push(t);
+    p.sort((a, b) => b.lvl - a.lvl); this.ency.top = this.ency.top.filter((t) => !isPurple(t.lv)); this.save();
+  }
   /** An enemy knocked out one of your units. */
   encyKill(type: string, key: string) { this.meetType(type); this.ency.types[type].kills++; const t = this.allTop().find((x) => x.key === key); if (t) t.kills++; this.save(); }
   /** The enemy team beat you: every kind (once) and every top enemy in it gets a win. */

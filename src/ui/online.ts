@@ -50,11 +50,11 @@ export interface OnlineHost {
 
 const LEVEL_RANGE = 100, INVITE_SECS = 20, MAX_ENEMIES = 6, START_ECOINS = 250;
 /** building: full reward up to BUILD_FULL seconds, then less and less; at BUILD_MAX the match ends */
-const BUILD_FULL = 90, BUILD_MAX = 150;
+const BUILD_FULL = 100, BUILD_MAX = 160;
 const BOSSES = [1, 2, 3, 5], LVX = [1, 2, 5, 10];
 const RARITY_COST: Record<string, number> = { common: 10, uncommon: 20, rare: 40, legendary: 80 };
 const LVX_COST: Record<number, number> = { 1: 1, 2: 1.8, 5: 4, 10: 7.5 };
-const FX_COST = 15, MAX_FX = 4;
+const FX_COST = 50, MAX_FX = 4;
 const FX = Object.keys(ABILITY_NAME).filter((a) => a !== 'lastdefense') as (keyof typeof ABILITY_NAME)[];
 /** what one enemy costs in Enemy Coins: its rarity, times its boss boost and its level, plus each effect */
 export const specCost = (s: FoeSpec) => Math.round((RARITY_COST[UNIT_BY_ID.get(s.t)?.rarity ?? 'common'] ?? 10) * (s.boss ?? 1) * (LVX_COST[s.lvx ?? 1] ?? 1) + FX_COST * (s.add?.length ?? 0));
@@ -71,6 +71,9 @@ const timeK = (secs: number) => (secs <= BUILD_FULL ? 1 : Math.max(0.4, 1 - (0.6
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 const BUILDABLE = () => UNITS.filter((u) => !u.secret);
+/** Online RPG pays less than it used to, and a match against an offline bot pays half of one against a real player */
+const ONLINE_K = 0.6, BOT_K = 0.5;
+const payK = (m: Match) => ONLINE_K * (isBot(m.peer) ? BOT_K : 1);
 
 /** a unit spec from a message, checked (build: only what the Enemy Builder can make; otherwise a player's own unit) */
 function okSpec(x: unknown, build: boolean): FoeSpec | null {
@@ -92,6 +95,7 @@ interface Match {
   round: number; mine: (boolean | undefined)[]; theirs: (boolean | undefined)[];
   /** builder: my enemies, what they cost, their strength, how long I took */ layout: FoeSpec[]; cost: number; power: number; secs: number; /** the fighter's team strength */ theirPow?: number;
   /** the fight so far (builder watching): fighter's units left, enemies left */ prog?: [number, number];
+  /** Team Levels (strength of the units alone): mine and theirs (PvP) */ myLv?: number; themLv?: number;
 }
 let C: OnlineCtx | null = null, H: OnlineHost | null = null, M: Match | null = null;
 let outgoing: { id: string; to: string; mode: Mode; timer: number } | null = null;
@@ -161,6 +165,7 @@ export function onlineBack(): boolean {
 }
 
 function newMatch(id: string, mode: 'pvp' | 'build', role: Match['role'], peer: string, lvl: number, arena: number, them: FoeSpec[]): Match {
+  pvpBusy = false; // (a countdown from a match you left must never block the new one: that left it stuck on "Starting…")
   return { id, mode, role, peer, name: nameOf(peer), lvl, arena, at: Date.now(), done: false, them, round: 0, mine: [], theirs: [], layout: [], cost: 0, power: 0, secs: 0 };
 }
 
@@ -184,8 +189,9 @@ async function botMake(target: number, size: number, boss: boolean): Promise<{ t
   for (let i = 0; i < 10; i++) {
     const n = Math.max(1, Math.min(MAX_ENEMIES, size + (Math.random() < 0.3 ? 1 : 0) - (Math.random() < 0.3 ? 1 : 0)));
     const team: FoeSpec[] = Array.from({ length: n }, () => ({ t: pool[Math.floor(Math.random() * pool.length)].id }));
+    // (a PvP bot's team is like a player's: plain units at their normal level; only a bot that builds enemies adds bosses and levels)
     if (boss && Math.random() < 0.4) team[0].boss = BOSSES[1 + Math.floor(Math.random() * 2)];
-    if (Math.random() < 0.3) team[team.length - 1].lvx = LVX[1];
+    if (boss && Math.random() < 0.3) team[team.length - 1].lvx = LVX[1];
     const pow = await teamPowerAsync(simOf(team));
     if (!best || Math.abs(Math.log(pow / goal)) < Math.abs(Math.log(best.pow / goal))) best = { team, pow };
   }
@@ -195,25 +201,24 @@ async function botMake(target: number, size: number, boss: boolean): Promise<{ t
 function botHears(d: Record<string, unknown>) {
   const m = M; if (!m || !isBot(m.peer)) return;
   if (d.k === 'orpquit' || d.k === 'orpend') { botStop(); return; }
-  if (d.k === 'orplay') { // you built its enemies: it fights them, telling you how it goes
-    const foes = okList(d.foes, true);
-    void teamPowerAsync(simOf(foes)).then((fp) => {
-      const won = Math.random() < winChance(botPow, fp); let a = botTeam.length, b = foes.length;
-      const steps = 3 + Math.floor(Math.random() * 3);
-      for (let i = 1; i <= steps; i++) botLater(() => {
-        if (won) b = Math.max(i === steps ? 0 : 1, b - 1 - (Math.random() < 0.4 ? 1 : 0)); else a = Math.max(i === steps ? 0 : 1, a - 1 - (Math.random() < 0.4 ? 1 : 0));
-        if (i === steps) { if (won) b = 0; else a = 0; }
-        botSays({ k: 'orpko', m: a, f: b });
-        if (i === steps) botLater(() => botSays({ k: 'orpend', win: won }), 900);
-      }, i * (2500 + Math.random() * 2500));
-    });
+  if (d.k === 'orplay') { // you built its enemies: it fights them for real, and you watch (its team on the left, your enemies on the right)
+    const foes = okList(d.foes, true), arena = Number(d.arena) || m.arena;
+    botLater(() => {
+      if (M !== m || m.done || !H) return;
+      H.fight(arenaOf(arena), foes, {
+        title: `${esc(m.name)} vs your enemies`, team: botTeam, watch: true,
+        onKo: (a, b) => { m.prog = [a, b]; },
+        onEnd: (win) => { if (M === m && !m.done) buildResult(!win); },
+        onQuit: () => { if (M !== m) return; m.done = true; botStop(); M = null; hub(); },
+      });
+    }, 700);
   }
 }
 /** PvP: the bot plays its own round (against your team) and says how it went, a little later */
 function botRound(r: number) { botLater(() => botSays({ k: 'orprnd', round: r, win: Math.random() < winChance(botPow, myPowNow) }), 7000 + Math.random() * 9000); }
 /** Starts a match against a bot (no invite needed). */
 async function vsBot(mode: Mode) {
-  const c = C!, h = H!; if (busyNow()) return;
+  const c = C!, h = H!; if (busyNow()) { if (!M) hub(mode); return; }
   botStop();
   const mine = myTeamSpecs(); myPowNow = mine.length ? await teamPowerAsync(simOf(mine)) : 1;
   const lvl = Math.max(1, c.inv.level + Math.round((Math.random() - 0.5) * 20));
@@ -221,13 +226,13 @@ async function vsBot(mode: Mode) {
   const peer = BOT + id, name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
   const made = await botMake(myPowNow, Math.max(1, mine.length || 3), mode === 'fight');
   botTeam = made.team; botPow = made.pow;
-  if (busyNow() || !H) return;
+  if (busyNow() || !H) { if (H && !M) hub(mode); return; }
   const role: Match['role'] = mode === 'pvp' ? 'pvp' : mode === 'build' ? 'builder' : 'fighter';
   M = newMatch(id, mode === 'pvp' ? 'pvp' : 'build', role, peer, lvl, arena, mode === 'fight' ? [] : botTeam);
   M.name = name + ' (offline)';
   c.audio.play('join');
   if (mode === 'pvp') { botRound(0); botRound(1); }
-  if (mode === 'fight') { const secs = 20 + Math.floor(Math.random() * 50); botLater(() => botSays({ k: 'orplay', foes: botTeam, secs, arena }), 4000 + Math.random() * 4000); }
+  if (mode === 'fight') { const secs = 2 + Math.floor(Math.random() * 6); botLater(() => botSays({ k: 'orplay', foes: botTeam, secs, arena }), 900 + Math.random() * 900); } // (a bot builds almost at once)
   begin();
 }
 
@@ -269,7 +274,7 @@ export function openOnline(h: OnlineHost) {
 }
 
 function hub(mode: Mode | null = null) {
-  const h = H!, c = C!; stopTick();
+  const h = H!, c = C!; stopTick(); pvpBusy = false;
   const page = h.page('rpg-online-hub');
   const box = el('div', 'on-box');
   box.innerHTML = `<h2 class="on-title">${TROPHY} Online RPG</h2>
@@ -328,10 +333,16 @@ function hub(mode: Mode | null = null) {
 /** the match starts (or you came back to it) */
 function begin() {
   if (!H || !M) return;
+  const m = M;
+  if (m.mode === 'pvp' && m.themLv === undefined) { // Team Levels: what each team's units are worth, nothing added (two Peasants = two Peasants)
+    m.themLv = 0;
+    void Promise.all([teamPowerAsync(simOf(myTeamSpecs().map((x) => ({ t: x.t })))), teamPowerAsync(simOf(m.them.map((x) => ({ t: x.t }))))]).then(([a, b]) => { m.myLv = a; m.themLv = b; redraw?.(); const e = document.querySelector('.on-tlv'); if (e) e.innerHTML = tlv(m); });
+  }
   if (M.role === 'pvp') pvpStep();
   else if (M.role === 'builder') { if (M.layout.length) watch(); else builder(); }
   else if (M.layout.length) fightLayout(); else waiting();
 }
+const tlv = (m: Match) => `Your Team Level <b>${m.myLv ? m.myLv.toLocaleString() : '…'}</b> · Their Team Level <b>${m.themLv ? m.themLv.toLocaleString() : '…'}</b>`;
 const arenaOf = (id: number) => H!.arenas().find((l) => l.id === id) ?? H!.arenas()[0];
 
 /** a simple page with a title, some lines and buttons */
@@ -355,7 +366,7 @@ function pvpStep() {
     if (pvpBusy) return;
     stopTick(); pvpBusy = true;
     let n = 3;
-    const box = info('rpg-online-wait', `<h2>Round ${r + 1} of 2</h2><p>vs <b>${esc(m.name)}</b> (Lv ${m.lvl})</p>${teamStrip(m.them)}<p class="on-big">${n}</p>`);
+    const box = info('rpg-online-wait', `<h2>Round ${r + 1} of 2</h2><p>vs <b>${esc(m.name)}</b></p><p class="on-tlv">${tlv(m)}</p>${teamStrip(m.them)}<p class="on-big">${n}</p>`);
     tick = window.setInterval(() => {
       n--; const b = box.querySelector('.on-big'); if (b) b.textContent = n > 0 ? String(n) : 'FIGHT!';
       if (n <= 0) { stopTick(); if (M === m && !m.done) fightPvp(); else pvpBusy = false; }
@@ -376,13 +387,13 @@ function fightPvp() {
 function pvpResult() {
   const m = M!, h = H!; if (m.done) return; m.done = true;
   const won = m.mine.filter(Boolean).length, lost = m.theirs.filter(Boolean).length;
-  const coins = won * (50 + 5 * m.lvl), gems = won * (1 + Math.floor(m.lvl / 30)), xp = won * (15 + m.lvl);
+  const tl = m.themLv || 1, k = payK(m), coins = Math.round(won * (40 + Math.min(1500, tl * 0.6)) * k), gems = Math.round(won * Math.min(6, 1 + Math.floor(tl / 120)) * k), xp = Math.round(won * (15 + Math.min(300, tl / 3)) * k);
   if (coins) h.inv.earn(coins); if (gems) h.inv.earnGems(gems); const ups = xp ? h.inv.addXp(xp) : 0;
   h.audio.play(won ? 'coin' : 'error');
   const head = won > lost ? 'You win the match!' : won < lost ? `${esc(m.name)} wins the match` : "It's a draw!";
   info('rpg-online-result ' + (won > lost ? 'win' : won < lost ? 'lose' : ''), `<h2>${head}</h2>
     <p>You won <b>${won}</b> of 2 rounds · ${esc(m.name)} won <b>${lost}</b></p>
-    ${won ? `<p class="rpg-reward"><span class="mini-coin"></span>+${coins.toLocaleString()} coins · <span class="mini-gem"></span>+${gems} gems · +${xp} XP</p><small>(more for a higher level opponent: Lv ${m.lvl})</small>` : '<p>No rounds won: no reward this time.</p>'}
+    ${won ? `<p class="rpg-reward"><span class="mini-coin"></span>+${coins.toLocaleString()} coins · <span class="mini-gem"></span>+${gems} gems · +${xp} XP</p><small>(more for a stronger team: Team Level ${tl.toLocaleString()}${isBot(m.peer) ? ' · half reward against an offline bot' : ''})</small>` : '<p>No rounds won: no reward this time.</p>'}
     ${ups > 0 ? `<p class="rpg-lvup">Level up! You're now Lv ${h.inv.level}</p>` : ''}`, [backToHub(), ['Map', 'rpg-ghost', () => { M = null; h.map(); }]]);
 }
 
@@ -413,17 +424,17 @@ function fightLayout() {
       if (M !== m || m.done) return; m.done = true; send({ k: 'orpend', win });
       const h = H!;
       if (!win) { h.audio.play('error'); info('rpg-online-result lose', `<h2>Defeated!</h2><p><b>${esc(m.name)}</b>'s enemies won. They get the reward this time.</p>`, [backToHub(), ['Map', 'rpg-ghost', () => { M = null; h.map(); }]]); return; }
-      const p = m.power || 1, coins = 60 + Math.min(3000, Math.round(p * 0.8)), gems = Math.min(20, 1 + Math.floor(p / 60)), xp = 20 + Math.min(500, Math.round(p / 4));
+      const p = m.power || 1, k = payK(m), coins = Math.round((40 + Math.min(1800, p * 0.5)) * k), gems = Math.round(Math.min(12, 1 + Math.floor(p / 80)) * k), xp = Math.round((20 + Math.min(300, p / 4)) * k);
       h.inv.earn(coins); h.inv.earnGems(gems); const ups = h.inv.addXp(xp); h.audio.play('coin');
-      info('rpg-online-result win', `<h2>Victory!</h2><p>You beat <b>${esc(m.name)}</b>'s enemies (strength: Level ${p.toLocaleString()}).</p>
+      info('rpg-online-result win', `<h2>Victory!</h2><p>You beat <b>${esc(m.name)}</b>'s enemies (strength: Level ${p.toLocaleString()}).</p>${isBot(m.peer) ? '<small>(half reward against an offline bot)</small>' : ''}
         <p class="rpg-reward"><span class="mini-coin"></span>+${coins.toLocaleString()} coins · <span class="mini-gem"></span>+${gems} gems · +${xp} XP</p>${ups > 0 ? `<p class="rpg-lvup">Level up! You're now Lv ${h.inv.level}</p>` : ''}`, [backToHub(), ['Map', 'rpg-ghost', () => { M = null; h.map(); }]]);
     },
   });
 }
 function tooSlow() {
   const m = M; if (!m || m.done || !H) return; m.done = true; stopTick();
-  const h = H; h.inv.earn(25); h.audio.play('coin');
-  info('rpg-online-result', `<h2>Time's up!</h2><p><b>${esc(m.name)}</b> took too long to build. The match is over.</p><p class="rpg-reward"><span class="mini-coin"></span>+25 coins for waiting</p>`, [backToHub(), ['Map', 'rpg-ghost', () => { M = null; h.map(); }]]);
+  const h = H; h.inv.earn(15); h.audio.play('coin');
+  info('rpg-online-result', `<h2>Time's up!</h2><p><b>${esc(m.name)}</b> took too long to build. The match is over.</p><p class="rpg-reward"><span class="mini-coin"></span>+15 coins for waiting</p>`, [backToHub(), ['Map', 'rpg-ghost', () => { M = null; h.map(); }]]);
 }
 function theyLeft() {
   const m = M!; if (!H) { M = null; return; }
@@ -448,6 +459,22 @@ function builder() {
   // the real level, with their team on the left and your enemies on the right
   const view = el('div', 'rpg-3d on-view');
   page.append(view);
+  // zoom in and out (+ / −, or pinch), and drag to turn the camera, to see their team clearly
+  const zoom = el('div', 'on-zoom'), zin = el('button', 'hb on-zbtn', '+'), zout = el('button', 'hb on-zbtn', '−'), zre = el('button', 'hb on-zbtn on-zre', '⟲');
+  zin.onclick = () => { h.audio.play('click'); stage?.orbit(0, 0, 0.8); }; zout.onclick = () => { h.audio.play('click'); stage?.orbit(0, 0, 1.25); };
+  zre.onclick = () => { h.audio.play('click'); stage?.resetCam(); };
+  zoom.append(zin, zout, zre); page.append(zoom);
+  const fingers = new Map<number, { x: number; y: number }>();
+  view.onpointerdown = (e) => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } };
+  view.onpointermove = (e) => {
+    const was = fingers.get(e.pointerId); if (!was || !stage) return;
+    const pts = [...fingers.values()], d0 = pts.length === 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 1) stage.orbit(-(e.clientX - was.x) * 0.008, -(e.clientY - was.y) * 0.008);
+    else if (fingers.size === 2 && d0 > 0) { const q = [...fingers.values()]; stage.orbit(0, 0, d0 / Math.max(1, Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y))); }
+  };
+  view.onpointerup = view.onpointercancel = (e) => { fingers.delete(e.pointerId); };
+  view.onwheel = (e) => { e.preventDefault(); stage?.orbit(0, 0, Math.exp(e.deltaY * 0.0012)); };
   let stage: BattleStage | null = null;
   const theirs = m.them.map((s) => defOf({ type: s.t, shiny: s.s })).filter((u): u is UnitDef => !!u);
   const makeStage = () => {
@@ -466,7 +493,7 @@ function builder() {
   };
   // the panel under the view
   const top = el('div', 'on-btop'), timer = el('div', 'on-timer', '<i></i>'), panel = el('div', 'on-panel');
-  page.append(top, timer, panel);
+  page.append(panel);
   void teamPowerAsync(simOf(m.them.map((s) => ({ t: s.t })))).then((p) => { m.theirPow = p; maxPow = Math.round(Math.max(p * 2, p + 20)); draw(); });
   const total = () => layout.reduce((a, s) => a + specCost(s), 0);
   const recalc = () => {
@@ -481,12 +508,15 @@ function builder() {
       ${pow && m.theirPow ? (() => { const f = fairK(pow, m.theirPow, cost); return `<span class="on-fair ${f < 0 ? 'bad' : f < 1 ? 'meh' : 'good'}" title="Win reward">Win reward x${f}</span>`; })() : ''}
       <span class="on-pow">Strength <b class="${tooStrong ? 'bad' : ''}">${pow ? pow.toLocaleString() : '-'}</b> / ${maxPow ? maxPow.toLocaleString() : '…'}<i style="--p:${maxPow ? Math.min(1, pow / maxPow) : 0}" class="${tooStrong ? 'bad' : ''}"></i></span>`;
     panel.innerHTML = '';
-    // the place: ◀ name ▶
+    panel.append(timer, top); // (under the 3D view, so nothing covers their units)
+    // the place: ◀ name ▶, or tap the name for a list of every place
     const place = el('div', 'on-place');
     const prev = el('button', 'hb on-arrow', '◀'), next = el('button', 'hb on-arrow', '▶');
     const go = (d: number) => { h.audio.play('click'); const i = arenas.indexOf(arena); arena = arenas[(i + d + arenas.length) % arenas.length]; m.arena = arena.id; makeStage(); draw(); };
     prev.onclick = () => go(-1); next.onclick = () => go(1);
-    place.append(prev, el('span', '', `Place: <b>${esc(arena.name)}</b>`), next);
+    const name = el('button', 'on-pname', `Place: <b>${esc(arena.name)}</b> <span class="on-plist">☰</span>`);
+    name.onclick = () => { h.audio.play('open'); places(); };
+    place.append(prev, name, next);
     panel.append(place);
     // your enemies (tap one to change it), and + to add one
     const slots = el('div', 'on-slots');
@@ -537,6 +567,19 @@ function builder() {
     panel.append(ready);
   };
   const changed = () => { placeAll(); recalc(); draw(); };
+  /** every place in a list: tap one to build there */
+  function places() {
+    const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet on-pick on-places', '<h3>Pick a place</h3>');
+    const list = el('div', 'on-plist-rows');
+    for (const a of arenas) {
+      const b = el('button', 'on-prow' + (a === arena ? ' on' : ''), `<b>${esc(a.name)}</b><small>Level ${a.id}</small>`);
+      b.onclick = () => { h.audio.play('click'); back.remove(); if (a !== arena) { arena = a; m.arena = a.id; makeStage(); draw(); } };
+      list.append(b);
+    }
+    const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { h.audio.play('close'); back.remove(); };
+    sh.append(list, x); back.append(sh); back.onclick = (e) => { if (e.target === back) back.remove(); }; page.append(back);
+    requestAnimationFrame(() => list.querySelector('.on')?.scrollIntoView({ block: 'center' }));
+  }
   function picker() {
     const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet on-pick', '<h3>Add an enemy</h3>');
     const grid = el('div', 'on-grid');
@@ -579,7 +622,7 @@ function buildResult(enemiesWon: boolean) {
   // Enemy Coins back: what you spent plus a profit that the fairness of the win (and your build time) scales; an
   // overkill win makes that profit negative (you get back less than you spent, or lose more)
   const k = timeK(m.secs), f = fairK(m.power, m.theirPow ?? 0, m.cost);
-  const net = Math.round((0.6 * m.cost + 30) * f * (f > 0 ? k : 1)), coins = Math.round((40 + Math.min(2000, m.power * 0.5)) * k * Math.max(0, Math.min(1.5, f)));
+  const net = Math.round((0.6 * m.cost + 30) * f * (f > 0 ? k : 1)), coins = Math.round((40 + Math.min(2000, m.power * 0.5)) * k * Math.max(0, Math.min(1.5, f)) * payK(m));
   const xp = Math.round(15 * k), back = m.cost + net;
   if (back > 0) h.inv.earnEnemy(back); else h.inv.enemyCoins = Math.max(0, h.inv.enemyCoins + back);
   if (coins) h.inv.earn(coins); const ups = h.inv.addXp(xp); h.audio.play(net >= 0 ? 'coin' : 'error');

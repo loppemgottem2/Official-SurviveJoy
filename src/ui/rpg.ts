@@ -1,7 +1,7 @@
 // RPG mode: a 2D pixel map of levels (see rpgmap.ts; you only see the level dots next to ones you've beaten)
 // and turn-based battles between your team and the enemy's team.
 import { Inventory } from '../inventory';
-import { UNIT_BY_ID, UnitDef, Ability, defOf } from '../units';
+import { UNIT_BY_ID, UnitDef, Ability, defOf, defOf as unitOfSpec } from '../units';
 import { encodeSkin } from '../skin';
 import { teamPowerAsync, teamPower, SimTeam } from '../teamSim';
 import { nameUnits, enemyName } from '../unitNames';
@@ -96,6 +96,8 @@ let stopBattle: (() => void) | null = null;
 let fighting: (() => boolean) | null = null;
 /** an Online RPG fight about to start (picked up by startBattle), and how to give up the one being fought */
 let pendingOnline: OnlineFight | null = null, onlineQuit: (() => void) | null = null;
+/** an Online RPG fight is on screen (its X never goes to the map: the match screen comes back when it ends) */
+let onlineFight = false;
 /** opens the Online RPG page (set while the RPG screen is open) */
 let goOnline: (() => void) | null = null;
 /** Online RPG: every level on the map (not the secret ones) beaten */
@@ -104,7 +106,10 @@ export const onlineUnlocked = () => seeAll() || (() => { const w = new Set(loadW
 export const rpgFighting = () => !!fighting?.();
 /** shows the Online RPG page (the RPG screen must be open) */
 export function showOnlinePage() { goOnline?.(); }
-export interface OnlineFight { title: string; onEnd(win: boolean): void; onKo?(mineLeft: number, foesLeft: number): void; }
+export interface OnlineFight { title: string; onEnd(win: boolean): void; onKo?(mineLeft: number, foesLeft: number): void;
+  /** the left team, if it isn't yours (an offline bot's team fighting the enemies you built) */ team?: FoeSpec[];
+  /** you only watch: both sides are played by the computer */ watch?: boolean;
+  /** leaving the fight (instead of losing the round) */ onQuit?(): void; }
 /** an enemy in an Online RPG fight: a unit kind (s: its Shiny version), boss boost, level multiplier, added effects */
 export interface FoeSpec { t: string; s?: boolean; boss?: number; lvx?: number; add?: string[] }
 const LEAVE_COST = 50;
@@ -159,7 +164,7 @@ export function openRpg(ctx: RpgCtx) {
   function showOnline() {
     openOnline({
       inv: ctx.inv, audio: ctx.audio, overlay: ov,
-      page: (cls) => shell('rpg-online ' + cls),
+      page: (cls) => { ctx.audio.setTrack('map'); return shell('rpg-online ' + cls); }, // (no battle music left playing on the match screens)
       map: () => showMap(),
       team: () => myTeam(),
       arenas: () => LEVELS.filter((x) => x.id > 0 && !x.secret && !x.added && !x.inside),
@@ -189,7 +194,7 @@ export function openRpg(ctx: RpgCtx) {
       ctx.audio.play('close');
       if (cls === 'rpg-map') { close(); return; }
       if (cls.startsWith('rpg-online') && onlineBack()) return; // (in a match: asks first)
-      if (!fighting?.()) { if (onlineQuit) { onlineQuit(); return; } showMap(lastLevel); return; }
+      if (!fighting?.()) { if (onlineQuit) { onlineQuit(); return; } if (onlineFight) return; showMap(lastLevel); return; } // (an online fight that just ended: its result shows in a moment)
       if (onlineQuit) { // an Online RPG fight: leaving gives up this round (no coins lost)
         const q = onlineQuit, { body, close: shut, card } = modal('GIVE UP?', undefined, 'small leave-ask');
         (card.parentElement as HTMLElement).style.zIndex = '80';
@@ -365,6 +370,30 @@ export function openRpg(ctx: RpgCtx) {
     eye.onclick = () => { ctx.audio.play('click'); clean(!ov.classList.contains('rpg-clean')); };
     try { clean(localStorage.getItem('sj.mapClean') === '1'); } catch { clean(false); }
     ov.append(eye);
+    // the magnifying glass under the eye: type a level's number to open that level's info (and play it); only levels
+    // you've unlocked or can see on the map can be found
+    const find = el('button', 'hb rpg-find', '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M3 1h4v1H3zM2 2h1v1H2zM7 2h1v1H7zM1 3h1v4H1zM8 3h1v4H8zM2 7h1v1H2zM7 7h1v1H7zM3 8h4v1H3zM8 8h1v1H8zM9 9h1v1H9zM10 10h1v1h-1z"/></svg>');
+    find.onclick = () => {
+      ctx.audio.play('open');
+      const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet rpg-findbox', '<h3>Find a level</h3>');
+      const form = el('form', 'rpg-findrow') as HTMLFormElement, inp = el('input', 'rpg-findin') as HTMLInputElement, go = el('button', 'hb pill-btn', 'Go');
+      inp.type = 'number'; inp.inputMode = 'numeric'; inp.min = '1'; inp.placeholder = 'Level number';
+      const msg = el('p', 'rpg-findmsg', 'Only levels you have unlocked or can see on the map.');
+      form.append(inp, go);
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const n = Math.round(Number(inp.value)), lv = n > 0 ? levelById(n) : undefined;
+        if (!lv || lv.secret || lv.added && !vis.has(n)) { ctx.audio.play('error'); msg.textContent = n > 0 ? `There's no Level ${n}.` : 'Type a level number.'; msg.classList.add('bad'); return; }
+        if (!vis.has(n) && !reveal) { ctx.audio.play('error'); msg.textContent = `You haven't unlocked or seen Level ${n} yet.`; msg.classList.add('bad'); return; }
+        back.remove(); ctx.audio.play('click'); unfresh(); showLevel(lv); markLevel(lv.id);
+      };
+      const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); };
+      sh.append(form, msg, x); back.append(sh); back.onclick = (e) => { if (e.target === back) back.remove(); };
+      back.onpointerdown = (e) => e.stopPropagation();
+      ov.append(back); setTimeout(() => inp.focus(), 50);
+    };
+    find.onpointerdown = (e) => e.stopPropagation();
+    ov.append(find);
     // the level you last left, lost or won, top left (eye on or off); tap it for that level's info
     {
       const last = loadLast(), ll = last && (secretLevel(last.id) ?? levelById(last.id));
@@ -749,11 +778,13 @@ export function openRpg(ctx: RpgCtx) {
     const online = pendingOnline; pendingOnline = null;
     if (lastStand(l)) try { localStorage.setItem(LD_SEEN, '1'); } catch { /* fine */ } // Last Defense: explained in Info from now on
     if (l.secret && !online) try { localStorage.setItem(PLAYED_SECRET, '1'); } catch { /* fine */ } // shows Beyond the Portal in the Encyclopedia
+    const purpleLv = !online && (l.kind === 'purple' || l.kind === 'dark');
+    if (purpleLv) try { localStorage.setItem(PLAYED_PURPLE, '1'); } catch { /* fine */ } // shows All Purple levels in the Encyclopedia
     lastLevel = l.id; lastLvl = l;
     if (!online) saveLast(l.id, 'Left'); // the map's eye shows it (until the battle ends: then Won or Lost)
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
-    const mine = myTeam().map((u) => fighter(u, 1, 'me'));
+    const mine = online?.team ? online.team.map((x) => fighter(unitOfSpec({ type: x.t, shiny: x.s })!, 1, 'me')) : myTeam().map((u) => fighter(u, 1, 'me'));
     const foes = rolled;
     nameAll(mine, foes, l);
     // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
@@ -769,7 +800,7 @@ export function openRpg(ctx: RpgCtx) {
     for (const f of [...mine, ...foes]) if (!f.ulv) f.ulv = teamPower([[f.u.id, f.k, f.boss]]);
     foes.forEach((f, i) => setTimeout(() => {
       const lvl = f.ulv!; showLv(f); // its level, above its health bar
-      if (!online) ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl: shownLv(f) ?? lvl, nick: f.nick, lv: l.id }); // its real level (boss boost and level multiplier included)
+      if (!online) ctx.inv.meetTop({ key: f.key!, type: f.u.id, k: f.k, boss: f.boss, lvl: shownLv(f) ?? lvl, nick: f.nick, lv: l.id }, purpleLv); // its real level (boss boost and level multiplier included)
     }, 150 + i * 40));
     /** an enemy knocked out one of your units */
     const ko = (a: Fighter, t: Fighter) => {
@@ -795,8 +826,9 @@ export function openRpg(ctx: RpgCtx) {
     page.append(view, tags, banner);
     const stage = new BattleStage(view, l.theme, l.id, cropOf(l), l.inside || l.place === 'ship' || l.secret ? undefined : l.name, l.theme === 'church' && !l.secret ? churchZone(l) : undefined); // indoors, on the ship and in secret levels: no outdoor props
     let autoTimer = 0;
-    stopBattle = () => { setQuit(null); clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; onlineQuit = null; };
-    onlineQuit = online ? () => { if (turn === 'over') return; turn = 'over'; onlineQuit = null; online.onEnd(false); } : null;
+    stopBattle = () => { setQuit(null); clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; onlineQuit = null; onlineFight = false; };
+    onlineQuit = online ? () => { if (turn === 'over') return; turn = 'over'; onlineQuit = null; if (online.onQuit) online.onQuit(); else online.onEnd(false); } : null;
+    onlineFight = !!online;
     fighting = () => turn !== 'over';
     /** leaving costs more with a special enemy in the fight (the highest counts) */
     const priceLeave = () => {
@@ -809,7 +841,7 @@ export function openRpg(ctx: RpgCtx) {
     // Speed: everything (attacks, waits, enemy turns) happens 1x to 10x as fast. The speed button shows the speed;
     // each tap goes up one (after 10x it goes back to 1x). The speed you pick is remembered for your next battles.
     // Auto starts off in every battle.
-    let auto = false, speed = SPEEDS.includes(savedSpeed()) ? savedSpeed() : 1; stage.speed = speed;
+    let auto = !!online?.watch, speed = SPEEDS.includes(savedSpeed()) ? savedSpeed() : 1; stage.speed = speed;
     const wait = (fn: () => void, ms: number) => setTimeout(fn, ms / speed);
     const ctl = el('div', 'rpg-ctl');
     const autoBtn = el('button', 'hb rpg-auto'), speedBtn = el('button', 'hb rpg-fast rpg-speed');
@@ -857,7 +889,7 @@ export function openRpg(ctx: RpgCtx) {
       autoBtn.classList.toggle('on', auto);
       speedBtn.textContent = speed + 'x'; speedBtn.classList.toggle('on', speed !== 1);
     };
-    autoBtn.onclick = () => { auto = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
+    autoBtn.onclick = () => { if (online?.watch) return; auto = !auto; picked = null; ctx.audio.play('click'); showCtl(); paint(); autoSoon(); };
     speedBtn.onclick = () => setSpeed(speed >= SPEEDS[SPEEDS.length - 1] ? SPEEDS[0] : speed + 1);
     // the small minus between Auto and the speed: one speed slower (from 1x it goes round to the fastest)
     const slowBtn = el('button', 'hb rpg-slower', '−');
@@ -898,7 +930,7 @@ export function openRpg(ctx: RpgCtx) {
     // the battle shop only shows once you've beaten at least one boss level
     const wonIds = new Set(mapWon());
     const beatBoss = LEVELS.some((x) => wonIds.has(x.id) && x.enemies.some(([, , b]) => b > 1));
-    if (beatBoss) ctl.append(shopBtn); ctl.append(autoBtn, slowBtn, speeds); page.append(ctl); showCtl();
+    if (online?.watch) ctl.append(slowBtn, speeds); else { if (beatBoss) ctl.append(shopBtn); ctl.append(autoBtn, slowBtn, speeds); } // (only watching: no Auto or Shop) page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
     const nm = (f: Fighter) => `<b class="${f.side}">${nameOf(f)}${known(f) ? ` <i class="nick">${f.nick}</i>` : ''}</b>`;
@@ -1463,7 +1495,14 @@ export function openRpg(ctx: RpgCtx) {
         if (!f) { turn = 'me'; for (const m of mine) { m.used = false; setGuard(m, undefined); } for (const e of foes) e.weak = 0; roundEnded(); paint(); return; }
         if (f.hp <= 0) return step();
         const targets = alive(mine);
-        hit(f, targets[Math.floor(Math.random() * targets.length)], () => { // enemies pick who to hit at random
+        // online the other team plays like a player: it finishes off a unit it can knock out (the strongest such one),
+        // otherwise it goes after your weakest unit; on the map, enemies pick who to hit at random
+        const pickT = () => {
+          if (!online) return targets[Math.floor(Math.random() * targets.length)];
+          const ko = targets.filter((t) => t.hp <= f.atk).sort((a, b) => b.atk - a.atk || a.hp - b.hp);
+          return ko[0] ?? [...targets].sort((a, b) => a.hp - b.hp || b.atk - a.atk)[0];
+        };
+        hit(f, pickT(), () => {
           if (!alive(mine).length) return end(false);
           wait(step, 250);
         });
@@ -1587,7 +1626,7 @@ export function hardestPage(inv: Inventory) {
     + `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)}`
     + `<br>Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>${l.bosses ? ` · ${SKULL}${l.bosses} boss${l.bosses > 1 ? 'es' : ''}` : ''} · Reward ${l.reward.toLocaleString()} coins${l.gems ? `, ${l.gems} gems` : ''}`
     + `<br><small>Enemies (${l.enemies.length}): ${foes(l)}${champs(l)}</small>`
-    + `<br><span class="hard-st">Fought <b>${st.f}</b> · Lost <b class="lost">${st.l}</b> time${st.l === 1 ? '' : 's'} · <span class="won">Won <b>${st.w ?? 0}</b> time${(st.w ?? 0) === 1 ? '' : 's'}</span> · Your units knocked out: <b class="dead">${st.d}</b></span>`
+    + `<br><span class="hard-st">${(st.w ?? 0) > 0 ? '<b class="hard-lock">Until you first beat it (locked):</b> ' : ''}Fought <b>${st.f}</b> · Lost <b class="lost">${st.l}</b> time${st.l === 1 ? '' : 's'} · <span class="won">Won <b>${st.w ?? 0}</b> time${(st.w ?? 0) === 1 ? '' : 's'}</span> · Your units knocked out: <b class="dead">${st.d}</b></span>`
     // after you first beat it: counted on their own, behind the + on the right
     + `<details class="hard-after"><summary title="After your first win">+</summary><span class="hard-st"><b>After your first win:</b> Fought <b>${st.a?.f ?? 0}</b> · Lost <b class="lost">${st.a?.l ?? 0}</b> · <span class="won">Won <b>${st.a?.w ?? 0}</b></span> · Your units knocked out: <b class="dead">${st.a?.d ?? 0}</b></span></details></div></div>`).join('')}</div>`;
 }
@@ -1595,6 +1634,8 @@ export function hardestPage(inv: Inventory) {
 export const rpgOpen = () => !!open;
 /** set once you've played a secret level (beyond the portal) */
 export const PLAYED_SECRET = 'sj.playedSecret';
+/** played a purple (or dark purple) level: shows All Purple levels in the Encyclopedia */
+export const PLAYED_PURPLE = 'sj.playedPurple';
 /** A level's difficulty name: very high Estimated Level Difficulties get their own (1,001-5,000 Insane, purple; over 5,000 Deranged). */
 const diffName = (l: Level) => (l.est > 5000 ? 'Deranged' : l.est > 1000 ? 'Insane' : l.difficulty);
 const diffTag = (l: Level) => `<b class="rpg-diff ${diffName(l).toLowerCase()}">${diffName(l)}</b>`;

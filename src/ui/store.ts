@@ -17,8 +17,8 @@ import type { Prize } from '../prizes';
 import { UNIT_EMOTES, bossPrizes, bossUnit, prizeBoss, allBossItems } from '../prizes';
 import { LEVELS, Level } from '../rpgmap';
 import { teamPower } from '../teamSim';
-import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView, ENEMY_KINDS, enemiesFound, bossKindsBeaten, BOSS_ITEMS_AT } from './encyclopedia';
-import { PLAYED_SECRET, hardestPage } from './rpg';
+import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView, ENEMY_KINDS, enemiesFound, bossKindsBeaten, BOSS_ITEMS_AT, isPurpleLv } from './encyclopedia';
+import { PLAYED_SECRET, PLAYED_PURPLE, hardestPage } from './rpg';
 import { TOP_N } from '../inventory';
 
 export interface Seller { id: string; pid: string; name: string; items: Listing[]; }
@@ -515,14 +515,22 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     // Beyond the Portal (the secret levels' strongest enemies): only once you've played a secret level
     let beyond = seeAll() || (inv.ency.beyond?.length ?? 0) > 0; try { beyond ||= localStorage.getItem(PLAYED_SECRET) === '1'; } catch { /* fine */ }
     if (!beyond && encyTab === 'Beyond the Portal') encyTab = 'Enemies';
-    s.tabs(row, ['Enemies', 'Top 50', ...(beyond ? ['Beyond the Portal'] : []), 'Dangerous levels'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    // All Purple levels (every enemy met in a purple or dark purple level): only once you've played one
+    inv.splitPurple(isPurpleLv);
+    let purple = seeAll() || (inv.ency.purple?.length ?? 0) > 0; try { purple ||= localStorage.getItem(PLAYED_PURPLE) === '1'; } catch { /* fine */ }
+    if (!purple && encyTab === 'All Purple levels') encyTab = 'Enemies';
+    s.tabs(row, ['Enemies', 'Top 50', ...(purple ? ['All Purple levels'] : []), ...(beyond ? ['Beyond the Portal'] : []), 'Dangerous levels'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
     if (encyTab === 'Dangerous levels') { s.page(hardestPage(inv)); return; }
     if (encyTab === 'Enemies') {
       const n = enemiesFound(inv); // unlocked once you've found every enemy kind
       if (n >= ENEMY_KINDS.length || seeAll()) s.fill(enemyCards(inv, encyView), ''); else s.page(locked('Find every enemy unit in the game at least once to unlock Enemies.', n, ENEMY_KINDS.length));
       return;
     }
-    if (encyTab === 'Beyond the Portal') { s.fill(topCards(inv, encyView, true), ''); liveTop($('.store-grid', s.body), inv); return; }
+    if (encyTab === 'Beyond the Portal') { s.fill(topCards(inv, encyView, 'beyond'), ''); liveTop($('.store-grid', s.body), inv); return; }
+    if (encyTab === 'All Purple levels') {
+      if (!(inv.ency.purple?.length)) { s.page('<div class="stats-locked">Meet enemies in a purple level to see them here.</div>'); return; }
+      s.fill(topCards(inv, encyView, 'purple'), ''); liveTop($('.store-grid', s.body), inv); return;
+    }
     if ((inv.ency.seeded ?? 0) >= SEED_V) {
       if (inv.ency.top.length >= TOP_N) inv.ency.full = true;
       if (inv.ency.full || seeAll()) { s.fill(topCards(inv, encyView), ''); liveTop($('.store-grid', s.body), inv); } // unlocked once its 50 spots were full
