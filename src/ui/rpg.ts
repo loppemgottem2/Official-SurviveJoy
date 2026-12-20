@@ -15,7 +15,7 @@ import { unitAttrs, ABILITY_NAME, knownTraits, LD_SEEN } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { type Foe, MAP_TREES, MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { type Foe, MAP_TREES, MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, CHAMP, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
 import { withEdits } from '../unitEdits';
@@ -57,7 +57,6 @@ const saveLast = (id: number, how: 'Left' | 'Won' | 'Lost') => { try { localStor
 const loadLast = (): { id: number; how: string } | null => { try { const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null'); return v && typeof v.id === 'number' ? v : null; } catch { return null; } };
 const mapWon = () => (seeAll() ? LEVELS.map((l) => l.id) : loadWon());
 /** Champions (stars 1-3): [armor, damage] added */
-const CHAMP: [number, number][] = [[50, 0], [50, 10], [60, 30]];
 const CHAMP_STAR = '<svg class="champ-star" viewBox="0 0 9 9" shape-rendering="crispEdges"><path fill="currentColor" d="M4 0h1v2h1v1h3v1H8v1H7v1h1v3H7V8H6V7H3v1H2v1H1V6h1V5H1V4H0V3h3V2h1z"/></svg>';
 const lvTitle = (l: Level) => (l.secret === 1 ? 'Secret Level' : l.secret === 2 ? 'Secret Boss Level' : `Level ${l.id}`);
 /** Levels that a win just opened on the map: they show light blue the next time you see the map (until you open
@@ -600,10 +599,10 @@ export function openRpg(ctx: RpgCtx) {
     };
     setTimeout(() => void nextUnit(0), 30);
     // enemies at another level than normal change how hard the level really is: work it out again with them
-    if (foes.some((f) => f.lvl && !l.custom)) setTimeout(async () => {
+    if (foes.some((f) => (f.lvl && !l.custom) || f.stars)) setTimeout(async () => {
       if (!back.isConnected) return;
       const est = await estWithAsync(l, foes), b = body.querySelector('.rpg-est b'); if (!b || est === l.est) return;
-      b.innerHTML = `Level ${est.toLocaleString()}`; b.closest('.rpg-est')!.insertAdjacentHTML('beforeend', ' <small class="rpg-estx">(with multiplied enemies)</small>');
+      b.innerHTML = `Level ${est.toLocaleString()}`; b.closest('.rpg-est')!.insertAdjacentHTML('beforeend', ` <small class="rpg-estx">(with ${foes.some((f) => f.lvl && !l.custom) ? 'multiplied' : 'Battle Experienced'} enemies)</small>`);
       const d = body.querySelector('.rpg-diff'); if (d) d.outerHTML = diffTag({ ...l, est });
     }, 60 * (foes.length + mine.length + 2));
     // long names / many abilities (an Apprentice) never get cut off: a card's text shrinks until it all fits
@@ -817,14 +816,14 @@ export function openRpg(ctx: RpgCtx) {
     const infoBtn = el('button', 'hb rpg-fast rpg-info-btn', '<b>i</b>');
     infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (on) placeTop(); if (!on) infoBox?.remove(); };
     // with "i" on, the top of the screen says which level this is: its number, where it is, how hard it is
-    const lvTop = el('div', 'rpg-lvtop', online ? `<b>${online.title}</b> · ${l.name}` : `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)} · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
+    const lvTop = el('div', 'rpg-lvtop', online ? `<b>${online.title}</b> · ${l.name}` : `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)} · Estimated Level Difficulty: <b class="lt-est">Level ${l.est.toLocaleString()}</b>`);
     // the small + in its corner: your own team's level (worked out the first time it's opened, in the background)
     const lvPlus = el('button', 'rpg-lvplus', '+'), teamLv = el('div', 'rpg-lvteam', 'Your Team Level: <b>…</b>');
     let teamP: Promise<number> | null = null, myPow = 0;
     if (!online && mine.length) { teamP = teamPowerAsync(mine.map((f) => [f.u.id, f.k, f.boss])); void teamP.then((p) => { myPow = p; }); } // (also for losing coins on a defeat)
     // the enemy team's Estimated Level Difficulty with its multiplied (or divided) enemies counted, like the level's info shows
     let foeEst = 0;
-    if (!online) void estWithAsync(l, foes).then((e) => { foeEst = e; });
+    if (!online) void estWithAsync(l, foes).then((e) => { foeEst = e; const b = lvTop.querySelector('.lt-est'); if (b && e !== l.est && !l.custom) b.textContent = `Level ${e.toLocaleString()}`; }); // (the top bar shows it too)
     lvPlus.onclick = (e) => {
       e.stopPropagation(); ctx.audio.play('click');
       const on = !teamLv.classList.contains('on'); teamLv.classList.toggle('on', on); lvPlus.textContent = on ? '−' : '+';
@@ -1621,9 +1620,9 @@ function appearChance(f: { boss: number; lvl?: LevelRoll; crazy?: boolean }, t: 
 /** The Estimated Level Difficulty with the enemies' rolled levels: the level's estimate plus how many levels stronger
  *  (or weaker) the rolled team scores than the normal one (a health or damage multiplier counts as that much more
  *  health, both as both). Worked out in the background (no freeze). */
-async function estWithAsync(l: Level, foes: { u: UnitDef; k: number; boss: number; lvl?: LevelRoll }[]) {
-  const base = foes.map((f) => [f.u.id, f.k, f.boss] as [string, number, number]);
-  const adj = foes.map((f) => [f.u.id, f.k * (!f.lvl ? 1 : f.lvl.stat === 'both' ? f.lvl.mult ** 2 : f.lvl.mult), f.boss] as [string, number, number]);
+async function estWithAsync(l: Level, foes: { u: UnitDef; k: number; boss: number; lvl?: LevelRoll; stars?: number }[]) {
+  const base = foes.map((f) => [f.u.id, f.k, f.boss] as Foe);
+  const adj = foes.map((f) => [f.u.id, f.k * (!f.lvl ? 1 : f.lvl.stat === 'both' ? f.lvl.mult ** 2 : f.lvl.mult), f.boss, 0, f.stars ?? 0] as Foe); // Battle Experienced stars count too
   const [a, b] = await Promise.all([teamPowerAsync(base), teamPowerAsync(adj)]);
   return a > 0 ? Math.max(1, Math.round(l.est + (b - a))) : l.est;
 }

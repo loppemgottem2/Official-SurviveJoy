@@ -70,7 +70,9 @@ export function bossRoll(u: number, unit: string, alone: boolean, from = 1.5) {
   return m >= BOSS_MAX - 0.05 ? BOSS_MAX : Math.round(m * 10) / 10;
 }
 /** An enemy: [unit, health scale, boss boost (1 = not a boss), 1 if this boss doesn't buff its team]. Only half the bosses buff. */
-export type Foe = [string, number, number, number?];
+export type Foe = [string, number, number, number?, number?];
+/** Battle Experienced: armor and damage each star count (1-3) adds (and +15 dodge a star) */
+export const CHAMP: [number, number][] = [[50, 0], [50, 10], [60, 30]];
 /** the buff an enemy gives the rest of its team (0 for a boss that doesn't buff, or a normal unit) */
 export const foeBuff = (e: Foe) => (e[3] ? 0 : buffOf(e[2]));
 /** How big a unit stands, from one rule: how many times stronger it is than a plain unit of its kind. Its health
