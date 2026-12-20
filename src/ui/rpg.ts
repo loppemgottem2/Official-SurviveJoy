@@ -967,7 +967,7 @@ export function openRpg(ctx: RpgCtx) {
       if (f.side === 'foe') {
         // two parts: how often this kind of enemy is in the game at all (out of every enemy on every level), times
         // the chance of it being like this one (its level multiplier, a Crazy Goblin, Battle Experienced stars)
-        const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0);
+        const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0, ctx.inv.ency.hard?.[l.id]?.l ?? 0);
         h += `<br><b class="t-rar">Estimated Rarity ${rarityOf(p).toLocaleString()}</b> · Chance of appearing: <b>${fmtPct(p)}</b> chance · <b>1 in ${fmtOneIn(p)}</b>`;
       }
       return h;
@@ -1023,11 +1023,15 @@ export function openRpg(ctx: RpgCtx) {
     // every finger's own press (a second finger or the palm touching no longer cancels the first finger's tap)
     const downs = new Map<number, { x: number; y: number; t: number }>();
     const fingers = new Map<number, { x: number; y: number }>();
-    view.onpointerdown = (e) => {
+    // taps are read from the whole battle screen, not just the 3D view, so nothing lying over a unit's circle
+    // (a health bar, a popup, an invisible edge of some box) can swallow one; only real buttons and open boxes keep theirs
+    const own = (e: PointerEvent) => !(e.target as Element | null)?.closest?.('button, a, input, select, .rpg-info, .rpg-sheet-back, .rpg-sheet, .rpg-speed-menu, .rpg-ctl');
+    page.onpointerdown = (e) => {
+      if (!own(e)) return;
       downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
-      if (camOn) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } }
+      if (camOn) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { page.setPointerCapture(e.pointerId); } catch { /* fine */ } }
     };
-    view.onpointermove = (e) => {
+    page.onpointermove = (e) => {
       const was = fingers.get(e.pointerId); if (!camOn || !was) return;
       const pts = [...fingers.values()], d0 = pts.length === 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1035,9 +1039,9 @@ export function openRpg(ctx: RpgCtx) {
       else if (fingers.size === 2 && d0 > 0) { const q = [...fingers.values()]; stage.orbit(0, 0, d0 / Math.max(1, Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y))); }
     };
     const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); if (e.type === 'pointercancel') downs.delete(e.pointerId); };
-    view.onpointercancel = lift;
+    page.onpointercancel = lift;
     view.onwheel = (e) => { if (!camOn) return; e.preventDefault(); stage.orbit(0, 0, Math.exp(e.deltaY * 0.0012)); };
-    view.onpointerup = (e) => {
+    page.onpointerup = (e) => {
       lift(e);
       if (camOn) return; // while moving the camera, taps don't pick units
       // one press is one tap: a second "lift" for the same press (some phones send two) is ignored
@@ -1622,8 +1626,15 @@ function unitShare(id: string, boss: number) {
   }
   return shares.get(`${id}|${boss > 1 ? boss : 1}`) ?? shares.get('')!;
 }
-/** Battle Experienced: after a loss, one enemy of the team (about 1 in 6) gets a star 44% of the time; a 2nd star 5%, a 3rd 1% */
-const starChance = (n: number) => (n <= 0 ? 1 : (0.44 / 6) * (n >= 2 ? 0.05 : 1) * (n >= 3 ? 0.01 : 1));
+/** Battle Experienced: stars stay with an enemy on its level and build up each time you lose there (the enemy that
+ *  hurt you most: 44% for its 1st star, then 5% a loss for the 2nd, 1% a loss for the 3rd). So the chance of an enemy
+ *  having n stars depends on how often you've lost on that level: worked out over those losses. */
+function starChance(n: number, losses: number) {
+  if (n <= 0) return 1;
+  let st = [1, 0, 0, 0];
+  for (let i = 0; i < Math.max(n, losses); i++) st = [st[0] * 0.56, st[1] * 0.95 + st[0] * 0.44, st[2] * 0.99 + st[1] * 0.05, st[3] + st[2] * 0.01];
+  return st.slice(Math.min(3, n)).reduce((a, b) => a + b, 0);
+}
 /** Estimated Rarity from the chance of meeting it: a plain common enemy (about 1 in 15) is ~47, 1 in 1,000 is 120 */
 const rarityOf = (p: number) => Math.max(1, Math.round(40 * Math.log10(1 / Math.max(1e-300, p))));
 function appearChance(f: { boss: number; lvl?: LevelRoll; crazy?: boolean }, t: number, goblins: number) {

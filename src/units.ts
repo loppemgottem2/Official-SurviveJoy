@@ -199,6 +199,16 @@ function pirateLook(s: Skin) {
   for (let x = 2; x <= 19; x++) for (let y = 6; y < 6 + fringe[x - 2]; y++) put(s, x, y, hair);
   for (const x of [3, 6, 9, 13, 16, 19]) { put(s, x, 4, hairDk); put(s, x, 5, hairDk); } for (const x of [5, 11, 15]) put(s, x, 2, hairLt);
   for (let x = 5; x <= 16; x++) if (x % 4 !== 1 && fringe[x - 2] < 2) put(s, x, 7, sh); // a wrinkle just under the hair
+  // the sides and back of the head: the same grey as the forehead (it was a flat darker grey), with whiter strands
+  // and a few darker ones, so it all blends into one head of hair
+  const baseHair = s[hidx(0, 2, 0, 0)];
+  for (const fc of [0, 1, 2, 5]) {
+    const [w, h] = faceDims(0, fc);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = hidx(0, fc, x, y); if (s[i] !== baseHair) continue;
+      const r = Math.abs(Math.sin(fc * 91.7 + x * 12.9898 + y * 78.233) * 43758.5453) % 1; s[i] = (x + (y >> 1)) % 3 === 0 || r < 0.18 ? hairLt : r > 0.9 ? hairDk : hair;
+    }
+  }
   for (const [x, y] of [[4, 16], [17, 15], [7, 10]]) put(s, x, y, mixC(f, [90, 50, 30], 0.15)); // a few weathered spots
   // heavy grey brows slanting down to the nose (angry)
   const brow = col([150, 150, 150]), browDk = col([95, 95, 98]);

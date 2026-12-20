@@ -319,7 +319,7 @@ export class BattleStage {
   /** Which unit is under the screen point (client coordinates), if any. A tap counts on whatever unit is drawn there
    *  (its body or its ring, the nearest one), or else on a unit's floor circle (a bit past its edge, the nearest circle
    *  wins), or else anywhere close to a unit on screen, so a tap on or near the unit you mean never misses. */
-  /** The unit whose floor circle is under the finger: only the circle and the inside of it count (not the unit's
+  /** The unit whose floor circle is under the finger: only the circle (and a little past its edge) and the inside of it count (not the unit's
    *  body). Where circles overlap, the one whose middle is nearest wins. `want`: only units a tap would do something
    *  to. One ray and a few sums: no meshes are tested, so it costs nothing. */
   pick(x: number, y: number, want?: (u: Unit3D) => boolean) {
@@ -333,7 +333,7 @@ export class BattleStage {
     let best: Unit3D | undefined, bd = Infinity;
     for (const u of live) {
       const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
-      if (d <= 0.9 && d < bd) { bd = d; best = u; } // 0.9: the circle's outer edge
+      if (d <= 1.05 && d < bd) { bd = d; best = u; } // the circle's outer edge is 0.9: a little past it still counts
     }
     return best;
   }
