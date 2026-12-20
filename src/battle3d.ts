@@ -1151,7 +1151,7 @@ export class BattleStage {
     // the whole ground is the field: rows of crops run left to right everywhere, also right where the units stand
     // (they fight in the crops). Near the fight and in front of the camera tall crops come up to about the waist so
     // nobody is hidden. Drawn as 3 instanced meshes (furrows, stalks, tops) so it stays light on phones.
-    const parts: Record<'soil' | 'plant' | 'top' | 'spud' | 'leaf' | 'stem' | 'eye', number[][]> = { soil: [], plant: [], top: [], spud: [], leaf: [], stem: [], eye: [] };
+    const parts: Record<'soil' | 'plant' | 'top' | 'spud' | 'dirt' | 'leaf' | 'stem' | 'eye', number[][]> = { soil: [], plant: [], top: [], spud: [], dirt: [], leaf: [], stem: [], eye: [] };
     const tall = C.h > 0.6, step = crop === 'cabbage' ? 1.25 : crop === 'wheat' ? 0.55 : 0.9, row = crop === 'wheat' ? 0.9 : 1.5;
     for (let z = -30; z <= 14; z += row) {
       parts.soil.push([0, 0.06, z, 64, 0.12, row * 0.45]); // the ridge each row grows on
@@ -1171,7 +1171,22 @@ export class BattleStage {
           }
           parts.plant.push([px, 0.1 + 0.52 * sc, pz, 0.22 * sc, 0.06, 0.2 * sc, rnd() * 3]); // a little crown of leaves on top
           if (j > 0.62) for (let n = 0; n < 3; n++) { const fx = px + (rnd() - 0.5) * 0.24, fz = pz + (rnd() - 0.5) * 0.24, fy = 0.1 + 0.62 * sc + rnd() * 0.05; parts.top.push([fx, fy, fz, 0.09, 0.05, 0.09, rnd()]); parts.eye.push([fx, fy + 0.03, fz, 0.035, 0.03, 0.035]); }
-          if (j > 0.78) for (let n = 1 + Math.floor(rnd() * 3); n > 0; n--) { const sz = 0.22 + rnd() * 0.14; parts.spud.push([px + (rnd() - 0.5) * 0.9, 0.12 + sz * 0.35, pz + 0.35 + rnd() * 0.3, sz * 1.25, sz * 0.75, sz, rnd() * 3]); } // fully grown potatoes dug up beside some plants
+          if (j > 0.78) for (let n = 1 + Math.floor(rnd() * 3); n > 0; n--) { // fully grown potatoes dug up beside some plants
+            const sz = 0.22 + rnd() * 0.14, sx = px + (rnd() - 0.5) * 0.9, sz2 = pz + 0.35 + rnd() * 0.3, ry = rnd() * 3, w = sz * 1.25, hh = sz * 0.75;
+            const v = Math.abs(Math.sin(sx * 12.9898 + sz2 * 78.233) * 43758.5453) % 1; // (its own look, without changing the rest of the field)
+            if (v < 0.35) { // half buried: sunk to its middle, with a little ring of loose soil round it
+              parts.spud.push([sx, 0, sz2, w, hh, sz, ry]);
+              parts.dirt.push([sx, 0.02, sz2, w * 1.35, 0.05, sz * 1.35, ry]);
+            } else {
+              const y = 0.12 + sz * 0.35;
+              parts.spud.push([sx, y, sz2, w, hh, sz, ry]);
+              if (v < 0.7) { // still dirty: clumps of soil stuck on it
+                const c = Math.cos(ry), s2 = Math.sin(ry);
+                parts.dirt.push([sx + c * w * 0.18, y + hh * 0.32, sz2 - s2 * w * 0.18, w * 0.55, hh * 0.45, sz * 0.7, ry]);
+                parts.dirt.push([sx - c * w * 0.3, y - hh * 0.05, sz2 + s2 * w * 0.3, w * 0.45, hh * 0.6, sz * 1.06, ry]);
+              }
+            }
+          }
           continue;
         }
         parts.plant.push([px, h / 2 + 0.1, pz, C.w, h, C.w]);
@@ -1180,7 +1195,7 @@ export class BattleStage {
     }
     const o = new THREE.Object3D();
     const potato = crop === 'potato';
-    for (const [k, c] of [['soil', C.soil2], ['plant', potato ? '#3f7a2e' : C.plant], ['top', C.top], ['spud', '#c89a58'], ['leaf', '#5fa040'], ['stem', '#4a8a34'], ['eye', '#f2c832']] as const) {
+    for (const [k, c] of [['soil', C.soil2], ['plant', potato ? '#3f7a2e' : C.plant], ['top', C.top], ['spud', '#c89a58'], ['dirt', '#6e4a2c'], ['leaf', '#5fa040'], ['stem', '#4a8a34'], ['eye', '#f2c832']] as const) {
       const list = parts[k]; if (!list.length) continue;
       const im = new THREE.InstancedMesh(geo, mat(c), list.length);
       list.forEach(([x, y, z, w, h, d, ry], i) => { o.position.set(x, y, z); o.rotation.set(0, ry ?? 0, 0); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
