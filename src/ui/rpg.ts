@@ -930,7 +930,8 @@ export function openRpg(ctx: RpgCtx) {
     // the battle shop only shows once you've beaten at least one boss level
     const wonIds = new Set(mapWon());
     const beatBoss = LEVELS.some((x) => wonIds.has(x.id) && x.enemies.some(([, , b]) => b > 1));
-    if (online?.watch) ctl.append(slowBtn, speeds); else { if (beatBoss) ctl.append(shopBtn); ctl.append(autoBtn, slowBtn, speeds); } // (only watching: no Auto or Shop) page.append(ctl); showCtl();
+    if (online?.watch) ctl.append(slowBtn, speeds); else { if (beatBoss) ctl.append(shopBtn); ctl.append(autoBtn, slowBtn, speeds); } // (only watching: no Auto or Shop)
+    page.append(ctl); showCtl();
     // the banner (bottom left) says who is attacking who right now
     let acting: [Fighter, Fighter] | null = null;
     const nm = (f: Fighter) => `<b class="${f.side}">${nameOf(f)}${known(f) ? ` <i class="nick">${f.nick}</i>` : ''}</b>`;
