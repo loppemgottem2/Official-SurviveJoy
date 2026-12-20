@@ -316,15 +316,47 @@ export class BattleStage {
     if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
   }
 
-  /** Which unit is under the screen point (client coordinates), if any: the ray hits the unit's own invisible box
-   *  around its body (the very first battle taps, Dec 5). */
+  /** Which unit is under the screen point (client coordinates), if any. A tap counts on whatever unit is drawn there
+   *  (its body or its ring, the nearest one), or else on a unit's floor circle (a bit past its edge, the nearest circle
+   *  wins), or else anywhere close to a unit on screen, so a tap on or near the unit you mean never misses. */
   pick(x: number, y: number) {
     const r = this.renderer.domElement.getBoundingClientRect();
+    const live = this.units.filter((u) => !u.dead);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
-    const hits = ray.intersectObjects(this.units.filter((u) => !u.dead).map((u) => u.hit));
-    return hits.length ? this.units.find((u) => u.hit === hits[0].object) : undefined;
+    // 1. what's drawn under the finger: a unit's own body (its real shape, accessories included) or its ring, whichever
+    //    is nearest the camera, just like what you see
+    this.scene.updateMatrixWorld();
+    let near = Infinity, seen: Unit3D | undefined;
+    for (const u of live) {
+      for (const h of ray.intersectObjects([u.av.root, u.ring], true)) {
+        if (h.object === u.hit || h.object === u.av.shadow || !h.object.visible) continue;
+        if (h.distance < near) { near = h.distance; seen = u; }
+        break;
+      }
+    }
+    if (seen) return seen;
+    // 2. the floor circle (a bit past its edge; the nearest circle wins)
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
+    if (ray.ray.intersectPlane(floor, at)) {
+      let best: Unit3D | undefined, bd = Infinity;
+      for (const u of live) {
+        const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
+        if (d < 1.15 && d < bd) { bd = d; best = u; }
+      }
+      if (best) return best;
+    }
+    // 3. close to it on screen: the nearest unit whose middle is within reach of the finger
+    let best: Unit3D | undefined, bd = Infinity;
+    for (const u of live) {
+      const feet = this.screen(u, 0), head = this.screen(u, 2.6), cx = (feet.x + head.x) / 2, cy = (feet.y + head.y) / 2;
+      const reach = Math.max(44, Math.abs(feet.y - head.y) * 0.6);
+      const d = Math.min(Math.hypot(x - cx, y - cy), Math.hypot(x - feet.x, y - feet.y)); // its middle or its circle, whichever is closer
+      if (d < reach && d < bd) { bd = d; best = u; }
+    }
+    return best;
   }
+
 
 
   /** Screen position (client px) of a point above a unit's head. */
@@ -1116,7 +1148,7 @@ export class BattleStage {
     // the whole ground is the field: rows of crops run left to right everywhere, also right where the units stand
     // (they fight in the crops). Near the fight and in front of the camera tall crops come up to about the waist so
     // nobody is hidden. Drawn as 3 instanced meshes (furrows, stalks, tops) so it stays light on phones.
-    const parts: Record<'soil' | 'plant' | 'top', number[][]> = { soil: [], plant: [], top: [] };
+    const parts: Record<'soil' | 'plant' | 'top' | 'spud', number[][]> = { soil: [], plant: [], top: [], spud: [] };
     const tall = C.h > 0.6, step = crop === 'cabbage' ? 1.25 : crop === 'wheat' ? 0.55 : 0.9, row = crop === 'wheat' ? 0.9 : 1.5;
     for (let z = -30; z <= 14; z += row) {
       parts.soil.push([0, 0.06, z, 64, 0.12, row * 0.45]); // the ridge each row grows on
@@ -1127,11 +1159,12 @@ export class BattleStage {
         if (crop === 'mud') { if (j < 0.2) parts.top.push([px, 0.03, pz + row / 2, 1, 0.04, 0.6]); continue; }
         const k = tall && (near || front) ? 0.45 : 1, h = C.h * k * (0.8 + j * 0.4);
         parts.plant.push([px, h / 2 + 0.1, pz, C.w, h, C.w]);
+        if (crop === 'potato' && j > 0.78) for (let n = 1 + Math.floor(rnd() * 3); n > 0; n--) { const sz = 0.22 + rnd() * 0.14; parts.spud.push([px + (rnd() - 0.5) * 0.9, 0.12 + sz * 0.35, pz + 0.35 + rnd() * 0.3, sz * 1.25, sz * 0.75, sz]); } // fully grown potatoes dug up beside some plants
         if (C.top) parts.top.push([px, h + 0.1 + C.tw / 2 - 0.05, pz, C.tw, crop === 'wheat' ? C.tw * 1.6 : C.tw, C.tw]);
       }
     }
     const o = new THREE.Object3D();
-    for (const [k, c] of [['soil', C.soil2], ['plant', C.plant], ['top', C.top]] as const) {
+    for (const [k, c] of [['soil', C.soil2], ['plant', C.plant], ['top', C.top], ['spud', '#c89a58']] as const) {
       const list = parts[k]; if (!list.length) continue;
       const im = new THREE.InstancedMesh(geo, mat(c), list.length);
       list.forEach(([x, y, z, w, h, d], i) => { o.position.set(x, y, z); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });

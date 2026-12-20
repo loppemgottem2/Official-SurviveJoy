@@ -640,7 +640,7 @@ export function openRpg(ctx: RpgCtx) {
   // ---- battle ----
   /** The enemy team of a level: bosses boosted, everyone else buffed by the strongest boss (buffs don't stack). */
   /** what a Pirate shouts as it attacks (with its own growl) */
-  const PIRATE_CRIES: [SfxName, string][] = [['arrr', 'ARRRR!'], ['yoho', 'YO HO HO!'], ['harhar', 'HAR HAR HAR!'], ['plunder', 'PLUNDER THEM!'], ['harhar', 'NO MERCY!'], ['plunder', 'WALK THE PLANK!'], ['yoho', 'SHIVER ME TIMBERS!']];
+  const PIRATE_CRIES = ['ARRRR!', 'YO HO HO!', 'HAR HAR HAR!', 'PLUNDER THEM!', 'NO MERCY!', 'WALK THE PLANK!', 'SHIVER ME TIMBERS!'];
   /** Enemies in a special place (a barn, tent, church, castle, a crop field, the river, the sea, a sea rock, a ship
    *  or on a bridge) have Last Defense: +25% dodge for their whole team. */
   const lastStand = (l: Level) => !l.secret && !(l as Level & { online?: boolean }).online && (!!l.place || l.theme === 'bridge');
@@ -1181,9 +1181,9 @@ export function openRpg(ctx: RpgCtx) {
         }, then);
         return;
       }
-      if (a.u.id === 'pirate') { // a dramatic battle cry every time a Pirate swings
-        const [snd, cry] = PIRATE_CRIES[Math.floor(Math.random() * PIRATE_CRIES.length)];
-        sfx(snd); pop(a, cry, 'pirate-cry', -2.6, 0);
+      if (a.u.id === 'pirate') { // a battle cry every time a Pirate swings (just the words, no sound)
+        const cry = PIRATE_CRIES[Math.floor(Math.random() * PIRATE_CRIES.length)];
+        pop(a, cry, 'pirate-cry', -2.6, 0);
       }
       const hits = hitsOf(a, t);                       // Goblin: 1-3 hits
       const r = roll(a, t);
