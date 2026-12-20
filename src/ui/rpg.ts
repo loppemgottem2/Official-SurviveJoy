@@ -105,7 +105,7 @@ export interface OnlineFight { title: string; onEnd(win: boolean): void; onKo?(m
 export interface FoeSpec { t: string; s?: boolean; boss?: number; lvx?: number; add?: string[] }
 const LEAVE_COST = 50;
 /** what leaving the fight being fought costs: 50, or more when it has a special enemy (the highest counts): a
- *  higher-level enemy 100, a Crazy Goblin 150, a Battle Experienced enemy 200 */
+ *  Crazy Goblin 150, a Battle Experienced enemy 200 */
 let leaveCost = LEAVE_COST;
 /** set while a fight goes on: closing the game then still costs what leaving would (charged the next time it opens) */
 const QUIT_KEY = 'sj.quitFight';
@@ -778,7 +778,7 @@ export function openRpg(ctx: RpgCtx) {
     fighting = () => turn !== 'over';
     /** leaving costs more with a special enemy in the fight (the highest counts) */
     const priceLeave = () => {
-      leaveCost = foes.some((f) => f.stars) ? 200 : foes.some((f) => f.crazy) ? 150 : foes.some((f) => f.lvl && f.lvl.d > 0) ? 100 : LEAVE_COST;
+      leaveCost = foes.some((f) => f.stars) ? 200 : foes.some((f) => f.crazy) ? 150 : LEAVE_COST;
       if (!online) setQuit(leaveCost);
     };
     priceLeave();
