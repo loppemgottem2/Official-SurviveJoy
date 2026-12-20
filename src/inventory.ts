@@ -275,8 +275,12 @@ export class Inventory {
     this.save();
   }
   /** Champions: the starred enemies on a level */
-  /** Battle Experienced enemies are only made by players now (Build Enemies): levels on the map never have any */
-  champsOf(_id: number): { s: number; t: string; n: number }[] { return []; }
+  /** (never on a level you haven't played yet) */
+  champsOf(id: number) {
+    const h = this.ency.hard?.[id]; let played = !!h && (h.f > 0 || h.l > 0 || (h.a?.f ?? 0) > 0);
+    if (!played) { try { played = localStorage.getItem('sj.fought.' + id) === '1'; } catch { /* fine */ } }
+    return played ? this.ency.champ?.[id] ?? [] : [];
+  }
   /** You lost a level, and its enemy in this slot did the most damage (not a boss): it may earn a star (44%, at most
    *  two starred enemies a level) or, already starred, one more (5% for a 2nd, 1% for a 3rd). */
   /** you beat this level: its Battle Experienced enemies lose their stars */
