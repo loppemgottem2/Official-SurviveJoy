@@ -1070,8 +1070,7 @@ export function openRpg(ctx: RpgCtx) {
       const meOk = (u: Unit3D) => { const v = of(u); return !!v && v.side === 'me' && v.hp > 0 && (!!guardPick || !v.used); };
       const u = turn !== 'me' ? stage.pick(x, y)
         : guardPick ? stage.pick(x, y, meOk)
-        : (busy && curTarget ? stage.pick(x, y, (v) => foeOk(v) && v !== curTarget!.u3) : undefined) // during an attack: any other enemy whose circle is under the finger first
-          ?? (picked || busy ? stage.pick(x, y, foeOk) : undefined) ?? stage.pick(x, y, (v) => foeOk(v) || meOk(v));
+        : (picked || busy ? stage.pick(x, y, foeOk) : undefined) ?? stage.pick(x, y, (v) => foeOk(v) || meOk(v));
       return u && of(u);
     }
     page.onpointerdown = (e) => {
@@ -1127,9 +1126,6 @@ export function openRpg(ctx: RpgCtx) {
 
     const alive = (list: Fighter[]) => list.filter((f) => f.hp > 0);
     let busyAt = 0; // when the attack now playing started
-    /** the enemy being attacked now, and the last one attacked and when that attack ended: a tap made while an attack
-     *  plays is never read as "hit that same enemy again" (that gave unwanted double attacks on one enemy) */
-    let curTarget: Fighter | null = null, lastTarget: Fighter | null = null, lastEnd = 0;
     function tap(f: Fighter, byAuto = false, pressed = Infinity) {
       if (guardPick) { // the battle shop: put the bought protection on one of your units
         if (f.side !== 'me' || f.hp <= 0 || turn !== 'me' || busy) return;
@@ -1140,18 +1136,17 @@ export function openRpg(ctx: RpgCtx) {
         pop(f, `${ICONS.blocking}${g.name.toUpperCase()}`, 'guard', -1.4); paint(); showCtl();
         return;
       }
-      if (busy && turn === 'me' && !byAuto && f.hp > 0) { if (f === curTarget) return; if (pressed >= busyAt) { if (f.side === 'me') { if (!f.used) queuedWho = queuedWho === f ? null : f; } else queued = f; } return; } // (only a new press, made after the attack began: never the press that started it) // an attack is still playing: do this tap right after it
+      if (busy && turn === 'me' && !byAuto && f.hp > 0) { if (pressed >= busyAt) { if (f.side === 'me') { if (!f.used) queuedWho = queuedWho === f ? null : f; } else queued = f; } return; } // (only a new press, made after the attack began: never the press that started it) // an attack is still playing: do this tap right after it
       if (turn !== 'me' || busy || f.hp <= 0) return;
-      if (!byAuto && f.side === 'foe' && f === lastTarget && pressed < lastEnd + 300) return; // pressed while that attack on it was still playing
       if (auto && !byAuto) return; // auto is playing: pause it to take over
       if (f.side === 'me') { if (!f.used) { picked = picked === f ? null : f; ctx.audio.play('click'); paint(); } return; }
       const who = picked ?? alive(mine).find((m) => !m.used);
       if (!who) return;
-      picked = null; who.used = true; busy = true; curTarget = f; const at = busyAt = performance.now(); paint();
+      picked = null; who.used = true; busy = true; const at = busyAt = performance.now(); paint();
       let fin = false;
       const done = () => {
         if (fin) return; fin = true;
-        busy = false; acting = null; lastTarget = curTarget; curTarget = null; lastEnd = performance.now();
+        busy = false; acting = null;
         if (!alive(foes).length) return end(true);
         if (alive(mine).every((m) => m.used)) { queued = queuedWho = null; turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else {
           const q = queued, w = queuedWho; queued = queuedWho = null;
