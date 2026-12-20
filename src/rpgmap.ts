@@ -1353,7 +1353,7 @@ export function drawDots(cv: HTMLCanvasElement, won: number[], inside: boolean, 
     const p = node(id), done = isWon(won, id), l = levelById(id), boss = l.bosses > 0;
     // purple levels turn a lighter purple once beaten, dark purple ones too (the same purple, darker)
     const [fill, dark] = l.kind === 'purple' ? (done ? ['#c47aff', '#8a40d8'] : ['#7a3cf0', '#4418a8'])
-      : l.kind === 'dark' ? (done ? ['#a050ff', '#6a22c4'] : ['#3e1a9a', '#1e0a5a'])
+      : l.kind === 'dark' ? (done ? ['#8236d8', '#4e1694'] : ['#2c1070', '#140640'])
       : fresh?.has(id) ? (boss && !l.kind ? ['#ff9a9a', '#c85a5a'] : ['#00f0ff', '#0096b4'])
       : [boss ? (done ? '#ffe83a' : '#ff2a2a') : done ? '#3fc83a' : '#3a8dff', boss ? (done ? '#d6a800' : '#a80e0e') : done ? '#1d6e1a' : '#1b3a8f'];
     const cx = Math.round(p.x * S), cy = Math.round(p.y * S); // on whole pixels, or the dot comes out blurred
