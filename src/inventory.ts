@@ -24,7 +24,9 @@ const get = (k: string) => { try { return localStorage.getItem(k); } catch { ret
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
 
 export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; /** times you knocked it out / beat its team */ pk?: number; pw?: number; }
-export interface Ency { types: Record<string, { kills: number; wins: number; pk?: number; pw?: number }>; top: EncyTop[]; seeded?: number; /** the strongest enemies met in the secret levels (beyond the portal): their own list */ beyond?: EncyTop[]; /** the Top 50 was full at least once */ full?: boolean; }
+export interface Ency { types: Record<string, { kills: number; wins: number; pk?: number; pw?: number }>; top: EncyTop[]; seeded?: number; /** the strongest enemies met in the secret levels (beyond the portal): their own list */ beyond?: EncyTop[]; /** the Top 50 was full at least once */ full?: boolean;
+  /** Hardest levels: per level id, times fought (f), lost (l) and your units knocked out there (d) */ hard?: Record<string, { f: number; l: number; d: number }>;
+  /** Champions: per level id, its starred enemies (slot, unit kind, stars 1-3) */ champ?: Record<string, { s: number; t: string; n: number }[]>; }
 /** a secret level (beyond the portal) */
 export const isSecretLv = (lv: number) => lv >= 9000;
 export const TOP_N = 50;
@@ -264,6 +266,21 @@ export class Inventory {
   }
   /** lv: the boss level that gave it */
   /** An enemy kind met in battle (shows up in the Encyclopedia). */
+  /** Hardest levels: count a fight (f), a loss (l) or one of your units knocked out (d) on a level */
+  lvStat(id: number, k: 'f' | 'l' | 'd') { const h = (this.ency.hard ??= {}), r = (h[id] ??= { f: 0, l: 0, d: 0 }); r[k]++; this.save(); }
+  /** Champions: the starred enemies on a level */
+  champsOf(id: number) { return this.ency.champ?.[id] ?? []; }
+  /** You lost a level, and its enemy in this slot did the most damage (not a boss): it may earn a star (44%, at most
+   *  two starred enemies a level) or, already starred, one more (5% for a 2nd, 1% for a 3rd). */
+  champWin(id: number, slot: number, type: string) {
+    const all = (this.ency.champ ??= {}), list = (all[id] ??= []).filter((c) => c.t === type || c.s !== slot);
+    all[id] = list;
+    const c = list.find((x) => x.s === slot);
+    if (!c) { if (list.length < 2 && Math.random() < 0.44) list.push({ s: slot, t: type, n: 1 }); }
+    else if (c.n === 1 && Math.random() < 0.05) c.n = 2;
+    else if (c.n === 2 && Math.random() < 0.01) c.n = 3;
+    this.save();
+  }
   meetType(type: string) { if (!this.ency.types[type]) { this.ency.types[type] = { kills: 0, wins: 0 }; this.save(); } }
   /** One of the strongest enemies met: kept if it's in the top 15 by its unit level. */
   meetTop(e: Omit<EncyTop, 'kills' | 'wins'>) {

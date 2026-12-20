@@ -154,38 +154,12 @@ export class BattleStage {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // close to the action, a little above and looking down: move back only until every unit
-    // (head to feet) fits on screen
-    this.camera.updateProjectionMatrix();
-    const pts: THREE.Vector3[] = [];
-    // framed exactly as before units got their boss/buff sizes: a boss counts as 1.4x, everyone else as 1x
-    const fit = (u: Unit3D) => (u.size >= 1.35 ? 1.4 : 1);
-    for (const u of this.units) for (const y of [0, 3.1 * fit(u)]) for (const dx of [-0.9 * fit(u), 0.9 * fit(u)]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : fit(u)))); // feet include the ring in front
-    // a boss bigger than that: back off just enough to see its health bar and the icons stacked above it (~70px)
-    const bars = this.units.filter((u) => u.size > 1.45).map((u) => new THREE.Vector3(u.home.x, u.home.y + 2.85 * u.size, u.home.z));
-    const barTop = 1 - 34 / Math.max(1, h / 2); // the bar and the skull just above it
-    if (!pts.length) pts.push(new THREE.Vector3(-3.6, 0, 0), new THREE.Vector3(3.6, 3, 0));
-    const zMid = pts.reduce((a, p) => a + p.z, 0) / pts.length;
-    const xs = pts.map((p) => p.x), xMid = (Math.min(...xs) + Math.max(...xs)) / 2;
-    // high up and set back from the middle of the fight, looking down at it; it moves in as close as it
-    // can while every unit (head to feet) still fits, so small fights get a tighter view than 6 vs 6
-    // with a big boss the view first pans up (keeping everyone's feet in), and only backs off if that isn't enough
-    const fits = (lift: number, low: number) => {
-      this.camera.updateMatrixWorld();
-      return pts.every((p) => { const q = p.clone().project(this.camera); return Math.abs(q.x) < 0.92 && q.y < 0.7 && q.y > low; })
-        && bars.every((p) => p.clone().project(this.camera).y < barTop) && lift >= 0;
-    };
-    let L = 0;
-    search: for (let d = 3; d < 40; d += 0.2) {
-      for (let lift = 0; lift <= (bars.length ? 3 : 0); lift += 0.1) {
-        this.camera.position.set(xMid, 1 + d * 0.78 + lift, zMid + d * 0.8);
-        this.camera.lookAt(xMid, 0.9 + lift, zMid - 0.4);
-        L = lift;
-        if (fits(lift, bars.length ? -0.9 : -0.86)) break search;
-      }
-    }
+    // the original battle view: keep both teams in view on narrow (portrait) screens too
+    const d = 10.5 * Math.max(1, 1.9 / this.camera.aspect);
+    this.camera.position.set(0, d * 0.3, d);
+    this.camera.lookAt(0, 1.0, -0.4);
     // the usual view, as a spot on a half sphere around the middle of the fight (for the player's own camera)
-    this.camTarget.set(xMid, 0.9 + L, zMid - 0.4);
+    this.camTarget.set(0, 1.0, -0.4);
     const sp = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.camTarget));
     this.camDef = { theta: sp.theta, phi: sp.phi, r: sp.radius };
     this.placeCam();
@@ -268,6 +242,29 @@ export class BattleStage {
     for (const u of this.units) { u.av.root.position.x = u.home.x; u.av.root.position.z = u.home.z; u.ring.position.x = u.home.x; u.ring.position.z = u.home.z; }
   }
 
+  /** Champions: n gold medals on a unit's chest (a coloured ribbon over each), and at three stars a shiny gold star
+   *  beside them that slowly turns and glints. */
+  medals(u: Unit3D, n: number) {
+    const g = new THREE.Group(), gold = mat('#ffc83a', '#6a4800'), front = 0.222; g.name = 'medals'; // the body's front face (it faces +z)
+    const ribbons = ['#d8283a', '#2a5ad8', '#2aa84a'];
+    for (let i = 0; i < n; i++) {
+      const x = 0.07 + i * 0.12; // on the unit's left side of the chest
+      const r = new THREE.Mesh(geo, mat(ribbons[i])); r.scale.set(0.07, 0.1, 0.016); r.position.set(x, 0.66, front + 0.008);
+      const m = new THREE.Mesh(geo, gold); m.scale.set(0.09, 0.09, 0.03); m.position.set(x, 0.56, front + 0.015);
+      const c = new THREE.Mesh(geo, mat('#fff1a8', '#a07a00')); c.scale.set(0.04, 0.04, 0.034); c.position.copy(m.position);
+      g.add(r, m, c);
+    }
+    if (n >= 3) {
+      const sh = new THREE.Shape();
+      for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 0.045 : 0.1; if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color: '#ffe066', emissive: '#ffb800', emissiveIntensity: 0.9 }));
+      star.position.set(-0.13, 0.6, front + 0.01);
+      star.onBeforeRender = () => { const t = performance.now() / 1000; star.rotation.y = Math.sin(t * 1.6) * 0.6; (star.material as THREE.MeshLambertMaterial).emissiveIntensity = 0.7 + 0.5 * Math.max(0, Math.sin(t * 3.1)); };
+      g.add(star);
+    }
+    u.av.body.add(g);
+  }
+
   /** Grows or shrinks a unit (model, circle and tap area) smoothly to a new size, e.g. when a boss's buff starts or ends. */
   resizeUnit(u: Unit3D, size: number, ms = 600) {
     const from = u.size, t0 = performance.now();
@@ -281,23 +278,20 @@ export class BattleStage {
     if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
   }
 
-  /** Which unit's floor circle is under the screen point (client coordinates), if any. Only the circles count (you
-   *  can tap through a unit's body to the circle behind it). The tap is checked on the floor itself (so the circle's
-   *  real squashed shape counts, with a third more room around it), and on screen with at least a finger's width of
-   *  slack, so small far-off circles are still easy to hit; the nearest circle wins. */
+  /** Which unit is under the screen point (client coordinates), if any: its invisible hit box (the original one). */
   pick(x: number, y: number) {
-    // just the circle on the floor under each unit (as it used to be), a little bigger than the drawn circle
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
-    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at = new THREE.Vector3();
-    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); taps count a bit past it
-    for (const u of this.units) {
-      if (u.dead) continue;
-      floor.constant = -u.ring.position.y;
-      if (!ray.ray.intersectPlane(floor, at)) continue;
-      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
-      if (d < 1.0 && d < bd) { bd = d; best = u; }
+    const hits = ray.intersectObjects(this.units.filter((u) => !u.dead).map((u) => u.hit));
+    // boxes overlap on screen when units stand one behind another: of every box the tap went through, the unit
+    // whose body centre is nearest the finger wins (not always the front one, which hid the units behind it)
+    let best: Unit3D | undefined, bd = Infinity;
+    for (const h of hits) {
+      const u = this.units.find((v) => v.hit === h.object); if (!u) continue;
+      const c = new THREE.Vector3(0, 0, 0).applyMatrix4(h.object.matrixWorld).project(this.camera);
+      const d = Math.hypot((c.x + 1) / 2 * r.width + r.left - x, (1 - c.y) / 2 * r.height + r.top - y);
+      if (d < bd) { bd = d; best = u; }
     }
     return best;
   }

@@ -18,7 +18,7 @@ import { UNIT_EMOTES, bossPrizes, bossUnit, prizeBoss, allBossItems } from '../p
 import { LEVELS, Level } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView, ENEMY_KINDS, enemiesFound, bossKindsBeaten, BOSS_ITEMS_AT } from './encyclopedia';
-import { PLAYED_SECRET } from './rpg';
+import { PLAYED_SECRET, hardestPage } from './rpg';
 import { TOP_N } from '../inventory';
 
 export interface Seller { id: string; pid: string; name: string; items: Listing[]; }
@@ -515,7 +515,8 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     // Beyond the Portal (the secret levels' strongest enemies): only once you've played a secret level
     let beyond = seeAll() || (inv.ency.beyond?.length ?? 0) > 0; try { beyond ||= localStorage.getItem(PLAYED_SECRET) === '1'; } catch { /* fine */ }
     if (!beyond && encyTab === 'Beyond the Portal') encyTab = 'Enemies';
-    s.tabs(row, ['Enemies', 'Top 50', ...(beyond ? ['Beyond the Portal'] : [])], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    s.tabs(row, ['Enemies', 'Top 50', ...(beyond ? ['Beyond the Portal'] : []), 'Hardest levels'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    if (encyTab === 'Hardest levels') { s.page(hardestPage(inv)); return; }
     if (encyTab === 'Enemies') {
       const n = enemiesFound(inv); // unlocked once you've found every enemy kind
       if (n >= ENEMY_KINDS.length || seeAll()) s.fill(enemyCards(inv, encyView), ''); else s.page(locked('Find every enemy unit in the game at least once to unlock Enemies.', n, ENEMY_KINDS.length));

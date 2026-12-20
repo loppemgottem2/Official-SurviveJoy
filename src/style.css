@@ -1323,3 +1323,31 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .on-prog p { margin: 2px 0; }
 .rpg-online-result.win h2 { color: #ffd84a; } .rpg-online-result.lose h2 { color: #ff8080; }
 .online-ask .trophy { width: 40px; height: 40px; }
+
+/* the level bar's "+": your own team's level */
+.rpg-lvtop { padding-right: 24px; }
+.rpg-lvplus { position: absolute; right: 2px; bottom: 2px; width: 17px; height: 17px; padding: 0; display: grid; place-items: center; font: 900 14px/1 inherit; color: #fff; background: #5a3ad0; border: 2px solid #c8b8ff; cursor: pointer; pointer-events: auto; }
+.rpg-lvplus::before { content: ''; position: absolute; inset: -9px; } /* a finger-sized tap area */
+.rpg-lvplus:active { transform: translateY(1px); }
+.rpg-lvteam { display: none; margin-top: 2px; color: #b8f0ff; }
+.rpg-lvteam.on { display: block; }
+.rpg-lvteam b { color: #7ff0ff; }
+
+/* Champions: gold stars above a starred enemy */
+.rpg-tag .rpg-champ { display: flex; gap: 1px; color: #ffd23a; filter: drop-shadow(0 0 1px #4a3200) drop-shadow(0 0 1px #4a3200); animation: weakBob .8s steps(4) infinite alternate; }
+.rpg-tag .rpg-champ .champ-star { width: 15px; height: 15px; }
+.rpg-tag .rpg-champ.n3 { color: #fff07a; filter: drop-shadow(0 0 1px #4a3200) drop-shadow(0 0 4px #ffcc00); }
+.champ-star { width: 1em; height: 1em; vertical-align: -2px; color: #ffd23a; }
+.t-champ { color: #ffd23a; }
+
+/* Encyclopedia: Hardest levels */
+.hard-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; }
+.hard-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; background: #1e1640; color: #ece8f8; border: 2px solid #4a3a8a; font-size: 12px; line-height: 1.35; text-align: left; }
+.hard-row b { color: #fff; }
+.hard-row .rpg-diff { padding: 0 4px; }
+.hard-row small { color: #c9c0e8; }
+.hard-n { min-width: 38px; font-size: 16px; color: #ffd84a !important; }
+.hard-row.top1 { border-color: #ffd84a; } .hard-row.top2 { border-color: #d8dde8; } .hard-row.top3 { border-color: #d08a4a; }
+.hard-st .lost { color: #ff6a6a; } .hard-st .dead { color: #ffa04a; }
+.hard-row svg { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; }
+.hard-row .champ-star { margin-right: 1px; }

@@ -52,6 +52,9 @@ const beaten = (l: Level) => seeAll() || (l.secret ? loadSecret().includes(l.sec
 /** Admin "Reveal everything": the map shows as if every level were beaten (your real progress is untouched, and
  *  comes back as soon as it's switched off); fights there give no coins, gems, XP or items. */
 const mapWon = () => (seeAll() ? LEVELS.map((l) => l.id) : loadWon());
+/** Champions (stars 1-3): [armor, damage] added */
+const CHAMP: [number, number][] = [[50, 0], [50, 10], [60, 30]];
+const CHAMP_STAR = '<svg class="champ-star" viewBox="0 0 9 9" shape-rendering="crispEdges"><path fill="currentColor" d="M4 0h1v2h1v1h3v1H8v1H7v1h1v3H7V8H6V7H3v1H2v1H1V6h1V5H1V4H0V3h3V2h1z"/></svg>';
 const lvTitle = (l: Level) => (l.secret === 1 ? 'Secret Level' : l.secret === 2 ? 'Secret Boss Level' : `Level ${l.id}`);
 /** Levels that a win just opened on the map: they show light blue the next time you see the map (until you open
  *  a level or go to another screen), so you can tell which ones are new. */
@@ -657,7 +660,8 @@ export function openRpg(ctx: RpgCtx) {
     /** its own first name in this fight (Steve) */ nick: string; /** an enemy's spot: "level:slot" (Encyclopedia) */ key?: string;
     /** health scale of its level */ k: number; boss: number; /** a boss that doesn't buff its team */ nb?: boolean; buff: number; base: { max: number; atk: number }; /** % taken off this unit's attacks until the end of its next turn (weaken, 1-50) */ weak: number; img: string;
     /** Revival: times revived, and the turn number it comes back on while knocked out */ revivals: number; reviveAt?: number; card?: HTMLElement; u3?: Unit3D;
-    /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its Unit Level (as in the level popup), once worked out */ ulv?: number; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean; }
+    /** battle shop protection for this turn */ guard?: Guard; /** a different level than normal (normal enemies only) */ lvl?: LevelRoll; /** its Unit Level (as in the level popup), once worked out */ ulv?: number; /** its coin drop was given (once a battle) */ dropped?: boolean; /** a Crazy Goblin: moves about weirdly, +300 health */ crazy?: boolean;
+    /** damage it has done to the other team this fight */ dmg?: number; /** Champion stars (1-3): it beat you here before */ stars?: number; }
   // an enemy unit you've never had yourself stays a mystery: its name shows as "???" (in battle the model still shows)
   /** An enemy that rolled a different level grows with it (x2: 1.18x tall, x8: 1.54x, up to 2.2x) or shrinks (x1/2: 0.85x, down to 0.6x). */
   /** a unit's size: its Unit Level decides it, its level multiplier bumps it a little (levelSize in rpgmap). Until its
@@ -718,6 +722,16 @@ export function openRpg(ctx: RpgCtx) {
     // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
     foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
+    if (!online) {
+      ctx.inv.lvStat(l.id, 'f'); // Hardest levels: one more fight here
+      // Champions: an enemy that beat you here before may come back starred, with more armor (and damage)
+      for (const c of ctx.inv.champsOf(l.id)) {
+        const f = foes[c.s]; if (!f || f.u.id !== c.t || f.boss > 1) continue;
+        const [arm, dmg] = CHAMP[c.n - 1];
+        f.stars = c.n; f.u = { ...f.u, armor: Math.min(95, f.u.armor + arm) };
+        f.atk += dmg; f.base.atk += dmg;
+      }
+    }
     // every unit's level is known before it's placed, so it starts the battle at its final size (the camera fits them)
     for (const f of [...mine, ...foes]) if (!f.ulv) f.ulv = teamPower([[f.u.id, f.k, f.boss]]);
     foes.forEach((f, i) => setTimeout(() => {
@@ -766,6 +780,16 @@ export function openRpg(ctx: RpgCtx) {
     infoBtn.onclick = () => { ctx.audio.play('click'); const on = !tags.classList.contains('info'); tags.classList.toggle('info', on); infoBtn.classList.toggle('on', on); lvTop.classList.toggle('on', on); if (on) placeTop(); if (!on) infoBox?.remove(); };
     // with "i" on, the top of the screen says which level this is: its number, where it is, how hard it is
     const lvTop = el('div', 'rpg-lvtop', online ? `<b>${online.title}</b> · ${l.name}` : `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)} · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
+    // the small + in its corner: your own team's level (worked out the first time it's opened, in the background)
+    const lvPlus = el('button', 'rpg-lvplus', '+'), teamLv = el('div', 'rpg-lvteam', 'Your Team Level: <b>…</b>');
+    let teamP: Promise<number> | null = null;
+    lvPlus.onclick = (e) => {
+      e.stopPropagation(); ctx.audio.play('click');
+      const on = !teamLv.classList.contains('on'); teamLv.classList.toggle('on', on); lvPlus.textContent = on ? '−' : '+';
+      if (on && !teamP) teamP = teamPowerAsync(mine.map((f) => [f.u.id, f.k, f.boss])).then((p) => { $('b', teamLv).textContent = p.toLocaleString(); placeTop(); return p; });
+      placeTop();
+    };
+    lvTop.append(teamLv, lvPlus);
     ov.append(lvTop);
     /** The level bar sits top left, beside the coins (and Withdraw); with too little room there, it goes just under them. */
     const placeTop = () => {
@@ -842,8 +866,9 @@ export function openRpg(ctx: RpgCtx) {
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, sizeOf(f, list));
+      if (f.stars) stage.medals(f.u3, f.stars); // Champions: gold medals on its chest
       if (f.u.shiny) stage.shiny(f.u3);
-      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.side === 'foe' ? `<span class="rpg-lv${f.lvl ? (f.lvl.d > 0 ? ' up' : ' down') : ''}"></span>` : ''}`);
+      const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}${f.stars ? `<span class="rpg-champ n${f.stars}">${CHAMP_STAR.repeat(f.stars)}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.side === 'foe' ? `<span class="rpg-lv${f.lvl ? (f.lvl.d > 0 ? ' up' : ' down') : ''}"></span>` : ''}`);
       f.card = tag; tags.append(tag); showLv(f);
       // tap the skull above a boss to learn what it does
       const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => {
@@ -886,6 +911,7 @@ export function openRpg(ctx: RpgCtx) {
         + (f.u.abilities.length ? `<br>Abilities: ${f.u.abilities.map((a) => trait(kt, a, ' ' + ABILITY_NAME[a])).join(', ')}` : '')
         + `<br>Size <b>${sizeOf(f).toFixed(2)}x</b>`;
       if (f.boss > 1) h += line('t-boss', `${SKULL} Boss x${f.boss}`, ` health and damage${f.nb ? ' · fights alone (no buff)' : ` · buffs its team +${Math.round(buffOf(f.boss) * 100)}%`}`);
+      if (f.stars) { const [arm, dmg] = CHAMP[f.stars - 1]; h += line('t-champ', `${CHAMP_STAR.repeat(f.stars)} Champion`, ` it beat you here before and came back stronger: +${arm} armor${dmg ? ` · +${dmg} damage` : ''}`); }
       if (f.buff > 0) h += line('t-buff', `${ICONS.strong} Buffed +${Math.round(f.buff * 100)}%`, ' health and damage from its boss');
       if (rally) h += line('t-rally', `${ICONS.strong} Rallied +${Math.round(rally * 100)}%`, ' damage while its King lives');
       if (f.weak > 0) h += line('t-weak', `${ICONS.weaken} Weakened ${f.weak}%`, ` less damage until the end of its next turn`);
@@ -1128,6 +1154,7 @@ export function openRpg(ctx: RpgCtx) {
         stage.shellThrow(a.u3!, t.u3!, () => {
           pop(t, `${ICONS.mysticshell}MYSTIC SHELL`, 'shell-label', -2.6);
           pop(t, `-${dmg}`, 'dmg big shell');
+          a.dmg = (a.dmg ?? 0) + Math.min(t.hp, dmg);
           t.hp = Math.max(0, t.hp - dmg);
           if (t.hp <= 0) kill(a, t, 1);
           paint();
@@ -1252,6 +1279,7 @@ export function openRpg(ctx: RpgCtx) {
     function kill(a: Fighter | null, t: Fighter, row: number) {
       stage.die(t.u3!); sfx('ko', 120); if (a) ko(a, t);
       if (t.side === 'foe' && !online) { downed.add(t); showWithdraw(); drop(t, row); }
+      if (t.side === 'me' && !online) ctx.inv.lvStat(l.id, 'd'); // Hardest levels: units lost here
       online?.onKo?.(alive(mine).length, alive(foes).length);
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
@@ -1280,6 +1308,7 @@ export function openRpg(ctx: RpgCtx) {
       const before = t.hp;
       t.hp = Math.max(0, t.hp - r.dmg);
       const dealt = before - t.hp;
+      a.dmg = (a.dmg ?? 0) + dealt; // (Champions: who did the most damage)
       let row = 1;
       if (r.kind === 'crit') {
         sfx('crit');
@@ -1379,6 +1408,12 @@ export function openRpg(ctx: RpgCtx) {
       const weaker = rewardScale(foes);
       const coins = reveal ? 0 : win ? Math.max(1, Math.round((first ? l.reward : Math.ceil(l.reward / 3)) * weaker)) : 3;
       const gems = reveal ? 0 : win ? Math.round((first ? l.gems : 0) * weaker) : Math.random() < 0.02 ? 1 : 0;
+      if (!win) {
+        ctx.inv.lvStat(l.id, 'l');
+        // Champions: the enemy (not a boss) that did the most damage to your team may earn a star
+        const top = foes.filter((f) => f.boss <= 1 && (f.dmg ?? 0) > 0).sort((a, b) => b.dmg! - a.dmg!)[0];
+        if (top) ctx.inv.champWin(l.id, foes.indexOf(top), top.u.id);
+      }
       if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!)); else ctx.inv.encyYouWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
       try { localStorage.setItem('sj.fought.' + l.id, '1'); } catch { /* fine */ } // a secret level's boss isn't ??? in its level info any more
       if (win && !reveal) { if (first && l.secret) saveSecret(l.secret); else if (first) { freshLevels = newlyOpen(won, l.id); saveWon([...won, l.id]); } }
@@ -1449,6 +1484,22 @@ export function openRpg(ctx: RpgCtx) {
       }, 700);
     }
   }
+}
+
+/** Encyclopedia, Hardest levels: the 100 hardest levels you've fought (by Estimated Level Difficulty), #1 the hardest,
+ *  with each level's info, how often you lost there and how many of your units fell there. */
+export function hardestPage(inv: Inventory) {
+  const stats = inv.ency.hard ?? {};
+  const rows = Object.entries(stats).map(([id, st]) => ({ l: levelById(+id) ?? secretLevel(+id), st })).filter((r): r is { l: Level; st: { f: number; l: number; d: number } } => !!r.l)
+    .sort((a, b) => b.l.est - a.l.est).slice(0, 100);
+  if (!rows.length) return '<div class="stats-locked">Fight some levels first: the hardest ones you\'ve faced show up here.</div>';
+  const foes = (l: Level) => { const m = new Map<string, number>(); for (const [t, , b] of l.enemies) { const k = (UNIT_BY_ID.get(t)?.name ?? '???') + (b > 1 ? ` (Boss x${b})` : ''); m.set(k, (m.get(k) ?? 0) + 1); } return [...m].map(([n, c]) => (c > 1 ? `${n} x${c}` : n)).join(', '); };
+  const champs = (l: Level) => { const c = inv.champsOf(l.id); return c.length ? ` · Champions: ${c.map((x) => `${UNIT_BY_ID.get(x.t)?.name ?? '???'} ${CHAMP_STAR.repeat(x.n)}`).join(', ')}` : ''; };
+  return `<div class="hard-list">${rows.map(({ l, st }, i) => `<div class="hard-row${i < 3 ? ' top' + (i + 1) : ''}"><b class="hard-n">#${i + 1}</b><div class="hard-i">`
+    + `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)}`
+    + `<br>Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>${l.bosses ? ` · ${SKULL}${l.bosses} boss${l.bosses > 1 ? 'es' : ''}` : ''} · Reward ${l.reward.toLocaleString()} coins${l.gems ? `, ${l.gems} gems` : ''}`
+    + `<br><small>Enemies (${l.enemies.length}): ${foes(l)}${champs(l)}</small>`
+    + `<br><span class="hard-st">Fought <b>${st.f}</b> · Lost <b class="lost">${st.l}</b> time${st.l === 1 ? '' : 's'} · Your units knocked out: <b class="dead">${st.d}</b></span></div></div>`).join('')}</div>`;
 }
 
 export const rpgOpen = () => !!open;

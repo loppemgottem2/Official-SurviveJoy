@@ -126,14 +126,21 @@ export class Audio {
   musicVol = 1; sfxVol = 1;
   private get musicGain() { return this.musicOn ? 0.32 * this.musicVol : 0; }
   private get sfxGain() { return this.sfxOn ? 0.6 * this.sfxVol : 0; }
-  setMusicVol(v: number) { this.musicVol = v; try { localStorage.setItem('sj.musicVol', String(v)); } catch { /* */ } if (this.music) { const g = this.music.gain; g.cancelScheduledValues(this.ctx!.currentTime); g.setValueAtTime(this.musicGain, this.ctx!.currentTime); } } // right away, so the tick plays at the new volume
-  setSfxVol(v: number) { this.sfxVol = v; try { localStorage.setItem('sj.sfxVol', String(v)); } catch { /* */ } if (this.sfx) this.sfx.gain.value = this.sfxGain; }
+  setMusicVol(v: number) { this.musicVol = v; try { localStorage.setItem('sj.musicVol', String(v)); } catch { /* */ } if (this.music) { const g = this.music.gain; const t = this.ctx!.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(this.musicGain, t + 0.015); } } // right away (a tiny ramp, a jump clicks), so the tick plays at the new volume
+  setSfxVol(v: number) { this.sfxVol = v; try { localStorage.setItem('sj.sfxVol', String(v)); } catch { /* */ } if (this.sfx) this.ramp(this.sfx.gain, this.sfxGain); }
+  /** Gain changes glide over a few ms: setting .value straight jumps the wave and clicks. */
+  private ramp(p: AudioParam, v: number) { const t = this.ctx!.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(v, t + 0.015); }
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new Ctx();
-    const master = this.ctx.createGain(); master.gain.value = 0.8; master.connect(this.ctx.destination);
+    // a limiter at the end: loud moments (kick + bass + chords + sound effects together) went over full scale and
+    // clipped, which is the crackle; this squeezes just those peaks instead
+    const lim = this.ctx.createDynamicsCompressor();
+    lim.threshold.value = -6; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
+    lim.connect(this.ctx.destination);
+    const master = this.ctx.createGain(); master.gain.value = 0.8; master.connect(lim);
     this.music = this.ctx.createGain(); this.music.gain.value = this.musicGain; this.music.connect(master);
     this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.sfxGain; this.sfx.connect(master);
     const len = this.ctx.sampleRate * 0.5;
@@ -148,7 +155,7 @@ export class Audio {
   }
 
   setMusic(on: boolean) { this.musicOn = on; try { localStorage.setItem('sj.music', on ? '1' : '0'); } catch { /* */ } if (this.music) this.music.gain.setTargetAtTime(this.musicGain, this.ctx!.currentTime, 0.1); }
-  setSfx(on: boolean) { this.sfxOn = on; try { localStorage.setItem('sj.sfx', on ? '1' : '0'); } catch { /* */ } if (this.sfx) this.sfx.gain.value = this.sfxGain; }
+  setSfx(on: boolean) { this.sfxOn = on; try { localStorage.setItem('sj.sfx', on ? '1' : '0'); } catch { /* */ } if (this.sfx) this.ramp(this.sfx.gain, this.sfxGain); }
 
   private tone(dest: AudioNode, type: OscillatorType, freq: number, t: number, dur: number, vol: number, opts: { slideTo?: number; vib?: boolean; attack?: number } = {}) {
     const c = this.ctx!;
@@ -176,6 +183,9 @@ export class Audio {
 
   private schedule() {
     const c = this.ctx!;
+    // the page stalled (loading, a heavy frame) and the clock ran past us: start again from now instead of
+    // firing all the missed notes at once in a burst
+    if (this.nextTime < c.currentTime) this.nextTime = c.currentTime + 0.03;
     while (this.nextTime < c.currentTime + 0.25) {
       if (this.track && this.musicGain > 0) this.playStep(this.step, this.nextTime); // (music off or at 0: no notes made at all, it just keeps time)
       this.nextTime += this.spb; this.step = (this.step + 1) % 128;
