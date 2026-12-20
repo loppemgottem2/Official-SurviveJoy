@@ -2,7 +2,7 @@ import './wipe';
 import { getFrameCap, setFrameCap } from './frameCap'; // (first: every animation loop goes through it)
 import { getAtkFps, setAtkFps } from './battle3d';
 import { getBrightness, setBrightness, getBlueLight, setBlueLight, lightBoost, onBrightness, DEF_BRIGHT, DEF_BLUE } from './brightness';
-import { openRpg, rpgOpen, setLevelEdit, redrawMap, onlineUnlocked, rpgFighting, showOnlinePage } from './ui/rpg';
+import { openRpg, rpgOpen, setLevelEdit, redrawMap, onlineUnlocked, rpgFighting, showOnlinePage, chargeQuitFight } from './ui/rpg';
 import { initOnline, handleOnlineDm, onlinePeerLeft } from './ui/online';
 import './customLevels';
 import { seeAll, setSeeAll } from './seeAll';
@@ -120,6 +120,8 @@ const social = new Social(() => ({ pid: inv.playerId, name: myName }), onlinePla
 social.onChange = socialChanged;
 const socialCtx: SocialCtx = { social, online: onlinePlayers, audio, toast: (m) => hud.toast(m) };
 initTrade({ inv, audio, toast: (m) => hud.toast(m), online: onlinePlayers, dm: (id, d) => net.dm(id, d), applyLook: () => applyLook() });
+// closed the game in the middle of an RPG fight last time: that costs what leaving the fight would have
+{ const n = chargeQuitFight(inv); if (n) setTimeout(() => hud.toast(`You left a fight by closing the game: -${n} coins`), 1500); }
 initOnline({ inv, audio, toast: (m) => hud.toast(m), online: onlinePlayers, dm: (id, d) => net.dm(id, d), unlocked: onlineUnlocked, busy: rpgFighting, enter: () => { if (!rpgOpen()) enterRpg(); showOnlinePage(); } });
 
 // ---------- HUD ----------

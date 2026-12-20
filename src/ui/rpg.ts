@@ -104,6 +104,17 @@ export interface OnlineFight { title: string; onEnd(win: boolean): void; onKo?(m
 /** an enemy in an Online RPG fight: a unit kind (s: its Shiny version), boss boost, level multiplier, added effects */
 export interface FoeSpec { t: string; s?: boolean; boss?: number; lvx?: number; add?: string[] }
 const LEAVE_COST = 50;
+/** what leaving the fight being fought costs: 50, or more when it has a special enemy (the highest counts): a
+ *  higher-level enemy 100, a Crazy Goblin 150, a Battle Experienced enemy 200 */
+let leaveCost = LEAVE_COST;
+/** set while a fight goes on: closing the game then still costs what leaving would (charged the next time it opens) */
+const QUIT_KEY = 'sj.quitFight';
+const setQuit = (n: number | null) => { try { if (n === null) localStorage.removeItem(QUIT_KEY); else localStorage.setItem(QUIT_KEY, String(n)); } catch { /* fine */ } };
+/** The game was closed in the middle of a fight last time: take the coins leaving would have cost. Returns them (0: none). */
+export function chargeQuitFight(inv: Inventory) {
+  let n = 0; try { n = Math.max(0, Math.round(Number(localStorage.getItem(QUIT_KEY)) || 0)); } catch { /* fine */ }
+  setQuit(null); if (n > 0) inv.lose(n); return n;
+}
 
 /** The Level Editor (owner and admins): every level shows on the map; tapping one edits it, tapping an empty spot makes a new one. */
 export function setLevelEdit(on: boolean) { editAll.on = on; refreshMap?.(); }
@@ -186,14 +197,14 @@ export function openRpg(ctx: RpgCtx) {
       // leaving in the middle of a fight costs coins: ask first
       const { body, close: shut, card } = modal('LEAVE?', undefined, 'small leave-ask');
       (card.parentElement as HTMLElement).style.zIndex = '80'; // above the battle
-      body.innerHTML = `<p class="leave-q">Do you wanna leave or retry?<br>You’ll lose <b>${LEAVE_COST}</b> coins either way.</p>`;
+      body.innerHTML = `<p class="leave-q">Do you wanna leave or retry?<br>You’ll lose <b>${leaveCost}</b> coins either way.</p>`;
       const row = el('div', 'leave-row');
       const stay = el('button', 'hb pill-btn leave-stay', 'Stay'), again = el('button', 'hb pill-btn leave-retry', 'Retry'), go = el('button', 'hb pill-btn leave-go', 'Leave');
       stay.onclick = () => { ctx.audio.play('click'); shut(); };
-      go.onclick = () => { shut(); if (!fighting?.()) { showMap(lastLevel); return; } ctx.inv.lose(LEAVE_COST); ctx.audio.play('error'); showMap(lastLevel); };
+      go.onclick = () => { shut(); if (!fighting?.()) { showMap(lastLevel); return; } ctx.inv.lose(leaveCost); setQuit(null); ctx.audio.play('error'); showMap(lastLevel); };
       again.onclick = () => {
         shut(); const l = lastLvl;
-        if (fighting?.()) ctx.inv.lose(LEAVE_COST);
+        if (fighting?.()) { ctx.inv.lose(leaveCost); setQuit(null); }
         if (!l || !myTeam().length) { showMap(lastLevel); return; }
         ctx.audio.play('join'); battle(l);
       };
@@ -728,7 +739,7 @@ export function openRpg(ctx: RpgCtx) {
       for (const c of ctx.inv.champsOf(l.id)) {
         const f = foes[c.s]; if (!f || f.u.id !== c.t || f.boss > 1) continue;
         const [arm, dmg] = CHAMP[c.n - 1];
-        f.stars = c.n; f.u = { ...f.u, armor: Math.min(95, f.u.armor + arm) };
+        f.stars = c.n; f.u = { ...f.u, armor: Math.min(95, f.u.armor + arm), dodge: f.u.dodge + 15 * c.n }; // +15 dodge a star
         f.atk += dmg; f.base.atk += dmg;
       }
     }
@@ -762,9 +773,15 @@ export function openRpg(ctx: RpgCtx) {
     page.append(view, tags, banner);
     const stage = new BattleStage(view, l.theme, l.id, cropOf(l), l.inside || l.place === 'ship' || l.secret ? undefined : l.name, l.theme === 'church' && !l.secret ? churchZone(l) : undefined); // indoors, on the ship and in secret levels: no outdoor props
     let autoTimer = 0;
-    stopBattle = () => { clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; onlineQuit = null; };
+    stopBattle = () => { setQuit(null); clearTimeout(autoTimer); infoBox?.remove(); stage.dispose(); stage.units.length = 0; stopBattle = null; fighting = null; onlineQuit = null; };
     onlineQuit = online ? () => { if (turn === 'over') return; turn = 'over'; onlineQuit = null; online.onEnd(false); } : null;
     fighting = () => turn !== 'over';
+    /** leaving costs more with a special enemy in the fight (the highest counts) */
+    const priceLeave = () => {
+      leaveCost = foes.some((f) => f.stars) ? 200 : foes.some((f) => f.crazy) ? 150 : foes.some((f) => f.lvl && f.lvl.d > 0) ? 100 : LEAVE_COST;
+      if (!online) setQuit(leaveCost);
+    };
+    priceLeave();
     stage.onSfx = (n) => ctx.audio.play(n);
     // Auto: picks your best attacker and the best enemy to hit, every turn, until you pause it.
     // Speed: everything (attacks, waits, enemy turns) happens 1x to 10x as fast. The speed button shows the speed;
@@ -911,7 +928,7 @@ export function openRpg(ctx: RpgCtx) {
         + (f.u.abilities.length ? `<br>Abilities: ${f.u.abilities.map((a) => trait(kt, a, ' ' + ABILITY_NAME[a])).join(', ')}` : '')
         + `<br>Size <b>${sizeOf(f).toFixed(2)}x</b>`;
       if (f.boss > 1) h += line('t-boss', `${SKULL} Boss x${f.boss}`, ` health and damage${f.nb ? ' · fights alone (no buff)' : ` · buffs its team +${Math.round(buffOf(f.boss) * 100)}%`}`);
-      if (f.stars) { const [arm, dmg] = CHAMP[f.stars - 1]; h += line('t-champ', `${CHAMP_STAR.repeat(f.stars)} Champion`, ` it beat you here before and came back stronger: +${arm} armor${dmg ? ` · +${dmg} damage` : ''}`); }
+      if (f.stars) { const [arm, dmg] = CHAMP[f.stars - 1]; h += line('t-champ', `${CHAMP_STAR.repeat(f.stars)} Battle Experienced`, ` it beat you here before and came back stronger: +${arm} armor${dmg ? ` · +${dmg} damage` : ''} · +${15 * f.stars} dodge`); }
       if (f.buff > 0) h += line('t-buff', `${ICONS.strong} Buffed +${Math.round(f.buff * 100)}%`, ' health and damage from its boss');
       if (rally) h += line('t-rally', `${ICONS.strong} Rallied +${Math.round(rally * 100)}%`, ' damage while its King lives');
       if (f.weak > 0) h += line('t-weak', `${ICONS.weaken} Weakened ${f.weak}%`, ` less damage until the end of its next turn`);
@@ -946,7 +963,7 @@ export function openRpg(ctx: RpgCtx) {
     const crazyChance = (() => { try { const v = Number(localStorage.getItem('sj.crazy')); return v > 0 ? v : CRAZY_CHANCE; } catch { return CRAZY_CHANCE; } })();
     if (!online && gobs.length && Math.random() < crazyChance) {
       const g = gobs[Math.floor(Math.random() * gobs.length)];
-      g.crazy = true; g.base.max += CRAZY_HP; g.max += CRAZY_HP; g.hp = g.max;
+      g.crazy = true; g.base.max += CRAZY_HP; g.max += CRAZY_HP; g.hp = g.max; priceLeave();
       stage.crazy(g.u3!);
       pop(g, `${ICONS.ultrapiercing}CRAZY GOBLIN! +${CRAZY_HP} HP`, 'crazy', -1.4, 900);
     }
@@ -1377,6 +1394,9 @@ export function openRpg(ctx: RpgCtx) {
       const shown = new Set<Fighter['side']>();
       for (const f of [...mine, ...foes]) if (f.u.abilities.includes('rally')) { any = true; stage.rallyFx(f.u3!); if (!shown.has(f.side)) { shown.add(f.side); pop(f, `${ICONS.rally}RALLY +25%`, 'rally', 0, 0); } } // +25% per team, not per rallier
       if (any) sfx('rally');
+      // Last Defense: shown once over each team that defends its place, like the rally news
+      const ld = new Set<Fighter['side']>();
+      for (const f of [...mine, ...foes]) if (f.u.abilities.includes('lastdefense') && !ld.has(f.side)) { ld.add(f.side); pop(f, `${ICONS.lastdefense}LAST DEFENSE +${LAST_DEFENSE}% DODGE`, 'rally lastdef', any ? -1.4 : 0, 0); }
     }, 500);
 
     function enemyTurn() {
@@ -1397,7 +1417,7 @@ export function openRpg(ctx: RpgCtx) {
 
     function end(win: boolean) {
       if (turn === 'over') return;
-      turn = 'over'; paint();
+      turn = 'over'; paint(); setQuit(null);
       if (online) { onlineQuit = null; setTimeout(() => { ctx.audio.jingle(win ? 'win' : 'lose'); online.onEnd(win); }, 900); return; } // Online RPG: the match screen takes over
       const won = loadWon(); const first = win && !beaten(l);
       // the Portal Nemesis: once you've fought it (won or lost) its name and info aren't ??? any more
@@ -1494,7 +1514,7 @@ export function hardestPage(inv: Inventory) {
     .sort((a, b) => b.l.est - a.l.est).slice(0, 100);
   if (!rows.length) return '<div class="stats-locked">Fight some levels first: the hardest ones you\'ve faced show up here.</div>';
   const foes = (l: Level) => { const m = new Map<string, number>(); for (const [t, , b] of l.enemies) { const k = (UNIT_BY_ID.get(t)?.name ?? '???') + (b > 1 ? ` (Boss x${b})` : ''); m.set(k, (m.get(k) ?? 0) + 1); } return [...m].map(([n, c]) => (c > 1 ? `${n} x${c}` : n)).join(', '); };
-  const champs = (l: Level) => { const c = inv.champsOf(l.id); return c.length ? ` · Champions: ${c.map((x) => `${UNIT_BY_ID.get(x.t)?.name ?? '???'} ${CHAMP_STAR.repeat(x.n)}`).join(', ')}` : ''; };
+  const champs = (l: Level) => { const c = inv.champsOf(l.id); return c.length ? ` · Battle Experienced: ${c.map((x) => `${UNIT_BY_ID.get(x.t)?.name ?? '???'} ${CHAMP_STAR.repeat(x.n)}`).join(', ')}` : ''; };
   return `<div class="hard-list">${rows.map(({ l, st }, i) => `<div class="hard-row${i < 3 ? ' top' + (i + 1) : ''}"><b class="hard-n">#${i + 1}</b><div class="hard-i">`
     + `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)}`
     + `<br>Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>${l.bosses ? ` · ${SKULL}${l.bosses} boss${l.bosses > 1 ? 'es' : ''}` : ''} · Reward ${l.reward.toLocaleString()} coins${l.gems ? `, ${l.gems} gems` : ''}`
