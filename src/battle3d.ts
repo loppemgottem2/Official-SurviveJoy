@@ -1180,10 +1180,14 @@ export class BattleStage {
             } else {
               const y = 0.12 + sz * 0.35;
               parts.spud.push([sx, y, sz2, w, hh, sz, ry]);
-              if (v < 0.7) { // still dirty: clumps of soil stuck on it
-                const c = Math.cos(ry), s2 = Math.sin(ry);
-                parts.dirt.push([sx + c * w * 0.18, y + hh * 0.32, sz2 - s2 * w * 0.18, w * 0.55, hh * 0.45, sz * 0.7, ry]);
-                parts.dirt.push([sx - c * w * 0.3, y - hh * 0.05, sz2 + s2 * w * 0.3, w * 0.45, hh * 0.6, sz * 1.06, ry]);
+              if (v < 0.7) { // still dirty: little dots of soil stuck on its top and sides
+                const c = Math.cos(ry), s2 = Math.sin(ry), dot = Math.max(0.035, sz * 0.16);
+                for (let n = 0; n < 6; n++) {
+                  const q = (t: number) => Math.abs(Math.sin(sx * (31.7 + n * 7.3) + sz2 * (17.1 + t) + n * 3.9) * 24634.6345) % 1;
+                  const lx = (q(1) - 0.5) * w * 0.8, lz = (q(2) - 0.5) * sz * 0.8, top = q(3) < 0.6; // on top, or on a side
+                  const ly = top ? hh / 2 : (q(4) - 0.3) * hh * 0.6, ez = top ? lz : (q(5) < 0.5 ? -1 : 1) * sz / 2;
+                  parts.dirt.push([sx + c * lx + s2 * ez, y + ly, sz2 - s2 * lx + c * ez, dot, dot, dot, ry]);
+                }
               }
             }
           }

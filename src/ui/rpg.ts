@@ -822,6 +822,9 @@ export function openRpg(ctx: RpgCtx) {
     const lvPlus = el('button', 'rpg-lvplus', '+'), teamLv = el('div', 'rpg-lvteam', 'Your Team Level: <b>…</b>');
     let teamP: Promise<number> | null = null, myPow = 0;
     if (!online && mine.length) { teamP = teamPowerAsync(mine.map((f) => [f.u.id, f.k, f.boss])); void teamP.then((p) => { myPow = p; }); } // (also for losing coins on a defeat)
+    // the enemy team's Estimated Level Difficulty with its multiplied (or divided) enemies counted, like the level's info shows
+    let foeEst = 0;
+    if (!online) void estWithAsync(l, foes).then((e) => { foeEst = e; });
     lvPlus.onclick = (e) => {
       e.stopPropagation(); ctx.audio.play('click');
       const on = !teamLv.classList.contains('on'); teamLv.classList.toggle('on', on); lvPlus.textContent = on ? '−' : '+';
@@ -1498,8 +1501,9 @@ export function openRpg(ctx: RpgCtx) {
       // team: a 60% chance of more, the bigger the gap the more (up to x4, 25-75 coins before that)
       let lost = 0, weakerFoe = false;
       if (!win && !reveal) {
-        weakerFoe = myPow > 0 && l.est < myPow;
-        if (weakerFoe) { if (Math.random() < 0.6) lost = Math.round((25 + Math.random() * 50) * Math.min(4, myPow / Math.max(1, l.est))); }
+        // compared with the Estimated Level Difficulty including multiplied enemies (not the level's plain number)
+        weakerFoe = myPow > 0 && foeEst > 0 && foeEst < myPow;
+        if (weakerFoe) { if (Math.random() < 0.6) lost = Math.round((25 + Math.random() * 50) * Math.min(4, myPow / Math.max(1, foeEst))); }
         else if (Math.random() < 0.25) lost = 5 + Math.floor(Math.random() * 16);
       }
       // player XP: more for harder levels, less for replays, a little even for losing
