@@ -1136,9 +1136,8 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-eye.on svg { opacity: .55; }
 .rpg-clean .rpg-links, .rpg-clean .rpg-lvnums, .rpg-clean .rpg-pins, .rpg-clean .rpg-money { visibility: hidden; }
 .rpg-clean .rpg-pins .rpg-online-dot { visibility: visible; } /* the Online RPG dot stays */
-.rpg-lastlv { display: none; position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-height: 46px; padding: 4px 12px; border-radius: 0; background: #3a2a6a; border: 3px solid #fff; color: #fff; box-shadow: 0 4px 0 #1a1030; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; font-size: 15px; line-height: 1.1; }
+.rpg-lastlv { display: flex; position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-height: 46px; padding: 4px 12px; border-radius: 0; background: #3a2a6a; border: 3px solid #fff; color: #fff; box-shadow: 0 4px 0 #1a1030; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; font-size: 15px; line-height: 1.1; }
 .rpg-lastlv small { font-size: 11px; opacity: .8; }
-.rpg-clean .rpg-lastlv { display: flex; }
 .rpg-kind { font-size: .55em; padding: 2px 6px; vertical-align: middle; color: #fff; } .rpg-kind.purple { background: #a64dff; } .rpg-kind.dark { background: #4a1080; box-shadow: 0 0 6px #b84dff; }
 /* admin panel tools */
 .admin-modal .ad-give3 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }

@@ -364,7 +364,7 @@ export function openRpg(ctx: RpgCtx) {
     eye.onclick = () => { ctx.audio.play('click'); clean(!ov.classList.contains('rpg-clean')); };
     try { clean(localStorage.getItem('sj.mapClean') === '1'); } catch { clean(false); }
     ov.append(eye);
-    // eye on: the level you last left, lost or won, top left; tap it for that level's info
+    // the level you last left, lost or won, top left (eye on or off); tap it for that level's info
     {
       const last = loadLast(), ll = last && (secretLevel(last.id) ?? levelById(last.id));
       if (last && ll) {

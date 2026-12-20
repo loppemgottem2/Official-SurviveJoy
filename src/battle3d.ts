@@ -319,48 +319,25 @@ export class BattleStage {
   /** Which unit is under the screen point (client coordinates), if any. A tap counts on whatever unit is drawn there
    *  (its body or its ring, the nearest one), or else on a unit's floor circle (a bit past its edge, the nearest circle
    *  wins), or else anywhere close to a unit on screen, so a tap on or near the unit you mean never misses. */
-  /** The unit under the finger. `want`: only units a tap would do something to (the others, like a teammate that
-   *  already attacked standing in front of an enemy, are see-through to the tap). */
+  /** The unit whose floor circle is under the finger: only the circle and the inside of it count (not the unit's
+   *  body). Where circles overlap, the one whose middle is nearest wins. `want`: only units a tap would do something
+   *  to. One ray and a few sums: no meshes are tested, so it costs nothing. */
   pick(x: number, y: number, want?: (u: Unit3D) => boolean) {
-    const r = this.renderer.domElement.getBoundingClientRect();
-    const live = this.units.filter((u) => !u.dead && (!want || want(u)));
+    const live = this.units.filter((u) => !u.dead && u.ring.visible && (!want || want(u)));
     if (!live.length) return undefined;
-    const ray = new THREE.Raycaster();
+    const r = this.rectCache ??= this.renderer.domElement.getBoundingClientRect();
+    const ray = this.pickRay ??= new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
-    // 1. what's drawn under the finger: a unit's own body (its real shape, accessories included) or its ring, whichever
-    //    is nearest the camera, just like what you see
-    this.scene.updateMatrixWorld();
-    let near = Infinity, seen: Unit3D | undefined;
-    for (const u of live) {
-      for (const h of ray.intersectObjects([u.av.root, u.ring], true)) {
-        if (h.object === u.hit || h.object === u.av.shadow || !h.object.visible) continue;
-        if (h.distance < near) { near = h.distance; seen = u; }
-        break;
-      }
-    }
-    if (seen) return seen;
-    // 2. the floor circle (a bit past its edge; the nearest circle wins)
     const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
-    if (ray.ray.intersectPlane(floor, at)) {
-      let best: Unit3D | undefined, bd = Infinity;
-      for (const u of live) {
-        const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
-        if (d < 1.15 && d < bd) { bd = d; best = u; }
-      }
-      if (best) return best;
-    }
-    // 3. close to it on screen: the nearest unit whose middle is within reach of the finger
+    if (!ray.ray.intersectPlane(floor, at)) return undefined;
     let best: Unit3D | undefined, bd = Infinity;
     for (const u of live) {
-      const feet = this.screen(u, 0), head = this.screen(u, 2.6), cx = (feet.x + head.x) / 2, cy = (feet.y + head.y) / 2;
-      const reach = Math.max(44, Math.abs(feet.y - head.y) * 0.6);
-      const d = Math.min(Math.hypot(x - cx, y - cy), Math.hypot(x - feet.x, y - feet.y)); // its middle or its circle, whichever is closer
-      if (d < reach && d < bd) { bd = d; best = u; }
+      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
+      if (d <= 0.9 && d < bd) { bd = d; best = u; } // 0.9: the circle's outer edge
     }
     return best;
   }
-
-
+  private pickRay?: THREE.Raycaster;
 
   /** Screen position (client px) of a point above a unit's head. */
   screen(u: Unit3D, h = 2.85) {

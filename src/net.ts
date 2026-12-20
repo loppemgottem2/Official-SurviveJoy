@@ -135,7 +135,7 @@ class HostRoom {
       conn.on('error', () => this.drop(c));
     });
     peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
-    this.timers.push(window.setInterval(() => this.tick(), 66));
+    this.timers.push(window.setInterval(() => this.tick(), 40)); // (only players that moved are sent: quicker without more work)
     this.timers.push(window.setInterval(() => {
       const now = Date.now();
       for (const c of this.clients.values()) { c.msgs = 0; if (c.conn && now - c.seen > 10000) this.drop(c); }
@@ -222,6 +222,7 @@ export class Net {
   private dirSeen = 0;
   private lastHostMsg = 0;
   private sendTimer = 0;
+  private lastPose = '';
   private gen = 0;
   private timers: number[] = [];
   private wanted = false;
@@ -429,8 +430,10 @@ export class Net {
   pose(x: number, y: number, z: number, ry: number, spd: number, g: boolean) {
     const now = performance.now();
     if (now - this.sendTimer < 66) return;
-    this.sendTimer = now;
-    this.send({ t: 's', p: [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2), +ang(ry).toFixed(2), +spd.toFixed(2), g ? 1 : 0] });
+    const p = [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2), +ang(ry).toFixed(2), +spd.toFixed(2), g ? 1 : 0], key = p.join();
+    if (key === this.lastPose && now - this.sendTimer < 1000) return; // standing still: nothing new to send (once a second anyway)
+    this.sendTimer = now; this.lastPose = key;
+    this.send({ t: 's', p });
   }
 
   private teardown() {

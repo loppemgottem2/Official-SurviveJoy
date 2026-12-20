@@ -100,7 +100,8 @@ let path: THREE.Vector3[] = []; // waypoints left on the walk to the portal
 
 
 // ---------- remote players ----------
-interface Remote { av: Avatar; info: PlayerInfo; target: THREE.Vector3; ry: number; spd: number; g: boolean; vy: number; lastY: number; }
+/** target: its last reported spot; vel: how fast it was moving between its last two reports (to see where it is now) */
+interface Remote { av: Avatar; info: PlayerInfo; target: THREE.Vector3; ry: number; spd: number; g: boolean; vy: number; lastY: number; vel: THREE.Vector3; at: number; }
 const remotes = new Map<string, Remote>();
 function addRemote(p: PlayerInfo) {
   removeRemote(p.id);
@@ -109,7 +110,7 @@ function addRemote(p: PlayerInfo) {
   av.setAccessories(p.acc || []);
   av.root.position.set(p.x, p.y, p.z); av.root.rotation.y = p.ry;
   scene.add(av.root);
-  remotes.set(p.id, { av, info: { ...p, acc: p.acc || [], market: p.market || [] }, target: new THREE.Vector3(p.x, p.y, p.z), ry: p.ry, spd: 0, g: true, vy: 0, lastY: p.y });
+  remotes.set(p.id, { av, info: { ...p, acc: p.acc || [], market: p.market || [] }, target: new THREE.Vector3(p.x, p.y, p.z), ry: p.ry, spd: 0, g: true, vy: 0, lastY: p.y, vel: new THREE.Vector3(), at: performance.now() });
 }
 function removeRemote(id: string) { const r = remotes.get(id); if (r) { r.av.dispose(); remotes.delete(id); } tradePeerLeft(id); onlinePeerLeft(id); }
 function clearRemotes() { [...remotes.keys()].forEach(removeRemote); }
@@ -472,7 +473,10 @@ const net = new Net({
     for (const [id, x, y, z, ry, spd, g] of s) {
       if (id === net.myId) continue;
       const r = remotes.get(id); if (!r) continue;
-      r.target.set(x, y, z); r.ry = ry; r.spd = spd; r.g = !!g;
+      const now = performance.now(), gap = (now - r.at) / 1000;
+      if (spd <= 0.01 || gap > 0.5 || gap < 0.02) r.vel.set(0, 0, 0); // standing still, or too long/short between reports to trust
+      else r.vel.set((x - r.target.x) / gap, (y - r.target.y) / gap, (z - r.target.z) / gap).clampLength(0, 20);
+      r.target.set(x, y, z); r.at = now; r.ry = ry; r.spd = spd; r.g = !!g;
     }
   },
   chat(id, m) {
@@ -662,11 +666,15 @@ function frame() {
   me.update(dt, body.speed01, body.grounded, body.vel.y);
   net.pose(body.pos.x, body.pos.y, body.pos.z, body.yaw, body.speed01, body.grounded);
 
-  // remotes: smooth interpolation toward latest snapshot
+  // remotes: follow where each one is now (its last report moved on by its speed, for at most a quarter second),
+  // closely and smoothly. A few sums per player a frame: no extra work for the phone.
+  const nowMs = performance.now();
   for (const r of remotes.values()) {
     const p = r.av.root.position;
-    const k = 1 - Math.exp(-12 * dt);
-    if (p.distanceTo(r.target) > 8) p.copy(r.target); else p.lerp(r.target, k);
+    const k = 1 - Math.exp(-20 * dt), ahead = Math.min(0.25, (nowMs - r.at) / 1000);
+    const tx = r.target.x + r.vel.x * ahead, ty = r.target.y + (r.g ? 0 : r.vel.y * ahead), tz = r.target.z + r.vel.z * ahead;
+    if (Math.hypot(p.x - tx, p.y - ty, p.z - tz) > 8) p.set(tx, ty, tz);
+    else { p.x += (tx - p.x) * k; p.y += (ty - p.y) * k; p.z += (tz - p.z) * k; }
     let d = r.ry - r.av.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     r.av.root.rotation.y += d * k;
     r.vy = (p.y - r.lastY) / Math.max(dt, 1e-3); r.lastY = p.y;
