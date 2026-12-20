@@ -193,7 +193,7 @@ function pirateLook(s: Skin) {
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const f = clearMouth(s, 2, 7, 19, 21), sh = mixC(f, [60, 30, 20], 0.3), deep = mixC(f, [40, 20, 10], 0.45);
   // grey hair coming down over the forehead (ragged at the bottom, a few darker and whiter strands), deep wrinkles under it
-  const hair = col([176, 176, 180]), hairDk = col([132, 132, 136]), hairLt = col([206, 206, 210]);
+  const hair = col([30, 28, 30]), hairDk = col([14, 13, 14]), hairLt = col([60, 58, 60]); // black hair (grey areas added below)
   rect(s, 0, 4, 0, 0, 21, 5, hair); for (const x of [0, 1, 20, 21]) rect(s, 0, 4, x, 6, x, 9, hair);
   const fringe = [1, 0, 2, 1, 0, 1, 2, 0, 1, 0, 2, 1, 0, 1, 0, 2, 1, 0]; // how far each strand hangs below row 5
   for (let x = 2; x <= 19; x++) for (let y = 6; y < 6 + fringe[x - 2]; y++) put(s, x, y, hair);
@@ -201,9 +201,35 @@ function pirateLook(s: Skin) {
   for (let x = 5; x <= 16; x++) if (x % 4 !== 1 && fringe[x - 2] < 2) put(s, x, 7, sh); // a wrinkle just under the hair
   for (const [x, y] of [[4, 16], [17, 15], [7, 10]]) put(s, x, y, mixC(f, [90, 50, 30], 0.15)); // a few weathered spots
   // heavy grey brows slanting down to the nose (angry)
-  const brow = col([150, 150, 150]), browDk = col([95, 95, 98]);
+  const brow = col([34, 32, 34]), browDk = col([16, 15, 16]);
   for (let i = 0; i < 6; i++) { const y = 8 + (i >> 1); put(s, 3 + i, y, brow); put(s, 18 - i, y, brow); put(s, 3 + i, y + 1, browDk); put(s, 18 - i, y + 1, browDk); }
   put(s, 9, 11, browDk); put(s, 12, 11, browDk); put(s, 10, 9, sh); put(s, 11, 9, sh); // a furrow between them
+  // grey areas in the black hair: whole patches (not dots) where he's greying, at the outer ends of the brows and the
+  // temples, with soft ragged edges and a lighter grey in the middle of each patch
+  {
+    const g1 = col([150, 150, 154]), g2 = col([118, 118, 122]), g3 = col([84, 84, 88]);
+    const greyAt = (v: number) => (v > 0.75 ? g1 : v > 0.45 ? g2 : g3);
+    const blob = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry);
+    const jag = (x: number, y: number) => (Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 - 0.5) * 0.35;
+    const black = new Set([hair, hairDk, hairLt, brow, browDk]);
+    // front: the brows' outer ends
+    const [fw, fh] = faceDims(0, 4);
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+      const i = hidx(0, 4, x, y); if (!black.has(s[i])) continue;
+      const v = Math.max(blob(x, y, 3.5, 9, 2.2, 1.6), blob(x, y, 18.5, 9, 2.2, 1.6)) + jag(x, y);
+      if (v > 0.15) s[i] = greyAt(v);
+    }
+    // sides, back, top: black, with a grey area at each temple (front and lower part of the side) fading back
+    const baseHair = s[hidx(0, 2, 0, 0)];
+    for (const fc of [0, 1, 2, 5]) {
+      const [w, h] = faceDims(0, fc);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = hidx(0, fc, x, y); if (s[i] !== baseHair) continue;
+        const fx = fc === 0 ? x : w - 1 - x, v = fc < 2 ? blob(fx, y, 0, h * 0.7, w * 0.6, h * 0.45) + jag(x + fc * 9, y) : -1;
+        s[i] = v > 0.15 ? greyAt(v) : (Math.abs(Math.sin(fc * 91.7 + x * 12.9898 + y * 78.233) * 43758.5453) % 1) > 0.8 ? hairDk : hair;
+      }
+    }
+  }
   // small hard eyes: a narrow slit of dirty white with a dark iris, no shine
   const wht = col([214, 206, 180]), iris = col([40, 30, 22]);
   for (const x0 of [4, 13]) { rect(s, 0, 4, x0, 12, x0 + 4, 12, wht); const ix = x0 < 10 ? x0 + 3 : x0 + 1; put(s, ix, 12, iris); put(s, ix + (x0 < 10 ? -1 : 1), 12, iris); rect(s, 0, 4, x0, 13, x0 + 4, 13, deep); }
