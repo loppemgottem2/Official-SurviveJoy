@@ -246,6 +246,14 @@ export class BattleStage {
     this.units.length = 0; this.resize();
   }
 
+  /** Puts a unit right beside another one, on its left as you look at the fight (toward the other team), then makes
+   *  room as usual. */
+  besideLeft(u: Unit3D, of: Unit3D) {
+    const side = Math.sign(of.home.x) || 1;
+    u.home.x = of.home.x - side * (0.9 * (of.size + u.size) + 0.15); u.home.z = of.home.z;
+    this.spread();
+  }
+
   /** Moves units apart so no two circles overlap: the smaller unit makes room for the bigger one (equal sizes share it). */
   private spread() {
     const R = 0.9, GAP = 0.15;
@@ -304,20 +312,19 @@ export class BattleStage {
     if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
   }
 
-  /** Which unit is under the screen point (client coordinates), if any: its invisible hit box (the original one). */
+  /** Which unit's floor circle is under the screen point (client coordinates), if any: taps count just inside the
+   *  circle, the nearest circle wins (the circle taps from before the Dec 19 tap changes). */
   pick(x: number, y: number) {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
-    const hits = ray.intersectObjects(this.units.filter((u) => !u.dead).map((u) => u.hit));
-    // boxes overlap on screen when units stand one behind another: of every box the tap went through, the unit
-    // whose body centre is nearest the finger wins (not always the front one, which hid the units behind it)
-    let best: Unit3D | undefined, bd = Infinity;
-    for (const h of hits) {
-      const u = this.units.find((v) => v.hit === h.object); if (!u) continue;
-      const c = new THREE.Vector3(0, 0, 0).applyMatrix4(h.object.matrixWorld).project(this.camera);
-      const d = Math.hypot((c.x + 1) / 2 * r.width + r.left - x, (1 - c.y) / 2 * r.height + r.top - y);
-      if (d < bd) { bd = d; best = u; }
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
+    if (!ray.ray.intersectPlane(floor, at)) return undefined;
+    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); taps count just inside it
+    for (const u of this.units) {
+      if (u.dead) continue;
+      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
+      if (d < 0.85 && d < bd) { bd = d; best = u; }
     }
     return best;
   }

@@ -183,28 +183,27 @@ export const ACCESSORIES: Accessory[] = [
   { id: 'wolf_ears', name: 'Wolf Ears', slot: 'head', price: 0, unitOnly: true, build() {
     const g = new THREE.Group(); for (const s of [-1, 1]) { bx(g, 0.22, 0.3, 0.14, s * 0.27, 1.0, -0.1, '#5a2e1c'); bx(g, 0.1, 0.16, 0.15, s * 0.27, 0.98, -0.09, '#c47a4a'); } return g; } },
   { id: 'black_beard', name: 'Black Beard', slot: 'face', price: 0, unitOnly: true, build() {
-    // a black beard close to the face: sideburns, along the jaw and round the chin, a thin
-    // moustache over the mouth (the mouth still shows between) and two braided ends tied with red bands, like Blackbeard's.
+    // a full, bushy black beard: thick moustache, cheeks, jaw and sideburns all covered, and a broad, squared-off
+    // bulk hanging below the chin (no point, no ties). A few grey hairs and ragged strands make it look old and unkempt.
     // Thin blocks on the 0.04 pixel grid.
-    const g = new THREE.Group(), c = '#050505', band = '#b00c0c'; // black, with plain red ties
-    bx(g, 0.32, 0.04, 0.03, 0, 0.22, 0.455, c);                                  // moustache
+    const g = new THREE.Group(), c = '#0a0908', c2 = '#1c1a18', grey = '#5a5856';
+    bx(g, 0.40, 0.06, 0.04, 0, 0.23, 0.46, c);                                   // thick moustache
     for (const sd of [-1, 1]) {
-      bx(g, 0.08, 0.08, 0.03, sd * 0.16, 0.16, 0.455, c);                        // moustache ends right beside the mouth (no skin gap)
-      bx(g, 0.20, 0.16, 0.03, sd * 0.26, 0.08, 0.455, c);                        // jaw, front
-      bx(g, 0.08, 0.08, 0.03, sd * 0.32, 0.20, 0.455, c);                        // up the cheek (stops a pixel below the eye)
-      bx(g, 0.08, 0.24, 0.08, sd * 0.40, 0.12, 0.40, c);                         // round the corner of the jaw
-      bx(g, 0.03, 0.24, 0.36, sd * 0.455, 0.12, 0.22, c);                        // along the jaw on the side, up to the corner
-      bx(g, 0.03, 0.16, 0.12, sd * 0.455, 0.32, 0.10, c);                        // sideburn up to the ear
+      bx(g, 0.10, 0.14, 0.04, sd * 0.19, 0.15, 0.46, c);                         // moustache running down beside the mouth
+      bx(g, 0.24, 0.26, 0.04, sd * 0.32, 0.15, 0.46, c);                         // full cheeks and jaw, front
+      bx(g, 0.08, 0.24, 0.10, sd * 0.40, 0.14, 0.40, c);                         // round the corner of the jaw
+      bx(g, 0.04, 0.28, 0.36, sd * 0.46, 0.14, 0.22, c);                         // along the jaw on the side
+      bx(g, 0.04, 0.18, 0.12, sd * 0.46, 0.34, 0.10, c);                         // sideburn up to the ear
     }
-    bx(g, 0.32, 0.12, 0.03, 0, 0.06, 0.455, c);                                  // chin under the mouth
+    bx(g, 0.30, 0.12, 0.04, 0, 0.05, 0.46, c);                                   // chin under the mouth
     bx(g, 0.88, 0.04, 0.40, 0, -0.02, 0.24, c);                                  // under the chin
-    bx(g, 0.72, 0.08, 0.06, 0, -0.04, 0.43, c);                                  // below the chin
-    for (const sd of [-1, 1]) {                                                  // splits in the middle into two forked ends, each tip tied with red
-      bx(g, 0.24, 0.08, 0.06, sd * 0.24, -0.12, 0.43, c);                        // each side of the split (the middle stays up)
-      bx(g, 0.12, 0.08, 0.06, sd * 0.26, -0.20, 0.43, c);                        // fork
-      bx(g, 0.20, 0.04, 0.08, sd * 0.26, -0.26, 0.43, band);                     // red tie
-      bx(g, 0.12, 0.08, 0.06, sd * 0.26, -0.32, 0.43, c);                        // tip below the tie
-    }
+    // the broad hanging part: wide and square, only a little narrower at the bottom, thick from the front
+    bx(g, 0.84, 0.10, 0.12, 0, -0.08, 0.40, c);
+    bx(g, 0.76, 0.10, 0.12, 0, -0.18, 0.40, c);
+    bx(g, 0.68, 0.08, 0.11, 0, -0.27, 0.40, c);
+    for (const [x, w, h] of [[-0.30, 0.04, 0.06], [-0.18, 0.04, 0.04], [-0.06, 0.04, 0.07], [0.08, 0.04, 0.05], [0.20, 0.04, 0.06], [0.30, 0.04, 0.03]]) bx(g, w, h, 0.06, x, -0.31 - h / 2, 0.42, c); // ragged strands along the bottom
+    for (const [x, y] of [[-0.22, -0.10], [0.14, -0.20], [-0.06, -0.26], [0.30, 0.10], [-0.32, 0.18], [0.24, -0.06]]) bx(g, 0.04, 0.06, 0.02, x, y, y < 0 ? 0.465 : 0.485, grey); // grey hairs
+    for (const [x, y] of [[0.0, -0.14], [-0.14, -0.04], [0.26, -0.22], [-0.28, -0.20]]) bx(g, 0.06, 0.04, 0.02, x, y, y < 0 ? 0.465 : 0.485, c2); // texture
     return g; } },
   { id: 'goblin_ears', name: 'Goblin Ears', slot: 'head', price: 0, unitOnly: true, build() {
     // long pointy ears at eye level on the sides of the head, tilted up and back

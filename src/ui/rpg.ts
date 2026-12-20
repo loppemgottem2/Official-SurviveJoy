@@ -107,7 +107,7 @@ const LEAVE_COST = 50;
 /** what leaving the fight being fought costs: 50, or more when it has a special enemy (the highest counts): a
  *  Crazy Goblin 150, a Battle Experienced enemy 200 */
 let leaveCost = LEAVE_COST;
-/** set while a fight goes on: closing the game then still costs what leaving would (charged the next time it opens) */
+/** set while a fight with a Crazy Goblin goes on: closing the game then costs 150 coins (taken the next time it opens) */
 const QUIT_KEY = 'sj.quitFight';
 const setQuit = (n: number | null) => { try { if (n === null) localStorage.removeItem(QUIT_KEY); else localStorage.setItem(QUIT_KEY, String(n)); } catch { /* fine */ } };
 /** The game was closed in the middle of a fight last time: take the coins leaving would have cost. Returns them (0: none). */
@@ -734,7 +734,7 @@ export function openRpg(ctx: RpgCtx) {
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
     foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
     if (!online) {
-      ctx.inv.lvStat(l.id, 'f'); // Hardest levels: one more fight here
+      ctx.inv.lvStat(l.id, 'f'); // Dangerous levels: one more fight here
       // Champions: an enemy that beat you here before may come back starred, with more armor (and damage)
       for (const c of ctx.inv.champsOf(l.id)) {
         const f = foes[c.s]; if (!f || f.u.id !== c.t || f.boss > 1) continue;
@@ -779,7 +779,7 @@ export function openRpg(ctx: RpgCtx) {
     /** leaving costs more with a special enemy in the fight (the highest counts) */
     const priceLeave = () => {
       leaveCost = foes.some((f) => f.stars) ? 200 : foes.some((f) => f.crazy) ? 150 : LEAVE_COST;
-      if (!online) setQuit(leaveCost);
+      if (!online) setQuit(foes.some((f) => f.crazy) ? 150 : null); // closing the game mid-fight only costs with a Crazy Goblin in it
     };
     priceLeave();
     stage.onSfx = (n) => ctx.audio.play(n);
@@ -959,6 +959,8 @@ export function openRpg(ctx: RpgCtx) {
         + `<br><b class="t-ulv">Unit Level ${(f.ulv || (f.ulv = teamPower([[f.u.id, f.k, f.boss]]))).toLocaleString()}</b>`;
     }
     place(mine, -1); place(foes, 1);
+    // the Portal Nemesis level: its last peasant stands right on the boss's left
+    if (l.secret === 2 && !online) { const b = foes.find((f) => f.boss > 1), p = foes[foes.length - 1]; if (b && p && p !== b && p.boss <= 1) { stage.besideLeft(p.u3!, b.u3!); stage.resize(); } }
     // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
     const gobs = foes.filter((f) => f.u.id === 'goblin' && f.boss <= 1);
     const crazyChance = (() => { try { const v = Number(localStorage.getItem('sj.crazy')); return v > 0 ? v : CRAZY_CHANCE; } catch { return CRAZY_CHANCE; } })();
@@ -1297,7 +1299,7 @@ export function openRpg(ctx: RpgCtx) {
     function kill(a: Fighter | null, t: Fighter, row: number) {
       stage.die(t.u3!); sfx('ko', 120); if (a) ko(a, t);
       if (t.side === 'foe' && !online) { downed.add(t); showWithdraw(); drop(t, row); }
-      if (t.side === 'me' && !online) ctx.inv.lvStat(l.id, 'd'); // Hardest levels: units lost here
+      if (t.side === 'me' && !online) ctx.inv.lvStat(l.id, 'd'); // Dangerous levels: units lost here
       online?.onKo?.(alive(mine).length, alive(foes).length);
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
@@ -1516,13 +1518,13 @@ export function openRpg(ctx: RpgCtx) {
   }
 }
 
-/** Encyclopedia, Hardest levels: the 100 hardest levels you've fought (by Estimated Level Difficulty), #1 the hardest,
- *  with each level's info, how often you lost there and how many of your units fell there. */
+/** Encyclopedia, Dangerous levels: the 100 levels that hurt you most (times you lost there plus your units knocked
+ *  out there; more losses first on a tie), #1 the most dangerous, with each level's info. */
 export function hardestPage(inv: Inventory) {
   const stats = inv.ency.hard ?? {};
-  const rows = Object.entries(stats).map(([id, st]) => ({ l: levelById(+id) ?? secretLevel(+id), st })).filter((r): r is { l: Level; st: { f: number; l: number; d: number } } => !!r.l)
-    .sort((a, b) => b.l.est - a.l.est).slice(0, 100);
-  if (!rows.length) return '<div class="stats-locked">Fight some levels first: the hardest ones you\'ve faced show up here.</div>';
+  const rows = Object.entries(stats).map(([id, st]) => ({ l: levelById(+id) ?? secretLevel(+id), st })).filter((r): r is { l: Level; st: { f: number; l: number; d: number } } => !!r.l && r.st.l + r.st.d > 0)
+    .sort((a, b) => b.st.l + b.st.d - (a.st.l + a.st.d) || b.st.l - a.st.l || b.l.est - a.l.est).slice(0, 100);
+  if (!rows.length) return '<div class="stats-locked">Levels where you lose or have units knocked out show up here, the most dangerous first.</div>';
   const foes = (l: Level) => { const m = new Map<string, number>(); for (const [t, , b] of l.enemies) { const k = (UNIT_BY_ID.get(t)?.name ?? '???') + (b > 1 ? ` (Boss x${b})` : ''); m.set(k, (m.get(k) ?? 0) + 1); } return [...m].map(([n, c]) => (c > 1 ? `${n} x${c}` : n)).join(', '); };
   const champs = (l: Level) => { const c = inv.champsOf(l.id); return c.length ? ` · Battle Experienced: ${c.map((x) => `${UNIT_BY_ID.get(x.t)?.name ?? '???'} ${CHAMP_STAR.repeat(x.n)}`).join(', ')}` : ''; };
   return `<div class="hard-list">${rows.map(({ l, st }, i) => `<div class="hard-row${i < 3 ? ' top' + (i + 1) : ''}"><b class="hard-n">#${i + 1}</b><div class="hard-i">`

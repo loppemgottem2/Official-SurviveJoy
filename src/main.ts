@@ -120,8 +120,8 @@ const social = new Social(() => ({ pid: inv.playerId, name: myName }), onlinePla
 social.onChange = socialChanged;
 const socialCtx: SocialCtx = { social, online: onlinePlayers, audio, toast: (m) => hud.toast(m) };
 initTrade({ inv, audio, toast: (m) => hud.toast(m), online: onlinePlayers, dm: (id, d) => net.dm(id, d), applyLook: () => applyLook() });
-// closed the game in the middle of an RPG fight last time: that costs what leaving the fight would have
-{ const n = chargeQuitFight(inv); if (n) setTimeout(() => hud.toast(`You left a fight by closing the game: -${n} coins`), 1500); }
+// closed the game in the middle of an RPG fight with a Crazy Goblin last time: that cost 150 coins
+{ const n = chargeQuitFight(inv); if (n) setTimeout(() => hud.toast(`-${n} coins`), 1500); }
 initOnline({ inv, audio, toast: (m) => hud.toast(m), online: onlinePlayers, dm: (id, d) => net.dm(id, d), unlocked: onlineUnlocked, busy: rpgFighting, enter: () => { if (!rpgOpen()) enterRpg(); showOnlinePage(); } });
 
 // ---------- HUD ----------

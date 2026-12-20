@@ -1167,7 +1167,7 @@ export const NEMESIS_BOOST = 10000;
 const P1: Foe = ['peasant', 1, 1];
 export const SECRET_LEVELS: Level[] = [
   { id: SECRET1, x: 12, y: 211, name: 'Beyond the Portal', loc: 'Behind the Portal', secret: 1, area: 'meadow', theme: 'chapel', enemies: SECRET1_TEAMS[0], reward: 2000, gems: 80, difficulty: 'Extreme', est: SECRET1_EST[0], bosses: 0 },
-  { id: SECRET2, x: 12, y: 216.5, name: 'Hidden Tumor', loc: 'Hidden Tumor', secret: 2, area: 'meadow', theme: 'castle', enemies: [P1, P1, P1, P1, ['nemesis', 1, NEMESIS_BOOST, 1]], reward: 10000, gems: 300, difficulty: 'Extreme', est: 2067, bosses: 1 }, // (its real Estimated Level Difficulty, from the battle simulator)
+  { id: SECRET2, x: 12, y: 216.5, name: 'Hidden Tumor', loc: 'Hidden Tumor', secret: 2, area: 'meadow', theme: 'castle', enemies: [P1, P1, P1, P1, ['nemesis', 1, NEMESIS_BOOST, 1], P1], reward: 10000, gems: 300, difficulty: 'Extreme', est: 2067, bosses: 1 }, // (its real Estimated Level Difficulty, from the battle simulator)
 ];
 /** A new random team for the first secret level. */
 export function rollSecret1() { const l = SECRET_LEVELS[0], i = Math.floor(Math.random() * SECRET1_TEAMS.length); l.enemies = SECRET1_TEAMS[i].map((e) => [...e] as Foe); l.est = SECRET1_EST[i]; l.bosses = l.enemies.filter((e) => e[2] > 1).length; return l; }

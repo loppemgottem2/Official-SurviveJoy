@@ -515,8 +515,8 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     // Beyond the Portal (the secret levels' strongest enemies): only once you've played a secret level
     let beyond = seeAll() || (inv.ency.beyond?.length ?? 0) > 0; try { beyond ||= localStorage.getItem(PLAYED_SECRET) === '1'; } catch { /* fine */ }
     if (!beyond && encyTab === 'Beyond the Portal') encyTab = 'Enemies';
-    s.tabs(row, ['Enemies', 'Top 50', ...(beyond ? ['Beyond the Portal'] : []), 'Hardest levels'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
-    if (encyTab === 'Hardest levels') { s.page(hardestPage(inv)); return; }
+    s.tabs(row, ['Enemies', 'Top 50', ...(beyond ? ['Beyond the Portal'] : []), 'Dangerous levels'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    if (encyTab === 'Dangerous levels') { s.page(hardestPage(inv)); return; }
     if (encyTab === 'Enemies') {
       const n = enemiesFound(inv); // unlocked once you've found every enemy kind
       if (n >= ENEMY_KINDS.length || seeAll()) s.fill(enemyCards(inv, encyView), ''); else s.page(locked('Find every enemy unit in the game at least once to unlock Enemies.', n, ENEMY_KINDS.length));

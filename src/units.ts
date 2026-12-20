@@ -161,8 +161,8 @@ const DETAIL: Record<string, (s: Skin) => void> = {
     smile(s, clearMouth(s, 6, 17, 15, 21));
     for (let x = 7; x <= 14; x += 2) put(s, x, 20, st); // stitches under the smile
   },
-  // the classic face; his big black beard is an accessory (black_beard) he wears
-  pirate: (s) => smile(s, clearMouth(s, 4, 16, 17, 21)),
+  // an old, angry sea dog: a weathered scowl under a full black beard (an accessory), a long dirty brown coat, filthy black trousers
+  pirate: (s) => pirateLook(s),
   // a frog face: a wide happy smile, rosy cheeks, darker spots over the head
   frogman: (s) => {
     const f = clearMouth(s, 2, 16, 19, 21), dark = mixC(f, [20, 60, 20], 0.45), pink = col([255, 140, 160]);
@@ -186,6 +186,78 @@ const DETAIL: Record<string, (s: Skin) => void> = {
     rect(s, 0, 4, 6, 18, 15, 18, k); for (let x = 7; x <= 14; x += 2) rect(s, 0, 4, x, 19, x, 20, k); // teeth
   },
 };
+
+/** The Pirate: an old, mad face (heavy grey brows pulled down, small hard eyes, bags and wrinkles, a scowl), a long
+ *  brown coat over a dirty shirt with patched, frayed sleeves to the wrist, and filthy ragged black trousers. */
+function pirateLook(s: Skin) {
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const f = clearMouth(s, 2, 7, 19, 21), sh = mixC(f, [60, 30, 20], 0.3), deep = mixC(f, [40, 20, 10], 0.45);
+  // thin grey hair on top (a few darker strands), a bare weathered forehead with deep wrinkles under it
+  const hair = col([150, 150, 154]), hairDk = col([112, 112, 116]);
+  rect(s, 0, 4, 0, 0, 21, 3, hair); for (const x of [2, 5, 9, 14, 17, 20]) put(s, x, 3, hairDk); for (const x of [0, 1, 20, 21]) rect(s, 0, 4, x, 4, x, 9, hair);
+  rect(s, 0, 4, 2, 4, 19, 6, f);
+  for (let x = 6; x <= 15; x++) if (x !== 10 && x !== 11) put(s, x, 5, mixC(f, [60, 30, 20], 0.2));
+  for (let x = 5; x <= 16; x++) if (x % 4 !== 1) put(s, x, 7, sh);
+  for (const [x, y] of [[4, 16], [17, 15], [7, 10]]) put(s, x, y, mixC(f, [90, 50, 30], 0.15)); // a few weathered spots
+  // heavy grey brows slanting down to the nose (angry)
+  const brow = col([150, 150, 150]), browDk = col([95, 95, 98]);
+  for (let i = 0; i < 6; i++) { const y = 8 + (i >> 1); put(s, 3 + i, y, brow); put(s, 18 - i, y, brow); put(s, 3 + i, y + 1, browDk); put(s, 18 - i, y + 1, browDk); }
+  put(s, 9, 11, browDk); put(s, 12, 11, browDk); put(s, 10, 9, sh); put(s, 11, 9, sh); // a furrow between them
+  // small hard eyes: a narrow slit of dirty white with a dark iris, no shine
+  const wht = col([214, 206, 180]), iris = col([40, 30, 22]);
+  for (const x0 of [4, 13]) { rect(s, 0, 4, x0, 12, x0 + 4, 12, wht); const ix = x0 < 10 ? x0 + 3 : x0 + 1; put(s, ix, 12, iris); put(s, ix + (x0 < 10 ? -1 : 1), 12, iris); rect(s, 0, 4, x0, 13, x0 + 4, 13, deep); }
+  // bags under the eyes and crow's feet
+  for (const x0 of [4, 13]) for (let x = x0; x <= x0 + 4; x++) put(s, x, 14, sh);
+  for (const [x, y] of [[2, 11], [3, 12], [2, 13], [19, 11], [18, 12], [19, 13]]) put(s, x, y, sh);
+  // a big weathered nose and a scowling mouth (mostly hidden by the beard)
+  rect(s, 0, 4, 10, 13, 11, 16, mixC(f, [120, 40, 30], 0.18)); put(s, 9, 16, deep); put(s, 12, 16, deep);
+  const lip = col([60, 22, 20]); for (let x = 8; x <= 13; x++) put(s, x, 18, lip); put(s, 7, 19, lip); put(s, 14, 19, lip);
+  // ---- the long brown coat ----
+  const coat = col([104, 64, 34]), coatDk = col([72, 42, 22]), coatLt = col([128, 84, 48]), dirt = col([62, 48, 32]), mud = col([86, 70, 44]);
+  const shirt = col([196, 184, 150]), shirtDk = col([150, 136, 104]), patch = col([88, 76, 52]), stitch = col([170, 150, 110]);
+  const grime = (p: number, fc: number, n: number, cs: number[]) => { const [w, h] = faceDims(p, fc); for (let i = 0; i < n; i++) s[hidx(p, fc, Math.floor(rnd() * w), Math.floor(rnd() * h))] = cs[Math.floor(rnd() * cs.length)]; };
+  for (let fc = 0; fc < 6; fc++) {
+    const [w, h] = faceDims(1, fc); rect(s, 1, fc, 0, 0, w - 1, h - 1, coat);
+    if (fc !== 2 && fc !== 3) { for (let y = 0; y < h; y++) if (rnd() < 0.5) s[hidx(1, fc, Math.floor(rnd() * w), y)] = coatDk; grime(1, fc, 14, [dirt, mud, coatDk, coatLt]); }
+  }
+  const bput = (x: number, y: number, c: number) => { s[hidx(1, 4, x, y)] = c; }; // (on the coat's front, not the face)
+  // front: open coat over a dirty shirt, wide lapels, a few brass buttons, a worn belt, a patch
+  rect(s, 1, 4, 6, 0, 11, 19, shirt); for (let y = 0; y < 20; y += 3) bput(8 + (y % 2), y, shirtDk);
+  grime(1, 4, 0, []); for (const [x, y] of [[7, 4], [10, 7], [8, 11], [9, 15], [7, 17]]) bput(x, y, dirt);
+  for (let y = 0; y < 9; y++) { bput(5 - Math.min(2, y >> 2), y, coatDk); bput(12 + Math.min(2, y >> 2), y, coatDk); bput(6, y, coatLt); bput(11, y, coatLt); } // lapels
+  const brass = col([176, 142, 60]); for (const y of [9, 12, 15]) { bput(4, y, brass); bput(13, y, brass); }
+  rect(s, 1, 4, 0, 13, 17, 14, col([44, 30, 20])); bput(8, 13, brass); bput(9, 13, brass); bput(8, 14, brass); bput(9, 14, brass);
+  rect(s, 1, 4, 14, 3, 16, 6, patch); for (const [x, y] of [[14, 3], [16, 3], [14, 6], [16, 6]]) bput(x, y, stitch);
+  // ---- long coat sleeves down to the wrist, turned-back cuffs, frayed ----
+  for (const p of [2, 3]) for (let fc = 0; fc < 6; fc++) {
+    if (fc === 3) continue; // the hand's underside stays skin
+    const [w, h] = faceDims(p, fc); if (fc === 2) { rect(s, p, fc, 0, 0, w - 1, h - 1, coat); continue; }
+    rect(s, p, fc, 0, 0, w - 1, h - 5, coat); rect(s, p, fc, 0, h - 5, w - 1, h - 4, coatLt); // cuff
+    for (let x = 0; x < w; x += 2) s[hidx(p, fc, x, h - 3)] = coatDk; // frayed edge over the hand
+    for (let y = 0; y < h - 5; y++) if (rnd() < 0.45) s[hidx(p, fc, Math.floor(rnd() * w), y)] = coatDk;
+    grime(p, fc, 6, [dirt, mud]);
+  }
+  rect(s, 3, 1, 2, 6, 5, 9, patch); // an elbow patch
+  // ---- filthy ragged black trousers, the coat tails hanging over the top ----
+  const blk = col([24, 22, 24]), blkLt = col([50, 46, 46]), blkMud = col([58, 48, 36]);
+  for (const p of [4, 5]) for (let fc = 0; fc < 6; fc++) {
+    if (fc === 3) continue;
+    const [w, h] = faceDims(p, fc);
+    if (fc === 2) { rect(s, p, fc, 0, 0, w - 1, h - 1, coat); continue; }
+    rect(s, p, fc, 0, 0, w - 1, h - 4, blk);
+    for (let y = 0; y < h - 4; y++) if (rnd() < 0.5) s[hidx(p, fc, Math.floor(rnd() * w), y)] = blkLt;
+    grime(p, fc, 9, [blkMud, blkMud, mud]);
+    for (let x = 0; x < w; x++) if (rnd() < 0.5) s[hidx(p, fc, x, h - 4)] = blkLt; // ragged hem over the boots
+    // coat tails: long at the back and sides, open at the front middle
+    const inner = (p === 4 && fc === 0) || (p === 5 && fc === 1); // the side between the legs
+    const len = fc === 5 ? 9 : fc === 4 ? 6 : inner ? 0 : 8;
+    for (let y = 0; y < len; y++) for (let x = 0; x < w; x++) {
+      if (fc === 4 && ((p === 4 && x > w - 4) || (p === 5 && x < 3))) continue; // the coat is open down the front
+      s[hidx(p, fc, x, y)] = y === len - 1 && (x + y) % 2 ? coatDk : rnd() < 0.15 ? dirt : coat;
+    }
+  }
+  rect(s, 4, 4, 2, 11, 4, 13, patch); // a patch on one knee
+}
 
 /** The Portal Nemesis: an angry ashen peasant face (glowing red eyes under furious brows, a snarl), blood
  *  splattered on it, and little dark portals swirling all over the cloak. */
@@ -297,7 +369,7 @@ export const UNITS: UnitDef[] = ([
     for (const p of [2, 3]) { rows(s, p, SIDES, 0, 3, 'b'); rows(s, p, SIDES, 4, 4, 'y'); }
     return s; } },
   { id: 'pirate', name: 'Pirate', rarity: 'uncommon', crate: 'yellow', hp: 82, atk: 9, acc: ['pirate_hat', 'parrot', 'black_beard'], make() {
-    // a cheerful sailor: grey hair, a red-and-white striped shirt, a wide belt with a gold buckle, navy trousers
+    // (the full-resolution look, coat, trousers and face, is drawn in pirateLook)
     const s = base({ skin: 8, hair: 2, shirt: 12, pants: 23, shoes: 0, accent: 15 });
     px(s, 0, FRONT, ['gggggggg', 'gggggggg', 'g......g', '........', '.w....w.', '.k....k.', '........', '........']);
     px(s, 1, FRONT, ['rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'wwwwwwww', 'rrrrrrrr', 'kkkyykkk', 'NNNNNNNN', 'NNNNNNNN']);

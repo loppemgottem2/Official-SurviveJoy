@@ -104,7 +104,7 @@ export function initOnline(c: OnlineCtx) { C = c; }
 const myTeamSpecs = (): FoeSpec[] => C!.inv.team.map((uid) => C!.inv.units.find((u) => u.uid === uid)).filter(Boolean).map((u) => ({ t: u!.type, s: !!u!.shiny }));
 const busyNow = () => !!M || !!outgoing || C!.busy();
 const nameOf = (id: string) => C?.online().find((o) => o.id === id)?.name ?? 'Player';
-const send = (d: Record<string, unknown>) => { if (M) C?.dm(M.peer, { ...d, id: M.id }); };
+const send = (d: Record<string, unknown>) => { if (!M) return; if (isBot(M.peer)) botHears({ ...d, id: M.id }); else C?.dm(M.peer, { ...d, id: M.id }); };
 const stopTick = () => { clearInterval(tick); tick = 0; const f = cleanup; cleanup = null; f?.(); };
 
 /** Direct messages about Online RPG; returns true if it was one. */
@@ -141,7 +141,7 @@ export function onlinePeerLeft(id: string) {
 }
 /** the RPG screen was closed: leaving any match */
 export function onlineClosed() {
-  stopTick(); pvpBusy = false; redraw = null; H = null;
+  botStop(); stopTick(); pvpBusy = false; redraw = null; H = null;
   if (M && !M.done) send({ k: 'orpquit' });
   M = null;
   if (outgoing) { clearTimeout(outgoing.timer); outgoing = null; }
@@ -155,13 +155,80 @@ export function onlineBack(): boolean {
   body.innerHTML = `<p class="leave-q">Leave the match with <b>${esc(M.name)}</b>?<br>You get nothing for it.</p>`;
   const row = el('div', 'leave-row'), stay = el('button', 'hb pill-btn leave-stay', 'Stay'), go = el('button', 'hb pill-btn leave-go', 'Leave');
   stay.onclick = () => { h.audio.play('click'); close(); };
-  go.onclick = () => { close(); h.audio.play('close'); if (M && !M.done) send({ k: 'orpquit' }); M = null; stopTick(); hub(); };
+  go.onclick = () => { close(); h.audio.play('close'); if (M && !M.done) send({ k: 'orpquit' }); botStop(); M = null; stopTick(); hub(); };
   row.append(stay, go); body.append(row);
   return true;
 }
 
 function newMatch(id: string, mode: 'pvp' | 'build', role: Match['role'], peer: string, lvl: number, arena: number, them: FoeSpec[]): Match {
   return { id, mode, role, peer, name: nameOf(peer), lvl, arena, at: Date.now(), done: false, them, round: 0, mine: [], theirs: [], layout: [], cost: 0, power: 0, secs: 0 };
+}
+
+// ---------------- offline opponents (bots) ----------------
+// A bot plays the other side of a match on this device: it answers exactly like another player's game would (through
+// handleOnlineDm), so every mode works the same. Its team is picked to be about as strong as yours.
+const BOT = 'bot:';
+const isBot = (id: string) => id.startsWith(BOT);
+const BOT_NAMES = ['Rusty Bot', 'Captain Clank', 'Sir Bolts', 'Gearbeard', 'Tin Tactician', 'Old Sprocket'];
+let botTeam: FoeSpec[] = [], botPow = 1, myPowNow = 1, botTimers: number[] = [];
+const botLater = (fn: () => void, ms: number) => { botTimers.push(window.setTimeout(fn, ms)); };
+const botStop = () => { botTimers.forEach(clearTimeout); botTimers = []; };
+/** the bot's answer arrives as if from the other player */
+const botSays = (d: Record<string, unknown>) => { if (M && isBot(M.peer)) handleOnlineDm(M.peer, { ...d, id: M.id }); };
+/** a chance to win from two strengths (the stronger side usually, not always, wins) */
+const winChance = (a: number, b: number) => { const x = Math.max(1, a) ** 1.5, y = Math.max(1, b) ** 1.5; return x / (x + y); };
+/** A random team about as strong as `target` (a few tries, the closest kept); `boss`: it may have a boss. */
+async function botMake(target: number, size: number, boss: boolean): Promise<{ team: FoeSpec[]; pow: number }> {
+  const pool = BUILDABLE(); let best: { team: FoeSpec[]; pow: number } | null = null;
+  const goal = target * (0.85 + Math.random() * 0.3);
+  for (let i = 0; i < 10; i++) {
+    const n = Math.max(1, Math.min(MAX_ENEMIES, size + (Math.random() < 0.3 ? 1 : 0) - (Math.random() < 0.3 ? 1 : 0)));
+    const team: FoeSpec[] = Array.from({ length: n }, () => ({ t: pool[Math.floor(Math.random() * pool.length)].id }));
+    if (boss && Math.random() < 0.4) team[0].boss = BOSSES[1 + Math.floor(Math.random() * 2)];
+    if (Math.random() < 0.3) team[team.length - 1].lvx = LVX[1];
+    const pow = await teamPowerAsync(simOf(team));
+    if (!best || Math.abs(Math.log(pow / goal)) < Math.abs(Math.log(best.pow / goal))) best = { team, pow };
+  }
+  return best!;
+}
+/** what the bot does with a message from you */
+function botHears(d: Record<string, unknown>) {
+  const m = M; if (!m || !isBot(m.peer)) return;
+  if (d.k === 'orpquit' || d.k === 'orpend') { botStop(); return; }
+  if (d.k === 'orplay') { // you built its enemies: it fights them, telling you how it goes
+    const foes = okList(d.foes, true);
+    void teamPowerAsync(simOf(foes)).then((fp) => {
+      const won = Math.random() < winChance(botPow, fp); let a = botTeam.length, b = foes.length;
+      const steps = 3 + Math.floor(Math.random() * 3);
+      for (let i = 1; i <= steps; i++) botLater(() => {
+        if (won) b = Math.max(i === steps ? 0 : 1, b - 1 - (Math.random() < 0.4 ? 1 : 0)); else a = Math.max(i === steps ? 0 : 1, a - 1 - (Math.random() < 0.4 ? 1 : 0));
+        if (i === steps) { if (won) b = 0; else a = 0; }
+        botSays({ k: 'orpko', m: a, f: b });
+        if (i === steps) botLater(() => botSays({ k: 'orpend', win: won }), 900);
+      }, i * (2500 + Math.random() * 2500));
+    });
+  }
+}
+/** PvP: the bot plays its own round (against your team) and says how it went, a little later */
+function botRound(r: number) { botLater(() => botSays({ k: 'orprnd', round: r, win: Math.random() < winChance(botPow, myPowNow) }), 7000 + Math.random() * 9000); }
+/** Starts a match against a bot (no invite needed). */
+async function vsBot(mode: Mode) {
+  const c = C!, h = H!; if (busyNow()) return;
+  botStop();
+  const mine = myTeamSpecs(); myPowNow = mine.length ? await teamPowerAsync(simOf(mine)) : 1;
+  const lvl = Math.max(1, c.inv.level + Math.round((Math.random() - 0.5) * 20));
+  const id = 'b' + Math.random().toString(36).slice(2, 9), arenas = h.arenas(), arena = arenas[Math.floor(Math.random() * arenas.length)]?.id ?? 1;
+  const peer = BOT + id, name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+  const made = await botMake(myPowNow, Math.max(1, mine.length || 3), mode === 'fight');
+  botTeam = made.team; botPow = made.pow;
+  if (busyNow() || !H) return;
+  const role: Match['role'] = mode === 'pvp' ? 'pvp' : mode === 'build' ? 'builder' : 'fighter';
+  M = newMatch(id, mode === 'pvp' ? 'pvp' : 'build', role, peer, lvl, arena, mode === 'fight' ? [] : botTeam);
+  M.name = name + ' (offline)';
+  c.audio.play('join');
+  if (mode === 'pvp') { botRound(0); botRound(1); }
+  if (mode === 'fight') { const secs = 20 + Math.floor(Math.random() * 50); botLater(() => botSays({ k: 'orplay', foes: botTeam, secs, arena }), 4000 + Math.random() * 4000); }
+  begin();
 }
 
 // ---------------- invites ----------------
@@ -220,6 +287,12 @@ function hub(mode: Mode | null = null) {
   const list = el('div', 'on-list');
   box.append(list); page.append(box);
   if (!mode) { list.innerHTML = '<p class="on-hint">Pick a way to play, then pick a player in your server.</p>'; redraw = null; return; }
+  // play against an offline bot instead (always there, even with nobody else online)
+  const bots = el('div', 'on-list on-bots', `<div class="on-lhead"><b>Offline players</b><small>a bot about as strong as your team</small></div>`);
+  const brow = el('div', 'on-row', `<span class="on-name"><b>Bot</b><i>offline</i></span>`), bb = el('button', 'hb pill-btn on-inv on-bot', 'Play') as HTMLButtonElement;
+  bb.disabled = mode !== 'build' && !h.team().length;
+  bb.onclick = () => { if (bb.disabled || busyNow()) return; h.audio.play('click'); bb.disabled = true; bb.textContent = 'Starting…'; void vsBot(mode); };
+  brow.append(bb); bots.append(brow); box.insertBefore(bots, list);
   const ask = () => { for (const p of c.online()) c.dm(p.id, { k: 'orpq' }); };
   redraw = () => {
     if (!list.isConnected) { redraw = null; return; }
