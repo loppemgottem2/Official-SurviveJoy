@@ -1473,7 +1473,7 @@ export function openRpg(ctx: RpgCtx) {
         const rewardBtn = `<p class="rpg-reward rpg-got"><span><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem${gems === 1 ? '' : 's'}` : ''} · +${xp} XP</span>${win && weaker < 1 ? '<small class="rc-less">Less: some enemies were at a lower level</small>' : ''}</p>`;
         sheet.innerHTML = win
           ? reveal ? '<h2>Victory!</h2><p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<h2>Victory!</h2>${rewardBtn}${first ? (l.secret === 1 ? '<p>Something stirs just below, behind the portal…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
-          : reveal ? '<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>' : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>${rewardBtn}${lost ? `<p class="rpg-coinloss"><span class="mini-coin"></span>−${lost} coins lost${weakerFoe ? ' · to a weaker team than yours!' : ''}</p>` : ''}`;
+          : reveal ? '<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>' : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>${rewardBtn}${lost ? `<p class="rpg-coinloss"><span class="mini-coin"></span>−${lost} coins lost</p>` : ''}`;
         // the coins, gems and XP are yours as soon as this screen shows
         const got = sheet.querySelector<HTMLElement>('.rpg-got');
         if (got) {
