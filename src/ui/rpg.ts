@@ -1560,7 +1560,11 @@ export function openRpg(ctx: RpgCtx) {
         // compared with the Estimated Level Difficulty including multiplied enemies (not the level's plain number)
         weakerFoe = myPow > 0 && foeEst > 0 && foeEst < myPow;
         if (weakerFoe) { if (Math.random() < 0.6) lost = Math.round((25 + Math.random() * 50) * Math.min(4, myPow / Math.max(1, foeEst))); }
-        else if (Math.random() < 0.25) lost = 5 + Math.floor(Math.random() * 16);
+        else if (Math.random() < 0.25) {
+          lost = 5 + Math.floor(Math.random() * 16);
+          // lost to a team above your own team's level: less, the higher it is (half at 2x your level, a quarter at 4x...)
+          if (myPow > 0 && foeEst > myPow) lost = Math.max(1, Math.round(lost * myPow / foeEst));
+        }
       }
       // player XP: more for harder levels, less for replays, a little even for losing
       const xp = reveal ? 0 : win ? Math.max(1, Math.round(xpFor(l, first) * weaker)) : 2;
