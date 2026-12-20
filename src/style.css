@@ -1352,3 +1352,4 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .hard-row svg { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; }
 .hard-row .champ-star { margin-right: 1px; }
 .rpg-pop.lastdef { color: #2a6ad8; --o: #e2ecff; }
+.rpg-coinloss { color: #ff6a6a; font-weight: 900; margin-top: 4px; }

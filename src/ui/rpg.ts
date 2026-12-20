@@ -799,11 +799,12 @@ export function openRpg(ctx: RpgCtx) {
     const lvTop = el('div', 'rpg-lvtop', online ? `<b>${online.title}</b> · ${l.name}` : `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)} · Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>`);
     // the small + in its corner: your own team's level (worked out the first time it's opened, in the background)
     const lvPlus = el('button', 'rpg-lvplus', '+'), teamLv = el('div', 'rpg-lvteam', 'Your Team Level: <b>…</b>');
-    let teamP: Promise<number> | null = null;
+    let teamP: Promise<number> | null = null, myPow = 0;
+    if (!online && mine.length) { teamP = teamPowerAsync(mine.map((f) => [f.u.id, f.k, f.boss])); void teamP.then((p) => { myPow = p; }); } // (also for losing coins on a defeat)
     lvPlus.onclick = (e) => {
       e.stopPropagation(); ctx.audio.play('click');
       const on = !teamLv.classList.contains('on'); teamLv.classList.toggle('on', on); lvPlus.textContent = on ? '−' : '+';
-      if (on && !teamP) teamP = teamPowerAsync(mine.map((f) => [f.u.id, f.k, f.boss])).then((p) => { $('b', teamLv).textContent = p.toLocaleString(); placeTop(); return p; });
+      if (on) { teamP ??= teamPowerAsync(mine.map((f) => [f.u.id, f.k, f.boss])); void teamP.then((p) => { $('b', teamLv).textContent = p.toLocaleString(); placeTop(); }); }
       placeTop();
     };
     lvTop.append(teamLv, lvPlus);
@@ -1455,6 +1456,14 @@ export function openRpg(ctx: RpgCtx) {
         const pick = pool[Math.floor(Math.random() * pool.length)];
         if (pick && ctx.inv.grantAcc(pick.id, l.secret ? undefined : l.id)) prizes.push({ kind: 'acc', id: pick.id });
       }
+      // losing can cost coins: a 35% chance of 10-40; lost to a team with a lower Estimated Level than your own
+      // team: a 60% chance of more, the bigger the gap the more (up to x4, 25-75 coins before that)
+      let lost = 0, weakerFoe = false;
+      if (!win && !reveal) {
+        weakerFoe = myPow > 0 && l.est < myPow;
+        if (weakerFoe) { if (Math.random() < 0.6) lost = Math.round((25 + Math.random() * 50) * Math.min(4, myPow / Math.max(1, l.est))); }
+        else if (Math.random() < 0.35) lost = 10 + Math.floor(Math.random() * 31);
+      }
       // player XP: more for harder levels, less for replays, a little even for losing
       const xp = reveal ? 0 : win ? Math.max(1, Math.round(xpFor(l, first) * weaker)) : 2;
       setTimeout(() => {
@@ -1464,11 +1473,12 @@ export function openRpg(ctx: RpgCtx) {
         const rewardBtn = `<p class="rpg-reward rpg-got"><span><span class="mini-coin"></span>+${coins} coins${gems ? ` · <span class="mini-gem"></span>+${gems} gem${gems === 1 ? '' : 's'}` : ''} · +${xp} XP</span>${win && weaker < 1 ? '<small class="rc-less">Less: some enemies were at a lower level</small>' : ''}</p>`;
         sheet.innerHTML = win
           ? reveal ? '<h2>Victory!</h2><p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<h2>Victory!</h2>${rewardBtn}${first ? (l.secret === 1 ? '<p>Something stirs just below, behind the portal…</p>' : l.secret === 2 ? '<p>You beat the Portal Nemesis!</p>' : '<p>New levels revealed on the map!</p>') : ''}`
-          : reveal ? '<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>' : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>${rewardBtn}`;
+          : reveal ? '<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>' : `<h2>Defeated</h2><p>Your team was knocked out. Try again!</p>${rewardBtn}${lost ? `<p class="rpg-coinloss"><span class="mini-coin"></span>−${lost} coins lost${weakerFoe ? ' · to a weaker team than yours!' : ''}</p>` : ''}`;
         // the coins, gems and XP are yours as soon as this screen shows
         const got = sheet.querySelector<HTMLElement>('.rpg-got');
         if (got) {
           ctx.inv.earn(coins); if (gems) ctx.inv.earnGems(gems);
+          if (lost) ctx.inv.lose(lost);
           const ups = xp ? ctx.inv.addXp(xp) : 0;
           ctx.audio.play('coin');
           if (ups > 0) got.insertAdjacentHTML('afterend', `<p class="rpg-lvup">Level up! You're now Lv ${ctx.inv.level} · +${20 * ups} coins · +${2 * ups} gems</p>`);
