@@ -316,22 +316,16 @@ export class BattleStage {
     if (Math.abs(size - from) > 0.001) requestAnimationFrame(step);
   }
 
-  /** Which unit's floor circle is under the screen point (client coordinates), if any: taps count just inside the
-   *  circle edge, the nearest circle wins (the Dec 9 circle taps). */
+  /** Which unit is under the screen point (client coordinates), if any: the ray hits the unit's own invisible box
+   *  around its body (the very first battle taps, Dec 5). */
   pick(x: number, y: number) {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
-    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(this.groundY + 0.09)), at = new THREE.Vector3();
-    if (!ray.ray.intersectPlane(floor, at)) return undefined;
-    let best: Unit3D | undefined, bd = Infinity; // the circle's outer edge is 0.9 (x size); a little extra so edge taps count
-    for (const u of this.units) {
-      if (u.dead) continue;
-      const d = Math.hypot(at.x - u.ring.position.x, at.z - u.ring.position.z) / u.size;
-      if (d < 1.0 && d < bd) { bd = d; best = u; }
-    }
-    return best;
+    const hits = ray.intersectObjects(this.units.filter((u) => !u.dead).map((u) => u.hit));
+    return hits.length ? this.units.find((u) => u.hit === hits[0].object) : undefined;
   }
+
 
   /** Screen position (client px) of a point above a unit's head. */
   screen(u: Unit3D, h = 2.85) {
@@ -1114,19 +1108,23 @@ export class BattleStage {
     for (let i = 0; i < 160; i++) this.box((rnd() - 0.5) * 60, 0.01, (rnd() - 0.5) * 40, 0.6 + rnd() * 1.2, 0.02, 0.6 + rnd(), spots);
   }
 
-  /** A farm field level: rows of its crop all around and behind the fight, on tilled soil. */
+  /** A farm field level: a field of its crop (about the size the map shows) around the fight, on tilled soil, with
+   *  grass and trees beyond it. */
   private cropField(crop: Crop) {
     const C = CROPS[crop];
     this.sky('#6cc0ff', '#e3f4ff', '#e3f4ff', 30, 80);
-    this.ground(C.soil, C.soil2);
-    // the whole ground is the field: rows of crops run left to right everywhere, also right where the units stand
+    this.ground('#62b24a', '#58a040');
+    // the field: a patch of tilled soil about 22 x 16, the fight in the middle of it; grass all around it
+    const FX = 11, Z0 = -11, Z1 = 5;
+    this.box(0, 0.02, (Z0 + Z1) / 2, FX * 2 + 1, 0.04, Z1 - Z0 + 1, C.soil);
+    // rows of crops run left to right across the field, also right where the units stand
     // (they fight in the crops). Near the fight and in front of the camera tall crops come up to about the waist so
     // nobody is hidden. Drawn as 3 instanced meshes (furrows, stalks, tops) so it stays light on phones.
     const parts: Record<'soil' | 'plant' | 'top', number[][]> = { soil: [], plant: [], top: [] };
     const tall = C.h > 0.6, step = crop === 'cabbage' ? 1.25 : crop === 'wheat' ? 0.55 : 0.9, row = crop === 'wheat' ? 0.9 : 1.5;
-    for (let z = -30; z <= 14; z += row) {
-      parts.soil.push([0, 0.06, z, 64, 0.12, row * 0.45]); // the ridge each row grows on
-      for (let x = -32; x <= 32; x += step) {
+    for (let z = Z0; z <= Z1; z += row) {
+      parts.soil.push([0, 0.06, z, FX * 2, 0.12, row * 0.45]); // the ridge each row grows on
+      for (let x = -FX; x <= FX; x += step) {
         const near = Math.abs(z) < 6 && Math.abs(x) < 15, front = z > 5;
         const px = x + (rnd() - 0.5) * step * 0.4, pz = z + (rnd() - 0.5) * 0.15, j = rnd();
         if (front && Math.abs(x) < 14 && j < 0.35) continue; // a thinner foreground, so the view stays open
@@ -1143,7 +1141,7 @@ export class BattleStage {
       list.forEach(([x, y, z, w, h, d], i) => { o.position.set(x, y, z); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
       this.scene.add(im);
     }
-    this.around(6, 30, 36, (x, z) => this.tree(x, z));
+    this.around(10, 22, 34, (x, z) => this.tree(x, z));
     for (let i = 0; i < 3; i++) this.box(-18 + i * 16, 15 + rnd() * 3, -42, 6, 1.6, 3, '#ffffff'); // clouds
   }
 

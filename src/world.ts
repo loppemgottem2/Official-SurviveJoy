@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 
 /** A box collider; `round` makes it a cylinder that fits inside the box (x/z); `hole` (a radius) makes
- *  that cylinder a ring you can stand inside, like the fountain's rim around its pool. */
-export interface AABB { min: THREE.Vector3; max: THREE.Vector3; round?: boolean; hole?: number; }
+ *  that cylinder a ring you can stand inside, like the fountain's rim around its pool. `ledge`: only its top is
+ *  solid (stand on it; walk or climb through it from the side or below), like tree tops and stall cloths. `climb`:
+ *  push into it to climb up its side, like a tree trunk or a speaker. */
+export interface AABB { min: THREE.Vector3; max: THREE.Vector3; round?: boolean; hole?: number; ledge?: boolean; climb?: boolean; }
 
 type Block = { x: number; y: number; z: number; w: number; h: number; d: number; c: number };
 
@@ -114,9 +116,9 @@ export class World {
     this.buildBunting();
   }
 
-  private box(x: number, y: number, z: number, w: number, h: number, d: number, c: number, solid = false) {
+  private box(x: number, y: number, z: number, w: number, h: number, d: number, c: number, solid: boolean | 'ledge' | 'climb' = false) {
     this.blocks.push({ x, y, z, w, h, d, c });
-    if (solid) this.colliders.push({ min: new THREE.Vector3(x - w / 2, y - h / 2, z - d / 2), max: new THREE.Vector3(x + w / 2, y + h / 2, z + d / 2) });
+    if (solid) this.colliders.push({ min: new THREE.Vector3(x - w / 2, y - h / 2, z - d / 2), max: new THREE.Vector3(x + w / 2, y + h / 2, z + d / 2), ...(solid === 'ledge' ? { ledge: true } : solid === 'climb' ? { climb: true } : {}) });
   }
 
   private flushBlocks() {
@@ -158,9 +160,10 @@ export class World {
     const R = r + 0.8; // round, like the fountain's rim
     // only the stone rim is solid: jump over it and you can wade around inside the pool
     this.colliders.push({ min: new THREE.Vector3(cx - R, 0, cz - R), max: new THREE.Vector3(cx + R, 0.9, cz + R), round: true, hole: r - 0.8 });
-    this.box(cx, 1.2, cz, 1.2, 2.4, 1.2, 0xb7c3de, true);
-    this.box(cx, 2.5, cz, 2.4, 0.3, 2.4, 0x9aa7c7);
-    this.box(cx, 3.0, cz, 0.6, 1, 0.6, 0xb7c3de);
+    this.box(cx, 1.2, cz, 1.2, 2.4, 1.2, 0xb7c3de, 'climb'); // climb the middle column...
+    this.colliders.push({ min: new THREE.Vector3(cx - 0.6, 2.4, cz - 0.6), max: new THREE.Vector3(cx + 0.6, 2.65, cz + 0.6), climb: true }); // (up through the bowl's edge)
+    this.box(cx, 2.5, cz, 2.4, 0.3, 2.4, 0x9aa7c7, 'ledge'); // ...onto the bowl
+    this.box(cx, 3.0, cz, 0.6, 1, 0.6, 0xb7c3de, 'climb'); // and up onto the very top
     const water = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.3, r - 0.3, 0.1, 24), new THREE.MeshLambertMaterial({ color: '#4fc8ff', transparent: true, opacity: 0.85, emissive: '#1d6fa8' }));
     water.position.set(cx, 0.75, cz);
     this.scene.add(water);
@@ -224,16 +227,17 @@ export class World {
   private buildStall(x: number, z: number, rot: number, ca: number, cb: number) {
     const c = Math.cos(rot), s = Math.sin(rot);
     const P = (lx: number, lz: number): [number, number] => [x + lx * c + lz * s, z - lx * s + lz * c];
-    const B = (lx: number, y: number, lz: number, w: number, h: number, d: number, col: number, solid = false) => {
+    const B = (lx: number, y: number, lz: number, w: number, h: number, d: number, col: number, solid: boolean | 'ledge' | 'climb' = false) => {
       const [wx, wz] = P(lx, lz);
       const swap = Math.abs(s) > 0.5;
       this.box(wx, y, wz, swap ? d : w, h, swap ? w : d, col, solid);
     };
     B(0, 0.6, 0, 5, 1.2, 1.6, 0x9b6a3c, true); // counter
     B(0, 1.25, 0, 5.2, 0.1, 1.8, 0xc58a52);
-    for (const lx of [-2.4, 2.4]) for (const lz of [-0.7, -2.6]) B(lx, 1.8, lz, 0.25, 3.6, 0.25, 0xf2e6d0, true);
+    for (const lx of [-2.4, 2.4]) for (const lz of [-0.7, -2.6]) B(lx, 1.8, lz, 0.25, 3.6, 0.25, 0xf2e6d0, 'climb'); // climb a post...
+    for (const lx of [-2.4, 2.4]) for (const lz of [-0.7, -2.6]) { const [wx, wz] = P(lx, lz); this.colliders.push({ min: new THREE.Vector3(wx - 0.125, 3.6, wz - 0.125), max: new THREE.Vector3(wx + 0.125, 3.9, wz + 0.125), climb: true }); } // (up through the cloth)
     B(0, 1.8, -2.7, 5, 3.6, 0.2, 0xe6d7bb, true);
-    for (let i = 0; i < 6; i++) B(-2.5 + 0.42 + i * 0.83, 3.75, -1.3, 0.83, 0.3, 3.6, i % 2 ? ca : cb);
+    for (let i = 0; i < 6; i++) B(-2.5 + 0.42 + i * 0.83, 3.75, -1.3, 0.83, 0.3, 3.6, i % 2 ? ca : cb, 'ledge'); // ...onto the striped cloth roof
     for (let i = 0; i < 6; i++) B(-2.5 + 0.42 + i * 0.83, 3.35, 0.55, 0.83, 0.5, 0.1, i % 2 ? cb : ca);
     // prizes on counter
     const prize = [0xff6ad5, 0x3a6df0, 0xffd23c, 0x58c23c];
@@ -255,11 +259,12 @@ export class World {
   }
 
   private buildTree(x: number, z: number) {
-    this.box(x, 1.5, z, 0.8, 3, 0.8, 0x8b4a2b, true);
+    this.box(x, 1.5, z, 0.8, 3, 0.8, 0x8b4a2b, 'climb'); // climb the trunk...
+    this.colliders.push({ min: new THREE.Vector3(x - 0.4, 3, z - 0.4), max: new THREE.Vector3(x + 0.4, 6.1, z + 0.4), climb: true }); // ...on up through the leaves (inside them, out of sight)
     const greens = [0x3f9d3a, 0x58c23c, 0x4aae3d];
-    this.box(x, 3.6, z, 3, 1.6, 3, greens[0]);
-    this.box(x, 4.8, z, 2.2, 1.2, 2.2, greens[1]);
-    this.box(x, 5.7, z, 1.2, 0.8, 1.2, greens[2]);
+    this.box(x, 3.6, z, 3, 1.6, 3, greens[0], 'ledge'); // stand on any layer of leaves
+    this.box(x, 4.8, z, 2.2, 1.2, 2.2, greens[1], 'ledge');
+    this.box(x, 5.7, z, 1.2, 0.8, 1.2, greens[2], 'ledge');
   }
 
   private buildLamp(x: number, z: number) {
@@ -282,7 +287,7 @@ export class World {
     this.box(x, 0.75, z, 10.2, 0.1, 4.2, 0xffd23c);
     for (let i = 0; i < 5; i++) this.box(x - 4 + i * 2, 0.2, z - 2.3, 1.6, 0.4, 0.6, 0x6e6e7a, true);
     // speakers
-    for (const sx of [-5.6, 5.6]) { this.box(x + sx, 1.4, z, 1.2, 2.8, 1.2, 0x2a1e3a, true); this.box(x + sx, 1.8, z - 0.61, 0.7, 0.7, 0.05, 0x6e6e7a); }
+    for (const sx of [-5.6, 5.6]) { this.box(x + sx, 1.4, z, 1.2, 2.8, 1.2, 0x2a1e3a, 'climb'); this.box(x + sx, 1.8, z - 0.61, 0.7, 0.7, 0.05, 0x6e6e7a); }
   }
 
   private buildWheel(x: number, z: number) {

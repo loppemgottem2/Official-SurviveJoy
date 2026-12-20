@@ -10,7 +10,7 @@ function build(colliders: AABB[]) {
   const g = new Uint8Array(SIZE * SIZE);
   const pad = RADIUS + 0.15;
   for (const b of colliders) {
-    if (b.max.y <= STEP || b.min.y >= HEIGHT) continue; // can step over it or walk under it
+    if (b.ledge || b.max.y <= STEP || b.min.y >= HEIGHT) continue; // can step over it or walk under it
     const x0 = Math.max(0, Math.floor((b.min.x - pad - MIN) / CELL)), x1 = Math.min(SIZE - 1, Math.floor((b.max.x + pad - MIN) / CELL));
     const z0 = Math.max(0, Math.floor((b.min.z - pad - MIN) / CELL)), z1 = Math.min(SIZE - 1, Math.floor((b.max.z + pad - MIN) / CELL));
     const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, rr = (b.max.x - b.min.x) / 2 + pad;

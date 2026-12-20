@@ -30,7 +30,7 @@ const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   forager:    { miss: 5, crit: 4, leth: 45, armor: 0,  block: 5,  dodge: 20, abilities: ['forage'], style: 'punch' }, // a little weaker than a Peasant
   shellwarrior: { miss: 3, crit: 15, leth: 70, armor: 5, block: 38, dodge: 40, abilities: ['mysticshell', 'weaken', 'spiritual'], style: 'punch' }, // hits harder than a Peasant, with a little armour and good blocking
   scarecrow:  { miss: 8, crit: 8, leth: 55, armor: 5, block: 0, dodge: 0, abilities: ['weaken'], style: 'slash' }, // scary: weakens whoever it hits
-  pirate:     { miss: 6, crit: 22, leth: 75, armor: 5, block: 10, abilities: ['piercing', 'flurry'], style: 'slash' },          // cutlass: quick, lucky hits
+  pirate:     { miss: 6, crit: 22, leth: 75, armor: 5, block: 10, abilities: ['piercing', 'flurry', 'spiritual'], style: 'slash' },          // cutlass: quick, lucky hits
   frogman:    { miss: 6, crit: 12, leth: 65, armor: 5, block: 5, dodge: 25, abilities: ['lifesteal'], style: 'stab' },  // slippery, drains with its trident
   // ---- rare ----
   knight:     { miss: 5,  crit: 20, leth: 80, armor: 40, block: 40, abilities: ['piercing'], style: 'slash' },

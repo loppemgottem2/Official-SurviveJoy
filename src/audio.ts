@@ -173,19 +173,19 @@ export class Audio {
     o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.02);
   }
 
-  /** An angry shouted voice: a few rough, slightly out-of-tune saws and a low growl, run through a distortion and an
+  /** An angry shouted voice: a few rough, slightly out-of-tune saws and a high edge, run through a distortion and an
    *  open "AH" vowel, shaken fast so it rasps like a strained throat, with breathy noise on top. Pitch goes f0 -> f1. */
   private yell(dest: AudioNode, f0: number, f1: number, t: number, dur: number, vol: number) {
     const c = this.ctx!;
     const sh = c.createWaveShaper(); const k = 28, n = 1024, curve = new Float32Array(n);
     for (let i = 0; i < n; i++) { const x = (i * 2) / n - 1; curve[i] = ((1 + k) * x) / (1 + k * Math.abs(x)); }
     sh.curve = curve;
-    const vowel = c.createBiquadFilter(); vowel.type = 'bandpass'; vowel.frequency.setValueAtTime(700, t); vowel.frequency.linearRampToValueAtTime(1000, t + dur * 0.3); vowel.Q.value = 1.1;
+    const vowel = c.createBiquadFilter(); vowel.type = 'bandpass'; vowel.frequency.setValueAtTime(1100, t); vowel.frequency.linearRampToValueAtTime(1600, t + dur * 0.3); vowel.Q.value = 1.1;
     const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.setValueAtTime(vol, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     const rasp = c.createGain(); rasp.gain.value = 0.7; // shaken fast: the strained, gravelly throat
     const lfo = c.createOscillator(); const lg = c.createGain(); lfo.frequency.value = 31; lg.gain.value = 0.3; lfo.connect(lg).connect(rasp.gain); lfo.start(t); lfo.stop(t + dur + 0.05);
     sh.connect(vowel).connect(rasp).connect(g).connect(dest);
-    for (const [type, m, v] of [['sawtooth', 1, 0.5], ['sawtooth', 1.018, 0.4], ['sawtooth', 0.982, 0.4], ['square', 0.5, 0.35]] as [OscillatorType, number, number][]) {
+    for (const [type, m, v] of [['sawtooth', 1, 0.5], ['sawtooth', 1.018, 0.4], ['sawtooth', 0.982, 0.4], ['square', 2, 0.2]] as [OscillatorType, number, number][]) {
       const o = c.createOscillator(); const og = c.createGain(); o.type = type;
       o.frequency.setValueAtTime(f0 * m, t); o.frequency.exponentialRampToValueAtTime(f1 * m, t + dur);
       og.gain.value = v; o.connect(og).connect(sh); o.start(t); o.stop(t + dur + 0.02);
@@ -383,10 +383,10 @@ export class Audio {
       case 'bless': [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(d, 'sine', f, t + i * 0.04, 0.5, 0.07, { vib: true })); this.tone(d, 'triangle', 523, t, 0.5, 0.06); break;
       case 'stab': this.hit(d, t, 0.07, 0.4, 3500); this.thud(d, t + 0.02, 0.1, 0.45, 1300); this.tone(d, 'square', 700, t, 0.06, 0.06, { slideTo: 300 }); break;
       // pirate battle cries: gruff growly voices made of a buzzy low note with a wobble and a breathy rasp
-      case 'arrr': this.yell(d, 170, 105, t, 0.85, 0.2); this.thud(d, t, 0.6, 0.35, 600); break; // a long, furious rolling "ARRRR!"
-      case 'yoho': this.yell(d, 200, 230, t, 0.2, 0.18); this.yell(d, 280, 150, t + 0.22, 0.5, 0.2); this.thud(d, t + 0.22, 0.3, 0.3, 800); break; // a harsh "yo-HOOO!"
-      case 'harhar': [0, 0.17, 0.34].forEach((k, i) => { this.yell(d, 210 - i * 15, 130 - i * 10, t + k, 0.14, 0.19); this.thud(d, t + k, 0.1, 0.35, 700); }); break; // barked "HAR! HAR! HAR!"
-      case 'plunder': this.yell(d, 130, 175, t, 0.22, 0.16); this.yell(d, 220, 95, t + 0.22, 0.6, 0.21); this.hit(d, t + 0.22, 0.4, 0.14, 1500); break; // a snarl into a roaring yell
+      case 'arrr': this.yell(d, 360, 280, t, 0.8, 0.2); break; // a long, furious, high "ARRRR!"
+      case 'yoho': this.yell(d, 380, 420, t, 0.2, 0.18); this.yell(d, 520, 340, t + 0.22, 0.5, 0.2); break; // a sharp, angry "yo-HOOO!"
+      case 'harhar': [0, 0.17, 0.34].forEach((k, i) => this.yell(d, 420 - i * 20, 330 - i * 15, t + k, 0.14, 0.19)); break; // barked "HAR! HAR! HAR!"
+      case 'plunder': this.yell(d, 300, 400, t, 0.22, 0.16); this.yell(d, 480, 330, t + 0.22, 0.6, 0.21); this.hit(d, t + 0.22, 0.3, 0.1, 2500); break; // a snarl into a screaming yell
       case 'pierce': this.tone(d, 'square', 2200, t, 0.05, 0.06); this.tone(d, 'triangle', 1400, t + 0.03, 0.12, 0.06, { slideTo: 2800 }); this.hit(d, t, 0.05, 0.15, 6000); break;
       case 'ko': this.thud(d, t, 0.35, 0.6, 600); this.tone(d, 'square', 400, t, 0.4, 0.08, { slideTo: 80 }); break;
     }
