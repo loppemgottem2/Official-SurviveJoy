@@ -1,125 +1,252 @@
 // The Level Editor (owner and admins): change any level on the map, or make a new one wherever you tap, and save it
-// for everyone (see customLevels.ts). Each enemy can be any kind of unit, any strength and level (higher or lower),
-// made a boss with any buff, given or stripped of effects, and given its own name. A level can set its XP, be purple
-// or dark purple, and be joined by trails to any other levels.
-import { modal } from './hud';
-import { UNIT_BY_ID } from '../units';
-import { Level } from '../rpgmap';
+// for everyone (see customLevels.ts). You're in the level itself while you edit (its battlefield, its enemies and your
+// team, the way a battle shows them), like the Online RPG enemy builder: tap an enemy (on the field or in the row) to
+// change it, tap it again to take it off, + to add one. Each enemy can be any kind of unit, any strength and level
+// (higher or lower), made a boss with any buff, given or stripped of effects, and given its own name. The Level tab
+// has the rest: its name, battlefield, type, rewards, and trails to other levels. Preview shows it full screen.
+import { el } from './hud';
+import { UNIT_BY_ID, UnitDef } from '../units';
+import { Level, LEVELS, cropOf, churchZone } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { publishLevel } from '../admin';
 import { ABILITY_NAME } from './unitStats';
-import { LevelData, LvStat, dataOf, THEMES, MAX_FOES, MAX_K, MAX_BOSS, nextCustomId, isMapLevel, freeId, lvPower, ABILITIES } from '../customLevels';
+import { LevelData, LvStat, dataOf, THEMES, MAX_FOES, MAX_K, MAX_BOSS, nextCustomId, isMapLevel, freeId, lvPower, ABILITIES, levelOf } from '../customLevels';
+import { BattleStage } from '../battle3d';
+import { thumbs } from '../thumbs';
+import { encodeSkin } from '../skin';
+import { ICONS } from './icons';
 import type { Audio } from '../audio';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const KINDS = [...UNIT_BY_ID.values()].filter((u) => !u.shiny);
-type Foe = LevelData['e'][number];
-/** level x as typed: 3 = three times stronger, -3 = three times weaker (stored as 1/3) */
-const lxShow = (lx: number) => (lx >= 1 ? +lx.toPrecision(6) : -(+(1 / lx).toPrecision(6)));
-const lxRead = (v: string) => { const n = Number(v); if (!Number.isFinite(n) || n === 0 || n === 1 || n === -1) return 1; return n > 0 ? Math.min(MAX_K, n) : Math.max(1 / MAX_K, 1 / Math.min(MAX_K, -n)); };
+const fmt = (n: number) => String(+n.toPrecision(6));
+const thumb = (t: string) => { const u = UNIT_BY_ID.get(t); return u ? thumbs.skin(encodeSkin(u.make()), u.acc) : ''; };
+
+/** What the map gives the editor to show a level the way a battle does: your team, and each enemy's model and size. */
+export interface EditorLook {
+  team: () => UnitDef[];
+  foes: (l: Level) => { u: UnitDef; size: number }[];
+}
 
 /** Opens the editor for a level on the map, or (with `at`) for a new level at that spot. */
-export function openLevelEditor(audio: Audio, l: Level | null, at?: { x: number; y: number }) {
+export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; y: number } | undefined, look: EditorLook) {
   const isNew = !l, custom = !!l && !isMapLevel(l.id);
   let id = l ? l.id : nextCustomId();
   const d: LevelData = l ? dataOf(l) : { n: `Level ${id}`, e: [['peasant', 1, 1, '', 1, 'both', [], []]], r: 50, g: 0, x: Math.round(at!.x * 10) / 10, y: Math.round(at!.y * 10) / 10 };
-  const { body: b, close, card } = modal(isNew ? 'NEW LEVEL' : `EDIT LEVEL ${id}`, undefined, 'small admin-modal level-ed');
-  const back = card.parentElement as HTMLElement; back.style.zIndex = '80'; // over the map
-  const opt = (v: string, label: string, sel: boolean) => `<option value="${v}"${sel ? ' selected' : ''}>${esc(label)}</option>`;
-  const row = (f: Foe) => {
-    const u = UNIT_BY_ID.get(f[0]), add = f[6] ?? [], rm = f[7] ?? [];
-    const has = (a: string) => (u?.abilities.includes(a as never) && !rm.includes(a)) || add.includes(a);
-    return `<div class="le-foe">
-      <select class="le-t">${KINDS.map((k) => opt(k.id, k.name, k.id === f[0])).join('')}</select>
-      <label>Health x<input class="le-k" type="number" inputmode="decimal" min="0.01" max="${MAX_K}" step="any" value="${f[1]}"></label>
-      <label>Level x<input class="le-l" type="number" inputmode="decimal" step="any" value="${lxShow(f[4] ?? 1)}"></label>
-      <label>Level affects<select class="le-s">${opt('both', 'Both', (f[5] ?? 'both') === 'both')}${opt('hp', 'Health', f[5] === 'hp')}${opt('atk', 'Damage', f[5] === 'atk')}</select></label>
-      <label>Boss buff x<input class="le-b" type="number" inputmode="decimal" min="1" max="${MAX_BOSS}" step="any" value="${f[2]}"></label>
-      <input class="le-n" placeholder="Name (optional)" maxlength="30" value="${esc(f[3])}">
-      <button class="hb pill-btn le-del" title="Remove">✕</button>
-      <details class="le-fx"><summary>Effects</summary><div>${ABILITIES.map((a) => `<button type="button" class="le-ab${has(a) ? ' on' : ''}" data-a="${a}">${esc(ABILITY_NAME[a])}</button>`).join('')}</div></details></div>`;
+  if (!d.th) d.th = l?.theme ?? levelOf(d, id, null).theme;
+  let sel = d.e.length ? 0 : -1, tab: 'Enemies' | 'Level' = 'Enemies', preview = false, sure = false, msgText = '';
+
+  const page = el('div', 'rpg-online-build le-page');
+  document.body.append(page);
+  const view = el('div', 'rpg-3d on-view');
+  page.append(view);
+  // zoom (+ / − / back, or pinch), drag to turn the camera, tap an enemy to pick it
+  const zoom = el('div', 'on-zoom'), zin = el('button', 'hb on-zbtn', '+'), zout = el('button', 'hb on-zbtn', '−'), zre = el('button', 'hb on-zbtn on-zre', '⟲');
+  zin.onclick = () => { audio.play('click'); stage?.orbit(0, 0, 0.8); }; zout.onclick = () => { audio.play('click'); stage?.orbit(0, 0, 1.25); };
+  zre.onclick = () => { audio.play('click'); stage?.resetCam(); };
+  zoom.append(zin, zout, zre); page.append(zoom);
+  const x = el('button', 'hb close le-x', ICONS.close); x.onclick = () => { audio.play('close'); close(); }; page.append(x);
+  const pvBack = el('button', 'hb pill-btn le-pvback', '◀ Back to editing'); pvBack.onclick = () => { audio.play('click'); setPreview(false); }; page.append(pvBack);
+  const fingers = new Map<number, { x: number; y: number }>();
+  let down: { x: number; y: number; moved: number } | null = null;
+  view.onpointerdown = (e) => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, moved: 0 } : null; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } };
+  view.onpointermove = (e) => {
+    const was = fingers.get(e.pointerId); if (!was || !stage) return;
+    const pts = [...fingers.values()], d0 = pts.length === 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (down) down.moved += Math.abs(e.clientX - was.x) + Math.abs(e.clientY - was.y);
+    if (fingers.size === 1) stage.orbit(-(e.clientX - was.x) * 0.008, -(e.clientY - was.y) * 0.008);
+    else if (fingers.size === 2 && d0 > 0) { const q = [...fingers.values()]; stage.orbit(0, 0, d0 / Math.max(1, Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y))); }
   };
-  b.innerHTML = `<p class="ad-me">${isNew ? 'New level, placed where you tapped' : `Level <b>${id}</b>${custom ? ' · made in the editor' : ''}`}</p>
-    ${isNew ? `<label class="le-f">Level number<input class="le-id" type="number" inputmode="numeric" min="1" max="8999" value="${id}"></label>` : ''}
-    <label class="le-f">Name<input class="le-name" maxlength="40" value="${esc(d.n)}"></label>
-    <div class="le-two"><label class="le-f">Battlefield<select class="le-th">${THEMES.map((t) => opt(t, t, t === d.th)).join('')}</select></label>
-    <label class="le-f">Level type<select class="le-kd">${opt('', 'Normal', !d.kd)}${opt('purple', 'Purple', d.kd === 'purple')}${opt('dark', 'Dark purple', d.kd === 'dark')}</select></label></div>
-    <div class="le-three"><label class="le-f">Coins<input class="le-r" type="number" inputmode="numeric" min="0" value="${d.r}"></label>
-    <label class="le-f">Gems<input class="le-g" type="number" inputmode="numeric" min="0" value="${d.g}"></label>
-    <label class="le-f">XP<input class="le-xp" type="number" inputmode="numeric" min="0" placeholder="auto" value="${d.xp ?? ''}"></label></div>
-    <label class="le-f">Join trails to levels<input class="le-ln" inputmode="numeric" placeholder="e.g. 12, 40" value="${(d.ln ?? []).join(', ')}"></label>
-    <p class="ad-sec">Enemies <span class="le-cnt"></span></p>
-    <div class="le-foes">${d.e.map(row).join('')}</div>
-    <button class="hb pill-btn le-add">+ Add enemy</button>
-    <p class="le-est"></p>
-    <div class="ad-btns le-btns"><button class="hb pill-btn le-save">Save for everyone</button>${isNew ? '' : `<button class="hb pill-btn le-reset">${custom ? 'Delete level' : 'Put back original'}</button>`}</div>
-    <p class="ad-msg"></p>
-    <p class="ad-note"><b>Health x</b> multiplies the enemy's health. <b>Level x</b> raises its level (3 = 3x stronger) or lowers it with a minus (-3 = 3x weaker), on its health, damage or both. <b>Boss buff x</b> makes it a boss with that buff (1 = not a boss). <b>Effects</b>: tap to turn on (lit) or off. <b>XP</b> is for the first win (replays give a fifth); leave it empty to work it out from how hard it is. Saved levels spread to every player your game connects with (through servers), and from them to others.</p>`;
-  const $ = <T extends HTMLElement>(s: string) => b.querySelector(s) as T;
-  const foes = $('.le-foes'), msg = $('.ad-msg'), est = $('.le-est');
-  const val = (s: string) => $<HTMLInputElement>(s).value;
-  const readFoe = (r: HTMLElement): Foe => {
-    const q = <T extends HTMLElement>(s: string) => r.querySelector(s) as T;
-    const t = q<HTMLSelectElement>('.le-t').value, base = UNIT_BY_ID.get(t)?.abilities ?? [];
-    const on = [...r.querySelectorAll<HTMLElement>('.le-ab.on')].map((c) => c.dataset.a!);
-    return [t, Math.min(MAX_K, Math.max(0.01, Number(q<HTMLInputElement>('.le-k').value) || 1)),
-      Math.min(MAX_BOSS, Math.max(1, Number(q<HTMLInputElement>('.le-b').value) || 1)),
-      q<HTMLInputElement>('.le-n').value.trim().slice(0, 30), lxRead(q<HTMLInputElement>('.le-l').value), q<HTMLSelectElement>('.le-s').value as LvStat,
-      on.filter((a) => !(base as string[]).includes(a)), (base as string[]).filter((a) => !on.includes(a))];
+  view.onpointerup = (e) => {
+    fingers.delete(e.pointerId);
+    if (!down || down.moved > 12 || !stage || preview) { down = null; return; }
+    // a tap: the enemy nearest to it (on screen) gets picked
+    let best = -1, bd = 70;
+    foeUnits.forEach((u, i) => { const q = stage!.screen(u, 1.3 * u.size), dd = Math.hypot(q.x - e.clientX, q.y - e.clientY); if (dd < bd) { bd = dd; best = i; } });
+    down = null;
+    if (best >= 0 && best !== sel) { audio.play('click'); sel = best; tab = 'Enemies'; rings(); draw(); }
   };
-  const read = (): LevelData => {
-    const xp = val('.le-xp').trim(), kd = $<HTMLSelectElement>('.le-kd').value;
-    const ln = [...new Set(val('.le-ln').split(/[^0-9]+/).filter(Boolean).map(Number))].filter((n) => n !== id).slice(0, 12);
-    return {
-      n: val('.le-name').trim() || 'Custom Level',
-      th: $<HTMLSelectElement>('.le-th').value as LevelData['th'],
-      r: Math.max(0, Math.round(Number(val('.le-r')) || 0)), g: Math.max(0, Math.round(Number(val('.le-g')) || 0)),
-      ...(xp ? { xp: Math.max(0, Math.round(Number(xp) || 0)) } : {}),
-      ...(kd === 'purple' || kd === 'dark' ? { kd } : {}),
-      ...(ln.length ? { ln } : {}),
-      e: [...foes.querySelectorAll<HTMLElement>('.le-foe')].map(readFoe),
-      ...(d.x !== undefined ? { x: d.x, y: d.y } : {}),
-    };
+  view.onpointercancel = (e) => { fingers.delete(e.pointerId); down = null; };
+  view.onwheel = (e) => { e.preventDefault(); stage?.orbit(0, 0, Math.exp(e.deltaY * 0.0012)); };
+
+  // ---- the level itself, on its battlefield ----
+  let stage: BattleStage | null = null, foeUnits: BattleStage['units'] = [], stageKey = '', placeT = 0;
+  const now = () => levelOf(d, id, l);
+  const makeStage = () => {
+    const lv = now();
+    stage?.dispose(); view.innerHTML = '';
+    stage = new BattleStage(view, lv.theme, lv.id, cropOf(lv), lv.inside || lv.place === 'ship' || lv.secret ? undefined : lv.name, lv.theme === 'church' && !lv.secret ? churchZone(lv) : undefined);
+    stageKey = lv.theme + '|' + lv.name + '|' + (lv.kind ?? '');
+    placeAll(true);
   };
-  let estT = 0;
-  const upd = () => {
-    const n = foes.childElementCount;
-    $('.le-cnt').textContent = `(${n}/${MAX_FOES})`; ($('.le-add') as HTMLButtonElement).disabled = n >= MAX_FOES;
-    clearTimeout(estT); est.textContent = 'Estimated level: …';
-    estT = window.setTimeout(() => { const e = read().e; est.textContent = e.length ? `Estimated level: ${teamPower(e.map(([t, k, x, , lx, st]) => [t, k * lvPower(lx ?? 1, st), x])).toLocaleString()}` : 'Add at least one enemy.'; }, 400);
+  const team = look.team();
+  const placeAll = (soon = false) => {
+    clearTimeout(placeT);
+    placeT = window.setTimeout(() => {
+      if (!stage) return;
+      const lv = now();
+      if (lv.theme + '|' + lv.name + '|' + (lv.kind ?? '') !== stageKey) { makeStage(); return; } // a new battlefield
+      stage.clearUnits();
+      team.forEach((u, i) => { const t = stage!.addUnit(u.make(), u.acc, -1, i, team.length, u.rig); if (u.shiny) stage!.shiny(t); t.ring.visible = false; });
+      const fs = look.foes(lv);
+      foeUnits = fs.map((f, i) => { const t = stage!.addUnit(f.u.make(), f.u.acc, 1, i, fs.length, f.u.rig, f.size); if (f.u.shiny) stage!.shiny(t); return t; });
+      rings();
+    }, soon ? 0 : 250);
   };
-  // a new unit type: its effect boxes start as that unit's own
-  foes.addEventListener('change', (e) => {
-    const s = e.target as HTMLElement; if (!s.classList.contains('le-t')) return;
-    const r = s.closest('.le-foe') as HTMLElement, f = readFoe(r);
-    r.outerHTML = row([f[0], f[1], f[2], f[3], f[4], f[5], [], []]);
-  });
-  foes.addEventListener('input', upd); foes.addEventListener('change', upd);
-  foes.addEventListener('click', (e) => { const ab = (e.target as HTMLElement).closest('.le-ab'); if (ab) { ab.classList.toggle('on'); audio.play('click'); return; } const x = (e.target as HTMLElement).closest('.le-del'); if (x) { x.parentElement!.remove(); upd(); } });
-  $('.le-add').onclick = () => {
-    if (foes.childElementCount >= MAX_FOES) return;
-    const rows = foes.querySelectorAll<HTMLElement>('.le-foe'), last: Foe = rows.length ? readFoe(rows[rows.length - 1]) : ['peasant', 1, 1, '', 1, 'both', [], []];
-    foes.insertAdjacentHTML('beforeend', row([last[0], last[1], 1, '', last[4], last[5], last[6], last[7]])); upd(); audio.play('click');
+  const rings = () => foeUnits.forEach((u, i) => { u.ring.visible = !preview && i === sel; });
+  const setPreview = (on: boolean) => { preview = on; page.classList.toggle('pv', on); rings(); requestAnimationFrame(() => stage?.resetCam()); };
+
+  // ---- the panel under it ----
+  const panel = el('div', 'on-panel le-panel');
+  page.append(panel);
+  let estT = 0, est = '…';
+  const estimate = () => {
+    clearTimeout(estT); est = '…';
+    estT = window.setTimeout(() => { est = d.e.length ? teamPower(d.e.map(([t, k, b, , lx, st]) => [t, k * lvPower(lx ?? 1, st), b])).toLocaleString() : '-'; const b = panel.querySelector('.le-est b'); if (b) b.textContent = est; }, 400);
   };
-  $('.le-save').onclick = () => {
-    if (isNew) { // the number asked for, or the next free one after it (names like "Level 50" follow it)
-      const want = Math.round(Number(val('.le-id')) || id), got = freeId(want);
-      const nm = $<HTMLInputElement>('.le-name');
-      if (/^Level \d+$/.test(nm.value.trim()) || !nm.value.trim()) nm.value = `Level ${got}`;
-      $<HTMLInputElement>('.le-id').value = String(got); id = got;
-      if (got !== want) msg.textContent = `Level ${want} is taken, so it's level ${got}. `;
+  const changed = () => { placeAll(); estimate(); draw(); };
+  const opt = (label: string, ...kids: (HTMLElement | string)[]) => { const r = el('div', 'on-opt le-opt', `<span>${label}</span>`); r.append(...kids); return r; };
+  const chip = (text: string, on: boolean, fn: () => void) => { const b = el('button', 'on-chip' + (on ? ' on' : ''), text); b.onclick = () => { audio.play('click'); fn(); }; return b; };
+  /** a number box: typing changes it (the field and the rest follow once you're done), ÷2 / ×2 beside it */
+  const numBox = (cur: number, lo: number, hi: number, set: (v: number) => void, steps = true, cls = '') => {
+    const inp = el('input', 'le-num ' + cls) as HTMLInputElement;
+    inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = fmt(cur); inp.autocomplete = 'off';
+    const put = (v: number, redraw: boolean) => { if (!Number.isFinite(v)) return; v = Math.min(hi, Math.max(lo, v)); set(v); if (redraw) changed(); else { placeAll(); estimate(); } };
+    inp.oninput = () => { const v = Number(inp.value); if (inp.value.trim() && Number.isFinite(v) && v !== 0) put(Math.abs(v), false); };
+    inp.onchange = () => { const v = Number(inp.value); put(Number.isFinite(v) && v !== 0 ? Math.abs(v) : cur, true); };
+    if (!steps) return [inp];
+    const less = chip('÷2', false, () => put(Number(inp.value) / 2 || cur, true)), more = chip('×2', false, () => put((Number(inp.value) || cur) * 2, true));
+    less.classList.add('on-step'); more.classList.add('on-step');
+    return [less, inp, more];
+  };
+  const textBox = (cur: string, max: number, ph: string, set: (v: string) => void) => {
+    const inp = el('input', 'le-txt') as HTMLInputElement; inp.value = cur; inp.maxLength = max; inp.placeholder = ph;
+    inp.oninput = () => { set(inp.value); }; inp.onchange = () => { set(inp.value.trim()); placeAll(); }; return inp;
+  };
+
+  const draw = () => {
+    if (!page.isConnected) return;
+    panel.innerHTML = '';
+    const head = el('div', 'on-btop le-top', `<span><b>${isNew ? 'NEW LEVEL' : `EDIT LEVEL ${id}`}</b>${custom ? ' · made in the editor' : ''}</span><span class="le-est">Estimated level: <b>${est}</b></span><span>Enemies ${d.e.length}/${MAX_FOES}</span>`);
+    panel.append(head);
+    const tabs = el('div', 'on-opt le-tabs');
+    for (const t of ['Enemies', 'Level'] as const) tabs.append(chip(t === 'Level' ? 'Level settings' : t, tab === t, () => { tab = t; draw(); panel.scrollTop = 0; }));
+    panel.append(tabs);
+    if (tab === 'Enemies') enemies(); else settings();
+    // the buttons at the bottom
+    const btns = el('div', 'le-btns');
+    btns.append(chip('Preview', false, () => setPreview(true)));
+    const save = el('button', 'hb pill-btn le-save', 'Save for everyone'); save.onclick = doSave; btns.append(save);
+    if (!isNew) { const r = el('button', 'hb pill-btn le-reset', sure ? 'Sure?' : custom ? 'Delete level' : 'Put back original'); r.onclick = doReset; btns.append(r); }
+    panel.append(btns, el('p', 'ad-msg le-msg', esc(msgText)));
+  };
+
+  function enemies() {
+    const slots = el('div', 'on-slots');
+    d.e.forEach((f, i) => {
+      const b = el('button', 'on-slot' + (i === sel ? ' on' : '') + (f[2] > 1 ? ' boss' : ''), `<img src="${thumb(f[0])}" alt="">${(f[4] ?? 1) !== 1 ? `<em>${(f[4] ?? 1) > 1 ? 'x' : '÷'}${fmt((f[4] ?? 1) > 1 ? f[4]! : 1 / f[4]!)}</em>` : ''}${f[2] > 1 ? `<span class="on-skull">${ICONS.skull}</span>` : ''}`);
+      // tap an enemy to pick it; tap the picked one again to take it off
+      b.onclick = () => { if (i === sel) { audio.play('close'); d.e.splice(i, 1); sel = Math.min(sel, d.e.length - 1); changed(); return; } audio.play('click'); sel = i; rings(); draw(); };
+      slots.append(b);
+    });
+    if (d.e.length < MAX_FOES) { const add = el('button', 'on-slot on-add', '<b>+</b><small>Add</small>'); add.onclick = () => { audio.play('open'); picker(-1); }; slots.append(add); }
+    panel.append(slots);
+    const f = d.e[sel];
+    if (!f) { panel.append(el('p', 'on-hint', 'Tap <b>+</b> to add enemies.')); return; }
+    const u = UNIT_BY_ID.get(f[0])!, ed = el('div', 'on-edit le-edit');
+    const kind = el('button', 'on-chip le-kind', `<img src="${thumb(f[0])}" alt=""> ${esc(u.name)} <small>${u.hp} HP · ${u.atk} dmg</small> · Change`);
+    kind.onclick = () => { audio.play('open'); picker(sel); };
+    ed.append(kind);
+    ed.append(opt('Health', el('i', 'le-x1', 'x'), ...numBox(f[1], 0.01, MAX_K, (v) => { f[1] = v; })));
+    // level: stronger (x3 = three times stronger) or weaker (÷3 = three times weaker)
+    const lx = f[4] ?? 1, up = lx >= 1;
+    ed.append(opt('Level', chip('Stronger ×', up, () => { if (!up) { f[4] = 1 / lx; changed(); } }), chip('Weaker ÷', !up, () => { if (up) { f[4] = lx > 1 ? 1 / lx : 1 / 2; changed(); } })));
+    ed.append(opt('', ...numBox(up ? lx : 1 / lx, 1, MAX_K, (v) => { f[4] = up ? v : 1 / v; })));
+    if (lx !== 1) ed.append(opt('Affects', ...(['both', 'hp', 'atk'] as LvStat[]).map((s) => chip(s === 'both' ? 'Both' : s === 'hp' ? 'Health' : 'Damage', (f[5] ?? 'both') === s, () => { f[5] = s; changed(); }))));
+    ed.append(opt('Boss', chip(f[2] > 1 ? 'Boss' : 'Not a boss', f[2] > 1, () => { f[2] = f[2] > 1 ? 1 : 2; changed(); }), ...(f[2] > 1 ? [el('i', 'le-x1', 'buff x'), ...numBox(f[2], 1, MAX_BOSS, (v) => { f[2] = v; })] : [])));
+    ed.append(opt('Name', textBox(f[3], 30, 'Name (optional)', (v) => { f[3] = v.slice(0, 30); })));
+    // effects: lit = it has it (its own ones start lit)
+    const base = u.abilities as string[], fx = el('div', 'on-opt on-fx', '<span>Effects</span>');
+    for (const a of ABILITIES) {
+      const on = (base.includes(a) && !(f[7] ?? []).includes(a)) || (f[6] ?? []).includes(a);
+      fx.append(chip(ABILITY_NAME[a], on, () => {
+        const add = (f[6] ??= []), rm = (f[7] ??= []);
+        if (base.includes(a)) { if (on) rm.push(a); else rm.splice(rm.indexOf(a), 1); } else if (on) add.splice(add.indexOf(a), 1); else add.push(a);
+        changed();
+      }));
     }
-    const v = read();
-    if (!v.e.length) { msg.textContent = 'Add at least one enemy.'; audio.play('error'); return; }
-    const pre = msg.textContent?.endsWith('. ') ? msg.textContent : '';
-    msg.textContent = pre + 'Saving…';
-    void publishLevel(id, JSON.stringify(v)).then((r) => { msg.textContent = pre + r.msg; audio.play(r.ok ? 'coin' : 'error'); if (r.ok) setTimeout(close, pre ? 1800 : 700); });
-  };
-  const reset = b.querySelector('.le-reset') as HTMLElement | null;
-  let sure = false;
-  if (reset) reset.onclick = () => {
-    if (!sure) { sure = true; reset.textContent = 'Sure?'; return; }
-    void publishLevel(id, '').then((r) => { msg.textContent = r.msg; audio.play(r.ok ? 'close' : 'error'); if (r.ok) setTimeout(close, 700); });
-  };
-  upd();
+    ed.append(fx, el('p', 'on-hint', 'Tap the picked enemy again (in the row) to take it off. Tap an enemy on the field to pick it.'));
+    panel.append(ed);
+  }
+
+  function settings() {
+    const ed = el('div', 'on-edit le-edit');
+    if (isNew) ed.append(opt('Number', ...numBox(id, 1, 8999, (v) => { id = Math.round(v); }, false)));
+    ed.append(opt('Name', textBox(d.n, 40, 'Level name', (v) => { d.n = v; })));
+    const th = el('select', 'le-sel') as HTMLSelectElement;
+    th.innerHTML = THEMES.map((t) => `<option value="${t}"${t === d.th ? ' selected' : ''}>${t}</option>`).join('');
+    th.onchange = () => { audio.play('click'); d.th = th.value as LevelData['th']; placeAll(true); };
+    ed.append(opt('Battlefield', th));
+    ed.append(opt('Type', chip('Normal', !d.kd, () => { delete d.kd; changed(); }), chip('Purple', d.kd === 'purple', () => { d.kd = 'purple'; changed(); }), chip('Dark purple', d.kd === 'dark', () => { d.kd = 'dark'; changed(); })));
+    ed.append(opt('Coins', ...numBox(d.r, 0, 1e9, (v) => { d.r = Math.round(v); }, false)));
+    ed.append(opt('Gems', ...numBox(d.g, 0, 1e7, (v) => { d.g = Math.round(v); }, false)));
+    const xp = el('input', 'le-num') as HTMLInputElement; xp.inputMode = 'numeric'; xp.placeholder = 'auto'; xp.value = d.xp === undefined ? '' : String(d.xp);
+    xp.onchange = () => { const v = Math.round(Number(xp.value)); if (xp.value.trim() && Number.isFinite(v)) d.xp = Math.max(0, v); else delete d.xp; };
+    ed.append(opt('XP', xp));
+    // trails: tap a nearby level to join (or unjoin) a trail to it, or type any level numbers
+    const me = l ?? { x: d.x ?? 0, y: d.y ?? 0 }, ln = (d.ln ??= []);
+    const near = LEVELS.filter((o) => o.id > 0 && o.id !== id && !o.secret).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, 10);
+    const shown = [...new Set([...near.map((o) => o.id), ...ln])];
+    const tr = el('div', 'on-opt on-fx', '<span>Trails to</span>');
+    for (const n of shown) tr.append(chip(`Level ${n}`, ln.includes(n), () => { const i = ln.indexOf(n); if (i >= 0) ln.splice(i, 1); else if (ln.length < 12) ln.push(n); else audio.play('error'); draw(); }));
+    ed.append(tr);
+    const more = el('input', 'le-txt') as HTMLInputElement; more.inputMode = 'numeric'; more.placeholder = 'Other levels, e.g. 12, 40';
+    more.onchange = () => { for (const n of more.value.split(/[^0-9]+/).filter(Boolean).map(Number)) if (n !== id && !ln.includes(n) && ln.length < 12) ln.push(n); draw(); };
+    ed.append(opt('', more));
+    ed.append(el('p', 'on-hint', '<b>XP</b> is for the first win (replays give a fifth); leave it empty to work it out from how hard it is. Saved levels spread to every player your game connects with, and from them to others.'));
+    panel.append(ed);
+  }
+
+  /** every kind of unit: tap one to add it (slot -1) or to turn the picked enemy into it */
+  function picker(slot: number) {
+    const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet on-pick', `<h3>${slot < 0 ? 'Add an enemy' : 'Change to'}</h3>`);
+    const grid = el('div', 'on-grid');
+    for (const u of KINDS) {
+      const b = el('button', 'on-unit', `<img src="${thumb(u.id)}" alt=""><b>${esc(u.name)}</b>`);
+      b.onclick = () => {
+        audio.play('pop'); back.remove();
+        if (slot < 0) { const last = d.e[d.e.length - 1]; d.e.push([u.id, last?.[1] ?? 1, 1, '', last?.[4] ?? 1, last?.[5] ?? 'both', [], []]); sel = d.e.length - 1; }
+        else { const f = d.e[slot]; f[0] = u.id; f[6] = []; f[7] = []; } // a new kind: its effects start as its own
+        changed();
+      };
+      grid.append(b);
+    }
+    const cx = el('button', 'hb close rpg-sheet-x', ICONS.close); cx.onclick = () => { audio.play('close'); back.remove(); };
+    sh.append(grid, cx); back.append(sh); back.onclick = (e) => { if (e.target === back) back.remove(); }; page.append(back);
+  }
+
+  const say = (t: string) => { msgText = t; const m = panel.querySelector('.le-msg'); if (m) m.textContent = t; };
+  function doSave() {
+    let pre = '';
+    if (isNew) { // the number asked for, or the next free one after it (names like "Level 50" follow it)
+      const want = id, got = freeId(want);
+      if (/^Level \d+$/.test(d.n.trim()) || !d.n.trim()) d.n = `Level ${got}`;
+      id = got;
+      if (got !== want) pre = `Level ${want} is taken, so it's level ${got}. `;
+    }
+    if (!d.e.length) { say('Add at least one enemy.'); audio.play('error'); return; }
+    const ln = [...new Set(d.ln ?? [])].filter((n) => n !== id).slice(0, 12);
+    const v: LevelData = { ...d, n: d.n.trim() || 'Custom Level', e: d.e.map((f) => [f[0], f[1], f[2], f[3].trim().slice(0, 30), f[4] ?? 1, f[5] ?? 'both', f[6] ?? [], f[7] ?? []]) };
+    if (ln.length) v.ln = ln; else delete v.ln;
+    say(pre + 'Saving…');
+    void publishLevel(id, JSON.stringify(v)).then((r) => { say(pre + r.msg); audio.play(r.ok ? 'coin' : 'error'); if (r.ok) setTimeout(close, pre ? 1800 : 700); });
+  }
+  function doReset() {
+    if (!sure) { sure = true; draw(); return; }
+    void publishLevel(id, '').then((r) => { say(r.msg); audio.play(r.ok ? 'close' : 'error'); if (r.ok) setTimeout(close, 700); });
+  }
+  function close() { clearTimeout(placeT); clearTimeout(estT); stage?.dispose(); stage = null; page.remove(); }
+
+  makeStage(); estimate(); draw();
 }

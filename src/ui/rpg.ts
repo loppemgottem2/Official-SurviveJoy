@@ -534,7 +534,7 @@ export function openRpg(ctx: RpgCtx) {
       if (editAll.on) { // Level Editor: change the level you tapped, or make a new one where you tapped
         if (dt < 80 && same) return;
         ctx.audio.play('click'); if (hit > 0) markLevel(hit);
-        openLevelEditor(ctx.audio, hit > 0 ? levelById(hit) : null, hit > 0 ? undefined : { x: mx, y: my });
+        openLevelEditor(ctx.audio, hit > 0 ? levelById(hit) : null, hit > 0 ? undefined : { x: mx, y: my }, editorLook);
         return;
       }
       if (hit > 0) { ctx.audio.play('click'); unfresh(); showLevel(levelById(hit)); markLevel(hit); } // (tapping the portal does nothing)
@@ -718,6 +718,17 @@ export function openRpg(ctx: RpgCtx) {
       return f;
     });
   }
+  /** The Level Editor shows the level being edited the way a battle would: your team, and its enemies at their battle size */
+  const ulvCache = new Map<string, number>();
+  const editorLook = {
+    team: () => myTeam(),
+    foes: (l: Level) => foesOf(l).map((f) => {
+      const k = `${f.u.id}|${f.k}|${f.boss}`; let ulv = ulvCache.get(k);
+      if (ulv === undefined) { ulv = teamPower([[f.u.id, f.k, f.boss]]); ulvCache.set(k, ulv); }
+      const m = f.lvl?.mult ?? 1;
+      return { u: f.u, size: levelSize(ulv * m, m) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)) };
+    }),
+  };
   /** Gives an enemy a different level: its health, its damage or both are multiplied by the level's multiplier. */
   function levelUp(f: Fighter, r: LevelRoll | null) {
     if (!r) return;

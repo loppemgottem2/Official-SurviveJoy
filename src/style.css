@@ -1418,3 +1418,23 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 /* the button columns: only the buttons take touches (the empty space between and beside them is for swiping the camera) */
 #hud > .col, #hud .col-row { pointer-events: none; }
 #hud .col > :not(.col-row), #hud .col-row > * { pointer-events: auto; }
+/* Level Editor: in the level itself (like the Online RPG enemy builder) */
+.le-page { position: fixed; inset: 0; z-index: 80; background: #22174a; color: #fff; }
+.le-page .on-view { touch-action: none; }
+.le-page .le-x { position: absolute; top: 8px; right: 8px; z-index: 4; }
+.le-page .le-pvback { display: none; position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4; }
+.le-page.pv .on-view { height: 100%; }
+.le-page.pv .on-panel { display: none; }
+.le-page.pv .le-pvback { display: block; }
+.le-page.pv .on-zoom { top: calc(50% - 60px); }
+.le-page .on-zoom { top: calc(46% - 120px); }
+.le-top { margin-top: 2px; }
+.le-tabs { gap: 6px; }
+.le-edit .on-opt > span { width: 70px; }
+.le-num { width: 84px; font: inherit; font-size: 14px; padding: 4px 6px; background: #120a28; color: #fff; border: 2px solid #6a5aa8; text-transform: none; }
+.le-txt { flex: 1; min-width: 140px; font: inherit; font-size: 14px; padding: 4px 6px; background: #120a28; color: #fff; border: 2px solid #6a5aa8; text-transform: none; letter-spacing: 0; }
+.le-sel { font: inherit; font-size: 14px; padding: 4px; background: #120a28; color: #fff; border: 2px solid #6a5aa8; }
+.le-x1 { font-style: normal; font-size: 12px; color: #cfc6f0; }
+.le-kind { display: flex; align-items: center; gap: 6px; align-self: center; } .le-kind img { width: 28px; height: 28px; image-rendering: pixelated; } .le-kind small { color: #cfc6f0; }
+.le-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.le-msg { color: #ffe08a; font-size: 12px; min-height: 14px; margin: 0; text-align: center; }

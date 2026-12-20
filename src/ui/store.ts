@@ -282,6 +282,14 @@ export function prizeReveal(audio: Audio, prizes: Prize[], after: () => void = (
   $('button', ov).onclick = () => { audio.play('click'); ov.classList.add('bye'); setTimeout(() => ov.remove(), 250); after(); };
 }
 
+/** how many different levels you've fought on (a fight that was won or lost) */
+const DANGER_AT = 30;
+function foughtLevels(inv: Inventory) {
+  const ids = new Set<string>();
+  for (const [id, h] of Object.entries(inv.ency.hard ?? {})) if (h.f > 0 || h.l > 0 || (h.w ?? 0) > 0 || (h.a?.f ?? 0) > 0) ids.add(id);
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('sj.fought.')) ids.add(k.slice(10)); } } catch { /* fine */ }
+  return ids.size;
+}
 // ======================= BAG =======================
 /** a part of the Bag that isn't unlocked yet: what it takes, and how far along you are */
 const locked = (what: string, have: number, need: number) => `<div class="stats-locked"><b>🔒 Locked</b><br>${what}<br><span class="lock-prog">${Math.min(have, need)} / ${need}</span></div>`;
@@ -292,7 +300,9 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const s = shell('BAG', ctx);
   let tab = startTab, teamTab = 'Team';
   const render = () => {
-    s.tabs(s.top, ['Skins', 'Accessories', 'Boss items', 'Essentials'], tab, (t) => { tab = t; s.setSel(''); render(); });
+    const bossOk = bossKindsBeaten() >= BOSS_ITEMS_AT || seeAll(); // Boss items: only shown once you've beaten 5 different bosses
+    if (!bossOk && tab === 'Boss items') tab = 'Skins';
+    s.tabs(s.top, ['Skins', 'Accessories', ...(bossOk ? ['Boss items'] : []), 'Essentials'], tab, (t) => { tab = t; s.setSel(''); render(); });
     s.sub.innerHTML = ''; s.extra.innerHTML = ''; s.showCrate(null); s.preview.viewControls(false); s.preview.canvas.parentElement!.querySelector('.sd-off')?.remove();
     if (tab === 'Skins') skins(); else if (tab === 'Accessories') accs(); else if (tab === 'Boss items') { const n = bossKindsBeaten(); if (n >= BOSS_ITEMS_AT || seeAll()) bossItems(); else s.page(locked(`Beat ${BOSS_ITEMS_AT} different bosses to unlock Boss items.`, n, BOSS_ITEMS_AT)); }
     else { s.tabs(s.sub, ['Team', 'Craft', 'Info', 'Stats', 'Encyclopedia', 'Tips'], teamTab, (t) => { teamTab = t; picks = []; s.setSel(''); render(); }); teamTab === 'Team' ? team() : teamTab === 'Craft' ? combiner() : teamTab === 'Encyclopedia' ? ency() : teamTab === 'Tips' ? s.page(TIPS) : teamTab === 'Stats' ? (UNITS.every((u) => seenOf(inv).includes(u.id)) ? s.page(statsTable(UNITS, (u) => thumbs.skin(encodeSkin(u.make()), u.acc, 128, true))) : s.page('<div class="stats-locked">Unlock every unit atleast once before to view.</div>')) : info(); }
@@ -519,7 +529,10 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     inv.splitPurple(isPurpleLv);
     let purple = seeAll() || (inv.ency.purple?.length ?? 0) > 0; try { purple ||= localStorage.getItem(PLAYED_PURPLE) === '1'; } catch { /* fine */ }
     if (!purple && encyTab === 'All Purple levels') encyTab = 'Enemies';
-    s.tabs(row, ['Enemies', 'Top 50', ...(purple ? ['All Purple levels'] : []), ...(beyond ? ['Beyond the Portal'] : []), 'Dangerous levels'], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
+    // Dangerous levels: only once you've fought on at least 30 different levels
+    const danger = seeAll() || foughtLevels(inv) >= DANGER_AT;
+    if (!danger && encyTab === 'Dangerous levels') encyTab = 'Enemies';
+    s.tabs(row, ['Enemies', 'Top 50', ...(purple ? ['All Purple levels'] : []), ...(beyond ? ['Beyond the Portal'] : []), ...(danger ? ['Dangerous levels'] : [])], encyTab, (t) => { encyTab = t; s.setSel(''); render(); });
     if (encyTab === 'Dangerous levels') { s.page(hardestPage(inv)); return; }
     if (encyTab === 'Enemies') {
       const n = enemiesFound(inv); // unlocked once you've found every enemy kind

@@ -91,6 +91,20 @@ function fill(l: Level, d: LevelData) {
   l.difficulty = l.kind === 'purple' || l.kind === 'dark' ? 'Extreme' : diffOf(l.bosses, l.est);
   l.custom = true;
 }
+/** A copy of a level as the editor has it now (to show it, as it would look in a battle): nothing on the map changes */
+export function levelOf(d: LevelData, id: number, base: Level | null): Level {
+  const area = base?.area ?? areaAt(d.x ?? MW / 2, d.y ?? MH / 2);
+  const l: Level = base ? { ...base } : { id, x: d.x ?? MW / 2, y: d.y ?? MH / 2, name: d.n, area, theme: d.th ?? AREA_THEME[area], enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0, added: true };
+  l.name = d.n; l.enemies = d.e.map(([t, k, b]) => [t, k, b] as Foe);
+  l.names = d.e.some((f) => f[3]) ? d.e.map((f) => f[3]) : undefined;
+  l.lvx = d.e.some((f) => (f[4] ?? 1) !== 1) ? d.e.map((f) => f[4] ?? 1) : undefined;
+  l.lvs = l.lvx ? d.e.map((f) => f[5] ?? 'both') : undefined;
+  l.fx = d.e.some((f) => f[6]?.length || f[7]?.length) ? d.e.map((f) => ({ add: f[6] ?? [], rm: f[7] ?? [] })) : undefined;
+  if (d.th) l.theme = d.th;
+  l.kind = d.kd ?? (base?.kind === 'purple' || base?.kind === 'dark' ? undefined : base?.kind);
+  l.bosses = l.enemies.filter((f) => f[2] > 1).length; l.custom = true;
+  return l;
+}
 const linked: [number, number][] = []; // the extra trails laid now
 /** Lays every shared level record over the map (and takes back the ones that were removed). */
 export function applyCustomLevels() {
