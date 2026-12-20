@@ -187,7 +187,6 @@ export const ACCESSORIES: Accessory[] = [
     // bulk hanging below the chin (no point, no ties). A few grey hairs and ragged strands make it look old and unkempt.
     // Thin blocks on the 0.04 pixel grid.
     const g = new THREE.Group(), c = '#0a0908', c2 = '#1c1a18', grey = '#5a5856';
-    bx(g, 0.88, 0.32, 0.04, 0, 0.12, 0.455, c);                                  // one solid piece under it all, so the moustache, cheeks and chin are joined (no skin between)
     bx(g, 0.40, 0.06, 0.04, 0, 0.23, 0.46, c);                                   // thick moustache
     for (const sd of [-1, 1]) {
       bx(g, 0.10, 0.14, 0.04, sd * 0.19, 0.15, 0.46, c);                         // moustache running down beside the mouth
@@ -195,9 +194,10 @@ export const ACCESSORIES: Accessory[] = [
       bx(g, 0.08, 0.24, 0.10, sd * 0.40, 0.14, 0.40, c);                         // round the corner of the jaw
       bx(g, 0.04, 0.28, 0.36, sd * 0.46, 0.14, 0.22, c);                         // along the jaw on the side
       bx(g, 0.04, 0.18, 0.12, sd * 0.46, 0.34, 0.10, c);                         // sideburn up to the ear
+      bx(g, 0.10, 0.10, 0.04, sd * 0.19, 0.03, 0.46, c);                         // fills the gap between the chin and the moustache
+      bx(g, 0.30, 0.04, 0.04, sd * 0.30, 0.01, 0.46, c);                         // and the thin gap under the cheek
     }
     bx(g, 0.30, 0.12, 0.04, 0, 0.05, 0.46, c);                                   // chin under the mouth
-    bx(g, 0.16, 0.03, 0.02, 0, 0.16, 0.485, c2);                                 // the mouth, a dark line in the beard
     bx(g, 0.88, 0.04, 0.40, 0, -0.02, 0.24, c);                                  // under the chin
     // the broad hanging part: wide and square, only a little narrower at the bottom, thick from the front
     bx(g, 0.84, 0.10, 0.12, 0, -0.08, 0.40, c);
