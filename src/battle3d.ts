@@ -246,14 +246,6 @@ export class BattleStage {
     this.units.length = 0; this.resize();
   }
 
-  /** Puts a unit right beside another one, on its left as you look at the fight (toward the other team), then makes
-   *  room as usual. */
-  besideLeft(u: Unit3D, of: Unit3D) {
-    const side = Math.sign(of.home.x) || 1;
-    u.home.x = of.home.x - side * (0.9 * (of.size + u.size) + 0.15); u.home.z = of.home.z;
-    this.spread();
-  }
-
   /** Moves units apart so no two circles overlap: the smaller unit makes room for the bigger one (equal sizes share it). */
   private spread() {
     const R = 0.9, GAP = 0.15;

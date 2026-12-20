@@ -960,8 +960,7 @@ export function openRpg(ctx: RpgCtx) {
     }
     place(mine, -1); place(foes, 1);
     // the Portal Nemesis level: its last peasant stands right on the boss's left
-    if (l.secret === 2 && !online) { const b = foes.find((f) => f.boss > 1), p = foes[foes.length - 1]; if (b && p && p !== b && p.boss <= 1) { stage.besideLeft(p.u3!, b.u3!); stage.resize(); } }
-    // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
+      // Crazy Goblin: 10% of battles, one enemy goblin goes crazy: it twitches and wobbles about and has 300 more health
     const gobs = foes.filter((f) => f.u.id === 'goblin' && f.boss <= 1);
     const crazyChance = (() => { try { const v = Number(localStorage.getItem('sj.crazy')); return v > 0 ? v : CRAZY_CHANCE; } catch { return CRAZY_CHANCE; } })();
     if (!online && gobs.length && Math.random() < crazyChance) {
