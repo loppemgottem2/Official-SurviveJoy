@@ -24,7 +24,7 @@ const ATTRS: Record<string, Omit<UnitAttrs, 'dodge'> & { dodge?: number }> = {
   // ---- uncommon ----
   guard:      { miss: 2,  crit: 20,  leth: 75, armor: 15, block: 15, abilities: ['piercing'], style: 'stab' },  // spear, shield and armour
   archer:     { miss: 10, crit: 23, leth: 60, armor: 0,  block: 0,  dodge: 12, abilities: ['piercing'], style: 'arrow' },       // shoots from afar, aims for weak spots
-  crossbowman: { miss: 2, crit: 30, leth: 90, armor: 15, block: 8,  abilities: ['piercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
+  crossbowman: { miss: 2, crit: 30, leth: 90, armor: 15, block: 8,  abilities: ['ultrapiercing'], style: 'bolt' },  // crossbow: slow to load, hits hard and true
   zombie:     { miss: 10, crit: 15,  leth: 68, armor: 15, block: 0,  abilities: ['lifesteal'], style: 'bite' },
   apprentice: { miss: 7, crit: 5, leth: 50, armor: 0,  block: 30, abilities: ['weaken', 'splash'], style: 'magic' }, // hexes
   forager:    { miss: 5, crit: 4, leth: 45, armor: 0,  block: 5,  dodge: 20, abilities: ['forage'], style: 'punch' }, // a little weaker than a Peasant
