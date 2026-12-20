@@ -1,7 +1,7 @@
 import { ICONS, IconName } from './icons';
 import { starSvg } from './star';
 /** Game version shown in the bottom-right corner. */
-export const VERSION = '1.9.6';
+export const VERSION = '1.9.7';
 /** the day work on SurviveJoy began */
 
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
