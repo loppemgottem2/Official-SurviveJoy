@@ -47,6 +47,8 @@ export function loadWon(): number[] {
 const SECRET_KEY = 'sj.secret';
 function loadSecret(): number[] { try { const v = JSON.parse(localStorage.getItem(SECRET_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => x === 1 || x === 2) : []; } catch { return []; } }
 function saveSecret(n: number) { const v = loadSecret(); if (!v.includes(n)) v.push(n); try { localStorage.setItem(SECRET_KEY, JSON.stringify(v)); } catch { /* storage unavailable */ } }
+/** beaten for real (not just shown as beaten by Reveal everything) */
+const beatenReal = (l: Level) => (l.secret ? loadSecret().includes(l.secret) : loadWon().includes(l.id));
 const beaten = (l: Level) => seeAll() || (l.secret ? loadSecret().includes(l.secret) : loadWon().includes(l.id));
 /** Admin "Reveal everything": the map shows as if every level were beaten (your real progress is untouched, and
  *  comes back as soon as it's switched off); fights there give no coins, gems, XP or items. */
@@ -757,8 +759,9 @@ export function openRpg(ctx: RpgCtx) {
     // Encyclopedia: every enemy kind here is now discovered; each enemy's unit level is worked out a bit later
     // (one per frame, so the fight starts smoothly) for the top 15 strongest enemies list
     foes.forEach((f, i) => { f.key = `${l.id}:${i}`; ctx.inv.meetType(f.u.id); });
+    const wonBefore = beatenReal(l);
     if (!online) {
-      ctx.inv.lvStat(l.id, 'f'); // Dangerous levels: one more fight here
+      ctx.inv.lvStat(l.id, 'f', wonBefore); // Dangerous levels: one more fight here (counted apart once you've beaten it)
       // Champions: an enemy that beat you here before may come back starred, with more armor (and damage)
       champsIn(l, foes);
     }
@@ -902,7 +905,8 @@ export function openRpg(ctx: RpgCtx) {
     let turn: 'me' | 'foe' | 'over' = 'me';
     let picked: Fighter | null = null;
     let busy = false;
-    let queued: Fighter | null = null; // a tap made while an attack was still playing
+    let queued: Fighter | null = null; // an enemy tapped while an attack was still playing
+    let queuedWho: Fighter | null = null; // and the unit of yours picked for it then (kept apart, so one tap can't overwrite the other)
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
       f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, sizeOf(f, list));
@@ -914,7 +918,7 @@ export function openRpg(ctx: RpgCtx) {
       const info = (sel: string, text: () => string) => { const e = tag.querySelector(sel) as HTMLElement | null; if (e) e.onclick = (ev) => {
         ev.stopPropagation();
         // a boss's skull over another unit's circle: outside "i" mode, a tap there is a tap on that unit (not the boss info)
-        if (sel === '.rpg-skull' && !tags.classList.contains('info') && !camOn) { const u = stage.pick(ev.clientX, ev.clientY), g = [...mine, ...foes].find((x) => x.u3 === u); if (g) { tap(g, false, performance.now() - 200); return; } }
+        if (sel === '.rpg-skull' && !tags.classList.contains('info') && !camOn) { const g = pickAt(ev.clientX, ev.clientY); if (g) { tap(g, false, performance.now()); return; } }
         ctx.audio.play('click'); explain(tag, text());
       }; };
       info('.rpg-skull', () => bossText(f));
@@ -967,8 +971,9 @@ export function openRpg(ctx: RpgCtx) {
       if (f.side === 'foe') {
         // two parts: how often this kind of enemy is in the game at all (out of every enemy on every level), times
         // the chance of it being like this one (its level multiplier, a Crazy Goblin, Battle Experienced stars)
-        const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0, ctx.inv.ency.hard?.[l.id]?.l ?? 0);
-        h += `<br><b class="t-rar">Estimated Rarity ${rarityOf(p).toLocaleString()}</b> · Chance of appearing: <b>${fmtPct(p)}</b> chance · <b>1 in ${fmtOneIn(p)}</b>`;
+        const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0, (ctx.inv.ency.hard?.[l.id]?.l ?? 0) + (ctx.inv.ency.hard?.[l.id]?.a?.l ?? 0));
+        h += `<br><b class="t-rar">Estimated Rarity ${rarityOf(p).toLocaleString()}</b> · Chance of appearing: <b>${fmtPct(p)}</b> chance · <b>1 in ${fmtOneIn(p)}</b>`
+          + `<br><small>That means: out of every ${fmtOneIn(p)} enemy units you face across all levels (any kind of unit), about 1 is a ${f.u.name} exactly like this one${f.boss > 1 ? ' (a boss with the same boost)' : ''}${f.lvl ? ', with this level multiplier' : ''}${f.stars ? `, with ${f.stars} Battle Experienced star${f.stars === 1 ? '' : 's'}` : ''}. Other ${f.u.name}s that aren't like this one don't count.</small>`;
       }
       return h;
     }
@@ -1025,7 +1030,16 @@ export function openRpg(ctx: RpgCtx) {
     const fingers = new Map<number, { x: number; y: number }>();
     // taps are read from the whole battle screen, not just the 3D view, so nothing lying over a unit's circle
     // (a health bar, a popup, an invisible edge of some box) can swallow one; only real buttons and open boxes keep theirs
-    const own = (e: PointerEvent) => !(e.target as Element | null)?.closest?.('button, a, input, select, .rpg-info, .rpg-sheet-back, .rpg-sheet, .rpg-speed-menu, .rpg-ctl');
+    const own = (e: PointerEvent) => !(e.target as Element | null)?.closest?.('button, a, input, select, .rpg-info, .rpg-sheet-back, .rpg-sheet');
+    function pickAt(x: number, y: number) {
+      const all = [...mine, ...foes], of = (u: Unit3D) => all.find((v) => v.u3 === u);
+      const foeOk = (u: Unit3D) => { const v = of(u); return !!v && v.side === 'foe' && v.hp > 0; };
+      const meOk = (u: Unit3D) => { const v = of(u); return !!v && v.side === 'me' && v.hp > 0 && (!!guardPick || !v.used); };
+      const u = turn !== 'me' ? stage.pick(x, y)
+        : guardPick ? stage.pick(x, y, meOk)
+        : (picked || busy ? stage.pick(x, y, foeOk) : undefined) ?? stage.pick(x, y, (v) => foeOk(v) || meOk(v));
+      return u && of(u);
+    }
     page.onpointerdown = (e) => {
       if (!own(e)) return;
       downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
@@ -1049,13 +1063,7 @@ export function openRpg(ctx: RpgCtx) {
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 24) return; // (a finger drifts a little on a tap)
       // only units this tap could act on can be tapped (a used or knocked-out teammate in front of an enemy
       // doesn't swallow the tap); with an attacker picked, enemies come first
-      const all = [...mine, ...foes], of = (u: Unit3D) => all.find((x) => x.u3 === u);
-      const foeOk = (u: Unit3D) => { const x = of(u); return !!x && x.side === 'foe' && x.hp > 0; };
-      const meOk = (u: Unit3D) => { const x = of(u); return !!x && x.side === 'me' && x.hp > 0 && (!!guardPick || !x.used); };
-      const u = turn !== 'me' ? stage.pick(e.clientX, e.clientY)
-        : guardPick ? stage.pick(e.clientX, e.clientY, meOk)
-        : (picked || busy ? stage.pick(e.clientX, e.clientY, foeOk) : undefined) ?? stage.pick(e.clientX, e.clientY, (v) => foeOk(v) || meOk(v));
-      const f = u && of(u);
+      const f = pickAt(e.clientX, e.clientY);
       if (f) tap(f, false, pressed);
     };
 
@@ -1095,7 +1103,7 @@ export function openRpg(ctx: RpgCtx) {
         pop(f, `${ICONS.blocking}${g.name.toUpperCase()}`, 'guard', -1.4); paint(); showCtl();
         return;
       }
-      if (busy && turn === 'me' && !byAuto && f.hp > 0) { if (pressed >= busyAt) queued = f; return; } // (only a new press, made after the attack began: never the press that started it) // an attack is still playing: do this tap right after it
+      if (busy && turn === 'me' && !byAuto && f.hp > 0) { if (pressed >= busyAt) { if (f.side === 'me') { if (!f.used) queuedWho = queuedWho === f ? null : f; } else queued = f; } return; } // (only a new press, made after the attack began: never the press that started it) // an attack is still playing: do this tap right after it
       if (turn !== 'me' || busy || f.hp <= 0) return;
       if (auto && !byAuto) return; // auto is playing: pause it to take over
       if (f.side === 'me') { if (!f.used) { picked = picked === f ? null : f; ctx.audio.play('click'); paint(); } return; }
@@ -1107,7 +1115,11 @@ export function openRpg(ctx: RpgCtx) {
         if (fin) return; fin = true;
         busy = false; acting = null;
         if (!alive(foes).length) return end(true);
-        if (alive(mine).every((m) => m.used)) { queued = null; turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else { paint(); const q = queued; queued = null; if (q) tap(q); }
+        if (alive(mine).every((m) => m.used)) { queued = queuedWho = null; turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else {
+          const q = queued, w = queuedWho; queued = queuedWho = null;
+          if (w && w.hp > 0 && !w.used) picked = w; // the unit you picked while the last attack played
+          paint(); if (q && q.hp > 0) tap(q); // exactly the enemy you tapped (never the one just attacked again)
+        }
       };
       hit(who, f, done);
       // safety net: an attack that never reports back can't lock your taps for the rest of the battle
@@ -1338,7 +1350,7 @@ export function openRpg(ctx: RpgCtx) {
     function kill(a: Fighter | null, t: Fighter, row: number) {
       stage.die(t.u3!); sfx('ko', 120); if (a) ko(a, t);
       if (t.side === 'foe' && !online) { downed.add(t); showWithdraw(); drop(t, row); }
-      if (t.side === 'me' && !online) ctx.inv.lvStat(l.id, 'd'); // Dangerous levels: units lost here
+      if (t.side === 'me' && !online) ctx.inv.lvStat(l.id, 'd', wonBefore); // Dangerous levels: units lost here
       online?.onKo?.(alive(mine).length, alive(foes).length);
       if (has(t, 'rally') && !rallyBonus(t.side)) pop(t, `${ICONS.rally}RALLY ENDS`, 'rally-end', row, 300); // only when the last rallier falls
       if (t.boss > 1) rebuff(t);
@@ -1464,7 +1476,7 @@ export function openRpg(ctx: RpgCtx) {
       turn = 'over'; paint(); setQuit(null);
       if (online) { onlineQuit = null; setTimeout(() => { ctx.audio.jingle(win ? 'win' : 'lose'); online.onEnd(win); }, 900); return; } // Online RPG: the match screen takes over
       saveLast(l.id, win ? 'Won' : 'Lost');
-      if (win) ctx.inv.lvStat(l.id, 'w'); // Dangerous levels: wins here too
+      if (win) ctx.inv.lvStat(l.id, 'w', wonBefore); // Dangerous levels: wins here too
       const won = loadWon(); const first = win && !beaten(l);
       // the Portal Nemesis: once you've fought it (won or lost) its name and info aren't ??? any more
       if (foes.some((f) => f.u.secret) && !ctx.inv.seen.includes('nemesis')) { ctx.inv.seen.push('nemesis'); ctx.inv.save(); }
@@ -1475,7 +1487,7 @@ export function openRpg(ctx: RpgCtx) {
       const coins = reveal ? 0 : win ? Math.max(1, Math.round((first ? l.reward : Math.ceil(l.reward / 3)) * weaker)) : 3;
       const gems = reveal ? 0 : win ? Math.round((first ? l.gems : 0) * weaker) : Math.random() < 0.02 ? 1 : 0;
       if (!win) {
-        ctx.inv.lvStat(l.id, 'l');
+        ctx.inv.lvStat(l.id, 'l', wonBefore);
         // Champions: the enemy (not a boss) that did the most damage to your team may earn a star
         const top = foes.filter((f) => f.boss <= 1 && (f.dmg ?? 0) > 0).sort((a, b) => b.dmg! - a.dmg!)[0];
         if (top) ctx.inv.champWin(l.id, foes.indexOf(top), top.u.id);
@@ -1566,7 +1578,7 @@ export function openRpg(ctx: RpgCtx) {
  *  your units knocked out there), #1 the most dangerous, with each level's info. */
 export function hardestPage(inv: Inventory) {
   const stats = inv.ency.hard ?? {};
-  const rows = Object.entries(stats).map(([id, st]) => ({ l: levelById(+id) ?? secretLevel(+id), st })).filter((r): r is { l: Level; st: { f: number; l: number; d: number; w?: number } } => !!r.l && r.st.l + r.st.d > 0)
+  const rows = Object.entries(stats).map(([id, st]) => ({ l: levelById(+id) ?? secretLevel(+id), st })).filter((r): r is { l: Level; st: { f: number; l: number; d: number; w?: number; a?: { f: number; l: number; d: number; w: number } } } => !!r.l && r.st.l + r.st.d > 0)
     .sort((a, b) => b.st.l * 10 + b.st.d - (a.st.l * 10 + a.st.d) || b.st.l - a.st.l || b.l.est - a.l.est).slice(0, 100);
   if (!rows.length) return '<div class="stats-locked">Levels where you lose or have units knocked out show up here, the most dangerous first.</div>';
   const foes = (l: Level) => { const m = new Map<string, number>(); for (const [t, , b] of l.enemies) { const k = (UNIT_BY_ID.get(t)?.name ?? '???') + (b > 1 ? ` (Boss x${b})` : ''); m.set(k, (m.get(k) ?? 0) + 1); } return [...m].map(([n, c]) => (c > 1 ? `${n} x${c}` : n)).join(', '); };
@@ -1575,7 +1587,9 @@ export function hardestPage(inv: Inventory) {
     + `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)}`
     + `<br>Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>${l.bosses ? ` · ${SKULL}${l.bosses} boss${l.bosses > 1 ? 'es' : ''}` : ''} · Reward ${l.reward.toLocaleString()} coins${l.gems ? `, ${l.gems} gems` : ''}`
     + `<br><small>Enemies (${l.enemies.length}): ${foes(l)}${champs(l)}</small>`
-    + `<br><span class="hard-st">Fought <b>${st.f}</b> · Lost <b class="lost">${st.l}</b> time${st.l === 1 ? '' : 's'} · <span class="won">Won <b>${st.w ?? 0}</b> time${(st.w ?? 0) === 1 ? '' : 's'}</span> · Your units knocked out: <b class="dead">${st.d}</b></span></div></div>`).join('')}</div>`;
+    + `<br><span class="hard-st">Fought <b>${st.f}</b> · Lost <b class="lost">${st.l}</b> time${st.l === 1 ? '' : 's'} · <span class="won">Won <b>${st.w ?? 0}</b> time${(st.w ?? 0) === 1 ? '' : 's'}</span> · Your units knocked out: <b class="dead">${st.d}</b></span>`
+    // after you first beat it: counted on their own, behind the + on the right
+    + `<details class="hard-after"><summary title="After your first win">+</summary><span class="hard-st"><b>After your first win:</b> Fought <b>${st.a?.f ?? 0}</b> · Lost <b class="lost">${st.a?.l ?? 0}</b> · <span class="won">Won <b>${st.a?.w ?? 0}</b></span> · Your units knocked out: <b class="dead">${st.a?.d ?? 0}</b></span></details></div></div>`).join('')}</div>`;
 }
 
 export const rpgOpen = () => !!open;

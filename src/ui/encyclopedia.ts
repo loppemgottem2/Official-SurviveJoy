@@ -225,8 +225,9 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     acc = 0;
     // pack the models that are on screen into rows of the shared picture
     for (const g of groups.values()) g.on = false;
-    for (const s of slots) if (s.vis && revealed.has(s.t.key)) {
-      if (!s.g) { s.g = groupOf(s.t); s.g.W = s.cv.width; s.g.H = s.cv.height; }
+    let made = 0; const all = seeAll();
+    for (const s of slots) if (s.vis && (all || revealed.has(s.t.key))) { // (the same cards that show face up)
+      if (!s.g) { if (made >= 3) continue; made++; s.g = groupOf(s.t); s.g.W = s.cv.width; s.g.H = s.cv.height; } // (a few new models a frame: building all 50 at once froze the page)
       s.g.on = true;
     }
     const MAXW = 2048; let x = 0, y = 0, rowH = 0, aw = 0;
@@ -257,7 +258,7 @@ export function liveTop(grid: HTMLElement, inv: Inventory) {
     actx.clearRect(0, 0, aw, ah);
     actx.drawImage(r.domElement, 0, 0, aw, ah, 0, 0, aw, ah);
     for (const s of slots) {
-      if (!s.vis || !s.g) continue;
+      if (!s.vis || !s.g || !s.g.on) continue;
       const g = s.g;
       s.ctx.clearRect(0, 0, g.W, g.H);
       s.ctx.drawImage(atlas, g.x, g.y, g.W, g.H, 0, 0, g.W, g.H);

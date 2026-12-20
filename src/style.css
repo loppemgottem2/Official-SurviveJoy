@@ -551,6 +551,9 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-ctl button svg { width: 22px; height: 22px; }
 .rpg-ctl button.on { background: var(--gold); color: #1a1030; }
 .rpg-ctl { align-items: flex-end; }
+/* only the buttons themselves take taps: the bar's empty box (as tall as its tallest stack of buttons, as wide as all of
+   them) used to swallow taps on enemy circles behind it, depending on the camera angle */
+.rpg-ctl, .rpg-ctl div { pointer-events: none; } .rpg-ctl button { pointer-events: auto; }
 .rpg-speeds { display: flex; flex-direction: column; gap: 8px; }
 /* Auto well apart from the speed button */
 .rpg-ctl { gap: 26px; }
@@ -1371,3 +1374,10 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .rpg-mini .champ-tag .champ-star { width: 13px; height: 13px; }
 .rpg-mini .champ-tag.n3 { color: #fff07a; filter: drop-shadow(0 0 1px #4a3200) drop-shadow(0 0 3px #ffcc00); }
 .rpg-mini:has(.champ-tag) { box-shadow: inset 0 0 0 2px #e0b030; }
+/* Dangerous levels: "+" at the far right middle opens the fights after your first win */
+.hard-row { position: relative; padding-right: 38px; }
+.hard-after > summary { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; list-style: none; display: flex; align-items: center; justify-content: center; background: #2b1d55; border: 2px solid #8a7ad8; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
+.hard-after > summary::-webkit-details-marker { display: none; }
+.hard-after[open] > summary { background: #4a3a8a; }
+.hard-after[open] > summary { font-size: 0; } .hard-after[open] > summary::before { content: '\2212'; font-size: 16px; }
+.hard-after > .hard-st { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed #4a3a8a; }
