@@ -1108,23 +1108,19 @@ export class BattleStage {
     for (let i = 0; i < 160; i++) this.box((rnd() - 0.5) * 60, 0.01, (rnd() - 0.5) * 40, 0.6 + rnd() * 1.2, 0.02, 0.6 + rnd(), spots);
   }
 
-  /** A farm field level: a field of its crop (about the size the map shows) around the fight, on tilled soil, with
-   *  grass and trees beyond it. */
+  /** A farm field level: rows of its crop all around and behind the fight, on tilled soil. */
   private cropField(crop: Crop) {
     const C = CROPS[crop];
     this.sky('#6cc0ff', '#e3f4ff', '#e3f4ff', 30, 80);
-    this.ground('#62b24a', '#58a040');
-    // the field: a patch of tilled soil about 22 x 16, the fight in the middle of it; grass all around it
-    const FX = 11, Z0 = -11, Z1 = 5;
-    this.box(0, 0.02, (Z0 + Z1) / 2, FX * 2 + 1, 0.04, Z1 - Z0 + 1, C.soil);
-    // rows of crops run left to right across the field, also right where the units stand
+    this.ground(C.soil, C.soil2);
+    // the whole ground is the field: rows of crops run left to right everywhere, also right where the units stand
     // (they fight in the crops). Near the fight and in front of the camera tall crops come up to about the waist so
     // nobody is hidden. Drawn as 3 instanced meshes (furrows, stalks, tops) so it stays light on phones.
     const parts: Record<'soil' | 'plant' | 'top', number[][]> = { soil: [], plant: [], top: [] };
     const tall = C.h > 0.6, step = crop === 'cabbage' ? 1.25 : crop === 'wheat' ? 0.55 : 0.9, row = crop === 'wheat' ? 0.9 : 1.5;
-    for (let z = Z0; z <= Z1; z += row) {
-      parts.soil.push([0, 0.06, z, FX * 2, 0.12, row * 0.45]); // the ridge each row grows on
-      for (let x = -FX; x <= FX; x += step) {
+    for (let z = -30; z <= 14; z += row) {
+      parts.soil.push([0, 0.06, z, 64, 0.12, row * 0.45]); // the ridge each row grows on
+      for (let x = -32; x <= 32; x += step) {
         const near = Math.abs(z) < 6 && Math.abs(x) < 15, front = z > 5;
         const px = x + (rnd() - 0.5) * step * 0.4, pz = z + (rnd() - 0.5) * 0.15, j = rnd();
         if (front && Math.abs(x) < 14 && j < 0.35) continue; // a thinner foreground, so the view stays open
@@ -1141,7 +1137,7 @@ export class BattleStage {
       list.forEach(([x, y, z, w, h, d], i) => { o.position.set(x, y, z); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
       this.scene.add(im);
     }
-    this.around(10, 22, 34, (x, z) => this.tree(x, z));
+    this.around(6, 30, 36, (x, z) => this.tree(x, z));
     for (let i = 0; i < 3; i++) this.box(-18 + i * 16, 15 + rnd() * 3, -42, 6, 1.6, 3, '#ffffff'); // clouds
   }
 
