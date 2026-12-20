@@ -230,6 +230,18 @@ function pirateLook(s: Skin) {
       }
     }
   }
+  // patches of the hair as dark as his beard, here and there over the whole head (soft-edged areas, not dots)
+  {
+    const pitch = col([10, 9, 8]), dark = new Set([hair, hairDk, hairLt]);
+    for (const fc of [0, 1, 2, 4, 5]) {
+      const [w, h] = faceDims(0, fc);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = hidx(0, fc, x, y); if (!dark.has(s[i])) continue;
+        const v = Math.sin(x * 0.55 + fc * 1.7) + Math.sin(y * 0.8 + x * 0.35 + fc) + (Math.abs(Math.sin(x * 12.9898 + y * 78.233 + fc) * 43758.5453) % 1 - 0.5) * 0.6;
+        if (v > 0.7) s[i] = pitch;
+      }
+    }
+  }
   // small hard eyes: a narrow slit of dirty white with a dark iris, no shine
   const wht = col([214, 206, 180]), iris = col([40, 30, 22]);
   for (const x0 of [4, 13]) { rect(s, 0, 4, x0, 12, x0 + 4, 12, wht); const ix = x0 < 10 ? x0 + 3 : x0 + 1; put(s, ix, 12, iris); put(s, ix + (x0 < 10 ? -1 : 1), 12, iris); rect(s, 0, 4, x0, 13, x0 + 4, 13, deep); }
