@@ -105,7 +105,7 @@ export interface OnlineFight { title: string; onEnd(win: boolean): void; onKo?(m
 export interface FoeSpec { t: string; s?: boolean; boss?: number; lvx?: number; add?: string[] }
 const LEAVE_COST = 50;
 /** what leaving the fight being fought costs: 50, or more when it has a special enemy (the highest counts): a
- *  Crazy Goblin 150, a Battle Experienced enemy 200 */
+ *  Crazy Goblin 150 (Battle Experienced enemies: just the usual 50) */
 let leaveCost = LEAVE_COST;
 /** set while a fight with a Crazy Goblin goes on: closing the game then costs 150 coins (taken the next time it opens) */
 const QUIT_KEY = 'sj.quitFight';
@@ -525,6 +525,16 @@ export function openRpg(ctx: RpgCtx) {
     back.append(sheet); ov.append(back);
   }
 
+  /** Champions: an enemy that beat you on this level before comes back starred, with more armor (and damage) */
+  function champsIn(l: Level, foes: Fighter[]) {
+    for (const c of ctx.inv.champsOf(l.id)) {
+      const f = foes[c.s]; if (!f || f.u.id !== c.t || f.boss > 1) continue;
+      const [arm, dmg] = CHAMP[c.n - 1];
+      f.stars = c.n; f.u = { ...f.u, armor: Math.min(95, f.u.armor + arm), dodge: f.u.dodge + 15 * c.n }; // +15 dodge a star
+      f.atk += dmg; f.base.atk += dmg;
+    }
+  }
+
   // ---- level info ----
   function showLevel(l: Level) {
     const won = beaten(l);
@@ -534,6 +544,7 @@ export function openRpg(ctx: RpgCtx) {
     const foes = foesOf(l, true); // enemies that roll a different level show it here, and fight at that level
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
     nameAll(mine, foes, l);
+    champsIn(l, foes); // Battle Experienced enemies show their stars (and stronger numbers) here too
     // both teams side by side in one strip that scrolls sideways: yours, then the enemies. Each team is stacked two
     // high (6 units = 3 columns of 2; an odd one out sits in the middle of its column). Every card is the same size,
     // picture on the left. A boss shows its boosted health and damage and a BOSS tag; the units it buffs show their
@@ -545,7 +556,7 @@ export function openRpg(ctx: RpgCtx) {
     // a secret level's boss stays a mystery here (name and picture) until you've fought that level once, won or lost
     const hid = (f: Fighter) => !!l.secret && f.boss > 1 && !seeAll() && (() => { try { return localStorage.getItem('sj.fought.' + l.id) !== '1'; } catch { return true; } })();
     const kn = (f: Fighter) => !hid(f) && known(f), lk = (f: Fighter) => !hid(f) && looks(f);
-    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${lk(f) ? '' : ' unknown'}">${lk(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${kn(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b>${f.lvl ? ` <i class="rpg-lvx ${f.lvl.d > 0 ? 'up' : 'down'}">x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}</small>${lk(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}</div>`;
+    const card = (f: Fighter) => `<div class="rpg-mini ${f.side}${f.boss > 1 ? ' boss' : ''}${f.buff ? ' buffed' : ''}${lk(f) ? '' : ' unknown'}">${lk(f) ? `<img alt="" class="rpg-pic">` : `<span class="rpg-shade"><img alt="" class="rpg-pic"><i>?</i></span>`}<div class="rpg-mi"><b>${kn(f) ? `${f.u.name} <i class="nick">${f.nick}</i>` : '???'}</b><small>❤ ${f.max} · ⚔ ${f.atk}${f.boss > 1 ? ` · x${f.boss}` : f.buff ? ` · ${ICONS.strong}+${Math.round(f.buff * 100)}%` : ''}</small><small class="rpg-ulv">Unit Level <b>…</b>${f.lvl ? ` <i class="rpg-lvx ${f.lvl.d > 0 ? 'up' : 'down'}">x${fmtMult(f.lvl.mult)} ${LV_SHORT[f.lvl.stat]}</i>` : ''}</small>${lk(f) ? unitAttrs(f.u, kt) : ''}</div>${f.boss > 1 ? `<em class="boss-tag">${SKULL}BOSS</em>` : ''}${f.stars ? `<em class="champ-tag n${f.stars}" title="Battle Experienced">${CHAMP_STAR.repeat(f.stars)}</em>` : ''}</div>`;
     body.innerHTML = `<h2>${lvTitle(l)}${l.kind === 'purple' ? ' <span class="rpg-kind purple">Purple Level</span>' : l.kind === 'dark' ? ' <span class="rpg-kind dark">Dark Purple Boss Level</span>' : ''}</h2><p class="rpg-area"><span class="rpg-lname">${l.name}</span> · ${diffTag(l)} · <span class="rpg-est">Estimated Level Difficulty: <b>Level ${l.est}</b></span></p>
       <div class="rpg-sides">
         <section class="rpg-lvside me"><h3 class="rpg-sec me">Your Team${mine.length ? ' <span class="rpg-power me">· Team Level <b>…</b></span>' : ''}</h3>
@@ -736,12 +747,7 @@ export function openRpg(ctx: RpgCtx) {
     if (!online) {
       ctx.inv.lvStat(l.id, 'f'); // Dangerous levels: one more fight here
       // Champions: an enemy that beat you here before may come back starred, with more armor (and damage)
-      for (const c of ctx.inv.champsOf(l.id)) {
-        const f = foes[c.s]; if (!f || f.u.id !== c.t || f.boss > 1) continue;
-        const [arm, dmg] = CHAMP[c.n - 1];
-        f.stars = c.n; f.u = { ...f.u, armor: Math.min(95, f.u.armor + arm), dodge: f.u.dodge + 15 * c.n }; // +15 dodge a star
-        f.atk += dmg; f.base.atk += dmg;
-      }
+      champsIn(l, foes);
     }
     // every unit's level is known before it's placed, so it starts the battle at its final size (the camera fits them)
     for (const f of [...mine, ...foes]) if (!f.ulv) f.ulv = teamPower([[f.u.id, f.k, f.boss]]);
@@ -778,7 +784,7 @@ export function openRpg(ctx: RpgCtx) {
     fighting = () => turn !== 'over';
     /** leaving costs more with a special enemy in the fight (the highest counts) */
     const priceLeave = () => {
-      leaveCost = foes.some((f) => f.stars) ? 200 : foes.some((f) => f.crazy) ? 150 : LEAVE_COST;
+      leaveCost = foes.some((f) => f.crazy) ? 150 : LEAVE_COST; // (Battle Experienced units: just the usual 50)
       if (!online) setQuit(foes.some((f) => f.crazy) ? 150 : null); // closing the game mid-fight only costs with a Crazy Goblin in it
     };
     priceLeave();

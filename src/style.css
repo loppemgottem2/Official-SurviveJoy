@@ -1361,3 +1361,8 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .hard-row .champ-star { margin-right: 1px; }
 .rpg-pop.lastdef { color: #2a6ad8; --o: #e2ecff; }
 .rpg-coinloss { color: #ff6a6a; font-weight: 900; margin-top: 4px; }
+/* Battle Experienced enemies in the level info: their gold stars in the card's top-left corner (a gold edge round the card) */
+.rpg-mini .champ-tag { position: absolute; top: 3px; left: 3px; display: flex; gap: 1px; font-style: normal; color: #ffd23a; filter: drop-shadow(0 0 1px #4a3200) drop-shadow(0 0 1px #4a3200); }
+.rpg-mini .champ-tag .champ-star { width: 13px; height: 13px; }
+.rpg-mini .champ-tag.n3 { color: #fff07a; filter: drop-shadow(0 0 1px #4a3200) drop-shadow(0 0 3px #ffcc00); }
+.rpg-mini:has(.champ-tag) { box-shadow: inset 0 0 0 2px #e0b030; }

@@ -1148,7 +1148,7 @@ export class BattleStage {
     // the whole ground is the field: rows of crops run left to right everywhere, also right where the units stand
     // (they fight in the crops). Near the fight and in front of the camera tall crops come up to about the waist so
     // nobody is hidden. Drawn as 3 instanced meshes (furrows, stalks, tops) so it stays light on phones.
-    const parts: Record<'soil' | 'plant' | 'top' | 'spud', number[][]> = { soil: [], plant: [], top: [], spud: [] };
+    const parts: Record<'soil' | 'plant' | 'top' | 'spud' | 'leaf' | 'stem' | 'eye', number[][]> = { soil: [], plant: [], top: [], spud: [], leaf: [], stem: [], eye: [] };
     const tall = C.h > 0.6, step = crop === 'cabbage' ? 1.25 : crop === 'wheat' ? 0.55 : 0.9, row = crop === 'wheat' ? 0.9 : 1.5;
     for (let z = -30; z <= 14; z += row) {
       parts.soil.push([0, 0.06, z, 64, 0.12, row * 0.45]); // the ridge each row grows on
@@ -1158,16 +1158,29 @@ export class BattleStage {
         if (front && Math.abs(x) < 14 && j < 0.35) continue; // a thinner foreground, so the view stays open
         if (crop === 'mud') { if (j < 0.2) parts.top.push([px, 0.03, pz + row / 2, 1, 0.04, 0.6]); continue; }
         const k = tall && (near || front) ? 0.45 : 1, h = C.h * k * (0.8 + j * 0.4);
+        if (crop === 'potato') { // a real potato plant: a low bushy mound of oval leaflets on short stems, white flowers on some
+          const sc = 0.85 + j * 0.35;
+          parts.plant.push([px, 0.1 + 0.14 * sc, pz, 0.46 * sc, 0.28 * sc, 0.4 * sc]); // the dense dark heart of the bush
+          for (let n = 0; n < 3; n++) { const a = rnd() * Math.PI * 2; parts.stem.push([px + Math.cos(a) * 0.08, 0.1 + 0.24 * sc, pz + Math.sin(a) * 0.08, 0.05, 0.48 * sc, 0.05, a]); }
+          for (let n = 0; n < 6; n++) { // leaflets fanning out all round, some higher, some drooping lower at the edge
+            const a = (n / 6) * Math.PI * 2 + rnd() * 0.6, r = (0.16 + rnd() * 0.14) * sc, y = 0.1 + (0.3 + rnd() * 0.24) * sc;
+            parts.leaf.push([px + Math.cos(a) * r, y, pz + Math.sin(a) * r, 0.3 * sc, 0.045, 0.16 * sc, -a]);
+          }
+          parts.plant.push([px, 0.1 + 0.52 * sc, pz, 0.22 * sc, 0.06, 0.2 * sc, rnd() * 3]); // a little crown of leaves on top
+          if (j > 0.62) for (let n = 0; n < 3; n++) { const fx = px + (rnd() - 0.5) * 0.24, fz = pz + (rnd() - 0.5) * 0.24, fy = 0.1 + 0.62 * sc + rnd() * 0.05; parts.top.push([fx, fy, fz, 0.09, 0.05, 0.09, rnd()]); parts.eye.push([fx, fy + 0.03, fz, 0.035, 0.03, 0.035]); }
+          if (j > 0.78) for (let n = 1 + Math.floor(rnd() * 3); n > 0; n--) { const sz = 0.22 + rnd() * 0.14; parts.spud.push([px + (rnd() - 0.5) * 0.9, 0.12 + sz * 0.35, pz + 0.35 + rnd() * 0.3, sz * 1.25, sz * 0.75, sz, rnd() * 3]); } // fully grown potatoes dug up beside some plants
+          continue;
+        }
         parts.plant.push([px, h / 2 + 0.1, pz, C.w, h, C.w]);
-        if (crop === 'potato' && j > 0.78) for (let n = 1 + Math.floor(rnd() * 3); n > 0; n--) { const sz = 0.22 + rnd() * 0.14; parts.spud.push([px + (rnd() - 0.5) * 0.9, 0.12 + sz * 0.35, pz + 0.35 + rnd() * 0.3, sz * 1.25, sz * 0.75, sz]); } // fully grown potatoes dug up beside some plants
         if (C.top) parts.top.push([px, h + 0.1 + C.tw / 2 - 0.05, pz, C.tw, crop === 'wheat' ? C.tw * 1.6 : C.tw, C.tw]);
       }
     }
     const o = new THREE.Object3D();
-    for (const [k, c] of [['soil', C.soil2], ['plant', C.plant], ['top', C.top], ['spud', '#c89a58']] as const) {
+    const potato = crop === 'potato';
+    for (const [k, c] of [['soil', C.soil2], ['plant', potato ? '#3f7a2e' : C.plant], ['top', C.top], ['spud', '#c89a58'], ['leaf', '#5fa040'], ['stem', '#4a8a34'], ['eye', '#f2c832']] as const) {
       const list = parts[k]; if (!list.length) continue;
       const im = new THREE.InstancedMesh(geo, mat(c), list.length);
-      list.forEach(([x, y, z, w, h, d], i) => { o.position.set(x, y, z); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+      list.forEach(([x, y, z, w, h, d, ry], i) => { o.position.set(x, y, z); o.rotation.set(0, ry ?? 0, 0); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
       this.scene.add(im);
     }
     this.around(6, 30, 36, (x, z) => this.tree(x, z));
