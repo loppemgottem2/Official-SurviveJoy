@@ -51,6 +51,10 @@ function saveSecret(n: number) { const v = loadSecret(); if (!v.includes(n)) v.p
 const beaten = (l: Level) => seeAll() || (l.secret ? loadSecret().includes(l.secret) : loadWon().includes(l.id));
 /** Admin "Reveal everything": the map shows as if every level were beaten (your real progress is untouched, and
  *  comes back as soon as it's switched off); fights there give no coins, gems, XP or items. */
+/** the last level you fought (left, lost or won), for the map's eye view */
+const LAST_KEY = 'sj.lastFought';
+const saveLast = (id: number, how: 'Left' | 'Won' | 'Lost') => { try { localStorage.setItem(LAST_KEY, JSON.stringify({ id, how })); } catch { /* fine */ } };
+const loadLast = (): { id: number; how: string } | null => { try { const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null'); return v && typeof v.id === 'number' ? v : null; } catch { return null; } };
 const mapWon = () => (seeAll() ? LEVELS.map((l) => l.id) : loadWon());
 /** Champions (stars 1-3): [armor, damage] added */
 const CHAMP: [number, number][] = [[50, 0], [50, 10], [60, 30]];
@@ -361,6 +365,16 @@ export function openRpg(ctx: RpgCtx) {
     eye.onclick = () => { ctx.audio.play('click'); clean(!ov.classList.contains('rpg-clean')); };
     try { clean(localStorage.getItem('sj.mapClean') === '1'); } catch { clean(false); }
     ov.append(eye);
+    // eye on: the level you last left, lost or won, top left; tap it for that level's info
+    {
+      const last = loadLast(), ll = last && (secretLevel(last.id) ?? levelById(last.id));
+      if (last && ll) {
+        const lb = el('button', 'hb rpg-lastlv', `<small>${last.how}</small><b>${ll.secret ? ll.name : `Level ${ll.id}`}</b>`);
+        lb.onpointerdown = (e) => e.stopPropagation();
+        lb.onclick = (e) => { e.stopPropagation(); if (ll.secret) { openSecret(ll.id); return; } ctx.audio.play('click'); unfresh(); showLevel(ll); markLevel(ll.id); };
+        ov.append(lb);
+      }
+    }
     if (editAll.on) {
       const bar = el('div', 'rpg-editbar', '<b>LEVEL EDITOR</b><span>Tap a level to change it, or an empty spot to make a new level there</span>');
       const done = el('button', 'hb pill-btn', 'Done'); done.onclick = () => { ctx.audio.play('click'); setLevelEdit(false); };
@@ -736,6 +750,7 @@ export function openRpg(ctx: RpgCtx) {
     if (lastStand(l)) try { localStorage.setItem(LD_SEEN, '1'); } catch { /* fine */ } // Last Defense: explained in Info from now on
     if (l.secret && !online) try { localStorage.setItem(PLAYED_SECRET, '1'); } catch { /* fine */ } // shows Beyond the Portal in the Encyclopedia
     lastLevel = l.id; lastLvl = l;
+    if (!online) saveLast(l.id, 'Left'); // the map's eye shows it (until the battle ends: then Won or Lost)
     ctx.audio.setTrack(l.bosses ? 'boss' : 'battle'); // boss levels get their own doomy theme
     const page = shell('rpg-battle');
     const mine = myTeam().map((u) => fighter(u, 1, 'me'));
@@ -1026,8 +1041,15 @@ export function openRpg(ctx: RpgCtx) {
       // one press is one tap: a second "lift" for the same press (some phones send two) is ignored
       const down = downs.get(e.pointerId); if (!down) return; downs.delete(e.pointerId); const pressed = down.t;
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 24) return; // (a finger drifts a little on a tap)
-      const u = stage.pick(e.clientX, e.clientY);
-      const f = [...mine, ...foes].find((x) => x.u3 === u);
+      // only units this tap could act on can be tapped (a used or knocked-out teammate in front of an enemy
+      // doesn't swallow the tap); with an attacker picked, enemies come first
+      const all = [...mine, ...foes], of = (u: Unit3D) => all.find((x) => x.u3 === u);
+      const foeOk = (u: Unit3D) => { const x = of(u); return !!x && x.side === 'foe' && x.hp > 0; };
+      const meOk = (u: Unit3D) => { const x = of(u); return !!x && x.side === 'me' && x.hp > 0 && (!!guardPick || !x.used); };
+      const u = turn !== 'me' ? stage.pick(e.clientX, e.clientY)
+        : guardPick ? stage.pick(e.clientX, e.clientY, meOk)
+        : (picked || busy ? stage.pick(e.clientX, e.clientY, foeOk) : undefined) ?? stage.pick(e.clientX, e.clientY, (v) => foeOk(v) || meOk(v));
+      const f = u && of(u);
       if (f) tap(f, false, pressed);
     };
 
@@ -1073,12 +1095,17 @@ export function openRpg(ctx: RpgCtx) {
       if (f.side === 'me') { if (!f.used) { picked = picked === f ? null : f; ctx.audio.play('click'); paint(); } return; }
       const who = picked ?? alive(mine).find((m) => !m.used);
       if (!who) return;
-      picked = null; who.used = true; busy = true; busyAt = performance.now(); paint();
-      hit(who, f, () => {
-        busy = false;
+      picked = null; who.used = true; busy = true; const at = busyAt = performance.now(); paint();
+      let fin = false;
+      const done = () => {
+        if (fin) return; fin = true;
+        busy = false; acting = null;
         if (!alive(foes).length) return end(true);
         if (alive(mine).every((m) => m.used)) { queued = null; turn = 'foe'; for (const m of mine) m.weak = 0; paint(); wait(enemyTurn, 500); } else { paint(); const q = queued; queued = null; if (q) tap(q); }
-      });
+      };
+      hit(who, f, done);
+      // safety net: an attack that never reports back can't lock your taps for the rest of the battle
+      setTimeout(() => { if (busy && busyAt === at && turn === 'me') done(); }, 15000);
     }
 
     // the auto player's choice: your strongest unit that hasn't attacked yet; it hits an enemy it can
@@ -1406,6 +1433,8 @@ export function openRpg(ctx: RpgCtx) {
       // Last Defense: shown once over each team that defends its place, like the rally news
       const ld = new Set<Fighter['side']>();
       for (const f of [...mine, ...foes]) if (f.u.abilities.includes('lastdefense') && !ld.has(f.side)) { ld.add(f.side); pop(f, `${ICONS.lastdefense}LAST DEFENSE +${LAST_DEFENSE}% DODGE`, 'rally lastdef', any ? -1.4 : 0, 0); }
+      // Battle Experienced: each starred unit shows its stars, after the Last Defense news if there was one
+      [...mine, ...foes].filter((f) => f.stars).forEach((f, i) => pop(f, `${CHAMP_STAR.repeat(f.stars!)} BATTLE EXPERIENCED`, 'rally champ', (any ? -1.4 : 0) - (i % 2) * 1.6, ((ld.size ? 1300 : 0) + i * 1300) * speed)); // one after another (real seconds, whatever the battle speed)
     }, 500);
 
     function enemyTurn() {
@@ -1428,6 +1457,7 @@ export function openRpg(ctx: RpgCtx) {
       if (turn === 'over') return;
       turn = 'over'; paint(); setQuit(null);
       if (online) { onlineQuit = null; setTimeout(() => { ctx.audio.jingle(win ? 'win' : 'lose'); online.onEnd(win); }, 900); return; } // Online RPG: the match screen takes over
+      saveLast(l.id, win ? 'Won' : 'Lost');
       const won = loadWon(); const first = win && !beaten(l);
       // the Portal Nemesis: once you've fought it (won or lost) its name and info aren't ??? any more
       if (foes.some((f) => f.u.secret) && !ctx.inv.seen.includes('nemesis')) { ctx.inv.seen.push('nemesis'); ctx.inv.save(); }

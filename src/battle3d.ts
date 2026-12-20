@@ -319,9 +319,12 @@ export class BattleStage {
   /** Which unit is under the screen point (client coordinates), if any. A tap counts on whatever unit is drawn there
    *  (its body or its ring, the nearest one), or else on a unit's floor circle (a bit past its edge, the nearest circle
    *  wins), or else anywhere close to a unit on screen, so a tap on or near the unit you mean never misses. */
-  pick(x: number, y: number) {
+  /** The unit under the finger. `want`: only units a tap would do something to (the others, like a teammate that
+   *  already attacked standing in front of an enemy, are see-through to the tap). */
+  pick(x: number, y: number, want?: (u: Unit3D) => boolean) {
     const r = this.renderer.domElement.getBoundingClientRect();
-    const live = this.units.filter((u) => !u.dead);
+    const live = this.units.filter((u) => !u.dead && (!want || want(u)));
+    if (!live.length) return undefined;
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
     // 1. what's drawn under the finger: a unit's own body (its real shape, accessories included) or its ring, whichever
