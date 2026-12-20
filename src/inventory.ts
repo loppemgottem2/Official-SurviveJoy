@@ -25,7 +25,7 @@ const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catc
 
 export interface EncyTop { key: string; type: string; k: number; boss: number; lvl: number; nick: string; lv: number; kills: number; wins: number; /** times you knocked it out / beat its team */ pk?: number; pw?: number; }
 export interface Ency { types: Record<string, { kills: number; wins: number; pk?: number; pw?: number }>; top: EncyTop[]; seeded?: number; /** the strongest enemies met in the secret levels (beyond the portal): their own list */ beyond?: EncyTop[]; /** the Top 50 was full at least once */ full?: boolean;
-  /** Dangerous levels: per level id, times fought (f), lost (l) and your units knocked out there (d) */ hard?: Record<string, { f: number; l: number; d: number }>;
+  /** Dangerous levels: per level id, times fought (f), lost (l), won (w) and your units knocked out there (d) */ hard?: Record<string, { f: number; l: number; d: number; w?: number }>;
   /** Champions: per level id, its starred enemies (slot, unit kind, stars 1-3) */ champ?: Record<string, { s: number; t: string; n: number }[]>; }
 /** a secret level (beyond the portal) */
 export const isSecretLv = (lv: number) => lv >= 9000;
@@ -267,7 +267,7 @@ export class Inventory {
   /** lv: the boss level that gave it */
   /** An enemy kind met in battle (shows up in the Encyclopedia). */
   /** Dangerous levels: count a fight (f), a loss (l) or one of your units knocked out (d) on a level */
-  lvStat(id: number, k: 'f' | 'l' | 'd') { const h = (this.ency.hard ??= {}), r = (h[id] ??= { f: 0, l: 0, d: 0 }); r[k]++; this.save(); }
+  lvStat(id: number, k: 'f' | 'l' | 'd' | 'w') { const h = (this.ency.hard ??= {}), r = (h[id] ??= { f: 0, l: 0, d: 0 }); r[k] = (r[k] ?? 0) + 1; this.save(); }
   /** Champions: the starred enemies on a level */
   champsOf(id: number) { return this.ency.champ?.[id] ?? []; }
   /** You lost a level, and its enemy in this slot did the most damage (not a boss): it may earn a star (44%, at most

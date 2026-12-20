@@ -1361,7 +1361,7 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .hard-row small { color: #c9c0e8; }
 .hard-n { min-width: 38px; font-size: 16px; color: #ffd84a !important; }
 .hard-row.top1 { border-color: #ffd84a; } .hard-row.top2 { border-color: #d8dde8; } .hard-row.top3 { border-color: #d08a4a; }
-.hard-st .lost { color: #ff6a6a; } .hard-st .dead { color: #ffa04a; }
+.hard-st .lost { color: #ff6a6a; } .hard-st .dead { color: #ffa04a; } .hard-st .won { color: #5fe06a; }
 .hard-row svg { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; }
 .hard-row .champ-star { margin-right: 1px; }
 .rpg-pop.lastdef { color: #2a6ad8; --o: #e2ecff; }

@@ -15,13 +15,12 @@ import { unitAttrs, ABILITY_NAME, knownTraits, LD_SEEN } from './unitStats';
 import * as THREE from 'three';
 import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
-import { type Foe, MAP_TREES, MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, CHAMP, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
+import { type Foe, SECRET_LEVELS, MAP_TREES, MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, CHAMP, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
 import { openLevelEditor } from './levelEditor';
 import { withEdits } from '../unitEdits';
 import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
 import { seeAll } from '../seeAll';
-import { estRarity } from './encyclopedia';
 import { openOnline, onlineBack, onlineClosed, TROPHY } from './online';
 
 export interface RpgCtx { inv: Inventory; audio: Audio; onClose(): void; /** opens Bag → Team on top */ openTeam(): void; /** opens the Shop on top */ openShop(): void; }
@@ -966,9 +965,10 @@ export function openRpg(ctx: RpgCtx) {
       if (f.side === 'me' && f.hp > 0) h += `<br>${f.used ? 'Already attacked this turn' : 'Ready to attack'}`;
       // an enemy: how rare it is, and the chance of it turning up like this (as a percentage and as 1 in N)
       if (f.side === 'foe') {
-        const lm = f.lvl?.mult ?? 1, k = f.k * (f.lvl && f.lvl.stat !== 'atk' ? lm : 1);
-        const p = appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length);
-        h += `<br><b class="t-rar">Estimated Rarity ${estRarity(f.u.id, f.boss, Math.max(1, k) * (f.lvl && f.lvl.d > 0 ? lm : 1)).toLocaleString()}</b> · Chance of appearing: <b>${fmtPct(p)}</b> chance · <b>1 in ${fmtOneIn(p)}</b>`;
+        // two parts: how often this kind of enemy is in the game at all (out of every enemy on every level), times
+        // the chance of it being like this one (its level multiplier, a Crazy Goblin, Battle Experienced stars)
+        const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0);
+        h += `<br><b class="t-rar">Estimated Rarity ${rarityOf(p).toLocaleString()}</b> · Chance of appearing: <b>${fmtPct(p)}</b> chance · <b>1 in ${fmtOneIn(p)}</b>`;
       }
       return h;
     }
@@ -1460,6 +1460,7 @@ export function openRpg(ctx: RpgCtx) {
       turn = 'over'; paint(); setQuit(null);
       if (online) { onlineQuit = null; setTimeout(() => { ctx.audio.jingle(win ? 'win' : 'lose'); online.onEnd(win); }, 900); return; } // Online RPG: the match screen takes over
       saveLast(l.id, win ? 'Won' : 'Lost');
+      if (win) ctx.inv.lvStat(l.id, 'w'); // Dangerous levels: wins here too
       const won = loadWon(); const first = win && !beaten(l);
       // the Portal Nemesis: once you've fought it (won or lost) its name and info aren't ??? any more
       if (foes.some((f) => f.u.secret) && !ctx.inv.seen.includes('nemesis')) { ctx.inv.seen.push('nemesis'); ctx.inv.save(); }
@@ -1561,7 +1562,7 @@ export function openRpg(ctx: RpgCtx) {
  *  your units knocked out there), #1 the most dangerous, with each level's info. */
 export function hardestPage(inv: Inventory) {
   const stats = inv.ency.hard ?? {};
-  const rows = Object.entries(stats).map(([id, st]) => ({ l: levelById(+id) ?? secretLevel(+id), st })).filter((r): r is { l: Level; st: { f: number; l: number; d: number } } => !!r.l && r.st.l + r.st.d > 0)
+  const rows = Object.entries(stats).map(([id, st]) => ({ l: levelById(+id) ?? secretLevel(+id), st })).filter((r): r is { l: Level; st: { f: number; l: number; d: number; w?: number } } => !!r.l && r.st.l + r.st.d > 0)
     .sort((a, b) => b.st.l * 10 + b.st.d - (a.st.l * 10 + a.st.d) || b.st.l - a.st.l || b.l.est - a.l.est).slice(0, 100);
   if (!rows.length) return '<div class="stats-locked">Levels where you lose or have units knocked out show up here, the most dangerous first.</div>';
   const foes = (l: Level) => { const m = new Map<string, number>(); for (const [t, , b] of l.enemies) { const k = (UNIT_BY_ID.get(t)?.name ?? '???') + (b > 1 ? ` (Boss x${b})` : ''); m.set(k, (m.get(k) ?? 0) + 1); } return [...m].map(([n, c]) => (c > 1 ? `${n} x${c}` : n)).join(', '); };
@@ -1570,7 +1571,7 @@ export function hardestPage(inv: Inventory) {
     + `<b>${lvTitle(l)}</b> · ${l.name}${areaName(l) === l.name ? '' : `, ${areaName(l)}`} · ${diffTag(l)}`
     + `<br>Estimated Level Difficulty: <b>Level ${l.est.toLocaleString()}</b>${l.bosses ? ` · ${SKULL}${l.bosses} boss${l.bosses > 1 ? 'es' : ''}` : ''} · Reward ${l.reward.toLocaleString()} coins${l.gems ? `, ${l.gems} gems` : ''}`
     + `<br><small>Enemies (${l.enemies.length}): ${foes(l)}${champs(l)}</small>`
-    + `<br><span class="hard-st">Fought <b>${st.f}</b> · Lost <b class="lost">${st.l}</b> time${st.l === 1 ? '' : 's'} · Your units knocked out: <b class="dead">${st.d}</b></span></div></div>`).join('')}</div>`;
+    + `<br><span class="hard-st">Fought <b>${st.f}</b> · Lost <b class="lost">${st.l}</b> time${st.l === 1 ? '' : 's'} · <span class="won">Won <b>${st.w ?? 0}</b> time${(st.w ?? 0) === 1 ? '' : 's'}</span> · Your units knocked out: <b class="dead">${st.d}</b></span></div></div>`).join('')}</div>`;
 }
 
 export const rpgOpen = () => !!open;
@@ -1609,6 +1610,22 @@ function seeded(seed: number) {
 /** The chance an enemy turns up just like this in its spot: a boss or a Level Editor unit is always there; a normal
  *  one is at its usual level unless it rolls another; a rolled level is rarer the further away it is (and which of
  *  health, damage or both it multiplies is one of three); a Crazy Goblin is 10% a battle, shared by the goblins. */
+/** Out of every enemy on every level (secret ones too), the share that is this unit (a boss counts only with the
+ *  same boost). Counted once. */
+let shares: Map<string, number> | null = null;
+function unitShare(id: string, boss: number) {
+  if (!shares) {
+    shares = new Map(); let all = 0;
+    for (const l of [...LEVELS, ...SECRET_LEVELS]) for (const [t, , b] of l.enemies) { const key = `${t}|${b > 1 ? b : 1}`; shares.set(key, (shares.get(key) ?? 0) + 1); all++; }
+    for (const [key, n] of shares) shares.set(key, n / Math.max(1, all));
+    shares.set('', 1 / Math.max(1, all)); // (one that's on no level, from the Level Editor: as rare as a single one)
+  }
+  return shares.get(`${id}|${boss > 1 ? boss : 1}`) ?? shares.get('')!;
+}
+/** Battle Experienced: after a loss, one enemy of the team (about 1 in 6) gets a star 44% of the time; a 2nd star 5%, a 3rd 1% */
+const starChance = (n: number) => (n <= 0 ? 1 : (0.44 / 6) * (n >= 2 ? 0.05 : 1) * (n >= 3 ? 0.01 : 1));
+/** Estimated Rarity from the chance of meeting it: a plain common enemy (about 1 in 15) is ~47, 1 in 1,000 is 120 */
+const rarityOf = (p: number) => Math.max(1, Math.round(40 * Math.log10(1 / Math.max(1e-300, p))));
 function appearChance(f: { boss: number; lvl?: LevelRoll; crazy?: boolean }, t: number, goblins: number) {
   if (f.boss > 1 || f.lvl?.fixed) return 1;
   const o = levelOdds(t);
