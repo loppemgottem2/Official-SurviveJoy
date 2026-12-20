@@ -24,8 +24,9 @@ export class Input {
 
     el.addEventListener('pointerdown', this.down);
     window.addEventListener('pointermove', this.moveH);
-    window.addEventListener('pointerup', this.up);
-    window.addEventListener('pointercancel', this.up);
+    // (caught before anything else on the page can stop them, so a lifted finger is never left behind)
+    window.addEventListener('pointerup', this.up, true);
+    window.addEventListener('pointercancel', this.up, true);
     el.addEventListener('wheel', (e) => { this.zoomDelta += e.deltaY * 0.01; e.preventDefault(); }, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => {
@@ -43,6 +44,9 @@ export class Input {
   }
 
   private down = (e: PointerEvent) => {
+    // the first finger down: no other finger is on the screen, so anything still tracked was lifted where we didn't
+    // hear it. A left-over finger made every swipe count as a pinch (no turning) until the phone reused its id.
+    if (e.isPrimary) { this.looks.clear(); if (this.joyId !== null && this.joyId !== e.pointerId) { this.joyId = null; this.move.x = this.move.y = 0; this.showJoy(false); } }
     const r = this.joyBase.getBoundingClientRect();
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const onStick = Math.hypot(e.clientX - cx, e.clientY - cy) < r.width * 0.8;

@@ -1011,7 +1011,7 @@ export function openRpg(ctx: RpgCtx) {
       else if (f.side === 'foe') {
         // two parts: how often this kind of enemy is in the game at all (out of every enemy on every level), times
         // the chance of it being like this one (its level multiplier, a Crazy Goblin, Battle Experienced stars)
-        const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0, (ctx.inv.ency.hard?.[l.id]?.l ?? 0) + (ctx.inv.ency.hard?.[l.id]?.a?.l ?? 0));
+        const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length);
         h += `<br><b class="t-rar">Estimated Rarity ${rarityOf(p).toLocaleString()}</b> · Chance of appearing: <b>${fmtPct(p)}</b> chance · <b>1 in ${fmtOneIn(p)}</b>`
           + `<br><small>That means: out of every ${fmtOneIn(p)} enemy units you face across all levels (any kind of unit), about 1 is a ${f.u.name} exactly like this one${f.boss > 1 ? ' (a boss with the same boost)' : ''}${f.lvl ? ', with this level multiplier' : ''}${f.stars ? `, with ${f.stars} Battle Experienced star${f.stars === 1 ? '' : 's'}` : ''}. Other ${f.u.name}s that aren't like this one don't count.</small>`;
       }
@@ -1538,9 +1538,7 @@ export function openRpg(ctx: RpgCtx) {
       const gems = reveal ? 0 : win ? Math.round((first ? l.gems : 0) * weaker) : Math.random() < 0.02 ? 1 : 0;
       if (!win) {
         ctx.inv.lvStat(l.id, 'l', wonBefore);
-        // Champions: the enemy (not a boss) that did the most damage to your team may earn a star
-        const top = foes.filter((f) => f.boss <= 1 && (f.dmg ?? 0) > 0).sort((a, b) => b.dmg! - a.dmg!)[0];
-        if (top) ctx.inv.champWin(l.id, foes.indexOf(top), top.u.id);
+        // (Battle Experienced enemies are only made by players now, in Build Enemies: losing doesn't star one)
       }
       if (!win) ctx.inv.encyWin(foes.map((f) => f.u.id), foes.map((f) => f.key!)); else ctx.inv.encyYouWin(foes.map((f) => f.u.id), foes.map((f) => f.key!));
       try { localStorage.setItem('sj.fought.' + l.id, '1'); } catch { /* fine */ } // a secret level's boss isn't ??? in its level info any more
@@ -1695,15 +1693,6 @@ function unitShare(id: string, boss: number) {
     shares.set('', 1 / Math.max(1, all)); // (one that's on no level, from the Level Editor: as rare as a single one)
   }
   return shares.get(`${id}|${boss > 1 ? boss : 1}`) ?? shares.get('')!;
-}
-/** Battle Experienced: stars stay with an enemy on its level and build up each time you lose there (the enemy that
- *  hurt you most: 44% for its 1st star, then 5% a loss for the 2nd, 1% a loss for the 3rd). So the chance of an enemy
- *  having n stars depends on how often you've lost on that level: worked out over those losses. */
-function starChance(n: number, losses: number) {
-  if (n <= 0) return 1;
-  let st = [1, 0, 0, 0];
-  for (let i = 0; i < Math.max(n, losses); i++) st = [st[0] * 0.65, st[1] * 0.95 + st[0] * 0.35, st[2] * 0.99 + st[1] * 0.05, st[3] + st[2] * 0.01];
-  return st.slice(Math.min(3, n)).reduce((a, b) => a + b, 0);
 }
 /** Estimated Rarity from the chance of meeting it: a plain common enemy (about 1 in 15) is ~47, 1 in 1,000 is 120 */
 const rarityOf = (p: number) => Math.max(1, Math.round(40 * Math.log10(1 / Math.max(1e-300, p))));
