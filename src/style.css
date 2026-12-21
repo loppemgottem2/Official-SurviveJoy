@@ -1462,3 +1462,5 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .le-info p { margin: 3px 0; } .le-iname { font-size: 15px; color: #ffd84a; } .le-ihint { color: #a99de0; font-size: 11px; }
 .le-ix { position: absolute; top: 4px; right: 4px; }
 .le-group { display: inline-flex; gap: 4px; align-items: center; flex-wrap: nowrap; }
+.le-tiprows { display: flex; flex-direction: column; gap: 3px; }
+.le-tiprows > .le-tip { display: block; text-align: center; padding: 0 4px; }

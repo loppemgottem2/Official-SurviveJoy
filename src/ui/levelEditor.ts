@@ -110,10 +110,9 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
   };
   const changed = () => { placeAll(); estimate(); draw(); };
   const opt = (label: string, ...kids: (HTMLElement | string)[]) => { const r = el('div', 'on-opt le-opt', `<span>${label}</span>`); r.append(...kids); return r; };
-  /** controls kept together on one line (they wrap as one) */
-  const group = (...kids: HTMLElement[]) => { const g = el('span', 'le-group'); g.append(...kids); return g; };
   /** a row with a tip under its name (on the left, kept apart from the controls) */
-  const tipOpt = (label: string, tip: string, ...kids: (HTMLElement | string)[]) => { const r = el('div', 'on-opt le-opt le-tipopt', `<span>${label}<small class="le-tip">${tip}</small></span>`); const c = el('div', 'le-ctl'); c.append(...kids); r.append(c); return r; };
+  /** rows as usual, with a small tip line just under them (full width: no gaps) */
+  const tipRows = (tip: string, ...rows: HTMLElement[]) => { const w = el('div', 'le-tiprows'); w.append(...rows, el('small', 'le-tip', tip)); return w; };
   const chip = (text: string, on: boolean, fn: () => void) => { const b = el('button', 'on-chip' + (on ? ' on' : ''), text); b.onclick = () => { audio.play('click'); fn(); }; return b; };
   /** a number box: typing changes it (the field and the rest follow once you're done), ÷2 / ×2 beside it */
   const numBox = (cur: number, lo: number, hi: number, set: (v: number) => void, steps = true, cls = '') => {
@@ -174,13 +173,13 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
     const kind = el('button', 'on-chip le-kind', `<img src="${thumb(f[0])}" alt=""> ${esc(u.name)} <small>${u.hp} HP · ${u.atk} dmg</small> · Change`);
     kind.onclick = () => { audio.play('open'); picker(sel); };
     ed.append(kind);
-    ed.append(tipOpt('Health', 'Increasing unit health increases the level number of the unit and unit size.', el('i', 'le-x1', 'x'), ...numBox(f[1], 0.01, MAX_K, (v) => { f[1] = v; })));
+    ed.append(tipRows('Increasing unit health increases the level number of the unit and unit size.', opt('Health', el('i', 'le-x1', 'x'), ...numBox(f[1], 0.01, MAX_K, (v) => { f[1] = v; }))));
     // level: stronger (x3 = three times stronger) or weaker (÷3 = three times weaker)
     const lx = f[4] ?? 1, up = lx >= 1;
-    // (the multiplier and what it affects sit right with Stronger / Weaker)
-    const affects = lx !== 1 ? [el('i', 'le-x1', 'Affects'), ...(['both', 'hp', 'atk'] as LvStat[]).map((s) => chip(s === 'both' ? 'Both' : s === 'hp' ? 'Health' : 'Damage', (f[5] ?? 'both') === s, () => { f[5] = s; changed(); }))] : [];
-    ed.append(tipOpt('Level', 'This is the unit multiplication of health/damage, and it also multiplies the units level and adds size.', chip('Stronger ×', up, () => { if (!up) { f[4] = 1 / lx; changed(); } }), chip('Weaker ÷', !up, () => { if (up) { f[4] = lx > 1 ? 1 / lx : 1 / 2; changed(); } }),
-      group(...numBox(up ? lx : 1 / lx, 1, MAX_K, (v) => { f[4] = up ? v : 1 / v; })), ...(affects.length ? [group(...affects)] : [])));
+    ed.append(tipRows('This is the unit multiplication of health/damage, and it also multiplies the units level and adds size.',
+      opt('Level', chip('Stronger ×', up, () => { if (!up) { f[4] = 1 / lx; changed(); } }), chip('Weaker ÷', !up, () => { if (up) { f[4] = lx > 1 ? 1 / lx : 1 / 2; changed(); } })),
+      opt('', ...numBox(up ? lx : 1 / lx, 1, MAX_K, (v) => { f[4] = up ? v : 1 / v; }))));
+    if (lx !== 1) ed.append(opt('Affects', ...(['both', 'hp', 'atk'] as LvStat[]).map((s) => chip(s === 'both' ? 'Both' : s === 'hp' ? 'Health' : 'Damage', (f[5] ?? 'both') === s, () => { f[5] = s; changed(); }))));
     ed.append(opt('Boss', chip(f[2] > 1 ? 'Boss' : 'Not a boss', f[2] > 1, () => { f[2] = f[2] > 1 ? 1 : 2; changed(); }), ...(f[2] > 1 ? [el('i', 'le-x1', 'buff x'), ...numBox(f[2], 1, MAX_BOSS, (v) => { f[2] = v; })] : [])));
     ed.append(opt('Name', textBox(f[3], 30, 'Name (optional)', (v) => { f[3] = v.slice(0, 30); })));
     // effects: lit = it has it (its own ones start lit)
