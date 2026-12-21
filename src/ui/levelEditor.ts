@@ -6,7 +6,7 @@
 // has the rest: its name, battlefield, type, rewards, and trails to other levels. Preview shows it full screen.
 import { el } from './hud';
 import { UNIT_BY_ID, UnitDef } from '../units';
-import { Level, LEVELS, cropOf, churchZone } from '../rpgmap';
+import { Level, LEVELS, cropOf, churchZone, editAll } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { publishLevel } from '../admin';
 import { ABILITY_NAME, unitAttrs } from './unitStats';
@@ -261,6 +261,8 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
   let tagRaf = 0, infoOf = -1;
   const tagLoop = () => {
     tagRaf = 0; if (!page.isConnected) return;
+    // the map was closed (or the Level Editor turned off with Done) while it showed the map: the editor goes too
+    if (peekUndo && (!editAll.on || !document.querySelector('.rpg-map'))) { close(); return; }
     if (stage && page.style.display !== 'none') {
       const vr = view.getBoundingClientRect();
       while (tags.childElementCount < foeUnits.length) { const b = el('button', 'le-i', 'i'); const i = tags.childElementCount; b.onclick = (e) => { e.stopPropagation(); audio.play('click'); showInfo(i); }; tags.append(b); }
@@ -309,7 +311,7 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
     if (!sure) { sure = true; draw(); return; }
     void publishLevel(id, '').then((r) => { say(r.msg); audio.play(r.ok ? 'close' : 'error'); if (r.ok) setTimeout(close, 700); });
   }
-  function close() { if (peekUndo) mapView(false); cancelAnimationFrame(tagRaf); clearTimeout(placeT); clearTimeout(estT); stage?.dispose(); stage = null; page.remove(); }
+  function close() { if (peekUndo) { peekUndo(); peekUndo = null; mapBack.remove(); editAll.peek = false; if (editAll.on && document.querySelector('.rpg-map')) look.mapView(false, id); } cancelAnimationFrame(tagRaf); clearTimeout(placeT); clearTimeout(estT); stage?.dispose(); stage = null; page.remove(); }
 
   makeStage(); estimate(); draw();
 }
