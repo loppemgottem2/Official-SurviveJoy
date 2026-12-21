@@ -289,7 +289,7 @@ export class Inventory {
     const all = (this.ency.champ ??= {}), list = (all[id] ??= []).filter((c) => c.t === type || c.s !== slot);
     all[id] = list;
     const c = list.find((x) => x.s === slot);
-    if (!c) { if (list.length < 2 && Math.random() < 0.35) list.push({ s: slot, t: type, n: 1 }); }
+    if (!c) { if (list.length < 2 && Math.random() < 0.2) list.push({ s: slot, t: type, n: 1 }); }
     else if (c.n === 1 && Math.random() < 0.05) c.n = 2;
     else if (c.n === 2 && Math.random() < 0.01) c.n = 3;
     this.save();

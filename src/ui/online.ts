@@ -191,9 +191,11 @@ const winChance = (a: number, b: number) => { const x = Math.max(1, a) ** 1.5, y
 async function botMake(target: number, size: number, boss: boolean, fewer = false): Promise<{ team: FoeSpec[]; pow: number }> {
   const pool = BUILDABLE(); let best: { team: FoeSpec[]; pow: number } | null = null;
   const goal = target * (0.85 + Math.random() * 0.3);
+  // PvP: mostly as many units as your team; sometimes fewer (even just 1), sometimes more (even the most there can be)
+  const r = Math.random(), more = Math.max(0, MAX_ENEMIES - size);
+  const pvpN = r < 0.65 || (r >= 0.85 && !more) ? size : r < 0.8 ? Math.max(1, size - 1 - Math.floor(Math.random() * Math.max(1, size - 1))) : r < 0.85 ? 1 : Math.random() < 0.4 ? MAX_ENEMIES : size + 1 + Math.floor(Math.random() * more);
   for (let i = 0; i < 10; i++) {
-    // (PvP: sometimes fewer teammates than you, never more)
-    const n = Math.max(1, Math.min(MAX_ENEMIES, fewer ? size - (Math.random() < 0.4 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0) : size + (Math.random() < 0.3 ? 1 : 0) - (Math.random() < 0.3 ? 1 : 0)));
+    const n = Math.max(1, Math.min(MAX_ENEMIES, fewer ? pvpN : size + (Math.random() < 0.3 ? 1 : 0) - (Math.random() < 0.3 ? 1 : 0)));
     const team: FoeSpec[] = Array.from({ length: n }, () => ({ t: pool[Math.floor(Math.random() * pool.length)].id }));
     // (a PvP bot's team is like a player's: plain units at their normal level; only a bot that builds enemies adds bosses and levels)
     if (boss && Math.random() < 0.4) team[0].boss = 2 + Math.floor(Math.random() * 2);

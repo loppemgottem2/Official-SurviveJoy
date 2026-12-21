@@ -1139,8 +1139,10 @@ button, input, textarea, select { font-family: inherit; }
 .rpg-eye.on svg { opacity: .55; }
 .rpg-clean .rpg-links, .rpg-clean .rpg-lvnums, .rpg-clean .rpg-pins, .rpg-clean .rpg-money { visibility: hidden; }
 .rpg-clean .rpg-pins .rpg-online-dot { visibility: visible; } /* the Online RPG dot stays */
-.rpg-lastlv { display: flex; position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-height: 46px; padding: 4px 12px; border-radius: 0; background: #3a2a6a; border: 3px solid #fff; color: #fff; box-shadow: 0 4px 0 #1a1030; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; font-size: 15px; line-height: 1.1; }
-.rpg-lastlv small { font-size: 11px; opacity: .8; }
+/* the level you last played: a small square under the magnifying glass (like it and the eye, see-through) */
+.rpg-lastlv { display: flex; position: absolute; z-index: 5; top: calc(max(10px, env(safe-area-inset-top)) + 168px); right: max(10px, env(safe-area-inset-right)); width: 46px; height: 46px; padding: 0; box-sizing: border-box; border-radius: 0; background: #3a2a6a; border: 3px solid #fff; color: #fff; box-shadow: 0 4px 0 #1a1030; flex-direction: column; align-items: center; justify-content: center; gap: 0; font-size: 9px; line-height: 1; text-align: center; overflow: hidden; }
+.rpg-lastlv small { font-size: 7px; opacity: .85; } .rpg-lastlv b { font-size: 9px; word-break: break-word; }
+.rpg-eye, .rpg-find, .rpg-lastlv { opacity: .4; }
 .rpg-kind { font-size: .55em; padding: 2px 6px; vertical-align: middle; color: #fff; } .rpg-kind.purple { background: #a64dff; } .rpg-kind.dark { background: #4a1080; box-shadow: 0 0 6px #b84dff; }
 /* admin panel tools */
 .admin-modal .ad-give3 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
@@ -1438,3 +1440,24 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .le-kind { display: flex; align-items: center; gap: 6px; align-self: center; } .le-kind img { width: 28px; height: 28px; image-rendering: pixelated; } .le-kind small { color: #cfc6f0; }
 .le-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 .le-msg { color: #ffe08a; font-size: 12px; min-height: 14px; margin: 0; text-align: center; }
+/* tapping an attribute or ability in a unit's info: what it does */
+[data-tr] { cursor: pointer; }
+.trait-tip { position: fixed; z-index: 200; background: #120a28; color: #fff; border: 2px solid #ffd84a; padding: 6px 8px; font-size: 12px; line-height: 1.35; text-transform: none; letter-spacing: 0; box-shadow: 0 3px 0 rgba(0,0,0,.5); pointer-events: none; }
+.trait-tip b { color: #ffd84a; }
+/* Level Editor: ? (levels you can see in normal play), + (your team level), Map view, the i over each enemy */
+.rpg-mine { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px); z-index: 6; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 3px solid #bfefff; background: #1f6fe0; color: #fff; font: inherit; font-size: 24px; box-shadow: 0 0 12px 4px rgba(90,190,255,.8); animation: mineGlow 1.6s ease-in-out infinite; }
+.rpg-mine.on { background: #6ad0ff; color: #0a2a50; }
+@keyframes mineGlow { 50% { box-shadow: 0 0 20px 8px rgba(120,210,255,1); } }
+.le-top > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.le-plus { width: 24px; height: 24px; padding: 0; font: inherit; font-size: 16px; line-height: 1; background: #2b1d55; color: #fff; border: 2px solid #fff; cursor: pointer; }
+.le-team b { color: #8af0a0; }
+.le-tipopt { flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; width: 100%; }
+.le-tipopt > span { flex: 0 0 120px; width: 120px !important; display: flex; flex-direction: column; gap: 2px; }
+.le-tip { font-size: 10px; line-height: 1.25; color: #a99de0; text-transform: none; letter-spacing: 0; }
+.le-ctl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1; min-width: 0; }
+.le-mapback { position: fixed; z-index: 90; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px); transform: translateX(-50%); white-space: nowrap; }
+.le-tags { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; }
+.le-i { position: fixed; left: -13px; top: -26px; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #3a7aff; color: #fff; font: inherit; font-size: 15px; font-weight: bold; line-height: 1; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.5); }
+.le-info { position: absolute; left: 8px; right: 8px; top: 8px; max-height: 42%; overflow: auto; z-index: 5; background: rgba(18,10,40,.95); border: 3px solid #fff; padding: 8px 34px 8px 10px; font-size: 12px; }
+.le-info p { margin: 3px 0; } .le-iname { font-size: 15px; color: #ffd84a; } .le-ihint { color: #a99de0; font-size: 11px; }
+.le-ix { position: absolute; top: 4px; right: 4px; }

@@ -91,6 +91,26 @@ function fill(l: Level, d: LevelData) {
   l.difficulty = l.kind === 'purple' || l.kind === 'dark' ? 'Extreme' : diffOf(l.bosses, l.est);
   l.custom = true;
 }
+/** The Level Editor's map view: lays the level being edited (its unsaved trails, and itself if it's new) over the map
+ *  for a look; the function it gives back takes all of that off again. */
+export function peekLevel(l: Level, ln: number[], isNew: boolean): () => void {
+  const roads: [number, number][] = [], hidden: [number, number][] = [];
+  let pushed = false;
+  if (isNew && !LEVELS.some((o) => o.id === l.id)) {
+    LEVELS.push(l); pushed = true;
+    let near = 0, best = Math.hypot(l.x - 20, l.y - 202);
+    for (const o of LEVELS) { if (o.inside || o === l) continue; const dd = Math.hypot(o.x - l.x, o.y - l.y); if (dd < best) { best = dd; near = o.id; } }
+    const r: [number, number] = [near, l.id]; ROADS.push(r); roads.push(r);
+  }
+  // its saved extra trails that were taken off (not ticked now) hide for the look
+  for (const r of linked) if ((r[0] === l.id && !ln.includes(r[1])) || (r[1] === l.id && !ln.includes(r[0]))) { const i = ROADS.indexOf(r); if (i >= 0) { ROADS.splice(i, 1); hidden.push(r); } }
+  for (const to of ln) if (to !== l.id && (to === 0 || LEVELS.some((o) => o.id === to)) && !ROADS.some(([a, b]) => (a === l.id && b === to) || (a === to && b === l.id))) { const r: [number, number] = [l.id, to]; ROADS.push(r); roads.push(r); }
+  return () => {
+    for (const r of roads) { const i = ROADS.indexOf(r); if (i >= 0) ROADS.splice(i, 1); }
+    ROADS.push(...hidden);
+    if (pushed) { const i = LEVELS.indexOf(l); if (i >= 0) LEVELS.splice(i, 1); }
+  };
+}
 /** A copy of a level as the editor has it now (to show it, as it would look in a battle): nothing on the map changes */
 export function levelOf(d: LevelData, id: number, base: Level | null): Level {
   const area = base?.area ?? areaAt(d.x ?? MW / 2, d.y ?? MH / 2);
@@ -152,7 +172,8 @@ let onChange: (() => void) | null = null;
 /** Called (once) whenever the shared levels change, e.g. to redraw the map. */
 export function onCustomLevels(f: () => void) { onChange = f; }
 let lastKey = '';
-const key = () => [...levelRecords()].map(([id, j]) => id + ':' + j.length + ':' + j.slice(0, 40)).join('|');
+// (the whole of each level: a change deep inside one, same length and same start, still counts)
+const key = () => [...levelRecords()].map(([id, j]) => id + ':' + j).join('|');
 onRecords((fresh) => {
   if (!fresh.some((r) => r.k === 'level')) return;
   const k = key(); if (k === lastKey) return; lastKey = k;

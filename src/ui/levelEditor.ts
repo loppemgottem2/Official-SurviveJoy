@@ -9,8 +9,8 @@ import { UNIT_BY_ID, UnitDef } from '../units';
 import { Level, LEVELS, cropOf, churchZone } from '../rpgmap';
 import { teamPower } from '../teamSim';
 import { publishLevel } from '../admin';
-import { ABILITY_NAME } from './unitStats';
-import { LevelData, LvStat, dataOf, THEMES, MAX_FOES, MAX_K, MAX_BOSS, nextCustomId, isMapLevel, freeId, lvPower, ABILITIES, levelOf } from '../customLevels';
+import { ABILITY_NAME, unitAttrs } from './unitStats';
+import { LevelData, LvStat, dataOf, THEMES, MAX_FOES, MAX_K, MAX_BOSS, nextCustomId, isMapLevel, freeId, lvPower, ABILITIES, levelOf, peekLevel } from '../customLevels';
 import { BattleStage } from '../battle3d';
 import { thumbs } from '../thumbs';
 import { encodeSkin } from '../skin';
@@ -25,7 +25,9 @@ const thumb = (t: string) => { const u = UNIT_BY_ID.get(t); return u ? thumbs.sk
 /** What the map gives the editor to show a level the way a battle does: your team, and each enemy's model and size. */
 export interface EditorLook {
   team: () => UnitDef[];
-  foes: (l: Level) => { u: UnitDef; size: number }[];
+  foes: (l: Level) => { u: UnitDef; size: number; hp: number; atk: number; ulv: number; boss: number; buff: number; mult: number; stat: LvStat }[];
+  /** your team's estimated level */ teamLevel: () => Promise<number>;
+  /** show the map (on) while editing, centred on this level, or go back */ mapView: (on: boolean, focus: number) => void;
 }
 
 /** Opens the editor for a level on the map, or (with `at`) for a new level at that spot. */
@@ -34,6 +36,7 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
   let id = l ? l.id : nextCustomId();
   const d: LevelData = l ? dataOf(l) : { n: `Level ${id}`, e: [['peasant', 1, 1, '', 1, 'both', [], []]], r: 50, g: 0, x: Math.round(at!.x * 10) / 10, y: Math.round(at!.y * 10) / 10 };
   if (!d.th) d.th = l?.theme ?? levelOf(d, id, null).theme;
+  let teamOn = false, teamLv = '', peekUndo: (() => void) | null = null;
   let sel = d.e.length ? 0 : -1, tab: 'Enemies' | 'Level' = 'Enemies', preview = false, sure = false, msgText = '';
 
   const page = el('div', 'rpg-online-build le-page');
@@ -107,6 +110,8 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
   };
   const changed = () => { placeAll(); estimate(); draw(); };
   const opt = (label: string, ...kids: (HTMLElement | string)[]) => { const r = el('div', 'on-opt le-opt', `<span>${label}</span>`); r.append(...kids); return r; };
+  /** a row with a tip under its name (on the left, kept apart from the controls) */
+  const tipOpt = (label: string, tip: string, ...kids: (HTMLElement | string)[]) => { const r = el('div', 'on-opt le-opt le-tipopt', `<span>${label}<small class="le-tip">${tip}</small></span>`); const c = el('div', 'le-ctl'); c.append(...kids); r.append(c); return r; };
   const chip = (text: string, on: boolean, fn: () => void) => { const b = el('button', 'on-chip' + (on ? ' on' : ''), text); b.onclick = () => { audio.play('click'); fn(); }; return b; };
   /** a number box: typing changes it (the field and the rest follow once you're done), ÷2 / ×2 beside it */
   const numBox = (cur: number, lo: number, hi: number, set: (v: number) => void, steps = true, cls = '') => {
@@ -128,10 +133,19 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
   const draw = () => {
     if (!page.isConnected) return;
     panel.innerHTML = '';
-    const head = el('div', 'on-btop le-top', `<span><b>${isNew ? 'NEW LEVEL' : `EDIT LEVEL ${id}`}</b>${custom ? ' · made in the editor' : ''}</span><span class="le-est">Estimated level: <b>${est}</b></span><span>Enemies ${d.e.length}/${MAX_FOES}</span>`);
+    const head = el('div', 'on-btop le-top', `<span><button class="le-plus">${teamOn ? '−' : '+'}</button><b>${isNew ? 'NEW LEVEL' : `EDIT LEVEL ${id}`}</b>${custom ? ' · made in the editor' : ''}</span><span class="le-est">Estimated level: <b>${est}</b></span><span>Enemies ${d.e.length}/${MAX_FOES}</span>`);
     panel.append(head);
+    // the + left of the title: your own team's estimated level, to compare
+    (head.querySelector('.le-plus') as HTMLElement).onclick = () => {
+      audio.play('click'); teamOn = !teamOn;
+      if (teamOn && !teamLv) void look.teamLevel().then((v) => { teamLv = v.toLocaleString(); const b = panel.querySelector('.le-team b'); if (b) b.textContent = teamLv; });
+      draw();
+    };
+    if (teamOn) head.insertAdjacentHTML('beforeend', `<span class="le-team">Your Team Level: <b>${teamLv || '…'}</b></span>`);
     const tabs = el('div', 'on-opt le-tabs');
     for (const t of ['Enemies', 'Level'] as const) tabs.append(chip(t === 'Level' ? 'Level settings' : t, tab === t, () => { tab = t; draw(); panel.scrollTop = 0; }));
+    // Map view: the RPG map with this level's trails as they are now (not saved yet), then back
+    tabs.append(chip('Map view', false, () => mapView(true)));
     panel.append(tabs);
     if (tab === 'Enemies') enemies(); else settings();
     // the buttons at the bottom
@@ -158,10 +172,10 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
     const kind = el('button', 'on-chip le-kind', `<img src="${thumb(f[0])}" alt=""> ${esc(u.name)} <small>${u.hp} HP · ${u.atk} dmg</small> · Change`);
     kind.onclick = () => { audio.play('open'); picker(sel); };
     ed.append(kind);
-    ed.append(opt('Health', el('i', 'le-x1', 'x'), ...numBox(f[1], 0.01, MAX_K, (v) => { f[1] = v; })));
+    ed.append(tipOpt('Health', 'Increasing unit health increases the level number of the unit and unit size.', el('i', 'le-x1', 'x'), ...numBox(f[1], 0.01, MAX_K, (v) => { f[1] = v; })));
     // level: stronger (x3 = three times stronger) or weaker (÷3 = three times weaker)
     const lx = f[4] ?? 1, up = lx >= 1;
-    ed.append(opt('Level', chip('Stronger ×', up, () => { if (!up) { f[4] = 1 / lx; changed(); } }), chip('Weaker ÷', !up, () => { if (up) { f[4] = lx > 1 ? 1 / lx : 1 / 2; changed(); } })));
+    ed.append(tipOpt('Level', 'This is the unit multiplication of health/damage, and it also multiplies the units level and adds size.', chip('Stronger ×', up, () => { if (!up) { f[4] = 1 / lx; changed(); } }), chip('Weaker ÷', !up, () => { if (up) { f[4] = lx > 1 ? 1 / lx : 1 / 2; changed(); } })));
     ed.append(opt('', ...numBox(up ? lx : 1 / lx, 1, MAX_K, (v) => { f[4] = up ? v : 1 / v; })));
     if (lx !== 1) ed.append(opt('Affects', ...(['both', 'hp', 'atk'] as LvStat[]).map((s) => chip(s === 'both' ? 'Both' : s === 'hp' ? 'Health' : 'Damage', (f[5] ?? 'both') === s, () => { f[5] = s; changed(); }))));
     ed.append(opt('Boss', chip(f[2] > 1 ? 'Boss' : 'Not a boss', f[2] > 1, () => { f[2] = f[2] > 1 ? 1 : 2; changed(); }), ...(f[2] > 1 ? [el('i', 'le-x1', 'buff x'), ...numBox(f[2], 1, MAX_BOSS, (v) => { f[2] = v; })] : [])));
@@ -226,6 +240,53 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
     sh.append(grid, cx); back.append(sh); back.onclick = (e) => { if (e.target === back) back.remove(); }; page.append(back);
   }
 
+  // ---- Map view ----
+  const mapBack = el('button', 'hb pill-btn le-mapback', '');
+  mapBack.onclick = () => { audio.play('click'); mapView(false); };
+  function mapView(on: boolean) {
+    if (on) {
+      peekUndo?.(); peekUndo = peekLevel(now(), d.ln ?? [], isNew);
+      look.mapView(true, id); page.style.display = 'none';
+      mapBack.innerHTML = `◀ Back to ${isNew ? 'the new level' : `Level ${id}`}`; document.body.append(mapBack);
+    } else {
+      peekUndo?.(); peekUndo = null; mapBack.remove();
+      look.mapView(false, id); page.style.display = ''; requestAnimationFrame(() => stage?.resetCam());
+    }
+  }
+
+  // ---- an "i" over each enemy's head: tap it for that enemy's info ----
+  const tags = el('div', 'le-tags'); page.append(tags);
+  let tagRaf = 0, infoOf = -1;
+  const tagLoop = () => {
+    tagRaf = 0; if (!page.isConnected) return;
+    if (stage && page.style.display !== 'none') {
+      const vr = view.getBoundingClientRect();
+      while (tags.childElementCount < foeUnits.length) { const b = el('button', 'le-i', 'i'); const i = tags.childElementCount; b.onclick = (e) => { e.stopPropagation(); audio.play('click'); showInfo(i); }; tags.append(b); }
+      while (tags.childElementCount > foeUnits.length) tags.lastElementChild!.remove();
+      foeUnits.forEach((u, i) => {
+        const q = stage!.screen(u, 3.0 * u.size), b = tags.children[i] as HTMLElement;
+        const inView = q.x > vr.left && q.x < vr.right && q.y > vr.top && q.y < vr.bottom;
+        b.style.display = inView ? '' : 'none'; b.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`;
+      });
+    }
+    tagRaf = requestAnimationFrame(tagLoop);
+  };
+  tagRaf = requestAnimationFrame(tagLoop);
+  const infoBox = el('div', 'le-info');
+  function showInfo(i: number) {
+    if (infoOf === i && infoBox.isConnected) { infoBox.remove(); infoOf = -1; return; }
+    const f = look.foes(now())[i], e = d.e[i]; if (!f || !e) return;
+    infoOf = i;
+    const lx = f.mult, st = { both: 'health & damage', hp: 'health', atk: 'damage' }[f.stat];
+    infoBox.innerHTML = `<b class="le-iname">${esc(e[3] || f.u.name)}</b>${e[3] ? ` <small>(${esc(f.u.name)})</small>` : ''}
+      <p>❤ <b>${f.hp.toLocaleString()}</b> health · ⚔ <b>${f.atk.toLocaleString()}</b> damage · Unit Level <b>${f.ulv.toLocaleString()}</b> · Size <b>${f.size.toFixed(2)}x</b></p>
+      ${e[1] !== 1 ? `<p>Health x${fmt(e[1])}</p>` : ''}${lx !== 1 ? `<p>${lx > 1 ? 'Multiplied' : 'Divided'} x${lx >= 1 ? fmt(lx) : `1/${fmt(1 / lx)}`} ${st}</p>` : ''}
+      ${f.boss > 1 ? `<p>Boss x${fmt(f.boss)}</p>` : f.buff > 0 ? `<p>Buffed +${Math.round(f.buff * 100)}% by its boss</p>` : ''}
+      ${unitAttrs(f.u)}<p class="le-ihint">Tap an attribute or ability to see what it does.</p>`;
+    const x = el('button', 'hb close le-ix', ICONS.close); x.onclick = () => { audio.play('close'); infoBox.remove(); infoOf = -1; };
+    infoBox.append(x); page.append(infoBox);
+  }
+
   const say = (t: string) => { msgText = t; const m = panel.querySelector('.le-msg'); if (m) m.textContent = t; };
   function doSave() {
     let pre = '';
@@ -246,7 +307,7 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
     if (!sure) { sure = true; draw(); return; }
     void publishLevel(id, '').then((r) => { say(r.msg); audio.play(r.ok ? 'close' : 'error'); if (r.ok) setTimeout(close, 700); });
   }
-  function close() { clearTimeout(placeT); clearTimeout(estT); stage?.dispose(); stage = null; page.remove(); }
+  function close() { if (peekUndo) mapView(false); cancelAnimationFrame(tagRaf); clearTimeout(placeT); clearTimeout(estT); stage?.dispose(); stage = null; page.remove(); }
 
   makeStage(); estimate(); draw();
 }

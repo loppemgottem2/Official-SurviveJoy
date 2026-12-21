@@ -146,6 +146,7 @@ export async function addRecords(list: unknown, mine = false): Promise<ModRec[]>
     const rec = pick(r);
     if (!(await verify(rec.by, sigText(rec), rec.s))) continue;
     recs.set(recKey(rec), { ...rec, byId: await idOf(r.by) }); fresh.push(rec);
+    if (rec.k === 'level') for (const [k, x] of recs) if (x.k === 'level' && x.to === rec.to && x.t < rec.t && roleOf(x.byId) !== 'player') recs.delete(k); // older saves of this level: not needed any more
   }
   if (fresh.length) { save(); changed(fresh, mine); }
   return fresh;

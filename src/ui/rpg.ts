@@ -17,7 +17,7 @@ import { BattleStage, Unit3D, HitKind } from '../battle3d';
 import { drawPortalPixels } from '../portalArt';
 import { type Foe, SECRET_LEVELS, MAP_TREES, MW, MH, LEVELS, levelById, editAll, churchZone, areaName, cropOf, SECRET1, SECRET2, secretLevel, rollSecret1, ROADS, Level, node, visible, drawMap, upgradeWon, renumberWon, v4Won, v5Won, v6Won, drawDots, ghostRoad, buffOf, foeBuff, bossStats, bossAbilities, shellChance, CHAMP, levelSize, RALLY, LAST_DEFENSE, FLURRY_HITS, BONE_CHANCE, BONES_PER_HIT, REVIVE_ROUNDS, MAX_REVIVES } from '../rpgmap';
 import { el, $, modal } from './hud';
-import { openLevelEditor } from './levelEditor';
+import { openLevelEditor, EditorLook } from './levelEditor';
 import { withEdits } from '../unitEdits';
 import { onCustomLevels, CUSTOM_BASE } from '../customLevels';
 import { seeAll } from '../seeAll';
@@ -154,7 +154,7 @@ export function openRpg(ctx: RpgCtx) {
   };
   const prevChange = ctx.inv.onChange;
   ctx.inv.onChange = () => { prevChange?.(); showMoney(); };
-  const close = () => { onlineClosed(); goOnline = null; refreshMap = null; editAll.on = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; document.body.classList.remove('rpg-on'); window.removeEventListener('resize', fit); ctx.onClose(); };
+  const close = () => { onlineClosed(); goOnline = null; refreshMap = null; editAll.on = false; editAll.peek = false; onCustomLevels(() => {}); stopBattle?.(); ctx.inv.onChange = prevChange; ctx.audio.setTrack('lobby'); ov.remove(); open = null; document.body.classList.remove('rpg-on'); window.removeEventListener('resize', fit); ctx.onClose(); };
   let fit = () => {};
   let lastLevel = 0, lastLvl: Level | undefined; // (the level being fought, for Retry)
   // the map is drawn again when the shared Level Editor levels change, or the editor is turned on or off
@@ -383,11 +383,15 @@ export function openRpg(ctx: RpgCtx) {
       const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet rpg-findbox', '<h3>Find a level</h3>');
       const form = el('form', 'rpg-findrow') as HTMLFormElement, inp = el('input', 'rpg-findin') as HTMLInputElement, go = el('button', 'hb pill-btn', 'Go');
       inp.type = 'number'; inp.inputMode = 'numeric'; inp.min = '1'; inp.placeholder = 'Level number';
-      const msg = el('p', 'rpg-findmsg', 'Only levels you have unlocked or can see on the map.');
+      const msg = el('p', 'rpg-findmsg', editAll.on ? 'Type a level number to edit that level.' : 'Only levels you have unlocked or can see on the map.');
       form.append(inp, go);
       form.onsubmit = (e) => {
         e.preventDefault();
         const n = Math.round(Number(inp.value)), lv = n > 0 ? levelById(n) : undefined;
+        if (editAll.on) { // Level Editor: the number opens that level for editing
+          if (!lv || lv.secret) { ctx.audio.play('error'); msg.textContent = n > 0 ? `There's no Level ${n}.` : 'Type a level number.'; msg.classList.add('bad'); return; }
+          back.remove(); ctx.audio.play('click'); markLevel(lv.id); openLevelEditor(ctx.audio, lv, undefined, editorLook); return;
+        }
         if (!lv || lv.secret || lv.added && !vis.has(n)) { ctx.audio.play('error'); msg.textContent = n > 0 ? `There's no Level ${n}.` : 'Type a level number.'; msg.classList.add('bad'); return; }
         if (!vis.has(n) && !reveal) { ctx.audio.play('error'); msg.textContent = `You haven't unlocked or seen Level ${n} yet.`; msg.classList.add('bad'); return; }
         back.remove(); ctx.audio.play('click'); unfresh(); showLevel(lv); markLevel(lv.id);
@@ -413,7 +417,13 @@ export function openRpg(ctx: RpgCtx) {
       const bar = el('div', 'rpg-editbar', '<b>LEVEL EDITOR</b><span>Tap a level to change it, or an empty spot to make a new level there</span>');
       const done = el('button', 'hb pill-btn', 'Done'); done.onclick = () => { ctx.audio.play('click'); setLevelEdit(false); };
       bar.append(done); ov.append(bar);
+      // the glowing blue ?: rings round the levels you can see (have unlocked) in normal play, to find your way
+      const mineBtn = el('button', 'hb rpg-mine' + (editAll.mine ? ' on' : ''), '?');
+      mineBtn.onpointerdown = (e) => e.stopPropagation();
+      mineBtn.onclick = (e) => { e.stopPropagation(); ctx.audio.play('click'); editAll.mine = !editAll.mine; mineBtn.classList.toggle('on', editAll.mine); redraw(); };
+      ov.append(mineBtn);
     }
+    const mineSet = editAll.on ? (() => { editAll.on = false; const v = visible(loadWon()); editAll.on = true; return v; })() : null; // (what you really have, not Reveal everything)
 
     // swipe to pan, pinch (or mouse wheel) to zoom; never past the map's edges.
     // Fully zoomed out shows the whole map. A quick tap on a dot opens that level.
@@ -451,6 +461,13 @@ export function openRpg(ctx: RpgCtx) {
         }
       };
       numbers(numsCv, nums); numbers(numsGhostCv, ghostNums);
+      if (mineSet && editAll.mine) { // Level Editor's ?: a bluish-white ring round each level you can see in normal play
+        const g = numsCv.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const r = Math.max(7, 2.7 * s); g.lineWidth = Math.max(2, 0.5 * s); g.strokeStyle = 'rgba(190,235,255,.95)'; g.shadowColor = '#4ac8ff'; g.shadowBlur = 6;
+        g.beginPath();
+        for (const id of mineSet) { const p = node(id); if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue; const X = px + p.x * s, Y = py + p.y * s; g.moveTo(X + r, Y); g.arc(X, Y, r, 0, Math.PI * 2); }
+        g.stroke(); g.shadowBlur = 0;
+      }
     };
     const redraw = () => { if (!drawQ) drawQ = requestAnimationFrame(drawOver); };
     const apply = () => {
@@ -511,7 +528,7 @@ export function openRpg(ctx: RpgCtx) {
     page.onpointercancel = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; drag = null; };
     // open the level nearest to where the finger touched (anywhere on the dot or its label counts)
     const openAt = (x: number, y: number) => {
-      if (ov.querySelector('.rpg-sheet-back')) return; // a level is already open
+      if (ov.querySelector('.rpg-sheet-back') || editAll.peek) return; // a level is already open (or the Level Editor is only showing the map)
       const r = page.getBoundingClientRect(), mx = (x - r.left - px) / s, my = (y - r.top - py) / s;
       let hit = -1, best = Infinity;
       for (const id of vis) {
@@ -720,14 +737,16 @@ export function openRpg(ctx: RpgCtx) {
   }
   /** The Level Editor shows the level being edited the way a battle would: your team, and its enemies at their battle size */
   const ulvCache = new Map<string, number>();
-  const editorLook = {
+  const editorLook: EditorLook = {
     team: () => myTeam(),
     foes: (l: Level) => foesOf(l).map((f) => {
       const k = `${f.u.id}|${f.k}|${f.boss}`; let ulv = ulvCache.get(k);
       if (ulv === undefined) { ulv = teamPower([[f.u.id, f.k, f.boss]]); ulvCache.set(k, ulv); }
       const m = f.lvl?.mult ?? 1;
-      return { u: f.u, size: levelSize(ulv * m, m) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)) };
+      return { u: f.u, size: levelSize(ulv * m, m) * (f.boss > 1 ? 1 : 1 + Math.min(0.1, Math.max(0, f.buff) * 0.1)), hp: f.max, atk: f.atk, ulv: Math.max(1, Math.round(ulv * m)), boss: f.boss, buff: f.buff, mult: m, stat: f.lvl?.stat ?? 'both' };
     }),
+    teamLevel: () => { const t = myTeam(); return t.length ? teamPowerAsync(t.map((u) => [u.id, 1, 1])) : Promise.resolve(0); },
+    mapView: (on, focus) => { editAll.peek = on; showMap(focus); },
   };
   /** Gives an enemy a different level: its health, its damage or both are multiplied by the level's multiplier. */
   function levelUp(f: Fighter, r: LevelRoll | null) {
@@ -993,7 +1012,7 @@ export function openRpg(ctx: RpgCtx) {
     /** Everything about one unit right now (the "i" button): health, damage, stats, abilities, boss, buffs, weaken, guard… */
     /** one attribute or ability in the info boxes, with its icon and the same colour as in Info and Stats (??? if
      *  none of your units have ever had it) */
-    const trait = (kt: Set<string>, k: keyof typeof ICONS, text: string) => kt.has(k) ? `<span class="tc ic-${k}">${ICONS[k]}${text}</span>` : '<span class="tc unk">???</span>';
+    const trait = (kt: Set<string>, k: keyof typeof ICONS, text: string) => kt.has(k) ? `<span class="tc ic-${k}" data-tr="${k}">${ICONS[k]}${text}</span>` : '<span class="tc unk">???</span>';
     function unitInfo(f: Fighter) {
       const side = f.side === 'me' ? 'Your unit' : 'Enemy';
       const kt = knownTraits(ctx.inv.seen);
@@ -1686,7 +1705,13 @@ const LEVEL_RANGE = 1000;
 export interface LevelRoll { /** levels added (+) or taken away (-) */ d: number; level: number; mult: number; stat: 'hp' | 'atk' | 'both'; /** set in the Level Editor: no coin drop */ fixed?: boolean; }
 /** the chance an enemy rolls, and how much each extra level away keeps of the odds, at map progress t (0-1) */
 // rises very slowly at first, faster near the end of the map
-export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.06 + 0.29 * x ** 2, keep: 0.3 + 0.6 * x ** 2.5 }; };
+/** How often a normal enemy turns up multiplied (or divided), by how far along the map its level is (t: 0 at the
+ *  start, 1 at the far end): exponentially rarer near the start (0.3% there, 3% halfway, 30% at the end). How big the
+ *  multiplier is: x1.1, x1.2 ... in steps of 0.1, each bigger one rarer; near the start mostly x1.1-x1.8, far away
+ *  often x2-x10 or more. */
+export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t)); return { chance: 0.3 * 100 ** (x - 1), scale: 0.4 + 3 * x ** 2.5 }; };
+/** the chance a rolled multiplier comes out as exactly g (x1.1, x1.2 ...: rounded to 0.1) */
+const multChance = (g: number, scale: number) => { const a = g <= 1.1001 ? 0 : g - 1.05, b = g - 0.95; return Math.exp(-a / scale) - Math.exp(-b / scale); };
 /** A random number maker that always gives the same numbers for the same seed. */
 function seeded(seed: number) {
   let a = seed >>> 0;
@@ -1722,7 +1747,7 @@ function appearChance(f: { boss: number; lvl?: LevelRoll; crazy?: boolean }, t: 
   if (f.boss > 1 || f.lvl?.fixed) return 1;
   const o = levelOdds(t);
   let p = 1 - o.chance;
-  if (f.lvl) { const m = Math.abs(f.lvl.d); p = o.chance * (1 - o.keep) * o.keep ** (m - 1) * 0.5 / 3; }
+  if (f.lvl) { const g = f.lvl.mult >= 1 ? f.lvl.mult : 1 / f.lvl.mult; p = o.chance * multChance(Math.round(g * 10) / 10, o.scale) * 0.5 / 3; }
   if (f.crazy) p *= CRAZY_CHANCE / Math.max(1, goblins);
   return p;
 }
@@ -1750,14 +1775,15 @@ export function rollLevel(t = 0, rand = Math.random): LevelRoll | null {
   const o = levelOdds(t);
   const chance = (() => { try { const v = Number(localStorage.getItem('sj.lvChance')); return v > 0 ? v : o.chance; } catch { return o.chance; } })(); // testing hook, like sj.crazy
   if (rand() >= chance) return null;
-  const m = Math.min(LEVEL_RANGE, 1 + Math.floor(Math.log(1 - rand()) / Math.log(o.keep))); // 1, 2, 3... levels away, each rarer by "keep"
-  const d = rand() < 0.5 ? m : -m, x = rand();
-  return { d, level: 1 + d, mult: d > 0 ? 1 + d : 1 / (1 - d), stat: x < 1 / 3 ? 'hp' : x < 2 / 3 ? 'atk' : 'both' };
+  // how much: 1.1, 1.2, 1.3 ... (steps of 0.1), each step rarer (an exponential spread, wider far along the map)
+  const g = Math.min(LEVEL_RANGE, Math.max(1.1, Math.round((1 - Math.log(1 - rand()) * o.scale) * 10) / 10));
+  const up = rand() < 0.5, x = rand();
+  return { d: up ? +(g - 1).toFixed(1) : -(+(g - 1).toFixed(1)), level: up ? g : 1 / g, mult: up ? g : 1 / g, stat: x < 1 / 3 ? 'hp' : x < 2 / 3 ? 'atk' : 'both' };
 }
 const LV_STAT = { hp: 'health', atk: 'damage', both: 'health & damage' } as const;
 const LV_SHORT = { hp: 'HP', atk: 'DMG', both: 'HP+DMG' } as const;
-/** x3, x1/2, x0.33… */
-const fmtMult = (m: number) => (m >= 1 ? String(m) : `1/${Math.round(1 / m)}`);
+/** x3, x1.2, x1/2, x1/1.5… */
+const fmtMult = (m: number) => (m >= 1 ? String(+m.toFixed(2)) : `1/${+(1 / m).toFixed(2)}`);
 const savedSpeed = () => { try { return Number(localStorage.getItem(SPEED_KEY)) || 1; } catch { return 1; } };
 
 /** A small pixel skull (bosses). */

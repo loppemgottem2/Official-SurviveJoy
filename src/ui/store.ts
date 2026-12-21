@@ -17,6 +17,7 @@ import type { Prize } from '../prizes';
 import { UNIT_EMOTES, bossPrizes, bossUnit, prizeBoss, allBossItems } from '../prizes';
 import { LEVELS, Level } from '../rpgmap';
 import { teamPower } from '../teamSim';
+import { TRAIT_ATTRS, TRAIT_ABILS } from './unitStats';
 import { enemyCards, topCards, seedTop, liveTop, SEED_V, EncyView, ENEMY_KINDS, enemiesFound, bossKindsBeaten, BOSS_ITEMS_AT, isPurpleLv } from './encyclopedia';
 import { PLAYED_SECRET, PLAYED_PURPLE, hardestPage } from './rpg';
 import { TOP_N } from '../inventory';
@@ -294,7 +295,7 @@ function foughtLevels(inv: Inventory) {
 /** a part of the Bag that isn't unlocked yet: what it takes, and how far along you are */
 const locked = (what: string, have: number, need: number) => `<div class="stats-locked"><b>🔒 Locked</b><br>${what}<br><span class="lock-prog">${Math.min(have, need)} / ${need}</span></div>`;
 /** Bag → Essentials → Tips */
-const TIPS = `<h3 class="info-h">Tips</h3><div class="tip">The higher the level number/how far away a level is due to level numbering, the more chance of health/damage multiplied units, multiplied units are already supposed to be exponentially rarer the higher the multiplication in general.</div>`;
+const TIPS = `<h3 class="info-h">Tips</h3><div class="tip">The higher the level number/how far away a level is due to level numbering, the more chance of health/damage multiplied units, multiplied units are already supposed to be exponentially rarer the higher the multiplication in general.</div><div class="tip">Some enemy units have increased health but no damage increase and do have a size increase and the health increase lifts up their number level.</div>`;
 export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const inv = ctx.inv;
   const s = shell('BAG', ctx);
@@ -336,32 +337,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
   const infoRows = (rows: [string, string, string][]) => rows.map(([icon, label, text]) => knownT.has(icon)
     ? `<div class="info-row"><span class="info-ic ic-${icon}">${ICONS[icon as keyof typeof ICONS]}</span><div><b>${label}</b><p>${text}</p></div></div>`
     : `<div class="info-row unknown"><span class="info-ic info-q">?</span><div><b>???</b><p></p></div></div>`).join('');
-  const info = () => (knownT = knownTraits(inv.seen), s.page(`<h3 class="info-h">Unit Attributes</h3>` + infoRows([
-    ['heart', 'Health', 'Health value of unit.'],
-    ['sword', 'Damage', 'Damage value of unit.'],
-    ['miss', 'Miss', 'Percentage chance of attacks missing which causes 0 damage.'],
-    ['critical', 'Critical', 'Percentage chance of a critical attack which does 35-100% more damage than their original damage value.'],
-    ['lethality', 'Lethality', 'Percentage chance of damage value staying the same without a random 1-70% damage value reduction in attacks.'],
-    ['armor', 'Armor', 'Percentage of damage reduced.'],
-    ['blocking', 'Blocking', 'Percentage chance that half of incoming damage doesn\'t reduce your health.'],
-    ['dodging', 'Dodging', 'Like Miss but in reverse: percentage chance that attacks on this unit miss. It adds to the attacker\'s own miss chance.'],
-  ]) + `<h3 class="info-h">Unit Abilities</h3>` + infoRows([
-    ['lifesteal', 'Lifesteal', 'Attacks heal all of the damage dealt. Bosses don’t have it.'],
-    ['rally', 'Rally', 'Increases every team units damage by 25% until the rallying unit dies they stop rallying. Doesn\'t stack: more rallying units still give 25%.'],
-    ['weaken', 'Weaken', 'Reduces an attacked units damage by 1-50% (random) and its armor by 5% until the end of its next turn. Doesn\'t stack: a stronger weaken replaces a weaker one.'],
-    ['splash', 'Splash', 'Attacks also hit the units around the attacked unit for half damage. Each splash hit can still miss, be blocked or soaked by armor. Only the attacked unit is weakened.'],
-    ['ultrapiercing', 'Armor Piercing', 'Reduces armor effectiveness by 70% and increases own damage by 70% if the attacked unit has 0-50% armor. Doesn\'t stack with Piercing. (Goblins also hit twice if the attacked unit has 0-15% armor and three times if it has 16-50% armor.)'],
-    ['piercing', 'Piercing', 'Reduces armor effectiveness by 50% and increases own damage by 50% if the attacked unit has 0-15% armor.'],
-    ['blessed', 'Blessed', 'Immune to Lifesteal, Weaken, Piercing and Armor Piercing abilities. Bosses deal 15% less damage to it. The Angel\'s holy shots also go through the attacked unit and hit the unit behind it (or diagonally behind it).'],
-    ['spiritual', 'Spiritual', 'Weaken and Splash don\'t work against this unit, and Knights and Crossbowmen only do half damage to it. Bosses do 20% less damage to it.'],
-    ['brokenbone', 'Broken Bone', 'Each of the 7 bones a hit throws out has a 0.20% chance to be a black bone. The first unit it touches after 0.4 seconds, on either team (even its own teammates), takes 1000 damage, then the bone is gone.'],
-    ['doubleweaken', 'Double Weaken', 'A much stronger Weaken: reduces an attacked units damage by 40-60% (random) and its armor by 5% until the end of its next turn. Doesn\'t stack: a stronger weaken replaces a weaker one.'],
-    ['flurry', 'Flurry', 'Every attack is 4 quick hits in a row, each with its own miss, critical, block and armor rolls.'],
-    ['lastdefense', 'Last Defense', 'Enemies defending a special place (inside a barn, tent, church or castle, in a crop field, on a bridge, in the river, at sea, on a sea rock or a ship) get +25% dodge for their whole team. Doesn\'t stack.'],
-    ['forage', 'Forage', 'Before it attacks, if it has lost any health, it always runs off to find a mushroom or some wood first and heals back to full health. With full health it just attacks.'],
-    ['revival', 'Revival', 'Comes back from the dead with full health on the 3rd new round after being knocked out (a round is your turn plus the enemy turn; up to 3 times a battle), a little more light blue and glowing each time. Each revival gives it +20% Dodging (it stacks).'],
-    ['mysticshell', 'Poisonous Mystic Shell', '0.001% chance to throw its poisonous mystic shell instead of attacking: it always hits and does 1-100 damage at random, through armor and blocking. A boss Shell Warrior throws it far more often (4% per x of its boost, up to 35%). The shell stays on the ground.'],
-  ])));
+  const info = () => (knownT = knownTraits(inv.seen), s.page(`<h3 class="info-h">Unit Attributes</h3>` + infoRows(TRAIT_ATTRS) + `<h3 class="info-h">Unit Abilities</h3>` + infoRows(TRAIT_ABILS)));
 
   const skins = () => s.fill(inv.skins.map((k) => ({
     key: k.uid, img: () => thumbs.skin(k.data), name: k.name,

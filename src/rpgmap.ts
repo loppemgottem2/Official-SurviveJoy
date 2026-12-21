@@ -1199,7 +1199,7 @@ export const areaName = (l: Level) => l.loc ?? (l.place ? PLACE_AREA[l.place] : 
 const neighbours = (id: number) => ROADS.filter((r) => r.includes(id)).map((r) => (r[0] === id ? r[1] : r[0]));
 /** Level dots you can see: Home, beaten levels, and the levels right next to them. */
 /** The Level Editor shows every level on the map. */
-export const editAll = { on: false };
+export const editAll = { on: false, /** the editor is showing the map (taps on it don't open levels) */ peek: false, /** the ? button: rings round the levels you can see in normal play */ mine: false };
 export function visible(won: number[]) {
   if (editAll.on) return new Set<number>([0, ...LEVELS.map((l) => l.id)]);
   const v = new Set<number>([0]);
