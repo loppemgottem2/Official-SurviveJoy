@@ -1461,3 +1461,4 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .le-info { position: absolute; left: 8px; right: 8px; top: 8px; max-height: 42%; overflow: auto; z-index: 5; background: rgba(18,10,40,.95); border: 3px solid #fff; padding: 8px 34px 8px 10px; font-size: 12px; }
 .le-info p { margin: 3px 0; } .le-iname { font-size: 15px; color: #ffd84a; } .le-ihint { color: #a99de0; font-size: 11px; }
 .le-ix { position: absolute; top: 4px; right: 4px; }
+.le-group { display: inline-flex; gap: 4px; align-items: center; flex-wrap: nowrap; }
