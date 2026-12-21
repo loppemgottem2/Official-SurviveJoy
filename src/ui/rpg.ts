@@ -728,7 +728,7 @@ export function openRpg(ctx: RpgCtx) {
       if (lx !== 1) levelUp(f, { d: lx > 1 ? 1 : -1, level: lx, mult: lx, stat: l.lvs?.[i] ?? 'both', fixed: true }); // set in the Level Editor
       // a normal enemy's different level is worked out once per spot (the same every time you open the level, and the
       // same for everyone); the secret levels' enemies roll a new one every time. (Level Editor levels stay exactly as made.)
-      else if (roll && !l.custom && b <= 1) levelUp(f, l.secret ? rollLevel(1) : rollLevel(l.id / LEVELS.length, seeded(l.id * 131 + i * 7919 + 17))); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
+      else if (roll && !l.custom && b <= 1) levelUp(f, l.secret ? rollLevel(1) : rollLevel(l.id / LEVELS.length, seeded(l.id * 131 + i * 7919 + 17 + ROLL_SALT))); // in a battle, normal enemies (not bosses) can turn up at a higher or lower level
       const fx = l.fx?.[i]; // Level Editor: effects added to or taken off this enemy
       if (fx && (fx.add.length || fx.rm.length)) f.u = { ...f.u, abilities: [...new Set([...f.u.abilities.filter((a) => !fx.rm.includes(a)), ...(fx.add as Ability[])])] };
       if (lastStand(l)) f.u = { ...f.u, abilities: [...f.u.abilities, 'lastdefense'] }; // they defend their own place
@@ -1713,6 +1713,9 @@ export const levelOdds = (t: number) => { const x = Math.min(1, Math.max(0, t));
 /** the chance a rolled multiplier comes out as exactly g (x1.1, x1.2 ...: rounded to 0.1) */
 const multChance = (g: number, scale: number) => { const a = g <= 1.1001 ? 0 : g - 1.05, b = g - 0.95; return Math.exp(-a / scale) - Math.exp(-b / scale); };
 /** A random number maker that always gives the same numbers for the same seed. */
+/** changed to re-roll every level's multiplied enemies (2.1.5: re-rolled with the new, much rarer early odds) */
+const ROLL_SALT = 2150;
+export const __seeded = (seed: number) => seeded(seed + ROLL_SALT);
 function seeded(seed: number) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
