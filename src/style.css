@@ -1179,10 +1179,10 @@ button, input, textarea, select { font-family: inherit; }
 .level-ed .le-est { margin: 8px 0 0; font-size: 13px; color: #6a3ad0; }
 .level-ed .le-btns { grid-template-columns: 1fr 1fr; margin-top: 8px; }
 .level-ed .le-save { background: #1f7a3a; } .level-ed .le-reset { background: #c8202e; }
-.rpg-editbar { position: absolute; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; gap: 10px;
-  padding: 6px 10px; background: rgba(106, 58, 208, .92); color: #fff; border: 3px solid #fff; font-size: 12px; }
-.rpg-editbar b { font-size: 14px; white-space: nowrap; } .rpg-editbar span { opacity: .9; }
-.rpg-editbar button { flex: none; font-size: 13px; padding: 6px 12px; background: #2f8a4a; }
+.rpg-editbar { position: absolute; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(100% - 90px); z-index: 6; display: flex; align-items: center; gap: 6px;
+  padding: 3px 6px; background: rgba(106, 58, 208, .85); color: #fff; border: 2px solid #fff; font-size: 9px; line-height: 1.15; }
+.rpg-editbar b { font-size: 10px; white-space: nowrap; } .rpg-editbar span { opacity: .9; }
+.rpg-editbar button { flex: none; font-size: 10px; padding: 3px 8px; background: #2f8a4a; }
 /* Encyclopedia: your own record against an enemy (same skull and star, lime green numbers), under its record against you */
 .sc-badge:has(.ency-youkw) { flex-direction: column; align-items: center; gap: 0; }
 .ency-kw.ency-youkw b { color: #32cd32; }
@@ -1445,7 +1445,7 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .trait-tip { position: fixed; z-index: 200; background: #120a28; color: #fff; border: 2px solid #ffd84a; padding: 6px 8px; font-size: 12px; line-height: 1.35; text-transform: none; letter-spacing: 0; box-shadow: 0 3px 0 rgba(0,0,0,.5); pointer-events: none; }
 .trait-tip b { color: #ffd84a; }
 /* Level Editor: ? (levels you can see in normal play), + (your team level), Map view, the i over each enemy */
-.rpg-mine { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px); z-index: 6; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 3px solid #bfefff; background: #1f6fe0; color: #fff; font: inherit; font-size: 24px; box-shadow: 0 0 12px 4px rgba(90,190,255,.8); animation: mineGlow 1.6s ease-in-out infinite; }
+.rpg-mine { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 40px); z-index: 6; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 3px solid #bfefff; background: #1f6fe0; color: #fff; font: inherit; font-size: 24px; box-shadow: 0 0 12px 4px rgba(90,190,255,.8); animation: mineGlow 1.6s ease-in-out infinite; }
 .rpg-mine.on { background: #6ad0ff; color: #0a2a50; }
 @keyframes mineGlow { 50% { box-shadow: 0 0 20px 8px rgba(120,210,255,1); } }
 .le-top > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
@@ -1455,7 +1455,7 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .le-tipopt > span { flex: 0 0 120px; width: 120px !important; display: flex; flex-direction: column; gap: 2px; }
 .le-tip { font-size: 10px; line-height: 1.25; color: #a99de0; text-transform: none; letter-spacing: 0; }
 .le-ctl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1; min-width: 0; }
-.le-mapback { position: fixed; z-index: 90; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px); transform: translateX(-50%); white-space: nowrap; }
+.le-mapback { position: fixed; z-index: 90; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 44px); transform: translateX(-50%); white-space: nowrap; }
 .le-tags { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; }
 .le-i { position: fixed; left: -13px; top: -26px; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: #3a7aff; color: #fff; font: inherit; font-size: 15px; font-weight: bold; line-height: 1; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.5); }
 .le-info { position: absolute; left: 8px; right: 8px; top: 8px; max-height: 42%; overflow: auto; z-index: 5; background: rgba(18,10,40,.95); border: 3px solid #fff; padding: 8px 34px 8px 10px; font-size: 12px; }

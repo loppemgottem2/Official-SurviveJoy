@@ -414,7 +414,7 @@ export function openRpg(ctx: RpgCtx) {
       }
     }
     if (editAll.on) {
-      const bar = el('div', 'rpg-editbar', '<b>LEVEL EDITOR</b><span>Tap a level to change it, or an empty spot to make a new level there</span>');
+      const bar = el('div', 'rpg-editbar', '<b>LEVEL EDITOR</b><span>Tap a level to edit it, or an empty spot for a new one</span>');
       const done = el('button', 'hb pill-btn', 'Done'); done.onclick = () => { ctx.audio.play('click'); setLevelEdit(false); };
       bar.append(done); ov.append(bar);
       // the glowing blue ?: rings round the levels you can see (have unlocked) in normal play, to find your way
