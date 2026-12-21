@@ -77,7 +77,7 @@ const SONGS: Record<Track, Song> = {
 export type SfxName = 'prize' | 'click' | 'jump' | 'land' | 'open' | 'close' | 'pop' | 'coin' | 'join' | 'paint' | 'error'
   | 'punch' | 'slash' | 'claw' | 'bite' | 'bone' | 'shoot' | 'arrow' | 'crossbow' | 'bolt' | 'cast' | 'magic' | 'holy'
   | 'miss' | 'crit' | 'block' | 'armor' | 'heal' | 'weaken' | 'rally' | 'ko' | 'bless' | 'stab' | 'pierce'
-  | 'arrr' | 'yoho' | 'harhar' | 'plunder';
+  | 'arrr' | 'yoho' | 'harhar' | 'plunder' | 'growl';
 
 export class Audio {
   ctx: AudioContext | null = null;
@@ -388,6 +388,8 @@ export class Audio {
       case 'harhar': [0, 0.17, 0.34].forEach((k, i) => this.yell(d, 420 - i * 20, 330 - i * 15, t + k, 0.14, 0.19)); break; // barked "HAR! HAR! HAR!"
       case 'plunder': this.yell(d, 300, 400, t, 0.22, 0.16); this.yell(d, 480, 330, t + 0.22, 0.6, 0.21); this.hit(d, t + 0.22, 0.3, 0.1, 2500); break; // a snarl into a screaming yell
       case 'pierce': this.tone(d, 'square', 2200, t, 0.05, 0.06); this.tone(d, 'triangle', 1400, t + 0.03, 0.12, 0.06, { slideTo: 2800 }); this.hit(d, t, 0.05, 0.15, 6000); break;
+      // Enemy Coins won: a low, rotten zombie growl with a wet crunch on top
+      case 'growl': this.yell(d, 140, 95, t, 0.7, 0.22); this.tone(d, 'sawtooth', 70, t, 0.6, 0.12, { slideTo: 50, vib: true }); this.thud(d, t + 0.12, 0.12, 0.5, 900); this.hit(d, t + 0.14, 0.18, 0.22, 1800); this.thud(d, t + 0.3, 0.1, 0.4, 700); break;
       case 'ko': this.thud(d, t, 0.35, 0.6, 600); this.tone(d, 'square', 400, t, 0.4, 0.08, { slideTo: 80 }); break;
     }
   }

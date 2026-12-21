@@ -108,7 +108,7 @@ export const onlineUnlocked = () => seeAll() || (() => { const w = new Set(loadW
 export const rpgFighting = () => !!fighting?.();
 /** shows the Online RPG page (the RPG screen must be open) */
 export function showOnlinePage() { goOnline?.(); }
-export interface OnlineFight { title: string; onEnd(win: boolean): void; onKo?(mineLeft: number, foesLeft: number): void;
+export interface OnlineFight { title: string; home?: boolean; onEnd(win: boolean): void; onKo?(mineLeft: number, foesLeft: number): void;
   /** the left team, if it isn't yours (an offline bot's team fighting the enemies you built) */ team?: FoeSpec[];
   /** you only watch: both sides are played by the computer */ watch?: boolean;
   /** leaving the fight (instead of losing the round) */ onQuit?(): void;
@@ -179,6 +179,7 @@ export function openRpg(ctx: RpgCtx) {
           if (x.lvx && x.lvx !== 1) levelUp(f, { d: x.lvx > 1 ? 1 : -1, level: x.lvx, mult: x.lvx, stat: x.st ?? 'both', fixed: true });
           if (x.add?.length) f.u = { ...f.u, abilities: [...new Set([...f.u.abilities, ...(x.add as Ability[])])] };
           if (x.ld) f.u = { ...f.u, abilities: [...new Set([...f.u.abilities, 'lastdefense' as Ability])] }; // Last Defense, set by the builder
+          if (o.home) { f.max += 5; f.hp += 5; f.base.max += 5; } // Enemy Builder: home ground (every enemy lives around this place)
           if (x.stars && x.stars > 0) { const n = Math.min(3, Math.round(x.stars)), [arm, dmg] = CHAMP[n - 1]; f.stars = n; f.u = { ...f.u, armor: Math.min(95, f.u.armor + arm), dodge: f.u.dodge + 15 * n }; f.atk += dmg; f.base.atk += dmg; } // Battle Experienced, set by the builder
           return f;
         });
@@ -877,7 +878,7 @@ export function openRpg(ctx: RpgCtx) {
     // Speed: everything (attacks, waits, enemy turns) happens 1x to 10x as fast. The speed button shows the speed;
     // each tap goes up one (after 10x it goes back to 1x). The speed you pick is remembered for your next battles.
     // Auto starts off in every battle.
-    let auto = !!online?.watch, speed = SPEEDS.includes(savedSpeed()) ? savedSpeed() : 1; stage.speed = speed;
+    let auto = !!online?.watch, speed = online?.watch ? 1 : SPEEDS.includes(savedSpeed()) ? savedSpeed() : 1; // (watching your built enemies fight: starts at 1x) stage.speed = speed;
     const wait = (fn: () => void, ms: number) => setTimeout(fn, ms / speed);
     const ctl = el('div', 'rpg-ctl');
     const autoBtn = el('button', 'hb rpg-auto'), speedBtn = el('button', 'hb rpg-fast rpg-speed');

@@ -1277,14 +1277,14 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .trophy { width: 1.2em; height: 1.2em; vertical-align: -0.2em; }
 .e-coin { position: relative; display: inline-block; width: 1em; height: 1em; border-radius: 47% 53% 50% 46%; vertical-align: -0.15em; margin-right: 3px; background:
   /* a small purple stain: an uneven blot with a darker rim, a couple of flecks thrown off it */
-  radial-gradient(circle at 63% 30%, #c56cf2 0 5%, #8a2cc8 9%, #5e1690 12%, transparent 13%),
-  radial-gradient(ellipse 9% 6% at 71% 37%, #7f26ba 0 70%, transparent 75%),
-  radial-gradient(ellipse 6% 8% at 57% 36%, #7f26ba 0 70%, transparent 75%),
-  radial-gradient(circle at 79% 22%, #8a2cc8 0 3%, transparent 4%),
-  radial-gradient(circle at 50% 22%, #8a2cc8 0 2.5%, transparent 3.5%),
-  radial-gradient(circle at 74% 48%, #6a1a9a 0 2%, transparent 3%),
+  radial-gradient(circle at 80% 32%, #c56cf2 0 5%, #8a2cc8 9%, #5e1690 12%, transparent 13%),
+  radial-gradient(ellipse 9% 6% at 87% 40%, #7f26ba 0 70%, transparent 75%),
+  radial-gradient(ellipse 6% 8% at 74% 38%, #7f26ba 0 70%, transparent 75%),
+  radial-gradient(circle at 91% 22%, #8a2cc8 0 3%, transparent 4%),
+  radial-gradient(circle at 70% 21%, #8a2cc8 0 2.5%, transparent 3.5%),
+  radial-gradient(circle at 88% 52%, #6a1a9a 0 2%, transparent 3%),
   radial-gradient(circle at 30% 28%, #d8ff7a 0 11%, transparent 12%), radial-gradient(circle at 68% 70%, #2c4a08 0 12%, transparent 13%), radial-gradient(circle at 36% 70%, #4f7a12 0 9%, transparent 10%), radial-gradient(circle at 45% 40%, #9be03a, #4f9a1a 55%, #2d5a0a); border: 1px solid #1e3a06; box-shadow: inset 0 -1px 0 #6a3, 0 1px 0 #0d1a03; }
-.e-coin::after { content: ''; position: absolute; left: 66%; top: 38%; width: 6%; height: 14%; border-radius: 0 0 50% 50%; background: #6a1a9a; } /* one tiny run from the stain */
+.e-coin::after { content: ''; position: absolute; left: 83%; top: 38%; width: 6%; height: 14%; border-radius: 0 0 50% 50%; background: #6a1a9a; } /* one tiny run from the stain */
 .on-fair.good { color: #8f8; } .on-fair.meh { color: #ffd84a; } .on-fair.bad, .on-neg { color: #ff7070; }
 .rpg-online .on-box { position: absolute; inset: 0; overflow: auto; padding: 56px 14px 20px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; background: radial-gradient(circle at 50% 0%, #3d2a78, #1a1030 70%); }
 .on-title { margin: 0; font-size: clamp(22px, 6vmin, 34px); color: #f4f4f8; text-shadow: 0 2px 0 #000; }
@@ -1385,7 +1385,7 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .hard-after > .hard-st { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed #4a3a8a; }
 
 /* Build Enemies: zoom buttons over the 3D view, the place list */
-.on-zoom { position: absolute; right: 8px; top: calc(46% - 120px); z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+.on-zoom { position: absolute; right: 8px; top: calc(46% - 170px); z-index: 3; display: flex; flex-direction: column; gap: 6px; }
 .on-zbtn { width: 34px; height: 34px; padding: 0; font-size: 20px; line-height: 1; background: #2b1d55; color: #fff; border: 2px solid #fff; }
 .on-zre { font-size: 16px; }
 .rpg-online-build .on-view { touch-action: none; }
@@ -1464,3 +1464,14 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .le-group { display: inline-flex; gap: 4px; align-items: center; flex-wrap: nowrap; }
 .le-tiprows { display: flex; flex-direction: column; gap: 3px; }
 .le-tiprows > .le-tip { display: block; text-align: center; padding: 0 4px; }
+
+/* Enemy Coins won: the coin bumps up, then settles (transform only: cheap) */
+.e-coin.on-bump { animation: on-bump .7s .3s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes on-bump { 0% { transform: scale(1); } 40% { transform: scale(1.6); } 70% { transform: scale(.88); } 100% { transform: scale(1); } }
+.on-home { color: #8f8; font-size: 11px; font-weight: 800; }
+.on-zinfo { font-family: Georgia, serif; font-style: italic; font-weight: 900; background: #1e5bd8; }
+.on-uinfo .on-ulist { max-height: 65vh; overflow: auto; text-align: left; }
+.on-usec { margin: 10px 0 4px; font-weight: 900; color: #ffd84a; }
+.on-urow { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.1); font-size: 12px; }
+.on-urow img { width: 40px; height: 40px; flex: none; }
+.on-urow small { color: #c8f59a; }

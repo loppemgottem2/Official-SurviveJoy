@@ -12,7 +12,8 @@
 import type { Inventory } from '../inventory';
 import type { Audio } from '../audio';
 import type { Level } from '../rpgmap';
-import { cropOf, churchZone } from '../rpgmap';
+import { cropOf, churchZone, LEVELS } from '../rpgmap';
+import { unitAttrs } from './unitStats';
 import type { FoeSpec, OnlineFight } from './rpg';
 import { UNITS, UNIT_BY_ID, UnitDef, defOf } from '../units';
 import { ABILITY_NAME } from './unitStats';
@@ -53,15 +54,20 @@ const LEVEL_RANGE = 100, INVITE_SECS = 20, MAX_ENEMIES = 6, START_ECOINS = 250;
 const BUILD_FULL = 100, BUILD_MAX = 160;
 /** the boss boost and the level multiplier go from x1 to x100 */
 const MAX_MULT = 100;
-const clampMult = (v: unknown) => Math.max(1, Math.min(MAX_MULT, Math.round(Number(v)) || 1));
+const clampMult = (v: unknown) => Math.max(1, Math.min(MAX_MULT, Math.round(Number(v) * 10) / 10 || 1)); // (x1.5 and such too)
 const RARITY_COST: Record<string, number> = { common: 10, uncommon: 20, rare: 40, legendary: 80 };
-const FX_COST = 50, MAX_FX = 4, LD_COST = 20;
+const MAX_FX = 4, LD_COST = 42;
+/** what each effect costs: the better it is, the more */
+const FX_COST: Record<string, number> = { lifesteal: 90, rally: 70, weaken: 50, blessed: 60, piercing: 40, splash: 70, mysticshell: 30, spiritual: 60, ultrapiercing: 70, brokenbone: 40, revival: 120, forage: 60, doubleweaken: 90, flurry: 110 };
+const fxCost = (a: string) => FX_COST[a] ?? 60;
+/** some units cost a bit more than their rarity says */
+const UNIT_EXTRA: Record<string, number> = { pirate: 15, forager: 15, skeleton: 15, goblin: 15, farmer: 5 };
 const FX = Object.keys(ABILITY_NAME).filter((a) => a !== 'lastdefense') as (keyof typeof ABILITY_NAME)[];
 /** what one enemy costs in Enemy Coins: its rarity, times its boss boost and its level, plus each effect */
 /** what one enemy costs in Enemy Coins: its rarity, times its boss boost and its level (less if the level only
  *  multiplies health or only damage), times its Battle Experienced stars, plus each effect and Last Defense */
-export const specCost = (s: FoeSpec) => Math.round((RARITY_COST[UNIT_BY_ID.get(s.t)?.rarity ?? 'common'] ?? 10) * (s.boss ?? 1) * (s.lvx ?? 1) ** 0.875 * ((s.lvx ?? 1) > 1 && s.st && s.st !== 'both' ? 0.6 : 1) * (1 + 0.3 * (s.stars ?? 0))
-  + FX_COST * (s.add?.length ?? 0) + (s.ld ? LD_COST : 0));
+export const specCost = (s: FoeSpec) => Math.round(((RARITY_COST[UNIT_BY_ID.get(s.t)?.rarity ?? 'common'] ?? 10) + (UNIT_EXTRA[s.t] ?? 0)) * (s.boss ?? 1) * (s.lvx ?? 1) ** 0.875 * ((s.lvx ?? 1) > 1 && s.st && s.st !== 'both' ? 0.6 : 1) * (1 + 0.3 * (s.stars ?? 0))
+  + (s.add ?? []).reduce((a, x) => a + fxCost(x), 0) + (s.ld ? LD_COST : 0));
 /** for the strength sum: the level multiplier on both stats counts squared, on one stat once */
 const simOf = (l: FoeSpec[]) => l.map((s): [string, number, number, number, number] => [s.t, (s.lvx ?? 1) ** (s.st && s.st !== 'both' ? 1 : 2), s.boss ?? 1, 0, s.stars ?? 0]);
 /** how fair a win was (Enemy Builder): a weaker, cheaper team that still wins earns more; one far stronger than the
@@ -70,7 +76,15 @@ const simOf = (l: FoeSpec[]) => l.map((s): [string, number, number, number, numb
 export const fairK = (pow: number, theirPow: number, cost: number) => {
   if (!theirPow) return 1;
   const r = pow / theirPow, c = cost / (theirPow * 4 + 40);
-  return Math.round(Math.max(-1, Math.min(2, 2.5 - 0.9 * r - 0.6 * c)) * 100) / 100;
+  return Math.round(Math.max(0.1, Math.min(2, 2.5 - 0.9 * r - 0.6 * c)) * 100) / 100; // (far too strong: just a small reward)
+};
+/** Home ground: every enemy is a kind that lives in this place's part of the map (it's on that area's levels): the
+ *  whole enemy team gets +5 health */
+const HOME_HP = 5;
+const homeOf = (arena: Level, list: FoeSpec[]) => {
+  if (!list.length) return false;
+  const kinds = new Set<string>(); for (const l of LEVELS) if (l.area === arena.area && !l.secret && l.id > 0) for (const [t] of l.enemies) kinds.add(t);
+  return list.every((x) => kinds.has(x.t));
 };
 const timeK = (secs: number) => (secs <= BUILD_FULL ? 1 : Math.max(0.4, 1 - (0.6 * (secs - BUILD_FULL)) / (BUILD_MAX - BUILD_FULL)));
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -86,7 +100,7 @@ function okSpec(x: unknown, build: boolean): FoeSpec | null {
   const o = x as Record<string, unknown>, u = UNIT_BY_ID.get(String(o.t));
   if (!u || u.secret) return null;
   if (!build) return { t: u.id, s: o.s === true };
-  const boss = clampMult(o.boss), lvx = clampMult(o.lvx), st = o.st === 'hp' || o.st === 'atk' ? o.st : 'both', stars = Math.max(0, Math.min(3, Math.round(Number(o.stars)) || 0)), ld = o.ld === true;
+  const boss = clampMult(o.boss), lvx = clampMult(o.lvx), st = o.st === 'hp' || o.st === 'atk' ? o.st : 'both', stars = 0, ld = o.ld === true;
   const add = Array.isArray(o.add) ? [...new Set(o.add.map(String).filter((a) => (FX as string[]).includes(a)))].slice(0, MAX_FX) : [];
   return { t: u.id, boss, lvx, add, st, stars, ld };
 }
@@ -214,7 +228,7 @@ function botHears(d: Record<string, unknown>) {
     botLater(() => {
       if (M !== m || m.done || !H) return;
       H.fight(arenaOf(arena), foes, {
-        title: `${esc(m.name)} vs your enemies`, team: botTeam, watch: true,
+        title: `${esc(m.name)} vs your enemies`, team: botTeam, watch: true, home: homeOf(arenaOf(arena), foes),
         onKo: (a, b) => { m.prog = [a, b]; },
         onEnd: (win) => { if (M === m && !m.done) buildResult(!win); },
         onQuit: () => { if (M !== m) return; m.done = true; botStop(); M = null; hub(); },
@@ -286,7 +300,7 @@ function hub(mode: Mode | null = null) {
   const page = h.page('rpg-online-hub');
   const box = el('div', 'on-box');
   box.innerHTML = `<h2 class="on-title">${TROPHY} Online RPG</h2>
-    <p class="on-ecoins">${ECOIN}<b>${Math.max(0, h.inv.enemyCoins).toLocaleString()}</b> Enemy Coins <small>(for building enemies)</small></p>`;
+    <p class="on-ecoins">${ECOIN}<b>${Math.max(0, h.inv.enemyCoins).toLocaleString()}</b> Total enemy coins <small>(for building enemies)</small></p>`;
   const modes = el('div', 'on-modes');
   const card = (m: Mode, title: string, text: string, icon: string) => {
     const b = el('button', 'on-mode' + (m === mode ? ' on' : ''), `<span class="on-ic">${icon}</span><b>${title}</b><small>${text}</small>`);
@@ -427,7 +441,7 @@ function fightLayout() {
   const m = M!; stopTick();
   void teamPowerAsync(simOf(m.layout)).then((p) => { m.power = p; });
   H!.fight(arenaOf(m.arena), m.layout, {
-    title: `${esc(m.name)}'s enemies`,
+    title: `${esc(m.name)}'s enemies`, home: homeOf(arenaOf(m.arena), m.layout),
     onKo: (a, b) => send({ k: 'orpko', m: a, f: b }),
     onEnd: (win) => {
       if (M !== m || m.done) return; m.done = true; send({ k: 'orpend', win });
@@ -472,7 +486,10 @@ function builder() {
   const zoom = el('div', 'on-zoom'), zin = el('button', 'hb on-zbtn', '+'), zout = el('button', 'hb on-zbtn', '−'), zre = el('button', 'hb on-zbtn on-zre', '⟲');
   zin.onclick = () => { h.audio.play('click'); orbit(0, 0, 0.8); }; zout.onclick = () => { h.audio.play('click'); orbit(0, 0, 1.25); };
   zre.onclick = () => { h.audio.play('click'); stage?.resetCam(); labels(); };
-  zoom.append(zin, zout, zre); page.append(zoom);
+  // i: every unit on the field (their team and your enemies), with all its info
+  const zinfo = el('button', 'hb on-zbtn on-zinfo', 'i');
+  zinfo.onclick = () => { h.audio.play('open'); unitsInfo(); };
+  zoom.append(zin, zout, zre, zinfo); page.append(zoom);
   const fingers = new Map<number, { x: number; y: number }>();
   view.onpointerdown = (e) => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } };
   view.onpointermove = (e) => {
@@ -531,8 +548,9 @@ function builder() {
   const draw = () => {
     if (!panel.isConnected) return;
     const cost = total(), have = Math.max(0, h.inv.enemyCoins), tooStrong = maxPow > 0 && pow > maxPow;
-    top.innerHTML = `<span class="on-ecoins">${ECOIN}<b>${have.toLocaleString()}</b></span><span>Cost: <b class="on-cost ${cost > have ? 'bad' : ''}">${cost.toLocaleString()}</b></span>
+    top.innerHTML = `<span class="on-ecoins">Total enemy coins ${ECOIN}<b>${have.toLocaleString()}</b></span><span>Cost: <b class="on-cost ${cost > have ? 'bad' : ''}">${cost.toLocaleString()}</b></span>
       ${pow && m.theirPow ? (() => { const f = fairK(pow, m.theirPow, cost); return `<span class="on-fair ${f < 0 ? 'bad' : f < 1 ? 'meh' : 'good'}" title="Win reward">Win reward x${f}</span>`; })() : ''}
+      ${homeOf(arena, layout) ? `<span class="on-home" title="Every enemy lives around this place">Home ground: +${HOME_HP} health each</span>` : ''}
       <span class="on-pow">Strength <b class="${tooStrong ? 'bad' : ''}">${pow ? pow.toLocaleString() : '-'}</b> / ${maxPow ? maxPow.toLocaleString() : '…'}<i style="--p:${maxPow ? Math.min(1, pow / maxPow) : 0}" class="${tooStrong ? 'bad' : ''}"></i></span>`;
     panel.innerHTML = '';
     panel.append(timer, top); // (under the 3D view, so nothing covers their units)
@@ -566,38 +584,39 @@ function builder() {
     if (s) {
       const u = UNIT_BY_ID.get(s.t)!, ed = el('div', 'on-edit');
       ed.innerHTML = `<div class="on-ehead"><b>${esc(u.name)}</b> <small>${u.hp} HP · ${u.atk} dmg</small></div>`;
-      // boss boost and level: x1 to x100 (slide); the level can multiply health, damage or both
-      const slide = (label: string, cur: number, fmt: (v: number) => string, set: (v: number) => void) => {
-        const r = el('div', 'on-opt on-slide', `<span>${label}</span>`), inp = el('input', 'on-range') as HTMLInputElement, val = el('b', 'on-rval', fmt(cur));
-        inp.type = 'range'; inp.min = '1'; inp.max = String(MAX_MULT); inp.step = '1'; inp.value = String(cur);
-        const less = el('button', 'on-chip on-step', '−'), more = el('button', 'on-chip on-step', '+');
-        const to = (v: number) => { v = clampMult(v); inp.value = String(v); val.textContent = fmt(v); set(v); };
-        inp.oninput = () => { to(Number(inp.value)); top.querySelector('.on-cost')!.textContent = total().toLocaleString(); }; // (only the cost while sliding)
-        inp.onchange = () => { h.audio.play('click'); changed(); };
-        less.onclick = () => { h.audio.play('click'); to(Number(inp.value) - 1); changed(); }; more.onclick = () => { h.audio.play('click'); to(Number(inp.value) + 1); changed(); };
-        r.append(less, inp, more, val); ed.append(r);
+      // like the Level Editor's enemy editor: the unit (Change), its level (x1 to x100, typed or ÷2 / ×2), what the
+      // level multiplies, boss on or off with its boost, and effects (each with its price)
+      const chip = (text: string, on: boolean, fn: () => void) => { const b = el('button', 'on-chip' + (on ? ' on' : ''), text); b.onclick = () => { h.audio.play('click'); fn(); }; return b; };
+      const opt = (label: string, ...kids: HTMLElement[]) => { const r = el('div', 'on-opt le-opt', `<span>${label}</span>`); r.append(...kids); return r; };
+      const numBox = (cur: number, set: (v: number) => void) => {
+        const inp = el('input', 'le-num') as HTMLInputElement; inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.value = String(cur);
+        const put = (v: number) => { set(clampMult(v)); changed(); };
+        inp.onchange = () => put(Number(inp.value) || cur);
+        inp.oninput = () => { const v = Number(inp.value); if (inp.value.trim() && Number.isFinite(v) && v > 0) { set(clampMult(v)); top.querySelector('.on-cost')!.textContent = total().toLocaleString(); } }; // (only the cost while typing)
+        const less = chip('÷2', false, () => put((Number(inp.value) || cur) / 2)), more = chip('×2', false, () => put((Number(inp.value) || cur) * 2));
+        less.classList.add('on-step'); more.classList.add('on-step');
+        return [less, inp, more];
       };
-      slide('Boss', s.boss ?? 1, (v) => (v === 1 ? 'No' : `x${v}`), (v) => { s.boss = v; });
-      slide('Level', s.lvx ?? 1, (v) => `x${v}`, (v) => { s.lvx = v; });
-      const chips = <T extends string | number>(label: string, vals: [T, string][], cur: T, set: (v: T) => void) => {
-        const r = el('div', 'on-opt', `<span>${label}</span>`);
-        for (const [v, t] of vals) { const b = el('button', 'on-chip' + (v === cur ? ' on' : ''), t); b.onclick = () => { h.audio.play('click'); set(v); changed(); }; r.append(b); }
-        ed.append(r);
-      };
-      if ((s.lvx ?? 1) > 1) chips<'both' | 'hp' | 'atk'>('Multiplies', [['both', 'x Both'], ['hp', 'x HP'], ['atk', 'x Dmg']], s.st ?? 'both', (v) => { s.st = v; });
-      chips<number>('Champion', [[0, 'No'], [1, '★'], [2, '★★'], [3, '★★★']], s.stars ?? 0, (v) => { s.stars = v; });
+      ed.innerHTML = '';
+      const kind = el('button', 'on-chip le-kind', `<img src="${thumbs.skin(encodeSkin(u.make()), u.acc)}" alt=""> ${esc(u.name)} <small>${u.hp} HP · ${u.atk} dmg</small> · Change`);
+      kind.onclick = () => { h.audio.play('open'); picker(sel); };
+      ed.append(kind);
+      ed.append(opt('Level', el('i', 'le-x1', 'x'), ...numBox(s.lvx ?? 1, (v) => { s.lvx = v; })));
+      if ((s.lvx ?? 1) > 1) ed.append(opt('Affects', ...(['both', 'hp', 'atk'] as const).map((v) => chip(v === 'both' ? 'Both' : v === 'hp' ? 'Health' : 'Damage', (s.st ?? 'both') === v, () => { s.st = v; changed(); }))));
+      ed.append(opt('Boss', chip((s.boss ?? 1) > 1 ? 'Boss' : 'Not a boss', (s.boss ?? 1) > 1, () => { s.boss = (s.boss ?? 1) > 1 ? 1 : 2; changed(); }), ...((s.boss ?? 1) > 1 ? [el('i', 'le-x1', 'boost x'), ...numBox(s.boss ?? 1, (v) => { s.boss = Math.max(2, v); })] : [])));
       const fx = el('div', 'on-opt on-fx', `<span>Effects</span>`);
       for (const a of FX) {
         if (u.abilities.includes(a as never)) continue; // it has it already
         const on = !!s.add?.includes(a);
-        const b = el('button', 'on-chip' + (on ? ' on' : ''), ABILITY_NAME[a]);
+        const b = el('button', 'on-chip' + (on ? ' on' : ''), `${ABILITY_NAME[a]} <i class="on-fxc">${ECOIN}${fxCost(a)}</i>`);
         b.onclick = () => { h.audio.play('click'); const l = s.add ?? (s.add = []); if (on) l.splice(l.indexOf(a), 1); else if (l.length < MAX_FX) l.push(a); else { h.audio.play('error'); return; } changed(); };
         fx.append(b);
       }
       ed.append(fx, el('p', 'on-hint', 'Tap the picked enemy again to take it off.'));
       panel.append(ed);
     } else panel.append(el('p', 'on-hint', 'Tap <b>+</b> to add enemies. Bosses, effects, higher levels and rarer units cost more Enemy Coins.'));
-    const why = !layout.length ? 'Add an enemy' : cost > have ? 'Not enough Enemy Coins' : tooStrong ? 'Too strong for their team' : !maxPow || powJob && !pow ? 'Working out strength…' : '';
+    const why = !layout.length ? 'Add an enemy' : cost > have ? 'Not enough Enemy Coins' : !maxPow || powJob && !pow ? 'Working out strength…' : '';
+    if (tooStrong) panel.append(el('p', 'on-hint on-strong', 'Stronger than their team: you can still play, but you get less reward.'));
     const ready = el('button', 'hb pill-btn on-ready', why || `Ready! (${cost.toLocaleString()} ${ECOIN})`) as HTMLButtonElement;
     ready.disabled = !!why;
     ready.onclick = () => {
@@ -625,12 +644,27 @@ function builder() {
     sh.append(list, x); back.append(sh); back.onclick = (e) => { if (e.target === back) back.remove(); }; page.append(back);
     requestAnimationFrame(() => list.querySelector('.on')?.scrollIntoView({ block: 'center' }));
   }
-  function picker() {
-    const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet on-pick', '<h3>Add an enemy</h3>');
+  function unitsInfo() {
+    const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet on-pick on-uinfo', '<h3>Every unit here</h3>');
+    const row = (u: UnitDef, extra: string) => `<div class="on-urow"><img src="${thumbs.skin(encodeSkin(u.make()), u.acc)}" alt=""><div><b>${esc(u.name)}</b> <small>${extra}</small><br>❤ ${u.hp} health · ⚔ ${u.atk} damage${unitAttrs(u)}</div></div>`;
+    const home = homeOf(arena, layout);
+    const list = el('div', 'on-ulist', `<p class="on-usec">${esc(m.name)}'s team (opponent)</p>${theirs.map((u) => row(u, u.shiny ? 'Reflective' : '')).join('')}
+      <p class="on-usec">Your enemies</p>${layout.length ? layout.map((x) => { const u = UNIT_BY_ID.get(x.t)!; return row(u, [(x.boss ?? 1) > 1 ? `Boss x${x.boss}` : '', (x.lvx ?? 1) > 1 ? `Level x${x.lvx} ${x.st === 'hp' ? 'health' : x.st === 'atk' ? 'damage' : 'both'}` : '', x.add?.length ? '+ ' + x.add.map((a) => ABILITY_NAME[a as keyof typeof ABILITY_NAME]).join(', ') : '', x.ld ? 'Last Stand' : '', home ? `+${HOME_HP} health (home ground)` : ''].filter(Boolean).join(' · ')); }).join('') : '<p>None yet.</p>'}
+      <p class="on-hint">Tap an attribute or ability to see what it does.</p>`);
+    const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { h.audio.play('close'); back.remove(); };
+    sh.append(list, x); back.append(sh); back.onclick = (e) => { if (e.target === back) back.remove(); }; page.append(back);
+  }
+  function picker(slot = -1) {
+    const back = el('div', 'rpg-sheet-back'), sh = el('div', 'rpg-sheet on-pick', `<h3>${slot < 0 ? 'Add an enemy' : 'Change to'}</h3>`);
     const grid = el('div', 'on-grid');
     for (const u of BUILDABLE()) {
       const b = el('button', 'on-unit', `<img src="${thumbs.skin(encodeSkin(u.make()), u.acc)}" alt=""><b>${esc(u.name)}</b><i>${ECOIN}${specCost({ t: u.id })}</i>`);
-      b.onclick = () => { h.audio.play('pop'); layout.push({ t: u.id, boss: 1, lvx: 1, add: [], ld: layout.length > 0 && layout.every((x) => x.ld) }); sel = layout.length - 1; back.remove(); changed(); };
+      b.onclick = () => {
+        h.audio.play('pop'); back.remove();
+        if (slot >= 0 && layout[slot]) { const x = layout[slot]; x.t = u.id; x.add = (x.add ?? []).filter((a) => !u.abilities.includes(a as never)); } // (effects it now has itself are dropped)
+        else { layout.push({ t: u.id, boss: 1, lvx: 1, add: [], ld: layout.length > 0 && layout.every((x) => x.ld) }); sel = layout.length - 1; }
+        changed();
+      };
       grid.append(b);
     }
     const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { h.audio.play('close'); back.remove(); };
@@ -670,10 +704,11 @@ function buildResult(enemiesWon: boolean) {
   const net = Math.round((0.6 * m.cost + 30) * f * (f > 0 ? k : 1)), coins = Math.round((40 + Math.min(2000, m.power * 0.5)) * k * Math.max(0, Math.min(1.5, f)) * payK(m));
   const xp = Math.round(15 * k), back = m.cost + net;
   if (back > 0) h.inv.earnEnemy(back); else h.inv.enemyCoins = Math.max(0, h.inv.enemyCoins + back);
-  if (coins) h.inv.earn(coins); const ups = h.inv.addXp(xp); if (!isBot(m.peer)) h.audio.jingle('win'); h.audio.play('coin'); // your enemies won (watching a bot's fight, its victory tune already played): a victory, whatever the coins
-  const why = f >= 1.3 ? 'Bonus: a fair team (weaker or cheaper than theirs) still won!' : f < 0 ? 'Your team was far too strong or cost too much for their team: you lose Enemy Coins.' : f < 1 ? 'Less: your team was a lot stronger or cost more than needed.' : '';
+  if (coins) h.inv.earn(coins); const ups = h.inv.addXp(xp); if (!isBot(m.peer)) h.audio.jingle('win'); h.audio.play('coin');
+  if (net > 0) setTimeout(() => h.audio.play('growl'), 350); // Enemy Coins won: an evil growl (and the coin bumps up, see .on-bump) // your enemies won (watching a bot's fight, its victory tune already played): a victory, whatever the coins
+  const why = f >= 1.3 ? 'Bonus: a fair team (weaker or cheaper than theirs) still won!' : f < 0.5 ? 'Much less: your team was far too strong or cost too much for their team.' : f < 1 ? 'Less: your team was a lot stronger or cost more than needed.' : '';
   info('rpg-online-result win', `<h2>Your enemies won!</h2><p>They knocked out <b>${esc(m.name)}</b>'s team.</p>
-    <p class="rpg-reward"><span class="mini-coin"></span>+${coins.toLocaleString()} coins · ${ECOIN}<b class="${net < 0 ? 'on-neg' : ''}">${net < 0 ? '−' : '+'}${Math.abs(net).toLocaleString()}</b> Enemy Coins · +${xp} XP</p>
+    <p class="rpg-reward"><span class="mini-coin"></span>+${coins.toLocaleString()} coins · ${net > 0 ? ECOIN.replace('e-coin', 'e-coin on-bump') : ECOIN}<b class="${net < 0 ? 'on-neg' : ''}">${net < 0 ? '−' : '+'}${Math.abs(net).toLocaleString()}</b> Enemy Coins · +${xp} XP</p>
     <small>Reward x${f} (strength ${m.power.toLocaleString()} vs their ${(m.theirPow ?? 0).toLocaleString()}, ${m.cost.toLocaleString()} Enemy Coins spent)</small>
     ${why ? `<small class="rc-less">${why}</small>` : ''}
     ${k < 1 ? `<small class="rc-less">Less: you took ${mmss(m.secs)} to build</small>` : ''}${ups > 0 ? `<p class="rpg-lvup">Level up! You're now Lv ${h.inv.level}</p>` : ''}`, [backToHub(), ['Map', 'rpg-ghost', () => { M = null; h.map(); }]]);
