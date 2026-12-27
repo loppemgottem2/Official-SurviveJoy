@@ -281,7 +281,7 @@ export class Inventory {
     if (!played) { try { played = localStorage.getItem('sj.fought.' + id) === '1'; } catch { /* fine */ } }
     return played ? this.ency.champ?.[id] ?? [] : [];
   }
-  /** You lost a level, and its enemy in this slot did the most damage (not a boss): it may earn a star (44%, at most
+  /** You lost a level, and its enemy in this slot did the most damage (not a boss): it may earn a star (10%, at most
    *  two starred enemies a level) or, already starred, one more (5% for a 2nd, 1% for a 3rd). */
   /** you beat this level: its Battle Experienced enemies lose their stars */
   champClear(id: number) { if (this.ency.champ?.[id]?.length) { delete this.ency.champ[id]; this.save(); } }
@@ -289,7 +289,7 @@ export class Inventory {
     const all = (this.ency.champ ??= {}), list = (all[id] ??= []).filter((c) => c.t === type || c.s !== slot);
     all[id] = list;
     const c = list.find((x) => x.s === slot);
-    if (!c) { if (list.length < 2 && Math.random() < 0.2) list.push({ s: slot, t: type, n: 1 }); }
+    if (!c) { if (list.length < 2 && Math.random() < 0.1) list.push({ s: slot, t: type, n: 1 }); }
     else if (c.n === 1 && Math.random() < 0.05) c.n = 2;
     else if (c.n === 2 && Math.random() < 0.01) c.n = 3;
     this.save();

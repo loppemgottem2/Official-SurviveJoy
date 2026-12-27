@@ -114,7 +114,7 @@ export function peekLevel(l: Level, ln: number[], isNew: boolean): () => void {
 /** A copy of a level as the editor has it now (to show it, as it would look in a battle): nothing on the map changes */
 export function levelOf(d: LevelData, id: number, base: Level | null): Level {
   const area = base?.area ?? areaAt(d.x ?? MW / 2, d.y ?? MH / 2);
-  const l: Level = base ? { ...base } : { id, x: d.x ?? MW / 2, y: d.y ?? MH / 2, name: d.n, area, theme: d.th ?? AREA_THEME[area], enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0, added: true };
+  const l: Level = base ? { ...base } : { id, x: d.x ?? MW / 2, y: d.y ?? MH / 2, name: /^Level \d+$/.test(d.n.trim()) ? 'Custom Level' : d.n, area, theme: d.th ?? AREA_THEME[area], enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0, added: true };
   l.name = d.n; l.enemies = d.e.map(([t, k, b]) => [t, k, b] as Foe);
   l.names = d.e.some((f) => f[3]) ? d.e.map((f) => f[3]) : undefined;
   l.lvx = d.e.some((f) => (f[4] ?? 1) !== 1) ? d.e.map((f) => f[4] ?? 1) : undefined;
@@ -148,7 +148,7 @@ export function applyCustomLevels() {
   for (const id of [...recs.keys()].filter((id) => !isMapLevel(id)).sort((a, b) => a - b)) {
     const d = parseLevel(recs.get(id)!); if (!d || d.x === undefined || d.y === undefined) continue;
     const area = areaAt(d.x, d.y);
-    const l: Level = { id, x: d.x, y: d.y, name: d.n, area, theme: d.th ?? AREA_THEME[area], enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0, added: true };
+    const l: Level = { id, x: d.x, y: d.y, name: /^Level \d+$/.test(d.n.trim()) ? 'Custom Level' : d.n, area, theme: d.th ?? AREA_THEME[area], enemies: [], reward: 0, gems: 0, difficulty: 'Medium', est: 0, bosses: 0, added: true };
     fill(l, d);
     // a trail to the nearest level already on the map (or the portal)
     let near = 0, best = Math.hypot(l.x - 20, l.y - 202);

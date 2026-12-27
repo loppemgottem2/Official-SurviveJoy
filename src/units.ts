@@ -422,7 +422,7 @@ export const UNITS: UnitDef[] = ([
     px(s, 1, FRONT, ['eeeeeeee', 'eeEEEEee', 'eEEEEEEe', 'eEEEEEEe', 'eEEEEEEe', 'GGGGGGGG', 'eeeeeeee', 'eeeeeeee']);
     return s; } },
   // ---------- blue crate: mystic creatures ----------
-  { id: 'goblin', name: 'Goblin', rarity: 'common', crate: 'blue', hp: 80, atk: 14, acc: ['goblin_ears'], make() {
+  { id: 'goblin', name: 'Goblin', rarity: 'uncommon', crate: 'blue', hp: 80, atk: 14, acc: ['goblin_ears'], make() {
     const s = base({ skin: 18, hair: 17, shirt: 6, pants: 7, shoes: 6, accent: 6 });
     fillFace(s, 0, TOP, K.G);
     px(s, 0, FRONT, ['GGGGGGGG', 'G.GG.GGG', '........', '.kk..kk.', '.Yr..Yr.', '...ee...', '.wkkkkw.', '........']);

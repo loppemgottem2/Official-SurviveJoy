@@ -293,7 +293,7 @@ function foughtLevels(inv: Inventory) {
 }
 // ======================= BAG =======================
 /** a part of the Bag that isn't unlocked yet: what it takes, and how far along you are */
-const locked = (what: string, have: number, need: number) => `<div class="stats-locked"><b>🔒 Locked</b><br>${what}<br><span class="lock-prog">${Math.min(have, need)} / ${need}</span></div>`;
+const locked = (what: string, have: number, need: number, count = true) => `<div class="stats-locked"><b>🔒 Locked</b><br>${what}${count ? `<br><span class="lock-prog">${Math.min(have, need)} / ${need}</span>` : ''}</div>`;
 /** Bag → Essentials → Tips */
 const TIPS = `<h3 class="info-h">Tips</h3><div class="tip">The higher the level number/how far away a level is due to level numbering, the more chance of health/damage multiplied units, multiplied units are already supposed to be exponentially rarer the higher the multiplication in general.</div><div class="tip">Some enemy units have increased health but no damage increase and do have a size increase and the health increase lifts up their number level.</div>`;
 export function openBag(ctx: StoreCtx, startTab = 'Skins') {
@@ -480,7 +480,10 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
       const o = inv.units.find((u) => u.uid === inv.team[i]); const d = o && defOf(o);
       const slot = el('button', 'cb-slot' + (d ? ' full' : '') + (d?.shiny ? ' shiny' : ''), d ? `<img alt="" src="${unitImg(d)}">` : '+');
       if (d) { slot.style.setProperty('--rar', RARITY_COLOR[d.rarity]); slot.title = d.name; slot.onclick = () => toggle(o!.uid); } // tap a team slot to take it out
-      slots.append(slot);
+      // a tiny "i" under it: its info and the spinning unit, like picking it below, without taking it out
+      const wrap = el('div', 'cb-sw'); wrap.append(slot);
+      if (d) { const ib = el('button', 'cb-info', 'i'); ib.title = `${d.name} info`; ib.onclick = () => { ctx.audio.play('open'); s.setSel(''); s.showCrate(null); $('.store-detail', s.body).classList.remove('blank'); unitCard(groupKey(d), d).select(); }; wrap.append(ib); }
+      slots.append(wrap);
     }
     $('.cb-text', s.extra).innerHTML = `Team ${inv.team.length}/${TEAM_SIZE}<br><small>Tap a unit to add it. Tap it in the team to take it out.</small>`;
     // one card per kind of unit: the number is how many of it aren't in the team yet
@@ -512,7 +515,7 @@ export function openBag(ctx: StoreCtx, startTab = 'Skins') {
     if (encyTab === 'Dangerous levels') { s.page(hardestPage(inv)); return; }
     if (encyTab === 'Enemies') {
       const n = enemiesFound(inv); // unlocked once you've found every enemy kind
-      if (n >= ENEMY_KINDS.length || seeAll()) s.fill(enemyCards(inv, encyView), ''); else s.page(locked('Find every enemy unit in the game at least once to unlock Enemies.', n, ENEMY_KINDS.length));
+      if (n >= ENEMY_KINDS.length || seeAll()) s.fill(enemyCards(inv, encyView), ''); else s.page(locked('Find every enemy unit in the game at least once to unlock Enemies.', n, ENEMY_KINDS.length, false)); // (no counter: you don't know how many are left to find)
       return;
     }
     if (encyTab === 'Beyond the Portal') { s.fill(topCards(inv, encyView, 'beyond'), ''); liveTop($('.store-grid', s.body), inv); return; }

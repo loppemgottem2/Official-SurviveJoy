@@ -59,7 +59,7 @@ const loadLast = (): { id: number; how: string } | null => { try { const v = JSO
 const mapWon = () => (seeAll() ? LEVELS.map((l) => l.id) : loadWon());
 /** Champions (stars 1-3): [armor, damage] added */
 const CHAMP_STAR = '<svg class="champ-star" viewBox="0 0 9 9" shape-rendering="crispEdges"><path fill="currentColor" d="M4 0h1v2h1v1h3v1H8v1H7v1h1v3H7V8H6V7H3v1H2v1H1V6h1V5H1V4H0V3h3V2h1z"/></svg>';
-const lvTitle = (l: Level) => (l.secret === 1 ? 'Secret Level' : l.secret === 2 ? 'Secret Boss Level' : `Level ${l.id}`);
+const lvTitle = (l: Level) => (l.secret === 1 ? 'Secret Level' : l.secret === 2 ? 'Secret Boss Level' : l.added ? 'Custom Level' : `Level ${l.id}`);
 /** Levels that a win just opened on the map: they show light blue the next time you see the map (until you open
  *  a level or go to another screen), so you can tell which ones are new. */
 let freshLevels = new Set<number>();
@@ -305,7 +305,8 @@ export function openRpg(ctx: RpgCtx) {
     // a tiny white level number in the middle of every dot you can see (smaller for longer numbers)
     // the dot is drawn centred on the level's point; digits stand on the baseline and are ~0.72em tall, so drop the baseline by half that
     type Num = { n: string; x: number; y: number; fs: number };
-    const numOf = (id: number): Num => { const p = node(id), n = String(id), fs = n.length === 1 ? 0.85 : n.length === 2 ? 0.72 : 0.56; return { n, x: p.x, y: p.y + fs * 0.36, fs }; };
+    const numOf = (id: number): Num => { const p = node(id), n = levelById(id)?.added ? '' : String(id), // Level Editor levels: no number (they're "Custom Level")
+      fs = n.length === 1 ? 0.85 : n.length === 2 ? 0.72 : 0.56; return { n, x: p.x, y: p.y + fs * 0.36, fs }; };
     const numIds = [...vis].filter((id) => id > 0);
     const nums = numIds.filter((id) => !levelById(id).inside).map(numOf), ghostNums = numIds.filter((id) => levelById(id).inside).map(numOf);
     let markOff = 0;
@@ -408,7 +409,7 @@ export function openRpg(ctx: RpgCtx) {
     {
       const last = loadLast(), ll = last && (secretLevel(last.id) ?? levelById(last.id));
       if (last && ll) {
-        const lb = el('button', 'hb rpg-lastlv', `<small>${last.how}</small><b>${ll.secret ? ll.name : `Level ${ll.id}`}</b>`);
+        const lb = el('button', 'hb rpg-lastlv', `<small>${last.how}</small><b>${ll.secret ? ll.name : lvTitle(ll)}</b>`);
         lb.onpointerdown = (e) => e.stopPropagation();
         lb.onclick = (e) => { e.stopPropagation(); if (ll.secret) { openSecret(ll.id); return; } ctx.audio.play('click'); unfresh(); showLevel(ll); markLevel(ll.id); };
         ov.append(lb);
@@ -584,7 +585,7 @@ export function openRpg(ctx: RpgCtx) {
   function showPrizes(l: Level, got: Prize[]) {
     if (ov.querySelector('.rpg-sheet-back')) return;
     const back = el('div', 'rpg-sheet-back'), sheet = el('div', 'rpg-sheet rpg-prizes');
-    sheet.innerHTML = `<h2>Level ${l.id} rewards</h2><p class="rpg-area">${l.name} · what you got for beating it</p>
+    sheet.innerHTML = `<h2>${lvTitle(l)} rewards</h2><p class="rpg-area">${l.name} · what you got for beating it</p>
       <p class="rpg-reward"><span class="mini-coin"></span>+${l.reward.toLocaleString()} coins${l.gems ? ` · <span class="mini-gem"></span>+${l.gems} gems` : ''} · +${xpFor(l, true).toLocaleString()} XP</p>
       ${got.length ? `<div class="rp-list">${got.map(prizeCard).map((c) => `<div class="rp-item"><img alt="" src="${c.img}"><b>${c.name}</b><small>${c.kind}</small></div>`).join('')}</div>` : '<p class="rpg-area">No boss items from this one.</p>'}`;
     const x = el('button', 'hb close rpg-sheet-x', ICONS.close); x.onclick = () => { ctx.audio.play('close'); back.remove(); }; sheet.append(x);
@@ -878,7 +879,7 @@ export function openRpg(ctx: RpgCtx) {
     // Speed: everything (attacks, waits, enemy turns) happens 1x to 10x as fast. The speed button shows the speed;
     // each tap goes up one (after 10x it goes back to 1x). The speed you pick is remembered for your next battles.
     // Auto starts off in every battle.
-    let auto = !!online?.watch, speed = online?.watch ? 1 : SPEEDS.includes(savedSpeed()) ? savedSpeed() : 1; // (watching your built enemies fight: starts at 1x) stage.speed = speed;
+    let auto = !!online?.watch, speed = online?.watch ? 1 : SPEEDS.includes(savedSpeed()) ? savedSpeed() : 1; stage.speed = speed; // (watching your built enemies fight: starts at 1x)
     const wait = (fn: () => void, ms: number) => setTimeout(fn, ms / speed);
     const ctl = el('div', 'rpg-ctl');
     const autoBtn = el('button', 'hb rpg-auto'), speedBtn = el('button', 'hb rpg-fast rpg-speed');
@@ -979,7 +980,7 @@ export function openRpg(ctx: RpgCtx) {
     let queuedWho: Fighter | null = null; // and the unit of yours picked for it then (kept apart, so one tap can't overwrite the other)
 
     const place = (list: Fighter[], side: -1 | 1) => list.forEach((f, i) => {
-      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, sizeOf(f, list));
+      f.u3 = stage.addUnit(f.u.make(), f.u.acc, side, i, list.length, f.u.rig, sizeOf(f, list)); f.u3.boss = f.boss > 1; // (Level 42's high-level forager made the camera back off as if it were a boss)
       if (f.stars) stage.medals(f.u3, f.stars); // Champions: gold medals on its chest
       if (f.u.shiny) stage.shiny(f.u3);
       const tag = el('button', 'rpg-tag ' + f.side + (f.boss > 1 ? ' boss' : ''), `<div class="rpg-fx"><span class="rpg-weak">${ICONS.weaken}</span><span class="rpg-strong">${ICONS.strong}</span><span class="rpg-buff">${ICONS.strong}</span>${f.boss > 1 ? `<span class="rpg-skull">${SKULL}</span>` : ''}${f.stars ? `<span class="rpg-champ n${f.stars}">${CHAMP_STAR.repeat(f.stars)}</span>` : ''}<span class="rpg-q"><svg class="q-ic" viewBox="0 0 5 7" shape-rendering="crispEdges"><path fill="currentColor" d="M1 0h3v1H1zM0 1h1v1H0zM4 1h1v2H4zM3 3h1v1H3zM2 4h1v1H2zM2 6h1v1H2z"/></svg></span></div><div class="rpg-hp"><i></i></div>${f.side === 'foe' ? `<span class="rpg-lv${f.lvl ? (f.lvl.d > 0 ? ' up' : ' down') : ''}"></span>` : ''}`);
@@ -1042,7 +1043,7 @@ export function openRpg(ctx: RpgCtx) {
       else if (f.side === 'foe') {
         // two parts: how often this kind of enemy is in the game at all (out of every enemy on every level), times
         // the chance of it being like this one (its level multiplier, a Crazy Goblin, Battle Experienced stars)
-        const p = unitShare(f.u.id, f.boss) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0, (ctx.inv.ency.hard?.[l.id]?.l ?? 0) + (ctx.inv.ency.hard?.[l.id]?.a?.l ?? 0));
+        const p = (f.lvl?.fixed ? unitShare('', 0, 1) : unitShare(f.u.id, f.k, f.boss)) * appearChance(f, l.secret ? 1 : l.id / LEVELS.length, foes.filter((x) => x.u.id === 'goblin').length) * starChance(f.stars ?? 0, (ctx.inv.ency.hard?.[l.id]?.l ?? 0) + (ctx.inv.ency.hard?.[l.id]?.a?.l ?? 0));
         h += `<br><b class="t-rar">Estimated Rarity ${rarityOf(p).toLocaleString()}</b> · Chance of appearing: <b>${fmtPct(p)}</b> chance · <b>1 in ${fmtOneIn(p)}</b>`
           + `<br><small>That means: out of every ${fmtOneIn(p)} enemy units you face across all levels (any kind of unit), about 1 is a ${f.u.name} exactly like this one${f.boss > 1 ? ' (a boss with the same boost)' : ''}${f.lvl ? ', with this level multiplier' : ''}${f.stars ? `, with ${f.stars} Battle Experienced star${f.stars === 1 ? '' : 's'}` : ''}. Other ${f.u.name}s that aren't like this one don't count.</small>`;
       }
@@ -1724,25 +1725,25 @@ function seeded(seed: number) {
 /** The chance an enemy turns up just like this in its spot: a boss or a Level Editor unit is always there; a normal
  *  one is at its usual level unless it rolls another; a rolled level is rarer the further away it is (and which of
  *  health, damage or both it multiplies is one of three); a Crazy Goblin is 10% a battle, shared by the goblins. */
-/** Out of every enemy on every level (secret ones too), the share that is this unit (a boss counts only with the
- *  same boost). Counted once. */
+/** Out of every enemy on every level (secret ones too), the share that is this unit at this level (same kind and same
+ *  unit level; a boss counts only with the same boost). Counted once. */
 let shares: Map<string, number> | null = null;
-function unitShare(id: string, boss: number) {
+function unitShare(id: string, k: number, boss: number) {
   if (!shares) {
     shares = new Map(); let all = 0;
-    for (const l of [...LEVELS, ...SECRET_LEVELS]) for (const [t, , b] of l.enemies) { const key = `${t}|${b > 1 ? b : 1}`; shares.set(key, (shares.get(key) ?? 0) + 1); all++; }
+    for (const l of [...LEVELS, ...SECRET_LEVELS]) for (const [t, kk, b] of l.enemies) { const key = `${t}|${kk}|${b > 1 ? b : 1}`; shares.set(key, (shares.get(key) ?? 0) + 1); all++; }
     for (const [key, n] of shares) shares.set(key, n / Math.max(1, all));
     shares.set('', 1 / Math.max(1, all)); // (one that's on no level, from the Level Editor: as rare as a single one)
   }
-  return shares.get(`${id}|${boss > 1 ? boss : 1}`) ?? shares.get('')!;
+  return shares.get(`${id}|${k}|${boss > 1 ? boss : 1}`) ?? shares.get('')!;
 }
 /** Battle Experienced: stars stay with an enemy on its level and build up each time you lose there (the enemy that
- *  hurt you most: 44% for its 1st star, then 5% a loss for the 2nd, 1% a loss for the 3rd). So the chance of an enemy
+ *  hurt you most: 10% for its 1st star, then 5% a loss for the 2nd, 1% a loss for the 3rd). So the chance of an enemy
  *  having n stars depends on how often you've lost on that level: worked out over those losses. */
 function starChance(n: number, losses: number) {
   if (n <= 0) return 1;
   let st = [1, 0, 0, 0];
-  for (let i = 0; i < Math.max(n, losses); i++) st = [st[0] * 0.65, st[1] * 0.95 + st[0] * 0.35, st[2] * 0.99 + st[1] * 0.05, st[3] + st[2] * 0.01];
+  for (let i = 0; i < Math.max(n, losses); i++) st = [st[0] * 0.9, st[1] * 0.95 + st[0] * 0.1, st[2] * 0.99 + st[1] * 0.05, st[3] + st[2] * 0.01];
   return st.slice(Math.min(3, n)).reduce((a, b) => a + b, 0);
 }
 /** Estimated Rarity from the chance of meeting it: a plain common enemy (about 1 in 15) is ~47, 1 in 1,000 is 120 */

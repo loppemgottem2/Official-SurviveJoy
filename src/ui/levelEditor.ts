@@ -34,7 +34,7 @@ export interface EditorLook {
 export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; y: number } | undefined, look: EditorLook) {
   const isNew = !l, custom = !!l && !isMapLevel(l.id);
   let id = l ? l.id : nextCustomId();
-  const d: LevelData = l ? dataOf(l) : { n: `Level ${id}`, e: [['peasant', 1, 1, '', 1, 'both', [], []]], r: 50, g: 0, x: Math.round(at!.x * 10) / 10, y: Math.round(at!.y * 10) / 10 };
+  const d: LevelData = l ? dataOf(l) : { n: 'Custom Level', e: [['peasant', 1, 1, '', 1, 'both', [], []]], r: 50, g: 0, x: Math.round(at!.x * 10) / 10, y: Math.round(at!.y * 10) / 10 };
   if (!d.th) d.th = l?.theme ?? levelOf(d, id, null).theme;
   let teamOn = false, teamLv = '', peekUndo: (() => void) | null = null;
   let sel = d.e.length ? 0 : -1, tab: 'Enemies' | 'Level' = 'Enemies', preview = false, sure = false, msgText = '';
@@ -134,7 +134,7 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
   const draw = () => {
     if (!page.isConnected) return;
     panel.innerHTML = '';
-    const head = el('div', 'on-btop le-top', `<span><button class="le-plus">${teamOn ? '−' : '+'}</button><b>${isNew ? 'NEW LEVEL' : `EDIT LEVEL ${id}`}</b>${custom ? ' · made in the editor' : ''}</span><span class="le-est">Estimated level: <b>${est}</b></span><span>Enemies ${d.e.length}/${MAX_FOES}</span>`);
+    const head = el('div', 'on-btop le-top', `<span><button class="le-plus">${teamOn ? '−' : '+'}</button><b>${isNew ? 'NEW LEVEL' : custom ? 'EDIT CUSTOM LEVEL' : `EDIT LEVEL ${id}`}</b>${custom ? ' · made in the editor' : ''}</span><span class="le-est">Estimated level: <b>${est}</b></span><span>Enemies ${d.e.length}/${MAX_FOES}</span>`);
     panel.append(head);
     // the + left of the title: your own team's estimated level, to compare
     (head.querySelector('.le-plus') as HTMLElement).onclick = () => {
@@ -249,7 +249,7 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
     if (on) {
       peekUndo?.(); peekUndo = peekLevel(now(), d.ln ?? [], isNew);
       look.mapView(true, id); page.style.display = 'none';
-      mapBack.innerHTML = `◀ Back to ${isNew ? 'the new level' : `Level ${id}`}`; document.body.append(mapBack);
+      mapBack.innerHTML = `◀ Back to ${isNew ? 'the new level' : custom ? 'the Custom Level' : `Level ${id}`}`; document.body.append(mapBack);
     } else {
       peekUndo?.(); peekUndo = null; mapBack.remove();
       look.mapView(false, id); page.style.display = ''; requestAnimationFrame(() => stage?.resetCam());
@@ -296,9 +296,8 @@ export function openLevelEditor(audio: Audio, l: Level | null, at: { x: number; 
     let pre = '';
     if (isNew) { // the number asked for, or the next free one after it (names like "Level 50" follow it)
       const want = id, got = freeId(want);
-      if (/^Level \d+$/.test(d.n.trim()) || !d.n.trim()) d.n = `Level ${got}`;
+      if (/^Level \d+$/.test(d.n.trim()) || !d.n.trim()) d.n = 'Custom Level';
       id = got;
-      if (got !== want) pre = `Level ${want} is taken, so it's level ${got}. `;
     }
     if (!d.e.length) { say('Add at least one enemy.'); audio.play('error'); return; }
     const ln = [...new Set(d.ln ?? [])].filter((n) => n !== id).slice(0, 12);

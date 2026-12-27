@@ -97,7 +97,7 @@ const geo = new THREE.BoxGeometry(1, 1, 1);
 let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; rig: Rig; seed: number; /** 1 = normal, 1.4 = a boss */ size: number;
+export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: THREE.Mesh; hit: THREE.Mesh; dead: boolean; rig: Rig; seed: number; /** 1 = normal, 1.4 = a boss */ size: number; /** a boss (set by the RPG): framed as one; a big unit that isn't a boss (a high unit level) isn't */ boss?: boolean;
   /** current attack: `at` = seconds since the strike began (negative while running up) */
   act?: { move: Move; at: number };
   /** a blue circle around its floor circle: bought protection from the battle shop */ guardRing?: THREE.Mesh;
@@ -159,7 +159,7 @@ export class BattleStage {
     this.camera.updateProjectionMatrix();
     const pts: THREE.Vector3[] = [];
     // framed exactly as before units got their boss/buff sizes: a boss counts as 1.4x, everyone else as 1x
-    const fit = (u: Unit3D) => (u.size >= 1.35 ? 1.4 : 1);
+    const fit = (u: Unit3D) => ((u.boss ?? u.size >= 1.35) ? 1.4 : 1);
     for (const u of this.units) for (const y of [0, 3.1 * fit(u)]) for (const dx of [-0.9 * fit(u), 0.9 * fit(u)]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : fit(u)))); // feet include the ring in front
     // a boss bigger than that: back off just enough to see its health bar and the icons stacked above it (~70px)
     const bars = this.units.filter((u) => u.size > 1.45).map((u) => new THREE.Vector3(u.home.x, u.home.y + 2.85 * u.size, u.home.z));
