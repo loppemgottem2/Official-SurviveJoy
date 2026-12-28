@@ -152,7 +152,59 @@ const lark: Prop = (k, x, z) => { for (let i = 0; i < 3; i++) bird(k, x + i, 4 +
 const crickets: Prop = (k, x, z) => { for (let i = 0; i < 4; i++) { const c = k.box(x + i, 0.1, z, 0.2, 0.1, 0.3, '#5a8a2a'); const t0 = k.rnd() * 6; k.upd((t) => { c.position.y = 0.1 + Math.max(0, Math.sin(t * 3 + t0)) * 0.5; }); } };
 const ivy: Prop = (k, x, z) => { k.box(x, 1.5, z, 5, 3, 0.5, '#8c8c98'); for (let i = 0; i < 16; i++) k.box(x + (k.rnd() - 0.5) * 4.8, 0.3 + k.rnd() * 2.6, z + 0.27, 0.4, 0.4, 0.05, k.rnd() > 0.5 ? '#3f8a3a' : '#2f6a2a'); };
 const moss: Prop = (k, x, z) => { for (let i = 0; i < 5; i++) { const s = 0.6 + k.rnd(); k.box(x + (k.rnd() - 0.5) * 4, s * 0.3, z + (k.rnd() - 0.5) * 2, s * 1.5, s * 0.6, s, '#5a9a3a'); } };
-const gate: Prop = (k, x, z) => { for (const s of [-1, 1]) k.box(x + s * 1.6, 1.3, z, 0.4, 2.6, 0.4, '#8c8c98'); const g = k.box(x - 0.6, 1, z + 0.6, 1.8, 1.6, 0.08, '#5a3a1e'); g.rotation.y = 0.8; for (let i = 0; i < 4; i++) k.box(x - 1.2 + i * 0.25, 1, z + 0.2 + i * 0.3, 0.06, 1.6, 0.06, '#3a3a40'); };
+/** A gate that fits where it is (set from the level's place and name): a wooden farm gate on meadows and farms, mossy
+ *  stone posts with ivy in the woods, black iron railings in graveyards, a pointed stone arch with doors at a church,
+ *  a stone gatehouse with towers and a portcullis at the castle. Walls or fences run off both sides so it isn't left alone. */
+let gateStyle: 'wood' | 'ivy' | 'iron' | 'church' | 'castle' = 'wood';
+const gate: Prop = (k, x, z) => {
+  const B = (bx: number, by: number, bz: number, w: number, h: number, d: number, c: string) => k.box(x + bx, by, z + bz, w, h, d, c);
+  if (gateStyle === 'castle') {
+    const st = '#8c8c98', dk = '#6e6e7a';
+    B(0, 3.6, 0, 4.4, 1.4, 1.6, st); // the wall over the opening
+    for (const sx of [-1, 1]) { // two square towers with battlements
+      B(sx * 3.2, 2.9, 0, 2, 5.8, 2, st); for (const bx of [-0.7, 0.7]) for (const bz of [-0.7, 0.7]) B(sx * 3.2 + bx, 6.1, bz, 0.5, 0.6, 0.5, dk);
+      B(sx * 3.2, 3.4, 1.01, 0.3, 0.8, 0.02, '#2a2a34'); // arrow slit
+      B(sx * 7.2, 1.8, 0, 6, 3.6, 1.2, st); for (let i = 0; i < 4; i++) B(sx * (4.9 + i * 1.5), 3.9, 0, 0.6, 0.6, 1.2, dk); // walls off to the sides
+    }
+    for (let i = 0; i < 3; i++) B(-1.5 + i * 1.5, 4.6, 0, 0.6, 0.6, 1.6, dk);
+    B(0, 1.45, -0.3, 2.4, 2.9, 0.1, '#1e1a16'); // dark passage
+    for (let i = 0; i < 5; i++) B(-1 + i * 0.5, 1.9, 0.5, 0.1, 2.2, 0.1, '#3a3a42'); // portcullis, half raised
+    for (let i = 0; i < 3; i++) B(0, 1.1 + i * 0.7, 0.5, 2.4, 0.1, 0.1, '#3a3a42');
+    for (const sx of [-1, 1]) { B(sx * 3.2, 6.9, 0, 0.08, 1.2, 0.08, '#5a3a1e'); const f = B(sx * 3.2 + 0.4, 7.2, 0, 0.7, 0.45, 0.04, '#2a5ad8'); const t0 = sx; k.upd((t) => { f.rotation.y = Math.sin(t * 2 + t0) * 0.3; }); }
+    return;
+  }
+  if (gateStyle === 'church') {
+    const st = '#c8c0b0', dk = '#a8a090';
+    for (const sx of [-1, 1]) { B(sx * 1.7, 1.8, 0, 0.9, 3.6, 0.9, st); B(sx * 1.7, 3.7, 0, 1.05, 0.2, 1.05, dk); B(sx * 1.4, 4.1, 0, 0.7, 0.6, 0.9, st); B(sx * 0.8, 4.6, 0, 0.7, 0.5, 0.9, st); }
+    B(0, 5, 0, 0.9, 0.5, 0.9, st); B(0, 5.6, 0, 0.12, 0.8, 0.12, '#e8d070'); B(0, 5.75, 0, 0.5, 0.12, 0.12, '#e8d070'); // pointed top and a little cross
+    for (const sx of [-1, 1]) { const d = B(sx * 0.62, 1.7, 0.1, 1.22, 3.4, 0.14, '#6a4020'); d.rotation.y = sx * 0.5; B(sx * 0.62, 1.7, 0.2, 0.08, 3.2, 0.04, '#4a2a14'); }
+    for (const sx of [-1, 1]) B(sx * 5.3, 0.9, 0, 6.4, 1.8, 0.7, dk); // low stone wall off to the sides
+    return;
+  }
+  if (gateStyle === 'iron') {
+    const st = '#9a9aa4', ir = '#141418';
+    for (const sx of [-1, 1]) { B(sx * 1.8, 1.6, 0, 0.7, 3.2, 0.7, st); B(sx * 1.8, 3.3, 0, 0.9, 0.25, 0.9, '#55555e'); B(sx * 1.8, 3.65, 0, 0.45, 0.45, 0.45, '#e8e0cc'); B(sx * 1.8, 3.65, 0.23, 0.3, 0.1, 0.02, ir); } // skulls on the posts
+    for (const sx of [-1, 1]) { // two iron gate leaves, one hanging open
+      const g = new THREE.Group(); g.position.set(x + sx * 1.45, 0, z); g.rotation.y = sx > 0 ? -0.7 : 0.15; k.add(g);
+      const b = (bx: number, by: number, w: number, h: number) => { const m = k.box(0, 0, 0, w, h, 0.08, ir); m.position.set(bx, by, 0); k.scene.remove(m); g.add(m); };
+      for (let i = 0; i < 5; i++) { b(-sx * (0.15 + i * 0.28), 1.4, 0.07, 2.6); b(-sx * (0.15 + i * 0.28), 2.8, 0.14, 0.2); }
+      b(-sx * 0.7, 0.4, 1.4, 0.08); b(-sx * 0.7, 2.3, 1.4, 0.08);
+    }
+    B(0, 3.4, 0, 3.6, 0.1, 0.1, ir); B(0, 3.75, 0, 0.1, 0.6, 0.1, ir); // iron arch bar
+    for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) { B(sx * (2.6 + i * 0.5), 1, 0, 0.07, 2, 0.07, ir); B(sx * (2.6 + i * 0.5), 2.05, 0, 0.12, 0.16, 0.12, ir); } // railings
+    for (const sx of [-1, 1]) for (const y of [0.3, 1.7]) B(sx * 4.6, y, 0, 4.2, 0.07, 0.07, ir);
+    return;
+  }
+  // wooden farm gate (meadow, farm, woods): two thick posts, a five-bar gate with a cross brace, swung half open
+  const wd = gateStyle === 'ivy' ? '#6a4a2a' : '#c8945a', post = gateStyle === 'ivy' ? '#8c8c80' : '#8a5a2a';
+  for (const sx of [-1, 1]) { B(sx * 1.7, 1, 0, 0.42, 2, 0.42, post); B(sx * 1.7, 2.05, 0, 0.5, 0.12, 0.5, gateStyle === 'ivy' ? '#7a7a6e' : '#6a4020'); }
+  const g = new THREE.Group(); g.position.set(x - 1.5, 0, z); g.rotation.y = -0.55; k.add(g);
+  const b = (bx: number, by: number, w: number, h: number, rz = 0) => { const m = k.box(0, 0, 0, w, h, 0.1, wd); m.position.set(bx, by, 0); m.rotation.z = rz; k.scene.remove(m); g.add(m); };
+  for (let i = 0; i < 5; i++) b(1.5, 0.35 + i * 0.3, 3, 0.12);
+  b(0.08, 0.95, 0.16, 1.4); b(2.92, 0.95, 0.16, 1.4); b(1.5, 0.95, 3.2, 0.12, 0.4); // ends and the brace
+  for (const sx of [-1, 1]) { for (let i = 0; i < 4; i++) B(sx * (3.6 + i * 1.9), 0.6, 0, 0.22, 1.2, 0.22, wd); for (const y of [0.45, 0.9]) B(sx * 6.45, y, 0, 6.2, 0.14, 0.1, wd); } // fences off both sides
+  if (gateStyle === 'ivy') for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) B(sx * 1.7 + (k.rnd() - 0.5) * 0.5, 0.3 + k.rnd() * 1.8, 0.22, 0.25, 0.25, 0.05, i % 2 ? '#3a7a2a' : '#2a5a20'); // ivy up the posts
+};
 const hollowTree: Prop = (k, x, z) => { k.box(x, 2, z, 2, 4, 2, '#6a4a2a'); k.box(x, 1, z + 1.01, 0.9, 1.4, 0.05, '#1a1208'); k.box(x, 4.6, z, 3.4, 1.8, 3.4, '#3f8a3a'); for (const s of [-1, 1]) { const r = k.box(x + s * 1.2, 0.2, z + 0.4, 1.2, 0.4, 0.4, '#5a3a1e'); r.rotation.y = s * 0.4; } };
 const thorn: Prop = bushes(null);
 const coconuts: Prop = (k, x, z) => { for (let i = 0; i < 5; i++) k.box(x + (k.rnd() - 0.5) * 3, 0.2, z + (k.rnd() - 0.5) * 2, 0.4, 0.4, 0.4, '#6a4a2a'); };
@@ -188,8 +240,10 @@ const SHORE_SPOTS: [number, number][] = [[-7.5, -5.5], [7.5, -6], [-10.5, -3.5],
 /** the things that belong out in the water */
 const IN_WATER = new Set<Prop>([shark, fish, rowboat, kelp, coral, gull, bats, lark, butterflies, kite, moon, sun, fog]);
 
-export function addDecor(k: DecorKit, name: string, shore = false): number {
+export function addDecor(k: DecorKit, name: string, shore = false, theme = ''): number {
   const n = name.toLowerCase(); let spot = 0, land = 0, kinds = 0;
+  gateStyle = /grave|skull|rotten|creaky|crypt|bone|ghoul|tomb/.test(n) ? 'iron' : theme === 'castle' || theme === 'castlefield' || /gatehouse|postern|outer gate|banner gate/.test(n) ? 'castle'
+    : theme === 'church' || theme === 'chapel' || /abbey/.test(n) ? 'church' : theme === 'forest' || theme === 'woods' || /ivy/.test(n) ? 'ivy' : 'wood';
   for (const [re, prop, count] of RULES) {
     if (!re.test(n) || kinds >= 3) continue;
     kinds++;
@@ -197,6 +251,7 @@ export function addDecor(k: DecorKit, name: string, shore = false): number {
     if (re.source.startsWith('daisy')) { const f = FLOWER.find(([r]) => r.test(n)); p = flowers(f ? f[1] : ['#ff8ac8', '#ffd23c', '#ffffff', '#a87ae8']); }
     const onShore = shore && !IN_WATER.has(prop);
     for (let i = 0; i < count; i++) {
+      if (p === gate) { p(k, 0, gateStyle === 'iron' ? -8.5 : -12.5, i); continue; } // (in the graveyard's fog it comes closer) // the gate: right behind the middle of the fight, facing you
       const [x, z] = onShore ? SHORE_SPOTS[land++ % SHORE_SPOTS.length] : SPOTS[spot++ % SPOTS.length];
       p(k, x + (k.rnd() - 0.5) * (onShore ? 0.6 : 1.5), z + (k.rnd() - 0.5) * (onShore ? 0.4 : 1), i);
     }

@@ -86,8 +86,6 @@ const levelCoins = (level: number) => Math.max(1, Math.round(level * 0.7));
 /** what a multiplied enemy drops: more the bigger its multiplier (both health and damage: the most) */
 const dropText = (d: { coins: number; gems: number; xp: number }) => [`${d.coins} coins`, d.gems && `${d.gems} gem${d.gems === 1 ? '' : 's'}`, d.xp && `${d.xp} XP`].filter(Boolean).join(', ');
 const levelDrop = (r: LevelRoll) => { const k = r.stat === 'both' ? 1.5 : 1; return { coins: Math.round(levelCoins(r.level) * k), gems: Math.floor((r.level * k) / 8), xp: Math.round(r.level * k) }; };
-/** coins for withdrawing from a battle (after knocking out 2 enemies) */
-const WITHDRAW_COINS = 2;
 
 // ---------------- the overlay ----------------
 let open: HTMLElement | null = null;
@@ -1392,21 +1390,31 @@ export function openRpg(ctx: RpgCtx) {
       if (!alive(foes).length) end(true); else if (!alive(mine).length) end(false);
     }
 
-    // Withdraw (top right, next to your coins): once you've knocked out at least 2 enemies you can leave the battle
-    // without losing coins, and get +2 coins
+    // Withdraw (top right, next to your coins): once you've knocked out at least 2 enemies, or your team is clearly
+    // about to lose, you can leave the battle: you get nothing and lose nothing
     const downed = new Set<Fighter>();
     const withdraw = el('button', 'hb rpg-withdraw', 'Withdraw');
     withdraw.onclick = () => {
-      if (turn === 'over' || downed.size < 2) return;
-      turn = 'over'; if (!seeAll()) ctx.inv.earn(WITHDRAW_COINS); ctx.audio.play('coin'); showMap(l.id);
+      if (turn === 'over' || (downed.size < 2 && !losing())) return;
+      turn = 'over'; ctx.audio.play('close'); showMap(l.id);
+    };
+    /** clearly about to lose: hurt already, and at this rate their team knocks yours out at least 3x faster than yours does theirs */
+    const losing = () => {
+      const up = (list: Fighter[]) => list.filter((f) => f.hp > 0);
+      const me = up(mine), them = up(foes); if (!me.length || !them.length) return false;
+      const sum = (list: Fighter[], k: (f: Fighter) => number) => list.reduce((a, f) => a + k(f), 0);
+      const myHp = sum(me, (f) => f.hp), myAtk = sum(me, (f) => f.atk), foeHp = sum(them, (f) => f.hp), foeAtk = sum(them, (f) => f.atk);
+      if (myHp >= sum(mine, (f) => f.max)) return false; // nobody's been hurt yet
+      return foeHp / Math.max(1, myAtk) > 3 * (myHp / Math.max(1, foeAtk));
     };
     const showWithdraw = () => {
-      if (downed.size < 2 || turn === 'over' || withdraw.isConnected) return;
+      if ((downed.size < 2 && !losing()) || turn === 'over' || withdraw.isConnected) return;
       ov.append(withdraw);
       const O = ov.getBoundingClientRect(), M = money.getBoundingClientRect();
       withdraw.style.right = `${Math.round(O.right - M.left + 8)}px`;
       placeTop();
     };
+    if (!online) { const wt = setInterval(() => { if (turn === 'over' || !lvTop.isConnected) { clearInterval(wt); return; } showWithdraw(); }, 500); } // (checks if you're clearly losing)
     /** coins (and gems) an enemy drops when it's knocked out: a Crazy Goblin 100 coins and 10 gems, an enemy at a
      *  higher level than normal more coins the higher it is (level 20: 14 coins) */
     function drop(t: Fighter, row: number) {

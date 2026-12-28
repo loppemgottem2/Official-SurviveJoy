@@ -143,7 +143,7 @@ export class BattleStage {
     this.build(theme);
     // the level's name brings its own props (Cow Pasture: cows, Windmill Rise: a windmill...)
     // a farm already has its own fence: no extra "Fence" prop through the crops and barn
-    if (decorName) addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, theme === 'farm' ? (this.rowCrop ? decorName.replace(new RegExp(this.rowCrop + '\\w*', 'i'), '') : decorName).replace(/fence|stile/gi, '') : decorName, theme === 'beach' || theme === 'island' || theme === 'rocks');
+    if (decorName) addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, theme === 'farm' ? (this.rowCrop ? decorName.replace(new RegExp(this.rowCrop + '\\w*', 'i'), '') : decorName).replace(/fence|stile/gi, '') : decorName, theme === 'beach' || theme === 'island' || theme === 'rocks', theme);
     this.resize();
     window.addEventListener('resize', this.resize);
     const loop = () => { this.raf = requestAnimationFrame(loop); this.frame(); };
