@@ -500,7 +500,7 @@ export function openRpg(ctx: RpgCtx) {
       const H = page.clientHeight, W = page.clientWidth;
       sMin = Math.min(W / MW, H / MH); sMax = Math.max(W / MW, H / MH) * 12; // zoom in far enough to read the level numbers
       s = Math.max(H / 110, W / MW, 2);
-      const f = node(focus);
+      const f = node(focus) ?? node(0); // (a new level from the Level Editor is gone once you go back to it: the map centres on home)
       px = W / 2 - f.x * s; py = H / 2 - f.y * s; apply();
     };
     window.addEventListener('resize', fit); fit();

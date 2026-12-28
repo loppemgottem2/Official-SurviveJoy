@@ -238,7 +238,10 @@ function sendChat(text: string) {
 
 // ---------- daily gift: once every 24 hours; the gift button hides until it's ready again ----------
 const DAY = 24 * 60 * 60 * 1000;
-function dailyLeft() { const at = Number(store.get('sj.dailyAt', '0')) || 0; return Math.max(0, at + DAY - Date.now()); }
+function dailyLeft() {
+  // first time playing: no gift today; the first one is ready from tomorrow (local midnight)
+  if (!store.get('sj.dailyAt', '')) { const m = new Date(); m.setHours(24, 0, 0, 0); store.set('sj.dailyAt', String(m.getTime() - DAY)); }
+  const at = Number(store.get('sj.dailyAt', '0')) || 0; return Math.max(0, at + DAY - Date.now()); }
 function fmtLeft(ms: number) { const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? `${h}h ${m}m` : `${m}m`; }
 function refreshDaily() { const b = document.querySelector<HTMLElement>('[data-id=daily]'); if (b) b.style.display = dailyLeft() > 0 ? 'none' : ''; }
 refreshDaily(); setInterval(refreshDaily, 30000);
