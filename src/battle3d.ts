@@ -151,7 +151,6 @@ export class BattleStage {
   private levelId = 0;
   private groundCol = '#5fb048';
   private extended = false;
-  private farUnits: Avatar[] = [];
   /** church fields: how close to the cemetery or the church (sets the time of day and the layout) */
   private zone: 'dusk' | 'near' | 'mid' | 'far' = 'dusk';
   constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop, decorName?: string, zone?: 'dusk' | 'near' | 'mid' | 'far') {
@@ -167,7 +166,7 @@ export class BattleStage {
     this.build(theme);
     // the level's name brings its own props (Cow Pasture: cows, Windmill Rise: a windmill...)
     // a farm already has its own fence: no extra "Fence" prop through the crops and barn
-    if (decorName) addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, theme === 'farm' ? (this.rowCrop ? decorName.replace(new RegExp(this.rowCrop + '\\w*', 'i'), '') : decorName).replace(/fence|stile/gi, '') : decorName, theme === 'beach' || theme === 'island' || theme === 'rocks', theme);
+    if (decorName) this.decor(theme, decorName);
     this.resize();
     window.addEventListener('resize', this.resize);
     const loop = () => { this.raf = requestAnimationFrame(loop); this.frame(); };
@@ -236,62 +235,81 @@ export class BattleStage {
     c.phi = Math.min(maxPhi, Math.max(0.05, c.phi + dPhi));
     this.userCam = c; this.placeCam();
   }
-  /** Your own camera was turned on: the rest of the world around the fight is built (only now, so normal battles
-   *  stay light): the ground runs on much further, more trees, rocks and bits of this place fill the distance so you
-   *  don't see the edge of the map, the fog is pushed back, and the levels near this one on the map stand out there
-   *  in their own direction: a patch of their ground with their own kind of scenery and a flag (green: beaten). */
-  extendWorld(theme: Theme, near: { id: number; theme: Theme; name?: string; dx: number; dz: number; units: { skin: Skin; acc: string[]; size: number }[] }[]) {
-    if (this.extended) return; this.extended = true;
-    const grp = new THREE.Group(), was = this.scene.children.length, avParts = new Set<THREE.Object3D>();
-    const B = (x: number, y: number, z: number, w: number, h: number, d: number, c: string) => this.box(x, y, z, w, h, d, c);
-    const big = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mat(this.groundCol)); big.rotation.x = -Math.PI / 2; big.position.y = -0.02; this.scene.add(big);
+  /** Your own camera was turned on: the rest of the world around the fight is built (only now, never before: normal
+   *  battles stay exactly as light as they were). The ground runs on past the edge, the fog is pushed back, and the
+   *  levels near this one on the map stand out in their own direction: each one is really built, with the same
+   *  scenery you see when you fight there (its water, trees, buildings and named props), shrunk and cut to its patch,
+   *  with its "Level N" sign. Back to the usual view (Reverse), and it's all hidden again. */
+  extendWorld(theme: Theme, near: { id: number; theme: Theme; name?: string; crop?: Crop; zone?: 'dusk' | 'near' | 'mid' | 'far'; dx: number; dz: number }[]) {
+    if (this.extended) { this.showWorld(true); return; } this.extended = true;
+    const grp = new THREE.Group(), was = this.scene.children.length;
+    // the ground beyond this level's own (a ring round it: this level's ground and water stay just as they are)
+    const sh = new THREE.Shape([new THREE.Vector2(-450, -450), new THREE.Vector2(450, -450), new THREE.Vector2(450, 450), new THREE.Vector2(-450, 450)]);
+    sh.holes.push(new THREE.Path([new THREE.Vector2(-99, -99), new THREE.Vector2(-99, 99), new THREE.Vector2(99, 99), new THREE.Vector2(99, -99)]));
+    const ring = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat(this.groundCol)); ring.rotation.x = -Math.PI / 2; ring.position.y = -0.02; this.scene.add(ring);
+    // this place's own kind of scenery in the distance (never near a nearby level)
+    const spots = near.map((n, i) => { const len = Math.hypot(n.dx, n.dz) || 1, d = 110 + i * 22; return { x: (n.dx / len) * d, z: (n.dz / len) * d }; });
     const look = WORLD_LOOK[theme] ?? WORLD_LOOK.meadow;
-    // the distance, all the way round: this place's own scenery
-    for (let i = 0; i < 150; i++) {
-      const a = rnd() * Math.PI * 2, r = 34 + rnd() * 160, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    for (let i = 0; i < 120; i++) {
+      const a = rnd() * Math.PI * 2, r = 102 + rnd() * 120, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (spots.some((q) => Math.hypot(q.x - x, q.z - z) < 30)) continue;
       this.worldProp(look.prop, x, z, 0.9 + rnd() * 0.8);
     }
-    // the levels nearby, each in its own direction from this one
+    // the levels nearby, each really built
+    this.renderer.localClippingEnabled = true;
+    const keep = { variant: this.variant, levelId: this.levelId, lname: this.lname, crop: this.crop, rowCrop: this.rowCrop, pasture: this.pasture, zone: this.zone, groundY: this.groundY, groundCol: this.groundCol, offBright: this.offBright, bg: this.scene.background, fog: this.scene.fog, seed };
     near.forEach((n, i) => {
-      const len = Math.hypot(n.dx, n.dz) || 1, dist = 85 + i * 16, cx = (n.dx / len) * dist, cz = (n.dz / len) * dist;
-      const L = WORLD_LOOK[n.theme] ?? WORLD_LOOK.meadow;
-      B(cx, 0.01, cz, 26, 0.02, 22, L.ground);
-      for (let k = 0; k < 10; k++) { const a = rnd() * Math.PI * 2, r = 7 + rnd() * 4; this.worldProp(L.prop, cx + Math.cos(a) * r * 1.3, cz + Math.sin(a) * r, 0.8 + rnd() * 0.5); }
-      // its own scenery from its name (cows, a windmill, a gate...), moved out to where it is
-      // (built as if it were this fight, then the whole lot is moved out there and shrunk a bit, so its windmills
-      // still turn, its kites still fly, and so on)
-      if (n.name) {
-        const before = this.scene.children.length;
-        addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, n.name, false, n.theme);
-        const place = new THREE.Group(); place.position.set(cx, 0, cz + 8); place.scale.setScalar(0.6);
-        for (const o of this.scene.children.slice(before)) place.add(o);
-        this.scene.add(place);
-      }
-      // and its enemies, standing there in their rows like when you fight it, facing this fight
-      const face = Math.atan2(-cx, -cz);
-      n.units.slice(0, 6).forEach((u, j) => {
-        const row = Math.floor(j / 3), col = j % 3, av = new Avatar(u.skin); av.setAccessories(u.acc);
-        const lx = (col - 1) * 2.5, lz = row * 2.2, cs = Math.cos(face), sn = Math.sin(face);
-        av.root.position.set(cx + lx * cs + lz * sn, 0, cz - lx * sn + lz * cs); av.root.rotation.y = face; av.root.scale.setScalar(u.size);
-        this.scene.add(av.root); this.farUnits.push(av);
+      const { x: cx, z: cz } = spots[i];
+      const before = this.scene.children.length;
+      this.variant = n.id % 3; this.levelId = n.id; this.lname = (n.name ?? '').toLowerCase(); this.crop = n.crop; this.zone = n.zone ?? 'dusk';
+      this.pasture = /cow|goat|sheep|pig|chicken|coop|goose|duck|horse|\bpen\b|pasture|sty|stable|paddock/i.test(n.name ?? '');
+      this.rowCrop = (n.name?.toLowerCase().match(/pumpkin|carrot|turnip|berr|cabbage|lettuce|corn|squash/) ?? [''])[0];
+      this.build(n.theme);
+      if (n.name) this.decor(n.theme, n.name);
+      this.offBright?.(); // (its own lights go: this fight's light falls on it)
+      const place = new THREE.Group(); place.position.set(cx, 0, cz); place.rotation.y = Math.atan2(-cx, -cz); place.scale.setScalar(0.5); // its front faces this fight
+      for (const o of this.scene.children.slice(before)) { if ((o as THREE.Light).isLight) { o.removeFromParent(); continue; } place.add(o); }
+      this.scene.add(place); place.updateMatrixWorld(true);
+      // cut to its own patch (its ground, water and banks would otherwise run on for ever)
+      const planes = ([[1, 0, 0, 34], [-1, 0, 0, 34], [0, 0, 1, 34], [0, 0, -1, 16]] as const).map(([a, b2, c, d]) => new THREE.Plane(new THREE.Vector3(a, b2, c), d).applyMatrix4(place.matrixWorld));
+      const clones = new Map<THREE.Material, THREE.Material>();
+      place.traverse((o) => {
+        const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material)) return;
+        const mm = m.material as THREE.Material; let c = clones.get(mm); if (!c) { c = mm.clone(); c.clippingPlanes = planes; clones.set(mm, c); } m.material = c;
       });
-      const sign = levelSign(n.id); sign.position.set(cx, 7, cz); this.scene.add(sign);
+      const sign = levelSign(n.id); sign.position.set(cx, 9, cz); this.scene.add(sign);
     });
-    if (this.scene.fog instanceof THREE.Fog) { this.scene.fog.near *= 1.6; this.scene.fog.far = Math.max(this.scene.fog.far * 3, 280); }
-    this.camera.far = Math.max(this.camera.far, 600); this.camera.updateProjectionMatrix();
-    // join the new still scenery into a few shapes (like the rest), so it costs little to draw
+    Object.assign(this, { variant: keep.variant, levelId: keep.levelId, lname: keep.lname, crop: keep.crop, rowCrop: keep.rowCrop, pasture: keep.pasture, zone: keep.zone, groundY: keep.groundY, groundCol: keep.groundCol, offBright: keep.offBright });
+    this.scene.background = keep.bg; this.scene.fog = keep.fog; seed = keep.seed;
+    // join the new still scenery into a few shapes (like the rest), so it costs little to draw; what moves (windmill
+    // sails, water...) is found by playing the animations and left as it is
     const fresh: THREE.Mesh[] = [];
-    for (const top of this.scene.children.slice(was)) top.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m !== big && !Array.isArray(m.material) && !(m.material as THREE.Material).transparent && !(m as THREE.InstancedMesh).isInstancedMesh) fresh.push(m); });
+    for (const top of this.scene.children.slice(was)) top.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material) && !(m.material as THREE.Material).transparent && !(m as THREE.InstancedMesh).isInstancedMesh) fresh.push(m); });
+    const snap = () => { this.scene.updateMatrixWorld(true); return fresh.map((m) => m.matrixWorld.elements.join(',') + (m.visible ? 1 : 0)); };
+    const s1 = snap(); for (const f of this.updaters) f(2.3); const s2 = snap(); for (const f of this.updaters) f(5.1); const s3 = snap();
     const groups = new Map<string, THREE.BufferGeometry[]>(), mats = new Map<string, THREE.Material>();
-    for (const a of this.farUnits) a.root.traverse((o) => avParts.add(o));
-    const moving = new Set<THREE.Object3D>(); { this.scene.updateMatrixWorld(true); const snap = () => { this.scene.updateMatrixWorld(true); return fresh.map((m) => m.matrixWorld.elements.join(',')); }; const a = snap(); for (const f of this.updaters) f(2.3); const b = snap(); for (const f of this.updaters) f(5.1); const c = snap(); fresh.forEach((m, i) => { if (a[i] !== b[i] || a[i] !== c[i]) moving.add(m); }); }
-    for (const m of fresh) {
-      if (avParts.has(m) || moving.has(m)) continue;
-      m.updateMatrixWorld(true); const mm = m.material as THREE.Material, key = mm.uuid;
+    fresh.forEach((m, i) => {
+      if (s1[i] !== s2[i] || s1[i] !== s3[i]) return;
+      const mm = m.material as THREE.Material, key = mm.uuid + '|' + Object.keys(m.geometry.attributes).sort().join(',') + '|' + (m.geometry.index ? 1 : 0);
       (groups.get(key) ?? groups.set(key, []).get(key)!).push(m.geometry.clone().applyMatrix4(m.matrixWorld)); mats.set(key, mm); m.removeFromParent();
-    }
+    });
     for (const [key, geos] of groups) { const g = geos.length > 1 ? mergeGeometries(geos) : geos[0]; if (geos.length > 1) geos.forEach((x) => x.dispose()); if (g) { const mesh = new THREE.Mesh(g, mats.get(key)!); mesh.matrixAutoUpdate = false; grp.add(mesh); } }
-    this.scene.add(grp); this.scene.updateMatrixWorld(true);
+    for (const o of this.scene.children.slice(was)) grp.add(o);
+    this.scene.add(grp); this.world = grp; this.scene.updateMatrixWorld(true);
+    this.fog0 = this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 0;
+    this.showWorld(true);
+  }
+  private decor(theme: Theme, decorName: string) {
+    addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, theme === 'farm' ? (this.rowCrop ? decorName.replace(new RegExp(this.rowCrop + '\\w*', 'i'), '') : decorName).replace(/fence|stile/gi, '') : decorName, theme === 'beach' || theme === 'island' || theme === 'rocks', theme);
+  }
+  private world?: THREE.Group;
+  private fog0 = 0;
+  /** the wider world on (camera button) or off (back to the usual view): off, the battle looks just as it always did */
+  showWorld(on: boolean) {
+    if (!this.world) return;
+    this.world.visible = on;
+    if (this.scene.fog instanceof THREE.Fog && this.fog0) this.scene.fog.far = on ? Math.max(this.fog0 * 3, 300) : this.fog0;
+    this.camera.far = on ? 700 : 200; this.camera.updateProjectionMatrix();
   }
   private worldProp(kind: WorldProp, x: number, z: number, s: number) {
     const B = (bx: number, by: number, bz: number, w: number, h: number, d: number, c: string) => this.box(x + bx * s, by * s, z + bz * s, w * s, h * s, d * s, c);
@@ -309,7 +327,7 @@ export class BattleStage {
   }
 
   /** back to the usual view */
-  resetCam() { this.userCam = null; this.resize(); }
+  resetCam() { this.userCam = null; this.showWorld(false); this.resize(); }
 
   /** side: -1 = your team (left), 1 = enemies (right); i = slot 0..5 */
   addUnit(skin: Skin, acc: string[], side: -1 | 1, i: number, n: number, rig: Rig = { weapons: [], idle: 'calm', move: 'jab' }, size = 1) {

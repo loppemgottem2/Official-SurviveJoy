@@ -923,9 +923,8 @@ export function openRpg(ctx: RpgCtx) {
       // the first time: the rest of the world around the fight is built, with the levels near this one out in the distance
       if (camOn && !l.inside && !l.secret && l.place !== 'ship') {
         const me = node(l.id);
-        const near = LEVELS.filter((x) => x.id !== l.id && !x.secret && !x.inside && x.id > 0).map((x) => ({ x, d: Math.hypot(x.x - me.x, x.y - me.y) }))
-          .sort((a, b) => a.d - b.d).slice(0, 6).map(({ x }) => ({ id: x.id, theme: x.theme, name: x.inside || x.place === 'ship' ? undefined : x.name, dx: x.x - me.x, dz: x.y - me.y,
-            units: x.enemies.map(([t, , b]) => UNIT_BY_ID.get(t)).filter((u): u is UnitDef => !!u).map((u, j) => ({ skin: u.make(), acc: u.acc, size: (x.enemies[j][2] ?? 1) > 1 ? 1.4 : 1 })) }));
+        const near = LEVELS.filter((x) => x.id !== l.id && !x.secret && !x.inside && x.place !== 'ship' && x.id > 0).map((x) => ({ x, d: Math.hypot(x.x - me.x, x.y - me.y) }))
+          .sort((a, b) => a.d - b.d).slice(0, 6).map(({ x }) => ({ id: x.id, theme: x.theme, name: x.name, crop: cropOf(x), zone: x.theme === 'church' ? churchZone(x) : undefined, dx: x.x - me.x, dz: x.y - me.y }));
         stage.extendWorld(l.theme, near);
         if ((import.meta as unknown as { env: { DEV: boolean } }).env.DEV) (window as unknown as { __near: unknown; __stage: unknown }).__near = near, (window as unknown as { __stage: unknown }).__stage = stage; // (tests only)
       }
