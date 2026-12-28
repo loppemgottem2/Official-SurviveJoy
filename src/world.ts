@@ -114,6 +114,7 @@ export class World {
     this.buildClouds();
     this.buildBalloons();
     this.buildBunting();
+    this.buildApple();
   }
 
   private box(x: number, y: number, z: number, w: number, h: number, d: number, c: number, solid: boolean | 'ledge' | 'climb' = false) {
@@ -352,6 +353,15 @@ export class World {
       items.push({ g, base: 5 + (i % 3) * 0.4, ph: i });
     });
     this.updaters.push((t) => items.forEach((it) => { it.g.position.y = it.base + Math.sin(t * 1.4 + it.ph) * 0.3; it.g.rotation.z = Math.sin(t + it.ph) * 0.12; }));
+  }
+
+  /** a red apple lying on the plaza floor */
+  private buildApple() {
+    const g = new THREE.Group(), lam = (c: number) => new THREE.MeshLambertMaterial({ color: c });
+    const b = (w: number, h: number, d: number, x: number, y: number, z: number, c: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); };
+    b(0.34, 0.3, 0.34, 0, 0.15, 0, 0xd8242c); b(0.26, 0.06, 0.26, 0, 0.31, 0, 0xb81c24); b(0.1, 0.1, 0.1, -0.08, 0.2, 0.17, 0xff6a6a); // the apple, a shine
+    b(0.04, 0.12, 0.04, 0, 0.39, 0, 0x5a3412); b(0.12, 0.03, 0.07, 0.07, 0.42, 0, 0x3fa83a); // stem and leaf
+    g.position.set(2.2, 0, 4.5); g.rotation.y = 0.5; this.scene.add(g);
   }
 
   private buildBunting() {
