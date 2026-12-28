@@ -55,6 +55,10 @@ export class Hud {
     const cur = el('div', 'currency');
     cur.innerHTML = `<div class="pill"><span class="coin"></span><b class="coins">1,200</b></div><div class="pill"><span class="gem"></span><b class="gems">15</b></div>`;
     const plus = btn('buy', 'plus', 'plus'); cur.append(plus);
+    // the banana button: it does nothing
+    const banana = el('button', 'hb banana-btn', '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="#5a3a10" d="M9 1h1v2H9z"/><path fill="#ffd83a" d="M9 3h1v3H9zM8 6h1v2H8zM7 8h1v1H7zM2 9h5v1H2zM1 8h1v1H1z"/><path fill="#e8b020" d="M8 3h1v3H8zM7 6h1v2H7zM2 8h5v1H2z"/></svg>');
+    banana.addEventListener('pointerdown', (e) => e.stopPropagation());
+    r.append(banana);
     this.coinsEl = $('.coins', cur);
     // tap your coins or gems to see what one is worth in the other
     cur.querySelectorAll('.pill').forEach((p) => { p.addEventListener('pointerdown', (e) => e.stopPropagation()); p.addEventListener('click', () => { this.h.click(); this.h.menu('rate'); }); });

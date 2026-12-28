@@ -231,7 +231,7 @@ export class BattleStage {
    *  water, ground and scenery run on with no edge. Back to the usual view (Reverse), and it's all hidden again. */
   extendWorld(near: { id: number; theme: Theme; name?: string; crop?: Crop; zone?: 'dusk' | 'near' | 'mid' | 'far'; dx: number; dz: number }[], self: { theme: Theme; name?: string; crop?: Crop; zone?: 'dusk' | 'near' | 'mid' | 'far' }) {
     if (this.extended) { this.showWorld(true); return; } this.extended = true;
-    const C = 100, H = C / 2, R = 2, grp = new THREE.Group(), was = this.scene.children.length;
+    const C = 72, H = C / 2, R = 2, grp = new THREE.Group(), was = this.scene.children.length;
     // the 8 squares round this one; the nearest levels of the same kind go in the square on their side of the map
     const cells: { x: number; z: number; n?: (typeof near)[number] }[] = [];
     for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (i || j) cells.push({ x: i * C, z: j * C });
@@ -281,7 +281,7 @@ export class BattleStage {
     // past the last squares the land fades into the haze all the way to the horizon (no edge to see)
     if (this.scene.fog instanceof THREE.Fog) {
       const sh = new THREE.Shape([new THREE.Vector2(-2000, -2000), new THREE.Vector2(2000, -2000), new THREE.Vector2(2000, 2000), new THREE.Vector2(-2000, 2000)]);
-      sh.holes.push(new THREE.Path([new THREE.Vector2(-250, -250), new THREE.Vector2(-250, 250), new THREE.Vector2(250, 250), new THREE.Vector2(250, -250)]));
+      sh.holes.push(new THREE.Path([new THREE.Vector2(-180, -180), new THREE.Vector2(-180, 180), new THREE.Vector2(180, 180), new THREE.Vector2(180, -180)]));
       const haze = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: this.scene.fog.color })); haze.rotation.x = -Math.PI / 2; haze.position.y = -0.3; grp.add(haze);
     }
     this.scene.add(grp); this.world = grp; this.scene.updateMatrixWorld(true);
@@ -340,7 +340,7 @@ export class BattleStage {
         });
       }
     } else { for (const [m, mm] of this.homeMats) m.material = mm; this.homeMats.clear(); }
-    if (this.scene.fog instanceof THREE.Fog && this.fog0) { this.scene.fog.near = on ? Math.max(this.fog0[0], 45) : this.fog0[0]; this.scene.fog.far = on ? 235 : this.fog0[1]; } // (a long, gentle fade into the haze) }
+    if (this.scene.fog instanceof THREE.Fog && this.fog0) { this.scene.fog.near = on ? Math.max(this.fog0[0], 45) : this.fog0[0]; this.scene.fog.far = on ? 190 : this.fog0[1]; } // (a long, gentle fade into the haze) }
     this.camera.far = on ? 2000 : 200; this.camera.updateProjectionMatrix();
   }
   private decor(theme: Theme, decorName: string) {
