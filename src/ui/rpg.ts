@@ -1743,12 +1743,12 @@ function unitShare(id: string, k: number, boss: number) {
 }
 /** Battle Experienced: stars stay with an enemy on its level and build up each time you lose there (the enemy that
  *  hurt you most: 10% for its 1st star, then 5% a loss for the 2nd, 1% a loss for the 3rd). So the chance of an enemy
- *  having n stars depends on how often you've lost on that level: worked out over those losses. */
-function starChance(n: number, losses: number) {
-  if (n <= 0) return 1;
-  let st = [1, 0, 0, 0];
-  for (let i = 0; i < Math.max(n, losses); i++) st = [st[0] * 0.9, st[1] * 0.95 + st[0] * 0.1, st[2] * 0.99 + st[1] * 0.05, st[3] + st[2] * 0.01];
-  return st.slice(Math.min(3, n)).reduce((a, b) => a + b, 0);
+ *  having n stars: every star makes it rarer (x10 for the 1st, x20 more for the 2nd, x100 more for the 3rd). */
+function starChance(n: number, _losses: number) {
+  // each star makes it rarer, however often you've lost there: the 1st star is a 10% chance, the 2nd 5%, the 3rd 1%
+  const k = [0.1, 0.05, 0.01]; let p = 1;
+  for (let i = 0; i < Math.min(3, n); i++) p *= k[i];
+  return p;
 }
 /** Estimated Rarity from the chance of meeting it: a plain common enemy (about 1 in 15) is ~47, 1 in 1,000 is 120 */
 const rarityOf = (p: number) => Math.max(1, Math.round(40 * Math.log10(1 / Math.max(1e-300, p))));
