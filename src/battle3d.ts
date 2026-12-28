@@ -103,17 +103,6 @@ export interface Unit3D { av: Avatar; home: THREE.Vector3; face: number; ring: T
   /** a blue circle around its floor circle: bought protection from the battle shop */ guardRing?: THREE.Mesh;
   /** a Crazy Goblin: twitches, wobbles and jitters about */ crazy?: boolean; }
 
-type WorldProp = 'tree' | 'pine' | 'dead' | 'hay' | 'palm' | 'rock' | 'reed' | 'tent' | 'tower' | 'church' | 'water';
-/** What each kind of place looks like from far away: its ground, the scenery it's full of, and its far hills. */
-const WORLD_LOOK: Partial<Record<Theme, { ground: string; prop: WorldProp; hill: string }>> & { meadow: { ground: string; prop: WorldProp; hill: string } } = {
-  meadow: { ground: '#5fb048', prop: 'tree', hill: '#5aa848' }, farm: { ground: '#8a6a3a', prop: 'hay', hill: '#62a848' }, barn: { ground: '#8a6a3a', prop: 'hay', hill: '#62a848' },
-  forest: { ground: '#3f7a3a', prop: 'pine', hill: '#3a6e38' }, woods: { ground: '#4a5a44', prop: 'dead', hill: '#4a5a50' }, goblin: { ground: '#6a7a3a', prop: 'tent', hill: '#5a6a38' }, tent: { ground: '#6a7a3a', prop: 'tent', hill: '#5a6a38' },
-  bog: { ground: '#4a6a4a', prop: 'reed', hill: '#4a6248' }, stream: { ground: '#5aa048', prop: 'water', hill: '#5aa048' }, bridge: { ground: '#5aa048', prop: 'water', hill: '#5aa048' }, riverisle: { ground: '#5aa048', prop: 'water', hill: '#5aa048' },
-  church: { ground: '#66b652', prop: 'church', hill: '#5aa848' }, chapel: { ground: '#66b652', prop: 'church', hill: '#5aa848' },
-  beach: { ground: '#e8d8a0', prop: 'palm', hill: '#d8c890' }, island: { ground: '#e8d8a0', prop: 'palm', hill: '#d8c890' }, rocks: { ground: '#8a8a90', prop: 'rock', hill: '#7a7a82' },
-  boat: { ground: '#4a8ad0', prop: 'rock', hill: '#7a7a82' }, ship: { ground: '#4a8ad0', prop: 'rock', hill: '#7a7a82' },
-  castle: { ground: '#8a8a7a', prop: 'tower', hill: '#7a8a6a' }, castlefield: { ground: '#7a9a5a', prop: 'tower', hill: '#6a8a58' },
-};
 /** "Level 42" floating over a nearby level (a little sign that always faces you) */
 function levelSign(id: number) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')!;
@@ -236,49 +225,44 @@ export class BattleStage {
     this.userCam = c; this.placeCam();
   }
   /** Your own camera was turned on: the rest of the world around the fight is built (only now, never before: normal
-   *  battles stay exactly as light as they were). The ground runs on past the edge, the fog is pushed back, and the
-   *  levels near this one on the map stand out in their own direction: each one is really built, with the same
-   *  scenery you see when you fight there (its water, trees, buildings and named props), shrunk and cut to its patch,
-   *  with its "Level N" sign. Back to the usual view (Reverse), and it's all hidden again. */
-  extendWorld(theme: Theme, near: { id: number; theme: Theme; name?: string; crop?: Crop; zone?: 'dusk' | 'near' | 'mid' | 'far'; dx: number; dz: number }[]) {
+   *  battles stay exactly as light as they were). The place you're in carries on all round: the levels near this one
+   *  that are the same kind of place (another bit of the same marsh, the same river, the same farmland...) are each
+   *  really built next to it, every one in its own square, with its own named props and its "Level N" sign, so the
+   *  water, ground and scenery run on with no edge. Back to the usual view (Reverse), and it's all hidden again. */
+  extendWorld(near: { id: number; theme: Theme; name?: string; crop?: Crop; zone?: 'dusk' | 'near' | 'mid' | 'far'; dx: number; dz: number }[], self: { theme: Theme; name?: string; crop?: Crop; zone?: 'dusk' | 'near' | 'mid' | 'far' }) {
     if (this.extended) { this.showWorld(true); return; } this.extended = true;
-    const grp = new THREE.Group(), was = this.scene.children.length;
-    // the ground beyond this level's own (a ring round it: this level's ground and water stay just as they are)
-    const sh = new THREE.Shape([new THREE.Vector2(-450, -450), new THREE.Vector2(450, -450), new THREE.Vector2(450, 450), new THREE.Vector2(-450, 450)]);
-    sh.holes.push(new THREE.Path([new THREE.Vector2(-99, -99), new THREE.Vector2(-99, 99), new THREE.Vector2(99, 99), new THREE.Vector2(99, -99)]));
-    const ring = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat(this.groundCol)); ring.rotation.x = -Math.PI / 2; ring.position.y = -0.02; this.scene.add(ring);
-    // this place's own kind of scenery in the distance (never near a nearby level)
-    const spots = near.map((n, i) => { const len = Math.hypot(n.dx, n.dz) || 1, d = 110 + i * 22; return { x: (n.dx / len) * d, z: (n.dz / len) * d }; });
-    const look = WORLD_LOOK[theme] ?? WORLD_LOOK.meadow;
-    for (let i = 0; i < 120; i++) {
-      const a = rnd() * Math.PI * 2, r = 102 + rnd() * 120, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (spots.some((q) => Math.hypot(q.x - x, q.z - z) < 30)) continue;
-      this.worldProp(look.prop, x, z, 0.9 + rnd() * 0.8);
+    const C = 120, H = C / 2, grp = new THREE.Group(), was = this.scene.children.length;
+    // the 8 squares round this one; the nearest levels of the same kind go in the square on their side of the map
+    const cells: { x: number; z: number; n?: (typeof near)[number] }[] = [];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (i || j) cells.push({ x: i * C, z: j * C });
+    for (const n of near) {
+      const a = Math.atan2(n.dz, n.dx); let best: (typeof cells)[number] | undefined, bd = 9;
+      for (const c of cells) { if (c.n) continue; let d = Math.abs(Math.atan2(c.z, c.x) - a); d = Math.min(d, Math.PI * 2 - d); if (d < bd) { bd = d; best = c; } }
+      if (best) best.n = n;
     }
-    // the levels nearby, each really built
     this.renderer.localClippingEnabled = true;
+    const cut = (x: number, z: number) => ([[1, 0, 0, H - x], [-1, 0, 0, H + x], [0, 0, 1, H - z], [0, 0, -1, H + z]] as const).map(([a, b2, c, d]) => new THREE.Plane(new THREE.Vector3(a, b2, c), d));
     const keep = { variant: this.variant, levelId: this.levelId, lname: this.lname, crop: this.crop, rowCrop: this.rowCrop, pasture: this.pasture, zone: this.zone, groundY: this.groundY, groundCol: this.groundCol, offBright: this.offBright, bg: this.scene.background, fog: this.scene.fog, seed };
-    near.forEach((n, i) => {
-      const { x: cx, z: cz } = spots[i];
-      const before = this.scene.children.length;
-      this.variant = n.id % 3; this.levelId = n.id; this.lname = (n.name ?? '').toLowerCase(); this.crop = n.crop; this.zone = n.zone ?? 'dusk';
+    for (const c of cells) {
+      const n = c.n ?? { id: -1, ...self }, before = this.scene.children.length;
+      this.variant = Math.abs(n.id) % 3; this.levelId = n.id; this.lname = (n.name ?? '').toLowerCase(); this.crop = n.crop; this.zone = n.zone ?? 'dusk';
       this.pasture = /cow|goat|sheep|pig|chicken|coop|goose|duck|horse|\bpen\b|pasture|sty|stable|paddock/i.test(n.name ?? '');
       this.rowCrop = (n.name?.toLowerCase().match(/pumpkin|carrot|turnip|berr|cabbage|lettuce|corn|squash/) ?? [''])[0];
+      this.seedBump = 7 + (n.id > 0 ? n.id * 13 : Math.round((c.x + 3 * c.z) / 40) + 50); // (not the very same trees and stones as here)
       this.build(n.theme);
       if (n.name) this.decor(n.theme, n.name);
       this.offBright?.(); // (its own lights go: this fight's light falls on it)
-      const place = new THREE.Group(); place.position.set(cx, 0, cz); place.rotation.y = Math.atan2(-cx, -cz); place.scale.setScalar(0.5); // its front faces this fight
+      const place = new THREE.Group(); place.position.set(c.x, 0, c.z);
       for (const o of this.scene.children.slice(before)) { if ((o as THREE.Light).isLight) { o.removeFromParent(); continue; } place.add(o); }
-      this.scene.add(place); place.updateMatrixWorld(true);
-      // cut to its own patch (its ground, water and banks would otherwise run on for ever)
-      const planes = ([[1, 0, 0, 34], [-1, 0, 0, 34], [0, 0, 1, 34], [0, 0, -1, 16]] as const).map(([a, b2, c, d]) => new THREE.Plane(new THREE.Vector3(a, b2, c), d).applyMatrix4(place.matrixWorld));
-      const clones = new Map<THREE.Material, THREE.Material>();
+      this.scene.add(place);
+      const planes = cut(c.x, c.z), clones = new Map<THREE.Material, THREE.Material>();
       place.traverse((o) => {
         const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material)) return;
-        const mm = m.material as THREE.Material; let c = clones.get(mm); if (!c) { c = mm.clone(); c.clippingPlanes = planes; clones.set(mm, c); } m.material = c;
+        const mm = m.material as THREE.Material; let k = clones.get(mm); if (!k) { k = mm.clone(); k.clippingPlanes = planes; clones.set(mm, k); } m.material = k;
       });
-      const sign = levelSign(n.id); sign.position.set(cx, 9, cz); this.scene.add(sign);
-    });
+      if (c.n) { const sign = levelSign(c.n.id); sign.position.set(c.x, 10, c.z); this.scene.add(sign); }
+    }
+    this.seedBump = 0;
     Object.assign(this, { variant: keep.variant, levelId: keep.levelId, lname: keep.lname, crop: keep.crop, rowCrop: keep.rowCrop, pasture: keep.pasture, zone: keep.zone, groundY: keep.groundY, groundCol: keep.groundCol, offBright: keep.offBright });
     this.scene.background = keep.bg; this.scene.fog = keep.fog; seed = keep.seed;
     // join the new still scenery into a few shapes (like the rest), so it costs little to draw; what moves (windmill
@@ -295,37 +279,46 @@ export class BattleStage {
     });
     for (const [key, geos] of groups) { const g = geos.length > 1 ? mergeGeometries(geos) : geos[0]; if (geos.length > 1) geos.forEach((x) => x.dispose()); if (g) { const mesh = new THREE.Mesh(g, mats.get(key)!); mesh.matrixAutoUpdate = false; grp.add(mesh); } }
     for (const o of this.scene.children.slice(was)) grp.add(o);
+    // past the last squares the land fades into the haze all the way to the horizon (no edge to see)
+    if (this.scene.fog instanceof THREE.Fog) {
+      const sh = new THREE.Shape([new THREE.Vector2(-2000, -2000), new THREE.Vector2(2000, -2000), new THREE.Vector2(2000, 2000), new THREE.Vector2(-2000, 2000)]);
+      sh.holes.push(new THREE.Path([new THREE.Vector2(-180, -180), new THREE.Vector2(-180, 180), new THREE.Vector2(180, 180), new THREE.Vector2(180, -180)]));
+      const haze = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: this.scene.fog.color })); haze.rotation.x = -Math.PI / 2; haze.position.y = -0.3; grp.add(haze);
+    }
     this.scene.add(grp); this.world = grp; this.scene.updateMatrixWorld(true);
-    this.fog0 = this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 0;
+    this.homeCut = cut(0, 0);
+    this.fog0 = this.scene.fog instanceof THREE.Fog ? [this.scene.fog.near, this.scene.fog.far] : undefined;
     this.showWorld(true);
+  }
+  private seedBump = 0;
+  private homeCut: THREE.Plane[] = [];
+  private homeMats = new Map<THREE.Mesh, THREE.Material>();
+  private world?: THREE.Group;
+  private fog0?: [number, number];
+  /** the wider world on (camera button) or off (back to the usual view): off, the battle looks just as it always did.
+   *  On, this level's own scenery is cut to its square too, so it meets the squares round it with no overlap. */
+  showWorld(on: boolean) {
+    if (!this.world) return;
+    this.world.visible = on;
+    if (on) {
+      const unitParts = new Set<THREE.Object3D>();
+      for (const u of this.units) { u.av.root.traverse((o) => unitParts.add(o)); unitParts.add(u.ring); }
+      const cl = new Map<THREE.Material, THREE.Material>();
+      for (const top of this.scene.children) {
+        if (top === this.world) continue;
+        top.traverse((o) => {
+          const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material) || unitParts.has(m) || this.homeMats.has(m)) return;
+          const mm = m.material as THREE.Material; let k = cl.get(mm); if (!k) { k = mm.clone(); k.clippingPlanes = this.homeCut; cl.set(mm, k); }
+          this.homeMats.set(m, mm); m.material = k;
+        });
+      }
+    } else { for (const [m, mm] of this.homeMats) m.material = mm; this.homeMats.clear(); }
+    if (this.scene.fog instanceof THREE.Fog && this.fog0) { this.scene.fog.near = this.fog0[0]; this.scene.fog.far = on ? Math.max(this.fog0[1], 150) : this.fog0[1]; }
+    this.camera.far = on ? 2000 : 200; this.camera.updateProjectionMatrix();
   }
   private decor(theme: Theme, decorName: string) {
     addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, theme === 'farm' ? (this.rowCrop ? decorName.replace(new RegExp(this.rowCrop + '\\w*', 'i'), '') : decorName).replace(/fence|stile/gi, '') : decorName, theme === 'beach' || theme === 'island' || theme === 'rocks', theme);
   }
-  private world?: THREE.Group;
-  private fog0 = 0;
-  /** the wider world on (camera button) or off (back to the usual view): off, the battle looks just as it always did */
-  showWorld(on: boolean) {
-    if (!this.world) return;
-    this.world.visible = on;
-    if (this.scene.fog instanceof THREE.Fog && this.fog0) this.scene.fog.far = on ? Math.max(this.fog0 * 3, 300) : this.fog0;
-    this.camera.far = on ? 700 : 200; this.camera.updateProjectionMatrix();
-  }
-  private worldProp(kind: WorldProp, x: number, z: number, s: number) {
-    const B = (bx: number, by: number, bz: number, w: number, h: number, d: number, c: string) => this.box(x + bx * s, by * s, z + bz * s, w * s, h * s, d * s, c);
-    if (kind === 'tree') { B(0, 1, 0, 0.5, 2, 0.5, '#6b4423'); B(0, 2.6, 0, 2.2, 1.8, 2.2, rnd() > 0.5 ? '#3f9a3a' : '#2f7d2b'); }
-    else if (kind === 'pine') { B(0, 0.8, 0, 0.5, 1.6, 0.5, '#5a3418'); B(0, 2, 0, 2.4, 1, 2.4, '#2a6e2c'); B(0, 2.9, 0, 1.6, 0.9, 1.6, '#1f5a24'); B(0, 3.6, 0, 0.8, 0.7, 0.8, '#2a6e2c'); }
-    else if (kind === 'dead') { B(0, 1.4, 0, 0.35, 2.8, 0.35, '#4a3a34'); B(0.5, 2.3, 0, 1.2, 0.18, 0.18, '#4a3a34'); if (rnd() > 0.5) B(0, 0.45, 1.4, 0.8, 0.9, 0.22, '#7a7884'); }
-    else if (kind === 'hay') { if (rnd() > 0.4) B(0, 0.6, 0, 1.6, 1.2, 1.2, '#e0c060'); else { B(0, 0.6, 0, 0.2, 1.2, 0.2, '#c8945a'); B(1, 0.6, 0, 0.2, 1.2, 0.2, '#c8945a'); B(0.5, 0.85, 0, 1.2, 0.14, 0.1, '#c8945a'); } }
-    else if (kind === 'palm') { B(0, 1.6, 0, 0.35, 3.2, 0.35, '#a87a4a'); B(0, 3.3, 0, 2.6, 0.3, 0.8, '#3a9a3a'); B(0, 3.3, 0, 0.8, 0.3, 2.6, '#2f8a30'); }
-    else if (kind === 'rock') { B(0, 0.5, 0, 1.6, 1, 1.3, rnd() > 0.5 ? '#8a8a90' : '#7a7a82'); }
-    else if (kind === 'reed') { for (let i = 0; i < 3; i++) B(i * 0.3 - 0.3, 0.6, (i % 2) * 0.3, 0.1, 1.2, 0.1, '#6a8a3a'); B(0, 0.02, 0, 2, 0.03, 1.4, '#3a5a5a'); }
-    else if (kind === 'tent') { if (rnd() > 0.5) { B(0, 0.7, 0, 1.8, 1.4, 1.8, '#8a6a3a'); B(0, 1.6, 0, 1.2, 0.5, 1.2, '#6a4a2a'); } else this.worldProp('pine', x, z, s / 1); }
-    else if (kind === 'tower') { if (rnd() > 0.6) { B(0, 2, 0, 2, 4, 2, '#8c8c98'); B(0, 4.3, 0, 2.3, 0.6, 2.3, '#6e6e7a'); } else this.worldProp('tree', x, z, s); }
-    else if (kind === 'church') { if (rnd() > 0.85) { B(0, 1.2, 0, 3, 2.4, 2, '#c8c0b0'); B(1, 3, 0, 0.9, 3.6, 0.9, '#c8c0b0'); B(1, 5, 0, 1, 0.6, 1, '#7a4a3a'); } else this.worldProp('tree', x, z, s); }
-    else if (kind === 'water') { B(0, 0.02, 0, 3 + rnd() * 3, 0.03, 2 + rnd() * 2, '#4a8ad0'); if (rnd() > 0.6) this.worldProp('tree', x + 3, z, s); }
-  }
-
   /** back to the usual view */
   resetCam() { this.userCam = null; this.showWorld(false); this.resize(); }
 
@@ -1370,7 +1363,7 @@ export class BattleStage {
 
   private build(theme: Theme) {
     theme = (theme === 'riverisle' ? 'stream' : theme) as Theme; // every river level is fought standing in the flowing river (Level Editor ones too)
-    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171, bog: 181, stream: 191, boat: 201 }[theme];
+    seed = { meadow: 11, farm: 22, goblin: 33, bridge: 44, woods: 55, forest: 66, church: 77, beach: 88, castle: 99, barn: 101, chapel: 111, tent: 121, rocks: 131, island: 141, riverisle: 151, ship: 161, castlefield: 171, bog: 181, stream: 191, boat: 201 }[theme] + this.seedBump;
     const dusk = theme === 'church' && this.zone === 'dusk'; // the church fields next to the cemetery are at dusk (the fireflies' glow shows); the rest are in daytime
     const hemi = new THREE.HemisphereLight(dusk ? '#d8c8ff' : '#ffffff', dusk ? '#4a3a6a' : '#6a7a50', theme === 'woods' ? 1.3 : dusk ? 1.75 : 2.1);
     const sun = new THREE.DirectionalLight(theme === 'woods' || dusk ? '#c9b8ff' : '#fff3d6', theme === 'woods' ? 0.9 : dusk ? 1.0 : 1.5); sun.position.set(-6, 12, 8);
