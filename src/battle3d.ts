@@ -159,10 +159,10 @@ export class BattleStage {
     this.camera.updateProjectionMatrix();
     const pts: THREE.Vector3[] = [];
     // framed exactly as before units got their boss/buff sizes: a boss counts as 1.4x, everyone else as 1x
-    const fit = (u: Unit3D) => ((u.boss ?? u.size >= 1.35) ? 1.4 : 1);
+    const fit = (_u: Unit3D) => 1; // everyone framed at normal size: only a unit big enough to go off the screen moves the camera (below)
     for (const u of this.units) for (const y of [0, 3.1 * fit(u)]) for (const dx of [-0.9 * fit(u), 0.9 * fit(u)]) pts.push(new THREE.Vector3(u.home.x + dx, u.home.y + y, u.home.z + (y ? 0 : fit(u)))); // feet include the ring in front
     // a boss bigger than that: back off just enough to see its health bar and the icons stacked above it (~70px)
-    const bars = this.units.filter((u) => u.size > 1.45).map((u) => new THREE.Vector3(u.home.x, u.home.y + 2.85 * u.size, u.home.z));
+    const bars = this.units.filter((u) => u.size > 1.2).map((u) => new THREE.Vector3(u.home.x, u.home.y + 2.85 * u.size, u.home.z));
     const barTop = 1 - 34 / Math.max(1, h / 2); // the bar and the skull just above it
     if (!pts.length) pts.push(new THREE.Vector3(-3.6, 0, 0), new THREE.Vector3(3.6, 3, 0));
     const zMid = pts.reduce((a, p) => a + p.z, 0) / pts.length;

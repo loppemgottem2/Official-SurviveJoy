@@ -664,7 +664,7 @@ export function openRpg(ctx: RpgCtx) {
     requestAnimationFrame(fitAll); document.fonts?.ready.then(() => { if (back.isConnected) fitAll(); });
     // the reward line and the buttons stay pinned at the bottom centre while the enemy list scrolls
     const foot = el('div', 'rpg-foot');
-    foot.innerHTML = seeAll() ? '<p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 3) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''} · <span class="rpg-xp">+${xpFor(l, !won).toLocaleString()} XP</span></p>`;
+    foot.innerHTML = seeAll() ? '<p class="rpg-reward">Reveal everything is on: no rewards</p>' : `<p class="rpg-reward">${won ? 'Beaten! Fight again for' : 'Win to get'} <span class="mini-coin"></span>${won ? Math.ceil(l.reward / 6) : l.reward}${!won && l.gems ? ` · <span class="mini-gem"></span>${l.gems}` : ''} · <span class="rpg-xp">+${xpFor(l, !won).toLocaleString()} XP</span></p>`;
     const team = myTeam();
     const go = el('button', 'hb pill-btn', 'Fight!');
     const cancel = el('button', 'hb rpg-ghost', 'Back');
@@ -895,7 +895,8 @@ export function openRpg(ctx: RpgCtx) {
     if (!online && mine.length) { teamP = teamPowerAsync(mine.map((f) => [f.u.id, f.k, f.boss])); void teamP.then((p) => { myPow = p; }); } // (also for losing coins on a defeat)
     // the enemy team's Estimated Level Difficulty with its multiplied (or divided) enemies counted, like the level's info shows
     let foeEst = 0;
-    if (!online) void estWithAsync(l, foes).then((e) => { foeEst = e; const b = lvTop.querySelector('.lt-est'); if (b && e !== l.est && !l.custom) b.textContent = `Level ${e.toLocaleString()}`; }); // (the top bar shows it too)
+    const reEst = () => { if (!online) void estWithAsync(l, foes).then((e) => { foeEst = e; const b = lvTop.querySelector('.lt-est'); if (b && (e !== l.est || foes.some((f) => f.crazy)) && !l.custom) b.textContent = `Level ${e.toLocaleString()}`; }); }; // (the top bar shows it too)
+    reEst();
     lvPlus.onclick = (e) => {
       e.stopPropagation(); ctx.audio.play('click');
       const on = !teamLv.classList.contains('on'); teamLv.classList.toggle('on', on); lvPlus.textContent = on ? '−' : '+';
@@ -1069,6 +1070,7 @@ export function openRpg(ctx: RpgCtx) {
       g.crazy = true; g.base.max += CRAZY_HP; g.max += CRAZY_HP; g.hp = g.max; priceLeave();
       stage.crazy(g.u3!);
       pop(g, `${ICONS.ultrapiercing}CRAZY GOBLIN! +${CRAZY_HP} HP`, 'crazy', -1.4, 900);
+      reEst(); // its extra health makes the level harder: the difficulty (and what losing costs) counts it
     }
     // name + health tags float above each unit
     // each tag's size, with what sits above it (?, skull, rally/buff arrows), measured now and then (not every frame)
@@ -1566,8 +1568,8 @@ export function openRpg(ctx: RpgCtx) {
       const reveal = seeAll(); // Reveal everything: no coins, gems, XP or items, and your progress isn't changed
       // enemies at a lower level than normal (divided) make a win worth less (the higher ones drop their own coins)
       const weaker = rewardScale(foes);
-      const coins = reveal ? 0 : win ? Math.max(1, Math.round((first ? l.reward : Math.ceil(l.reward / 3)) * weaker)) : 3;
-      const gems = reveal ? 0 : win ? Math.round((first ? l.gems : 0) * weaker) : Math.random() < 0.02 ? 1 : 0;
+      const coins = reveal ? 0 : win ? Math.max(1, Math.round((first ? l.reward : Math.ceil(l.reward / 6)) * weaker)) : 3; // replays: a sixth
+      const gems = reveal ? 0 : win ? Math.round((first ? l.gems : 0) * weaker) : Math.random() < (wonBefore ? 0.01 : 0.02) ? 1 : 0; // a loss on a level you've beaten: 1% for a gem
       if (!win) {
         ctx.inv.lvStat(l.id, 'l', wonBefore);
         // Champions: the enemy (not a boss) that did the most damage to your team may earn a star
@@ -1688,9 +1690,9 @@ const diffName = (l: Level) => (l.est > 5000 ? 'Deranged' : l.est > 1000 ? 'Insa
 const diffTag = (l: Level) => `<b class="rpg-diff ${diffName(l).toLowerCase()}">${diffName(l)}</b>`;
 /** Player XP for winning a level: more for later levels, much less for a replay (the secret levels count as far past the last level). */
 export function xpFor(l: Level, first: boolean) {
-  if (l.xp !== undefined) return first ? l.xp : Math.max(l.xp ? 1 : 0, Math.round(l.xp / 5)); // set in the Level Editor
+  if (l.xp !== undefined) return first ? l.xp : Math.max(l.xp ? 1 : 0, Math.round(l.xp / 10)); // set in the Level Editor
   const xid = l.secret ? (l.secret === 1 ? 1000 : 3000) : l.added || l.id >= CUSTOM_BASE ? Math.min(3000, Math.max(1, l.est)) : l.id; // a Level Editor level: by its estimated level
-  return first ? 20 + 4 * xid : 4 + Math.round(0.8 * xid);
+  return first ? 20 + 4 * xid : 2 + Math.round(0.4 * xid); // replays: about half what they were
 }
 
 /** Battle speeds, and the one you picked last (kept between battles). */
@@ -1728,14 +1730,16 @@ function seeded(seed: number) {
 /** Out of every enemy on every level (secret ones too), the share that is this unit at this level (same kind and same
  *  unit level; a boss counts only with the same boost). Counted once. */
 let shares: Map<string, number> | null = null;
+/** strength in bands (each band twice the last): a peasant with a bit more or less health (x0.7-x1.4) is still a plain peasant */
+const kBand = (k: number) => Math.round(Math.log2(Math.max(1e-9, k)));
 function unitShare(id: string, k: number, boss: number) {
   if (!shares) {
     shares = new Map(); let all = 0;
-    for (const l of [...LEVELS, ...SECRET_LEVELS]) for (const [t, kk, b] of l.enemies) { const key = `${t}|${kk}|${b > 1 ? b : 1}`; shares.set(key, (shares.get(key) ?? 0) + 1); all++; }
+    for (const l of [...LEVELS, ...SECRET_LEVELS]) for (const [t, kk, b] of l.enemies) { const key = `${t}|${kBand(kk)}|${b > 1 ? b : 1}`; shares.set(key, (shares.get(key) ?? 0) + 1); all++; }
     for (const [key, n] of shares) shares.set(key, n / Math.max(1, all));
     shares.set('', 1 / Math.max(1, all)); // (one that's on no level, from the Level Editor: as rare as a single one)
   }
-  return shares.get(`${id}|${k}|${boss > 1 ? boss : 1}`) ?? shares.get('')!;
+  return shares.get(`${id}|${kBand(k)}|${boss > 1 ? boss : 1}`) ?? shares.get('')!;
 }
 /** Battle Experienced: stars stay with an enemy on its level and build up each time you lose there (the enemy that
  *  hurt you most: 10% for its 1st star, then 5% a loss for the 2nd, 1% a loss for the 3rd). So the chance of an enemy
@@ -1759,9 +1763,9 @@ function appearChance(f: { boss: number; lvl?: LevelRoll; crazy?: boolean }, t: 
 /** The Estimated Level Difficulty with the enemies' rolled levels: the level's estimate plus how many levels stronger
  *  (or weaker) the rolled team scores than the normal one (a health or damage multiplier counts as that much more
  *  health, both as both). Worked out in the background (no freeze). */
-async function estWithAsync(l: Level, foes: { u: UnitDef; k: number; boss: number; lvl?: LevelRoll; stars?: number }[]) {
+async function estWithAsync(l: Level, foes: { u: UnitDef; k: number; boss: number; lvl?: LevelRoll; stars?: number; crazy?: boolean; max?: number }[]) {
   const base = foes.map((f) => [f.u.id, f.k, f.boss] as Foe);
-  const adj = foes.map((f) => [f.u.id, f.k * (!f.lvl ? 1 : f.lvl.stat === 'both' ? f.lvl.mult ** 2 : f.lvl.mult), f.boss, 0, f.stars ?? 0] as Foe); // Battle Experienced stars count too
+  const adj = foes.map((f) => [f.u.id, f.k * (!f.lvl ? 1 : f.lvl.stat === 'both' ? f.lvl.mult ** 2 : f.lvl.mult) * (f.crazy && f.max ? f.max / Math.max(1, f.max - CRAZY_HP) : 1), f.boss, 0, f.stars ?? 0] as Foe); // a Crazy Goblin's +300 health counts too // Battle Experienced stars count too
   const [a, b] = await Promise.all([teamPowerAsync(base), teamPowerAsync(adj)]);
   return a > 0 ? Math.max(1, Math.round(l.est + (b - a))) : l.est;
 }
