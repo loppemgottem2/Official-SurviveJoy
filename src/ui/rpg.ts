@@ -918,7 +918,16 @@ export function openRpg(ctx: RpgCtx) {
     let camOn = false;
     const camBtn = el('button', 'hb rpg-fast rpg-cam-btn', '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 2h4v1h3v7H1V3h3zM2 4v5h8V4zM5 5h2v1h1v2H7v1H5V8H4V6h1z"/></svg>');
     const camReset = el('button', 'hb rpg-fast rpg-cam-reset', ICONS.undo);
-    camBtn.onclick = () => { ctx.audio.play('click'); camOn = !camOn; camBtn.classList.toggle('on', camOn); view.classList.toggle('cam', camOn); };
+    camBtn.onclick = () => {
+      ctx.audio.play('click'); camOn = !camOn; camBtn.classList.toggle('on', camOn); view.classList.toggle('cam', camOn);
+      // the first time: the rest of the world around the fight is built, with the levels near this one out in the distance
+      if (camOn && !l.inside && !l.secret && l.place !== 'ship') {
+        const me = node(l.id), wonNow = loadWon();
+        const near = LEVELS.filter((x) => x.id !== l.id && !x.secret && !x.inside && x.id > 0).map((x) => ({ x, d: Math.hypot(x.x - me.x, x.y - me.y) }))
+          .sort((a, b) => a.d - b.d).slice(0, 6).map(({ x }) => ({ id: x.id, theme: x.theme, dx: x.x - me.x, dz: x.y - me.y, won: wonNow.includes(x.id) }));
+        stage.extendWorld(l.theme, near);
+      }
+    };
     camReset.onclick = () => { ctx.audio.play('click'); stage.resetCam(); };
     menu.append(camReset, camBtn, infoBtn);
     const showCtl = () => {
