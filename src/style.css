@@ -1483,3 +1483,6 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 .rpg-cam-reset { position: relative; }
 .rpg-cam-reset small { position: absolute; left: 0; right: 0; font-size: 8px; line-height: 1; letter-spacing: 0; text-align: center; pointer-events: none; }
 .rpg-cam-reset .cr-t { top: 2px; } .rpg-cam-reset .cr-b { bottom: 2px; }
+/* a popup is open over the map: the map's blinking and glowing layers hold still behind it (they're covered anyway),
+   so the phone isn't redrawing the whole map every frame while the popup opens and scrolls */
+body:has(.rpg-sheet-back) .rpg-world *, body:has(.rpg-sheet-back) .rpg-map canvas.rpg-ghostc { animation-play-state: paused !important; }

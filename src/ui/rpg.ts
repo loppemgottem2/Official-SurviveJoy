@@ -234,6 +234,13 @@ export function openRpg(ctx: RpgCtx) {
   // 160px: the popup shows them at most 72px wide, and it's the size the Bag already draws (same cached pictures),
   // drawn without resizing the picture renderer (resizing it is slow)
   function unitThumb(u: UnitDef) { return thumbs.skin(encodeSkin(u.make()), u.acc); }
+  /** your team's pictures are drawn while the map sits idle, so tapping a level opens its popup at once */
+  function warmTeamPics() {
+    const list = myTeam().map((x) => UNIT_BY_ID.get(x.id)).filter((u): u is UnitDef => !!u);
+    const idle = (f: () => void) => ('requestIdleCallback' in window ? (window as unknown as { requestIdleCallback: (f: () => void, o: { timeout: number }) => void }).requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 200));
+    const next = (i: number) => { if (i < list.length) idle(() => { void thumbs.skinAsync(encodeSkin(list[i].make()), list[i].acc).then(() => next(i + 1)); }); };
+    next(0);
+  }
   /** Gets the level popup's slow parts ready in the background while the map is open, so tapping a level shows it
    *  straight away: every kind of unit's picture, each kind's Unit Level, and your team's Team Level (both are
    *  battle simulations, saved once worked out). Only while the finger is off the screen (never while scrolling the
@@ -262,6 +269,7 @@ export function openRpg(ctx: RpgCtx) {
     setTimeout(step, 400);
   }
   function showMap(focus = 0) {
+    warmTeamPics();
     warmThumbs();
     ctx.audio.setTrack('map');
     const page = shell('rpg-map');
@@ -637,7 +645,7 @@ export function openRpg(ctx: RpgCtx) {
     const cards = [...mine, ...foes], ulv = [...body.querySelectorAll('.rpg-ulv b')];
     // pictures: the ones already drawn go in now, any new ones one per frame right after the popup shows
     const pics = [...body.querySelectorAll<HTMLImageElement>('img.rpg-pic')];
-    const fillPic = (i: number) => { if (i >= cards.length || !back.isConnected) return; pics[i].src = cards[i].img; requestAnimationFrame(() => fillPic(i + 1)); };
+    const fillPic = (i: number) => { if (i >= cards.length || !back.isConnected) return; const u = cards[i].u; void thumbs.skinAsync(encodeSkin(u.make()), u.acc).then((url) => { pics[i].src = url; }); requestAnimationFrame(() => fillPic(i + 1)); };
     requestAnimationFrame(() => fillPic(0));
     const nextUnit = async (i: number) => { // (worked out in the background, one after another: no freeze)
       if (i >= cards.length || !back.isConnected) return;
@@ -925,7 +933,7 @@ export function openRpg(ctx: RpgCtx) {
         const me = node(l.id);
         const same = (x: typeof l) => x.theme === l.theme || (x.theme === 'riverisle' && l.theme === 'stream') || (x.theme === 'stream' && l.theme === 'riverisle');
         const near = LEVELS.filter((x) => x.id !== l.id && same(x) && !x.secret && !x.inside && x.place !== 'ship' && x.id > 0).map((x) => ({ x, d: Math.hypot(x.x - me.x, x.y - me.y) }))
-          .sort((a, b) => a.d - b.d).slice(0, 8).map(({ x }) => ({ id: x.id, theme: x.theme, name: x.name, crop: cropOf(x), zone: x.theme === 'church' ? churchZone(x) : undefined, dx: x.x - me.x, dz: x.y - me.y }));
+          .sort((a, b) => a.d - b.d).slice(0, 24).map(({ x }) => ({ id: x.id, theme: x.theme, name: x.name, crop: cropOf(x), zone: x.theme === 'church' ? churchZone(x) : undefined, dx: x.x - me.x, dz: x.y - me.y }));
         stage.extendWorld(near, { theme: l.theme, name: l.name, crop: cropOf(l), zone: l.theme === 'church' ? churchZone(l) : undefined });
         if ((import.meta as unknown as { env: { DEV: boolean } }).env.DEV) (window as unknown as { __near: unknown; __stage: unknown }).__near = near, (window as unknown as { __stage: unknown }).__stage = stage; // (tests only)
       }

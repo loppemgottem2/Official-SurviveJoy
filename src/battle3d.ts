@@ -231,17 +231,20 @@ export class BattleStage {
    *  water, ground and scenery run on with no edge. Back to the usual view (Reverse), and it's all hidden again. */
   extendWorld(near: { id: number; theme: Theme; name?: string; crop?: Crop; zone?: 'dusk' | 'near' | 'mid' | 'far'; dx: number; dz: number }[], self: { theme: Theme; name?: string; crop?: Crop; zone?: 'dusk' | 'near' | 'mid' | 'far' }) {
     if (this.extended) { this.showWorld(true); return; } this.extended = true;
-    const C = 120, H = C / 2, grp = new THREE.Group(), was = this.scene.children.length;
+    const C = 100, H = C / 2, R = 2, grp = new THREE.Group(), was = this.scene.children.length;
     // the 8 squares round this one; the nearest levels of the same kind go in the square on their side of the map
     const cells: { x: number; z: number; n?: (typeof near)[number] }[] = [];
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (i || j) cells.push({ x: i * C, z: j * C });
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (i || j) cells.push({ x: i * C, z: j * C });
+    cells.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)); // the nearest levels go in the squares next to this one
     for (const n of near) {
       const a = Math.atan2(n.dz, n.dx); let best: (typeof cells)[number] | undefined, bd = 9;
-      for (const c of cells) { if (c.n) continue; let d = Math.abs(Math.atan2(c.z, c.x) - a); d = Math.min(d, Math.PI * 2 - d); if (d < bd) { bd = d; best = c; } }
+      const ring = Math.min(...cells.filter((c) => !c.n).map((c) => Math.max(Math.abs(c.x), Math.abs(c.z))));
+      for (const c of cells) { if (c.n || Math.max(Math.abs(c.x), Math.abs(c.z)) !== ring) continue; let d = Math.abs(Math.atan2(c.z, c.x) - a); d = Math.min(d, Math.PI * 2 - d); if (d < bd) { bd = d; best = c; } }
       if (best) best.n = n;
     }
     this.renderer.localClippingEnabled = true;
     const cut = (x: number, z: number) => ([[1, 0, 0, H - x], [-1, 0, 0, H + x], [0, 0, 1, H - z], [0, 0, -1, H + z]] as const).map(([a, b2, c, d]) => new THREE.Plane(new THREE.Vector3(a, b2, c), d));
+    const same = new Map<string, THREE.Material>();
     const keep = { variant: this.variant, levelId: this.levelId, lname: this.lname, crop: this.crop, rowCrop: this.rowCrop, pasture: this.pasture, zone: this.zone, groundY: this.groundY, groundCol: this.groundCol, offBright: this.offBright, bg: this.scene.background, fog: this.scene.fog, seed };
     for (const c of cells) {
       const n = c.n ?? { id: -1, ...self }, before = this.scene.children.length;
@@ -255,11 +258,7 @@ export class BattleStage {
       const place = new THREE.Group(); place.position.set(c.x, 0, c.z);
       for (const o of this.scene.children.slice(before)) { if ((o as THREE.Light).isLight) { o.removeFromParent(); continue; } place.add(o); }
       this.scene.add(place);
-      const planes = cut(c.x, c.z), clones = new Map<THREE.Material, THREE.Material>();
-      place.traverse((o) => {
-        const m = o as THREE.Mesh; if (!m.isMesh || Array.isArray(m.material)) return;
-        const mm = m.material as THREE.Material; let k = clones.get(mm); if (!k) { k = mm.clone(); k.clippingPlanes = planes; clones.set(mm, k); } m.material = k;
-      });
+      this.trimTo(place, c.x, c.z, H, cut(c.x, c.z), same);
       if (c.n) { const sign = levelSign(c.n.id); sign.position.set(c.x, 10, c.z); this.scene.add(sign); }
     }
     this.seedBump = 0;
@@ -282,13 +281,41 @@ export class BattleStage {
     // past the last squares the land fades into the haze all the way to the horizon (no edge to see)
     if (this.scene.fog instanceof THREE.Fog) {
       const sh = new THREE.Shape([new THREE.Vector2(-2000, -2000), new THREE.Vector2(2000, -2000), new THREE.Vector2(2000, 2000), new THREE.Vector2(-2000, 2000)]);
-      sh.holes.push(new THREE.Path([new THREE.Vector2(-180, -180), new THREE.Vector2(-180, 180), new THREE.Vector2(180, 180), new THREE.Vector2(180, -180)]));
+      sh.holes.push(new THREE.Path([new THREE.Vector2(-250, -250), new THREE.Vector2(-250, 250), new THREE.Vector2(250, 250), new THREE.Vector2(250, -250)]));
       const haze = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: this.scene.fog.color })); haze.rotation.x = -Math.PI / 2; haze.position.y = -0.3; grp.add(haze);
     }
     this.scene.add(grp); this.world = grp; this.scene.updateMatrixWorld(true);
     this.homeCut = cut(0, 0);
     this.fog0 = this.scene.fog instanceof THREE.Fog ? [this.scene.fog.near, this.scene.fog.far] : undefined;
     this.showWorld(true);
+  }
+  /** Cut a built level down to its square: what's outside goes, ground, water and long banks are cut to the square's
+   *  edges (so every square is the same kind of thing as the rest, and the lot can be joined into a few shapes),
+   *  and the same-looking materials are shared. Anything that can't be cut that way is clipped by its material. */
+  private trimTo(place: THREE.Object3D, cx: number, cz: number, H: number, planes: THREE.Plane[], same: Map<string, THREE.Material>) {
+    place.updateMatrixWorld(true);
+    const box = new THREE.Box3(), list: THREE.Mesh[] = [];
+    place.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material)) list.push(m); });
+    for (const m of list) {
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+      const x0 = Math.max(box.min.x, cx - H), x1 = Math.min(box.max.x, cx + H), z0 = Math.max(box.min.z, cz - H), z1 = Math.min(box.max.z, cz + H);
+      const mm = m.material as THREE.MeshLambertMaterial;
+      if (x0 >= x1 || z0 >= z1) { m.removeFromParent(); continue; } // all outside
+      const inside = box.min.x >= cx - H && box.max.x <= cx + H && box.min.z >= cz - H && box.max.z <= cz + H;
+      if (!inside) {
+        const w = box.max.x - box.min.x, d = box.max.z - box.min.z, local = m.parent === place;
+        if (w < H / 2 && d < H / 2) { const mx = (box.min.x + box.max.x) / 2, mz = (box.min.z + box.max.z) / 2; if (Math.abs(mx - cx) > H || Math.abs(mz - cz) > H) { m.removeFromParent(); continue; } }
+        else if (local && box.max.y - box.min.y < 0.02 && (m.geometry as THREE.PlaneGeometry).type === 'PlaneGeometry') { m.geometry = new THREE.PlaneGeometry(x1 - x0, z1 - z0); m.rotation.set(-Math.PI / 2, 0, 0); m.scale.set(1, 1, 1); m.position.x = (x0 + x1) / 2 - cx; m.position.z = (z0 + z1) / 2 - cz; }
+        else if (local && m.geometry === geo && !m.rotation.x && !m.rotation.y && !m.rotation.z) { m.scale.x = x1 - x0; m.scale.z = z1 - z0; m.position.x = (x0 + x1) / 2 - cx; m.position.z = (z0 + z1) / 2 - cz; }
+        else { const k = mm.clone(); k.clippingPlanes = planes; m.material = k; continue; }
+      }
+      // the same look, the same material (so it all joins up)
+      if (!mm.map && !mm.clippingPlanes?.length) {
+        const key = [mm.type, mm.color?.getHexString(), mm.emissive?.getHexString(), mm.emissiveIntensity, mm.opacity, mm.transparent, mm.depthWrite, mm.side, mm.fog].join('|');
+        const k = same.get(key); if (k) m.material = k; else same.set(key, mm);
+      }
+    }
   }
   private seedBump = 0;
   private homeCut: THREE.Plane[] = [];
@@ -313,7 +340,7 @@ export class BattleStage {
         });
       }
     } else { for (const [m, mm] of this.homeMats) m.material = mm; this.homeMats.clear(); }
-    if (this.scene.fog instanceof THREE.Fog && this.fog0) { this.scene.fog.near = this.fog0[0]; this.scene.fog.far = on ? Math.max(this.fog0[1], 150) : this.fog0[1]; }
+    if (this.scene.fog instanceof THREE.Fog && this.fog0) { this.scene.fog.near = on ? Math.max(this.fog0[0], 45) : this.fog0[0]; this.scene.fog.far = on ? 235 : this.fog0[1]; } // (a long, gentle fade into the haze) }
     this.camera.far = on ? 2000 : 200; this.camera.updateProjectionMatrix();
   }
   private decor(theme: Theme, decorName: string) {

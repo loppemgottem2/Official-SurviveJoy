@@ -47,6 +47,30 @@ class Thumbs {
     this.cache.set(key, url); return url;
   }
 
+  private pending = new Map<string, Promise<string>>();
+  /** Same picture as `skin`, but the slow part (packing it into a picture file) is done off to the side, so a popup
+   *  full of new pictures opens without a freeze; the result is cached the same way. */
+  skinAsync(data: string | Skin, acc: string[] = []): Promise<string> {
+    const key = (typeof data === 'string' ? data : encodeSkin(data)) + '|' + acc.join(',');
+    const hit = this.cache.get(key); if (hit) return Promise.resolve(hit);
+    const p0 = this.pending.get(key); if (p0) return p0;
+    const r = this.ensure(), sk = typeof data === 'string' ? decodeSkin(data) : data;
+    if (!sk) return Promise.resolve('');
+    if (!this.av) { this.av = new Avatar(sk); this.av.shadow.visible = false; this.scene.add(this.av.root); }
+    this.av.root.visible = true;
+    this.av.setSkin(sk); this.av.setAccessories(acc);
+    this.av.root.rotation.y = -0.45;
+    this.av.update(0.016, 0, true, 0);
+    const tall = acc.some((a) => ACC_BY_ID.get(a)?.slot === 'head');
+    this.cam.position.set(0, 1.4, tall ? 6.1 : 5.4); this.cam.lookAt(0, tall ? 1.38 : 1.22, 0);
+    r.render(this.scene, this.cam);
+    const p = new Promise<string>((res) => r.domElement.toBlob((b) => {
+      const url = b ? URL.createObjectURL(b) : r.domElement.toDataURL('image/png');
+      this.cache.set(key, url); this.pending.delete(key); res(url);
+    }, 'image/png'));
+    this.pending.set(key, p); return p;
+  }
+
   /** Same picture as `skin`, but it gives the canvas it was drawn on (one per size, reused, so only one can be on
    *  screen at a time) instead of saving it as a PNG and copying it: both of those are slow and freeze whatever
    *  animation is playing. */
