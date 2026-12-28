@@ -258,7 +258,15 @@ export class BattleStage {
       B(cx, 0.01, cz, 26, 0.02, 22, L.ground);
       for (let k = 0; k < 10; k++) { const a = rnd() * Math.PI * 2, r = 7 + rnd() * 4; this.worldProp(L.prop, cx + Math.cos(a) * r * 1.3, cz + Math.sin(a) * r, 0.8 + rnd() * 0.5); }
       // its own scenery from its name (cows, a windmill, a gate...), moved out to where it is
-      if (n.name) addDecor({ box: (x, y, z, w, h, d, c, e) => this.box(cx + x * 0.6, y, cz + 8 + z * 0.6, w, h, d, c, e), add: (o) => { o.position.x = cx + o.position.x * 0.6; o.position.z = cz + 8 + o.position.z * 0.6; this.scene.add(o); }, upd: () => {}, rnd, tree: (x, z, l, d, sc) => this.tree(cx + x * 0.6, cz + 8 + z * 0.6, l, d, sc), scene: this.scene }, n.name, false, n.theme);
+      // (built as if it were this fight, then the whole lot is moved out there and shrunk a bit, so its windmills
+      // still turn, its kites still fly, and so on)
+      if (n.name) {
+        const before = this.scene.children.length;
+        addDecor({ box: (...a) => this.box(...a), add: (o) => this.scene.add(o), upd: (f) => this.updaters.push(f), rnd, tree: (x, z, l, d, sc) => this.tree(x, z, l, d, sc), scene: this.scene }, n.name, false, n.theme);
+        const place = new THREE.Group(); place.position.set(cx, 0, cz + 8); place.scale.setScalar(0.6);
+        for (const o of this.scene.children.slice(before)) place.add(o);
+        this.scene.add(place);
+      }
       // and its enemies, standing there in their rows like when you fight it, facing this fight
       const face = Math.atan2(-cx, -cz);
       n.units.slice(0, 6).forEach((u, j) => {
@@ -272,10 +280,11 @@ export class BattleStage {
     if (this.scene.fog instanceof THREE.Fog) { this.scene.fog.near *= 1.6; this.scene.fog.far = Math.max(this.scene.fog.far * 3, 280); }
     this.camera.far = Math.max(this.camera.far, 600); this.camera.updateProjectionMatrix();
     // join the new still scenery into a few shapes (like the rest), so it costs little to draw
-    const fresh = this.scene.children.slice(was).filter((o) => (o as THREE.Mesh).isMesh && o !== big && !((o as THREE.Mesh).material as THREE.Material).transparent) as THREE.Mesh[];
+    const fresh: THREE.Mesh[] = [];
+    for (const top of this.scene.children.slice(was)) top.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m !== big && !Array.isArray(m.material) && !(m.material as THREE.Material).transparent && !(m as THREE.InstancedMesh).isInstancedMesh) fresh.push(m); });
     const groups = new Map<string, THREE.BufferGeometry[]>(), mats = new Map<string, THREE.Material>();
     for (const a of this.farUnits) a.root.traverse((o) => avParts.add(o));
-    const moving = new Set<THREE.Object3D>(); { this.scene.updateMatrixWorld(true); const snap = () => fresh.map((m) => m.matrixWorld.elements.join(',')); const a = snap(); for (const f of this.updaters) f(2.3); const b = snap(); fresh.forEach((m, i) => { if (a[i] !== b[i]) moving.add(m); }); }
+    const moving = new Set<THREE.Object3D>(); { this.scene.updateMatrixWorld(true); const snap = () => { this.scene.updateMatrixWorld(true); return fresh.map((m) => m.matrixWorld.elements.join(',')); }; const a = snap(); for (const f of this.updaters) f(2.3); const b = snap(); for (const f of this.updaters) f(5.1); const c = snap(); fresh.forEach((m, i) => { if (a[i] !== b[i] || a[i] !== c[i]) moving.add(m); }); }
     for (const m of fresh) {
       if (avParts.has(m) || moving.has(m)) continue;
       m.updateMatrixWorld(true); const mm = m.material as THREE.Material, key = mm.uuid;
