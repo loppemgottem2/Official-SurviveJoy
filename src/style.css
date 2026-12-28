@@ -1486,3 +1486,5 @@ body.rpg-on .sq.play::after, body.rpg-on .sq.pink, body:has(.modal.store) .sq.pl
 /* a popup is open over the map: the map's blinking and glowing layers hold still behind it (they're covered anyway),
    so the phone isn't redrawing the whole map every frame while the popup opens and scrolls */
 body:has(.rpg-sheet-back) .rpg-world *, body:has(.rpg-sheet-back) .rpg-map canvas.rpg-ghostc { animation-play-state: paused !important; }
+.poop-btn { position: absolute; right: 11px; top: calc(env(safe-area-inset-top, 0px) + 230px); width: 39px; height: 39px; padding: 5px; z-index: 5; background: #d8a868; box-shadow: 0 4px 0 #7a5a2a; }
+.poop-btn svg { width: 100%; height: 100%; }
