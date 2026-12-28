@@ -145,7 +145,6 @@ const stone: Prop = (k, x, z) => { k.box(x, 1.3, z, 1.2, 2.6, 0.7, '#8c8c98'); k
 const herbs: Prop = (k, x, z) => { for (let i = 0; i < 5; i++) { const px = x + i * 0.9 - 1.8; k.box(px, 0.25, z, 0.6, 0.5, 0.6, '#b8603a'); k.box(px, 0.65, z, 0.5, 0.35, 0.5, ['#4aac44', '#6ac04a', '#3f8a3a', '#a87ae8', '#4aac44'][i]); } };
 const books: Prop = (k, x, z) => { k.box(x, 1.2, z, 2.4, 2.4, 0.6, '#6a4020'); for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) k.box(x - 1 + i * 0.3, 0.5 + r * 0.75, z + 0.25, 0.22, 0.55, 0.2, ['#c83a3a', '#3a6ac8', '#3a9a5a', '#d8a83a'][(i + r) % 4]); };
 const moon: Prop = (k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 8), new THREE.MeshBasicMaterial({ color: '#f4f0d0' })); m.position.set(-18, 22, -60); k.add(m); };
-const sun: Prop = (k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(4, 12, 8), new THREE.MeshBasicMaterial({ color: '#fff2a0' })); m.position.set(20, 26, -70); k.add(m); };
 const fog: Prop = (k) => { const f = k.scene.fog as THREE.Fog | null; if (f) { f.near *= 0.55; f.far *= 0.6; } };
 const flags: Prop = (k, x, z) => { for (let i = 0; i < 2; i++) { k.box(x + i * 5, 2, z, 0.12, 4, 0.12, '#e8e8f0'); const f = k.box(x + i * 5 + 0.6, 3.7, z, 1.2, 0.5, 0.04, '#ff5a4a'); k.upd((t) => { f.scale.x = 0.8 + Math.sin(t * 6 + i) * 0.2; f.rotation.y = Math.sin(t * 5 + i) * 0.4; }); } };
 const lark: Prop = (k, x, z) => { for (let i = 0; i < 3; i++) bird(k, x + i, 4 + i, z, '#a8885a', '#6a4a2a', 0.8, true); };
@@ -228,7 +227,7 @@ const RULES: [RegExp, Prop, number][] = [
   [/lookout|watch/, tower, 1], [/sandcastle/, sandcastle, 1], [/chest|treasure|loot|cache/, chest, 1], [/buried|map/, xmark, 1], [/bottle/, bottle, 1], [/rowboat|shipwreck|sunken/, rowboat, 1], [/anchor/, anchor, 1],
   [/cactus/, cactus, 2], [/hut/, hut, 1], [/coral|reef/, coral, 1], [/shell/, shells, 1], [/driftwood/, driftwood, 1], [/tide/, pools, 1], [/kelp/, kelp, 1], [/palm/, palms, 1], [/coconut/, coconuts, 1], [/dune/, dunes, 1], [/smuggler/, crates, 1],
   [/banner|pennant|herald/, banners, 1], [/lance|tourney|joust|knight's field/, tourney, 1], [/training|archer/, targets, 1], [/kennel/, kennel, 1], [/smithy|forge/, smithy, 1], [/siege/, catapult, 1], [/shield/, shields, 1], [/orchard/, orchard, 1],
-  [/herb/, herbs, 1], [/library|scroll/, books, 1], [/stone|shrine|sermon/, stone, 1], [/moon/, moon, 1], [/sun/, sun, 1], [/fog|misty|mist/, fog, 1], [/windy|breeze|kite hill/, flags, 1],
+  [/herb/, herbs, 1], [/library|scroll/, books, 1], [/stone|shrine|sermon/, stone, 1], [/moon/, moon, 1], [/fog|misty|mist/, fog, 1], [/windy|breeze|kite hill/, flags, 1],
 ];
 
 /** Background spots for props: behind the fight and off to its sides, never in front of the camera. */
@@ -238,7 +237,7 @@ const SPOTS: [number, number][] = [[-4.5, -11], [4.5, -11.5], [0, -14], [-7, -14
 /** On a beach, island or sea rock the water starts just behind the fight: land things stand on the sand beside it. */
 const SHORE_SPOTS: [number, number][] = [[-7.5, -5.5], [7.5, -6], [-10.5, -3.5], [10.5, -4], [-5, -6.5], [5, -6.8], [-13, -1], [13, -1.5]];
 /** the things that belong out in the water */
-const IN_WATER = new Set<Prop>([shark, fish, rowboat, kelp, coral, gull, bats, lark, butterflies, kite, moon, sun, fog]);
+const IN_WATER = new Set<Prop>([shark, fish, rowboat, kelp, coral, gull, bats, lark, butterflies, kite, moon, fog]);
 
 export function addDecor(k: DecorKit, name: string, shore = false, theme = ''): number {
   const n = name.toLowerCase(); let spot = 0, land = 0, kinds = 0;

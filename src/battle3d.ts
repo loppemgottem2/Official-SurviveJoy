@@ -151,6 +151,7 @@ export class BattleStage {
   private levelId = 0;
   private groundCol = '#5fb048';
   private extended = false;
+  private farUnits: Avatar[] = [];
   /** church fields: how close to the cemetery or the church (sets the time of day and the layout) */
   private zone: 'dusk' | 'near' | 'mid' | 'far' = 'dusk';
   constructor(private host: HTMLElement, theme: Theme, levelId = 0, crop?: Crop, decorName?: string, zone?: 'dusk' | 'near' | 'mid' | 'far') {
@@ -239,35 +240,44 @@ export class BattleStage {
    *  stay light): the ground runs on much further, more trees, rocks and bits of this place fill the distance so you
    *  don't see the edge of the map, the fog is pushed back, and the levels near this one on the map stand out there
    *  in their own direction: a patch of their ground with their own kind of scenery and a flag (green: beaten). */
-  extendWorld(theme: Theme, near: { id: number; theme: Theme; dx: number; dz: number; won: boolean }[]) {
+  extendWorld(theme: Theme, near: { id: number; theme: Theme; name?: string; dx: number; dz: number; units: { skin: Skin; acc: string[]; size: number }[] }[]) {
     if (this.extended) return; this.extended = true;
-    const grp = new THREE.Group(), was = this.scene.children.length, flags = new Set<THREE.Object3D>(); // (the flags wave: not joined)
+    const grp = new THREE.Group(), was = this.scene.children.length, avParts = new Set<THREE.Object3D>();
     const B = (x: number, y: number, z: number, w: number, h: number, d: number, c: string) => this.box(x, y, z, w, h, d, c);
     const big = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mat(this.groundCol)); big.rotation.x = -Math.PI / 2; big.position.y = -0.02; this.scene.add(big);
     const look = WORLD_LOOK[theme] ?? WORLD_LOOK.meadow;
     // the distance, all the way round: this place's own scenery
     for (let i = 0; i < 150; i++) {
-      const a = rnd() * Math.PI * 2, r = 34 + rnd() * 110, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const a = rnd() * Math.PI * 2, r = 34 + rnd() * 160, x = Math.cos(a) * r, z = Math.sin(a) * r;
       this.worldProp(look.prop, x, z, 0.9 + rnd() * 0.8);
     }
-    for (let i = 0; i < 6; i++) { const a = rnd() * Math.PI * 2, r = 150 + rnd() * 60; const h = 14 + rnd() * 18; B(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r, 30 + rnd() * 30, h, 30 + rnd() * 20, look.hill); } // far hills
     // the levels nearby, each in its own direction from this one
     near.forEach((n, i) => {
-      const len = Math.hypot(n.dx, n.dz) || 1, dist = 46 + i * 9, cx = (n.dx / len) * dist, cz = (n.dz / len) * dist;
+      const len = Math.hypot(n.dx, n.dz) || 1, dist = 85 + i * 16, cx = (n.dx / len) * dist, cz = (n.dz / len) * dist;
       const L = WORLD_LOOK[n.theme] ?? WORLD_LOOK.meadow;
-      B(cx, 0.01, cz, 16, 0.02, 12, L.ground);
-      for (let k = 0; k < 7; k++) { const a = rnd() * Math.PI * 2, r = 2.5 + rnd() * 4.5; this.worldProp(L.prop, cx + Math.cos(a) * r * 1.3, cz + Math.sin(a) * r, 0.8 + rnd() * 0.5); }
-      B(cx, 2.4, cz, 0.18, 4.8, 0.18, '#5a3a1e'); // a flag pole: green flag for a beaten level, blue for one you haven't
-      const f = B(cx + 0.7, 4.3, cz, 1.3, 0.8, 0.06, n.won ? '#3fc83a' : '#3a8dff'); flags.add(f); const t0 = i; this.updaters.push((t) => { f.rotation.y = Math.sin(t * 1.6 + t0) * 0.25; });
-      const sign = levelSign(n.id); sign.position.set(cx, 6.2, cz); this.scene.add(sign);
+      B(cx, 0.01, cz, 26, 0.02, 22, L.ground);
+      for (let k = 0; k < 10; k++) { const a = rnd() * Math.PI * 2, r = 7 + rnd() * 4; this.worldProp(L.prop, cx + Math.cos(a) * r * 1.3, cz + Math.sin(a) * r, 0.8 + rnd() * 0.5); }
+      // its own scenery from its name (cows, a windmill, a gate...), moved out to where it is
+      if (n.name) addDecor({ box: (x, y, z, w, h, d, c, e) => this.box(cx + x * 0.6, y, cz + 8 + z * 0.6, w, h, d, c, e), add: (o) => { o.position.x = cx + o.position.x * 0.6; o.position.z = cz + 8 + o.position.z * 0.6; this.scene.add(o); }, upd: () => {}, rnd, tree: (x, z, l, d, sc) => this.tree(cx + x * 0.6, cz + 8 + z * 0.6, l, d, sc), scene: this.scene }, n.name, false, n.theme);
+      // and its enemies, standing there in their rows like when you fight it, facing this fight
+      const face = Math.atan2(-cx, -cz);
+      n.units.slice(0, 6).forEach((u, j) => {
+        const row = Math.floor(j / 3), col = j % 3, av = new Avatar(u.skin); av.setAccessories(u.acc);
+        const lx = (col - 1) * 2.5, lz = row * 2.2, cs = Math.cos(face), sn = Math.sin(face);
+        av.root.position.set(cx + lx * cs + lz * sn, 0, cz - lx * sn + lz * cs); av.root.rotation.y = face; av.root.scale.setScalar(u.size);
+        this.scene.add(av.root); this.farUnits.push(av);
+      });
+      const sign = levelSign(n.id); sign.position.set(cx, 7, cz); this.scene.add(sign);
     });
-    if (this.scene.fog instanceof THREE.Fog) { this.scene.fog.near *= 1.6; this.scene.fog.far = Math.max(this.scene.fog.far * 2.2, 170); }
+    if (this.scene.fog instanceof THREE.Fog) { this.scene.fog.near *= 1.6; this.scene.fog.far = Math.max(this.scene.fog.far * 3, 280); }
     this.camera.far = Math.max(this.camera.far, 600); this.camera.updateProjectionMatrix();
     // join the new still scenery into a few shapes (like the rest), so it costs little to draw
     const fresh = this.scene.children.slice(was).filter((o) => (o as THREE.Mesh).isMesh && o !== big && !((o as THREE.Mesh).material as THREE.Material).transparent) as THREE.Mesh[];
     const groups = new Map<string, THREE.BufferGeometry[]>(), mats = new Map<string, THREE.Material>();
+    for (const a of this.farUnits) a.root.traverse((o) => avParts.add(o));
+    const moving = new Set<THREE.Object3D>(); { this.scene.updateMatrixWorld(true); const snap = () => fresh.map((m) => m.matrixWorld.elements.join(',')); const a = snap(); for (const f of this.updaters) f(2.3); const b = snap(); fresh.forEach((m, i) => { if (a[i] !== b[i]) moving.add(m); }); }
     for (const m of fresh) {
-      if (flags.has(m)) continue;
+      if (avParts.has(m) || moving.has(m)) continue;
       m.updateMatrixWorld(true); const mm = m.material as THREE.Material, key = mm.uuid;
       (groups.get(key) ?? groups.set(key, []).get(key)!).push(m.geometry.clone().applyMatrix4(m.matrixWorld)); mats.set(key, mm); m.removeFromParent();
     }
@@ -1261,7 +1271,6 @@ export class BattleStage {
       this.scene.add(im);
     }
     this.around(6, 30, 36, (x, z) => this.tree(x, z));
-    for (let i = 0; i < 3; i++) this.box(-18 + i * 16, 15 + rnd() * 3, -42, 6, 1.6, 3, '#ffffff'); // clouds
   }
 
   /** Skull Rock: a huge skull-shaped crag rising out of the sea behind the fight, with dark eye sockets that glow faintly. */
@@ -1352,7 +1361,6 @@ export class BattleStage {
       const flowers = /daisy|flower|poppy|blossom|bloom|clover|bluebell|buttercup|lavender|rose|primrose|dandelion/.test(this.lname) || (this.levelId * 7 + 3) % 3 !== 0;
       if (flowers) for (let i = 0; i < 70; i++) { const x = (rnd() - 0.5) * 40, z = (rnd() - 0.5) * 22; if (Math.abs(z) < 4 && Math.abs(x) < 9) continue; this.box(x, 0.2, z, 0.25, 0.25, 0.25, ['#ff6fb5', '#ffd84a', '#ffffff', '#b98cff'][i % 4]); this.box(x, 0.06, z, 0.08, 0.2, 0.08, '#2f7d2b'); }
       this.around(26, 11, 22, (x, z) => this.tree(x, z));
-      for (let i = 0; i < 4; i++) this.box(-20 + i * 13, 14 + rnd() * 3, -40, 6, 1.6, 3, '#ffffff'); // clouds
     } else if (theme === 'farm' && this.crop) {
       this.cropField(this.crop);
     } else if (theme === 'farm') {
@@ -1579,7 +1587,6 @@ export class BattleStage {
       if (damp) {
         const pud = new THREE.MeshLambertMaterial({ color: '#7a92a8', emissive: '#2a3a4a', emissiveIntensity: 0.3 });
         for (let i = 0; i < 12; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.03, 14), pud); p.scale.set(0.8 + rnd() * 1.6, 1, 0.5 + rnd()); p.position.set((rnd() - 0.5) * 30, 0.03, (rnd() - 0.5) * 14); this.scene.add(p); }
-        for (let i = 0; i < 4; i++) this.box(-24 + i * 16, 15 + rnd() * 2, -40, 9, 2, 4, '#a8b0b8'); // grey clouds
       } else for (let i = 0; i < 4; i++) this.box(-24 + i * 16, 15 + rnd() * 2, -40, 7, 1.6, 3, '#ffffff');
       // the castle far away: walls with battlements, two towers with blue roofs and flags
       const cz = -17, cs = 0.85;

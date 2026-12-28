@@ -917,15 +917,17 @@ export function openRpg(ctx: RpgCtx) {
     // button puts it back to the usual view every battle starts with.
     let camOn = false;
     const camBtn = el('button', 'hb rpg-fast rpg-cam-btn', '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 2h4v1h3v7H1V3h3zM2 4v5h8V4zM5 5h2v1h1v2H7v1H5V8H4V6h1z"/></svg>');
-    const camReset = el('button', 'hb rpg-fast rpg-cam-reset', ICONS.undo);
+    const camReset = el('button', 'hb rpg-fast rpg-cam-reset', `<small class="cr-t">Camera</small>${ICONS.undo}<small class="cr-b">Reverse</small>`);
     camBtn.onclick = () => {
       ctx.audio.play('click'); camOn = !camOn; camBtn.classList.toggle('on', camOn); view.classList.toggle('cam', camOn);
       // the first time: the rest of the world around the fight is built, with the levels near this one out in the distance
       if (camOn && !l.inside && !l.secret && l.place !== 'ship') {
-        const me = node(l.id), wonNow = loadWon();
+        const me = node(l.id);
         const near = LEVELS.filter((x) => x.id !== l.id && !x.secret && !x.inside && x.id > 0).map((x) => ({ x, d: Math.hypot(x.x - me.x, x.y - me.y) }))
-          .sort((a, b) => a.d - b.d).slice(0, 6).map(({ x }) => ({ id: x.id, theme: x.theme, dx: x.x - me.x, dz: x.y - me.y, won: wonNow.includes(x.id) }));
+          .sort((a, b) => a.d - b.d).slice(0, 6).map(({ x }) => ({ id: x.id, theme: x.theme, name: x.inside || x.place === 'ship' ? undefined : x.name, dx: x.x - me.x, dz: x.y - me.y,
+            units: x.enemies.map(([t, , b]) => UNIT_BY_ID.get(t)).filter((u): u is UnitDef => !!u).map((u, j) => ({ skin: u.make(), acc: u.acc, size: (x.enemies[j][2] ?? 1) > 1 ? 1.4 : 1 })) }));
         stage.extendWorld(l.theme, near);
+        if ((import.meta as unknown as { env: { DEV: boolean } }).env.DEV) (window as unknown as { __near: unknown; __stage: unknown }).__near = near, (window as unknown as { __stage: unknown }).__stage = stage; // (tests only)
       }
     };
     camReset.onclick = () => { ctx.audio.play('click'); stage.resetCam(); };
